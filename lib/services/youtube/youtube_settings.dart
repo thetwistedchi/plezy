@@ -301,7 +301,13 @@ class YouTubeSettings extends ChangeNotifier {
   String get grantedScopes => _prefs?.getString(_kGrantedScopes) ?? '';
   bool get showShorts => _prefs?.getBool(_kShowShorts) ?? false;
   bool get showPremieres => _prefs?.getBool(_kShowPremieres) ?? false;
-  int get refreshMinutes => _prefs?.getInt(_kRefreshMinutes) ?? 30;
+  /// One of [refreshChoices]; anything else (an old or restored value) falls
+  /// back to 30, never to a zero-length refresh timer.
+  int get refreshMinutes {
+    final stored = _prefs?.getInt(_kRefreshMinutes);
+    return refreshChoices.contains(stored) ? stored! : 30;
+  }
+
   bool get hiddenBannerDismissed => _prefs?.getBool(_kBannerDismissed) ?? false;
   bool get sponsorBlockEnabled => _prefs?.getBool(_kSbEnabled) ?? true;
   bool get showSegmentsOnTimeline => _prefs?.getBool(_kSbShowSegments) ?? true;

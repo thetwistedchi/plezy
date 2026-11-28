@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -87,7 +88,8 @@ class MusicListenTracker {
   final List<MusicListen> _pending = [];
   Future<void>? _loaded;
 
-  List<MusicListen> get log => List.unmodifiable(_log);
+  /// A read-only view (no copy of up to [_maxLog] listens per call).
+  List<MusicListen> get log => UnmodifiableListView(_log);
 
   /// The log is append-only, one listen per line: a listen adds one short
   /// line instead of rewriting the whole log (up to [_maxLog] listens,

@@ -152,7 +152,12 @@ class AudioExtras extends ChangeNotifier {
     unawaited(_save());
   }
 
-  Future<void> _save() async {
+  Future<void> _saveChain = Future.value();
+
+  /// Saves one after another, so two writes never share the temporary file.
+  Future<void> _save() => _saveChain = _saveChain.then((_) => _write());
+
+  Future<void> _write() async {
     try {
       final file = await _file();
       // Via a temporary file: a crash mid-write must not leave a broken file,

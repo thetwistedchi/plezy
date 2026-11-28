@@ -67,7 +67,10 @@ class YouTubeNotificationHistory extends ChangeNotifier {
   Future<void> _save() async {
     try {
       final file = await _file();
-      await file.writeAsString(jsonEncode([for (final e in _entries) e.toJson()]));
+      // Through a temporary file, so a crash mid-write keeps the old list.
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(jsonEncode([for (final e in _entries) e.toJson()]), flush: true);
+      await tmp.rename(file.path);
     } catch (e) {
       appLogger.d('Saving the YouTube notification history failed', error: e);
     }
