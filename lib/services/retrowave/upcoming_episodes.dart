@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../i18n/retro_strings.dart';
 import '../../media/library_query.dart';
@@ -13,6 +12,7 @@ import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
 import '../../utils/app_logger.dart';
 import '../settings_service.dart';
+import 'json_store.dart';
 
 /// One upcoming episode of a show in the library.
 class UpcomingEpisode {
@@ -213,8 +213,7 @@ class UpcomingEpisodes {
     if (_restored) return;
     _restored = true;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_listKey);
+      final raw = await JsonStore.read(_listKey);
       if (raw == null) return;
       final json = jsonDecode(raw) as Map<String, dynamic>;
       final list = [
@@ -243,8 +242,7 @@ class UpcomingEpisodes {
 
   Future<void> _storeAll(List<UpcomingEpisode> list) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
+      await JsonStore.write(
         _listKey,
         jsonEncode({
           'at': DateTime.now().millisecondsSinceEpoch,
@@ -424,26 +422,31 @@ class UpcomingEpisodes {
     return completer.future;
   }
 
-  Future<Map<String, dynamic>> _load() async {
-    if (_cache != null) return _cache!;
-    final prefs = await SharedPreferences.getInstance();
+  Future<Map<String, dynamic>>? _loading;
+
+  /// One read shared by concurrent callers.
+  Future<Map<String, dynamic>> _load() => _loading ??= () async {
     try {
-      _cache = jsonDecode(prefs.getString(_cacheKey) ?? '{}') as Map<String, dynamic>;
+      _cache = jsonDecode(await JsonStore.read(_cacheKey) ?? '{}') as Map<String, dynamic>;
     } catch (_) {
       _cache = {};
     }
     return _cache!;
-  }
+  }();
 
   void _scheduleSave() {
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(seconds: 2), () async {
       final cache = _cache;
       if (cache == null) return;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_cacheKey, jsonEncode(cache));
+      try {
+        await JsonStore.write(_cacheKey, jsonEncode(cache));
+      } catch (e) {
+        appLogger.d('Upcoming: saving the cache failed', error: e);
+      }
     });
   }
+
 }
 
 /// Marks a subtree whose media cards show the upcoming episode caption

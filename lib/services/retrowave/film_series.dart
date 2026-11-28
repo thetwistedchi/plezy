@@ -1,11 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../media/media_item.dart';
 import '../../utils/app_logger.dart';
+import 'json_store.dart';
 
 /// One film of a series, in the series' order.
 class FilmSeriesPart {
@@ -44,15 +45,9 @@ class FilmSeries {
   }
 
   Future<({String name, List<FilmSeriesPart> parts})?> _lookup(String imdb) async {
-    final prefs = await SharedPreferences.getInstance();
     final lang = LocaleSettings.currentLocale.languageCode;
     final cacheId = '$lang:$imdb';
-    Map<String, dynamic> cache;
-    try {
-      cache = jsonDecode(prefs.getString(_cacheKey) ?? '{}') as Map<String, dynamic>;
-    } catch (_) {
-      cache = {};
-    }
+    final cache = await _lookupCache();
     final hit = cache[cacheId];
     if (hit is Map<String, dynamic>) {
       final at = DateTime.fromMillisecondsSinceEpoch((hit['at'] as num?)?.toInt() ?? 0);
@@ -127,22 +122,41 @@ class FilmSeries {
       if (result != null) 'parts': [for (final p in result.parts) p.toJson()],
     };
     if (cache.length > 800) cache.remove(cache.keys.first);
-    await prefs.setString(_cacheKey, jsonEncode(cache));
+    _scheduleSave(_cacheKey, cache);
     return result;
   }
 
-  static const _ownedKey = 'retrowave_film_series_owned_v1';
-  Map<String, dynamic>? _owned;
+  // Both caches are held in memory and written to their own files a moment
+  // after a change (see [JsonStore]).
+  Future<Map<String, dynamic>>? _lookupLoading;
 
-  Future<Map<String, dynamic>> _ownedCache() async {
-    if (_owned case final o?) return o;
-    final prefs = await SharedPreferences.getInstance();
+  Future<Map<String, dynamic>> _lookupCache() => _lookupLoading ??= _read(_cacheKey);
+
+  static Future<Map<String, dynamic>> _read(String key) async {
     try {
-      return _owned = Map<String, dynamic>.from(jsonDecode(prefs.getString(_ownedKey) ?? '{}') as Map);
+      return Map<String, dynamic>.from(jsonDecode(await JsonStore.read(key) ?? '{}') as Map);
     } catch (_) {
-      return _owned = {};
+      return {};
     }
   }
+
+  final _saveTimers = <String, Timer>{};
+
+  void _scheduleSave(String key, Map<String, dynamic> cache) {
+    _saveTimers[key]?.cancel();
+    _saveTimers[key] = Timer(const Duration(seconds: 3), () async {
+      try {
+        await JsonStore.write(key, jsonEncode(cache));
+      } catch (e) {
+        appLogger.d('Film series: saving $key failed', error: e);
+      }
+    });
+  }
+
+  static const _ownedKey = 'retrowave_film_series_owned_v1';
+  Future<Map<String, dynamic>>? _ownedLoading;
+
+  Future<Map<String, dynamic>> _ownedCache() => _ownedLoading ??= _read(_ownedKey);
 
   /// The series as last shown on [movie]'s page, with the parts that were
   /// found in the library, so the page can show it before the lookups end.
@@ -181,7 +195,6 @@ class FilmSeries {
     while (cache.length > 400) {
       cache.remove(cache.keys.first);
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_ownedKey, jsonEncode(cache));
+    _scheduleSave(_ownedKey, cache);
   }
 }

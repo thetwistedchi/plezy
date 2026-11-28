@@ -845,7 +845,12 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
     }
     final player = _player;
     if (player != null) {
-      _mediaControls?.updatePlaybackState(isPlaying: player.state.isActive, position: position, speed: 1.0);
+      // Fork: the book's speed, so the system's progress runs at the same pace.
+      _mediaControls?.updatePlaybackState(
+        isPlaying: player.state.isActive,
+        position: position,
+        speed: AudioExtras.instance.speed,
+      );
     }
     DiscordRPCService.instance.updatePosition(position);
     if (_status == MusicPlaybackStatus.playing) _maybePersistPositionTick(position);
@@ -874,7 +879,7 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
       _mediaControls?.updatePlaybackState(
         isPlaying: shouldBePlaying && player.state.isActive,
         position: player.currentPosition,
-        speed: 1.0,
+        speed: AudioExtras.instance.speed,
         force: true,
       );
     }
@@ -1313,6 +1318,8 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
     if (player == null || _currentTrack == null) return;
     final generation = _generation;
     await player.pause();
+    // Fork: the book's resume point is saved lazily while playing.
+    AudioExtras.instance.flushSave();
     if (!_isCurrentTransport(player, generation)) return;
     _setStatus(MusicPlaybackStatus.paused);
   }
@@ -1342,6 +1349,7 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
       // The process may be about to die; the throttled tick alone could be
       // up to its full interval stale.
       _persistSessionProgress();
+      AudioExtras.instance.flushSave();
     }
     if (PlatformDetector.isAutomotive()) {
       _applyCarPlaybackRestrictions();

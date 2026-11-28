@@ -137,15 +137,29 @@ class AudioExtras extends ChangeNotifier {
     }
   }
 
-  void _scheduleSave() {
+  /// [lazy]: the resume point while a book plays changes every few seconds;
+  /// it is written at most every 30 s instead of on each change.
+  void _scheduleSave({bool lazy = false}) {
+    if (lazy && (_saveTimer?.isActive ?? false)) return;
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(seconds: 2), () => unawaited(_save()));
+    _saveTimer = Timer(Duration(seconds: lazy ? 30 : 2), () => unawaited(_save()));
+  }
+
+  /// Writes a pending save now (playback stopped or paused).
+  void flushSave() {
+    if (!(_saveTimer?.isActive ?? false)) return;
+    _saveTimer?.cancel();
+    unawaited(_save());
   }
 
   Future<void> _save() async {
     try {
       final file = await _file();
-      await file.writeAsString(
+      // Via a temporary file: a crash mid-write must not leave a broken file,
+      // which would be read as empty and overwritten.
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(
+        flush: true,
         jsonEncode({
           'speeds': _speeds,
           'trims': _trims,
@@ -158,6 +172,7 @@ class AudioExtras extends ChangeNotifier {
           'finished': _finished,
         }),
       );
+      await tmp.rename(file.path);
     } catch (e) {
       appLogger.d('Saving audio extras failed', error: e);
     }
@@ -640,7 +655,7 @@ class AudioExtras extends ChangeNotifier {
           _finished.remove(key);
           if (isNew) notifyListeners();
         }
-        _scheduleSave();
+        _scheduleSave(lazy: !finished);
       }
     }
 
@@ -710,6 +725,7 @@ class AudioExtras extends ChangeNotifier {
 
   /// The service stopped: forget the player.
   void onStopped() {
+    flushSave();
     _sleepAtAlbumEnd = false;
     _sleepTracksLeft = null;
     _player = null;

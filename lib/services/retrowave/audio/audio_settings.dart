@@ -160,6 +160,16 @@ abstract final class AudioSorting {
       ReleaseDate.of(i)?.millisecondsSinceEpoch ??
       (i.year != null ? DateTime(i.year!).millisecondsSinceEpoch : (i.addedAt ?? 0) * 1000);
 
+  /// Sorts [list] by [key], worked out once per item: the release date reads
+  /// the file names, too costly to repeat in every comparison.
+  static void _sortByKey(List<MediaItem> list, int Function(MediaItem) key, {bool descending = false}) {
+    final keys = Map<MediaItem, int>.identity();
+    for (final i in list) {
+      keys[i] = key(i);
+    }
+    list.sort((a, b) => descending ? keys[b]!.compareTo(keys[a]!) : keys[a]!.compareTo(keys[b]!));
+  }
+
   /// [tracks] (in the server's order) sorted by [sort], reversed on request.
   static List<MediaItem> sortTracks(List<MediaItem> tracks, AudioTrackSort sort, {bool reverse = false}) {
     final sorted = _sortTracks(tracks, sort);
@@ -175,9 +185,9 @@ abstract final class AudioSorting {
       case AudioTrackSort.title:
         list.sort(title);
       case AudioTrackSort.newest:
-        list.sort((a, b) => _date(b).compareTo(_date(a)));
+        _sortByKey(list, _date, descending: true);
       case AudioTrackSort.oldest:
-        list.sort((a, b) => _date(a).compareTo(_date(b)));
+        _sortByKey(list, _date);
       case AudioTrackSort.longest:
         list.sort((a, b) => (b.durationMs ?? 0).compareTo(a.durationMs ?? 0));
       case AudioTrackSort.shortest:
@@ -200,9 +210,9 @@ abstract final class AudioSorting {
       case AudioFolderSort.title:
         list.sort((a, b) => (a.titleSort ?? a.title ?? '').toLowerCase().compareTo((b.titleSort ?? b.title ?? '').toLowerCase()));
       case AudioFolderSort.newest:
-        list.sort((a, b) => _date(b).compareTo(_date(a)));
+        _sortByKey(list, _date, descending: true);
       case AudioFolderSort.oldest:
-        list.sort((a, b) => _date(a).compareTo(_date(b)));
+        _sortByKey(list, _date);
       case AudioFolderSort.recentlyAdded:
         list.sort((a, b) => (b.addedAt ?? 0).compareTo(a.addedAt ?? 0));
     }

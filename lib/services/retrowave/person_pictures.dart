@@ -28,7 +28,6 @@ class PersonPictures {
   final _client = http.Client();
   final _pending = <String, Future<File?>>{};
   Future<void> _queue = Future.value();
-  Directory? _dir;
   Map<String, dynamic>? _misses;
 
   /// The stored picture for [name], fetched on first use; null if none.
@@ -41,12 +40,60 @@ class PersonPictures {
     return _pending.putIfAbsent(key, () => _resolve(clean, title));
   }
 
-  Future<Directory> _folder() async {
-    if (_dir case final dir?) return dir;
+  Future<Directory>? _folderReady;
+
+  /// Pruned before the first picture is handed out, so no picture on screen
+  /// is removed under it.
+  Future<Directory> _folder() => _folderReady ??= () async {
     final base = await getApplicationSupportDirectory();
     final dir = Directory('${base.path}${Platform.pathSeparator}person_pictures');
     await dir.create(recursive: true);
-    return _dir = dir;
+    await _prune(dir);
+    return dir;
+  }();
+
+  /// Keeps the folder from growing without end: past [_maxPictures] the
+  /// oldest pictures are removed (once per session).
+  static const _maxPictures = 3000;
+
+  Future<void> _prune(Directory dir) async {
+    try {
+      final pictures = <(File, DateTime)>[];
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is File && entity.path.endsWith('.jpg')) {
+          pictures.add((entity, (await entity.stat()).modified));
+        }
+      }
+      if (pictures.length <= _maxPictures) return;
+      pictures.sort((a, b) => a.$2.compareTo(b.$2));
+      final excess = pictures.length - (_maxPictures * 0.8).round();
+      for (final (file, _) in pictures.take(excess)) {
+        try {
+          await file.delete();
+        } catch (_) {}
+      }
+      appLogger.d('Person pictures: removed $excess of ${pictures.length}');
+    } catch (e) {
+      appLogger.d('Person pictures: pruning failed', error: e);
+    }
+  }
+
+  Timer? _missesSave;
+
+  /// Written a moment after the last change, without expired entries.
+  void _saveMisses(Directory dir) {
+    _missesSave?.cancel();
+    _missesSave = Timer(const Duration(seconds: 3), () {
+      final misses = _misses;
+      if (misses == null) return;
+      final now = DateTime.now();
+      misses.removeWhere(
+        (_, at) => at is! num || now.difference(DateTime.fromMillisecondsSinceEpoch(at.toInt())) > _missMaxAge,
+      );
+      final file = _missesFile(dir);
+      final tmp = File('${file.path}.tmp');
+      tmp.writeAsString(jsonEncode(misses), flush: true).then((_) => tmp.rename(file.path)).ignore();
+    });
   }
 
   File _missesFile(Directory dir) => File('${dir.path}${Platform.pathSeparator}misses.json');
@@ -78,7 +125,7 @@ class PersonPictures {
         final found = await _queued(() => _fetchViaTitle(name, titleImdb, viaTitle));
         if (found != null) return found;
         misses[titleHash] = DateTime.now().millisecondsSinceEpoch;
-        _missesFile(dir).writeAsString(jsonEncode(misses)).ignore();
+        _saveMisses(dir);
       }
     }
     final file = File('${dir.path}${Platform.pathSeparator}$hash.jpg');
@@ -94,7 +141,7 @@ class PersonPictures {
     final result = await _queued(() => _fetch(name, file));
     if (result == null) {
       misses[hash] = DateTime.now().millisecondsSinceEpoch;
-      _missesFile(dir).writeAsString(jsonEncode(misses)).ignore();
+      _saveMisses(dir);
     }
     return result;
   }

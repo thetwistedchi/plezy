@@ -11,11 +11,12 @@ class ReleaseDate {
   ReleaseDate._();
 
   static final _leadingDate = RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?=[\s._-]|$)');
+  static final _separator = RegExp(r'[\\/]');
 
   /// The date at the start of the item's file name, if there is one.
   static DateTime? fromFileName(MediaItem item) {
     for (final path in item.allPartFiles) {
-      final name = path.split(RegExp(r'[\\/]')).last;
+      final name = path.split(_separator).last;
       final m = _leadingDate.firstMatch(name);
       if (m == null) continue;
       final y = int.parse(m.group(1)!), mo = int.parse(m.group(2)!), d = int.parse(m.group(3)!);

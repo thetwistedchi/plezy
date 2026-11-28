@@ -1445,23 +1445,27 @@ class _Background extends StatelessWidget {
     if (DevicePerformance.isReduced || track.thumbPath == null) {
       return base;
     }
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        base,
-        Opacity(
-          opacity: heavyScrim ? 0.22 : 0.3,
-          child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60, tileMode: TileMode.mirror),
-            child: OptimizedMediaImage(
-              client: client,
-              imagePath: track.thumbPath,
-              imageType: ImageType.square,
-              fit: BoxFit.cover,
+    // Fork: own layer, so the progress bar's repaints don't run the large
+    // blur again on every position update.
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          base,
+          Opacity(
+            opacity: heavyScrim ? 0.22 : 0.3,
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60, tileMode: TileMode.mirror),
+              child: OptimizedMediaImage(
+                client: client,
+                imagePath: track.thumbPath,
+                imageType: ImageType.square,
+                fit: BoxFit.cover,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

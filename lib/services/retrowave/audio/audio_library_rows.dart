@@ -26,6 +26,9 @@ class AudioLibraryRows {
     final key = library.globalKey;
     final hit = _tracksCache[key];
     if (hit != null && DateTime.now().difference(hit.$1) < _cacheAge) return hit.$2;
+    // Expired listings are dropped, not just replaced, so libraries no longer
+    // opened don't keep thousands of tracks in memory.
+    _tracksCache.removeWhere((_, v) => DateTime.now().difference(v.$1) >= _cacheAge);
     final page = await client.fetchLibraryPagedContent(
       library.id,
       libraryKind: library.kind,
@@ -37,8 +40,10 @@ class AudioLibraryRows {
   }
 
   /// Leading number of a title ("Folge 12 - …", "012 …"), for series order.
+  static final _digits = RegExp(r'(\d{1,4})');
+
   static int? _number(String title) {
-    final m = RegExp(r'(\d{1,4})').firstMatch(title);
+    final m = _digits.firstMatch(title);
     return m == null ? null : int.tryParse(m.group(1)!);
   }
 
@@ -72,11 +77,16 @@ class AudioLibraryRows {
 
   static List<MediaHub> _podcastRows(MediaLibrary library, List<MediaItem> tracks) {
     final extras = AudioExtras.instance;
-    int stamp(MediaItem i) => ReleaseDate.sortStamp(i);
     final fresh = [
       for (final t in tracks)
         if (!extras.isPlayed(t) && (t.viewCount ?? 0) == 0) t,
-    ]..sort((a, b) => stamp(b).compareTo(stamp(a)));
+    ];
+    // Dates worked out once per episode, not in every comparison.
+    final stamps = Map<MediaItem, int>.identity();
+    for (final t in fresh) {
+      stamps[t] = ReleaseDate.sortStamp(t);
+    }
+    fresh.sort((a, b) => stamps[b]!.compareTo(stamps[a]!));
     return [
       if (fresh.isNotEmpty) _hub(library, 'new_episodes', RetroStrings.audioNewEpisodes, 'track', fresh.take(30).toList()),
     ];

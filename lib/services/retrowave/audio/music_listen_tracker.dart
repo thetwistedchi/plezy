@@ -74,6 +74,9 @@ class MusicListenTracker {
 
   static const _maxLog = 20000;
 
+  /// Scrobbles kept while a service can't be reached.
+  static const _maxPending = 5000;
+
   MediaItem? _track;
   bool _counted = false;
   Duration _played = Duration.zero;
@@ -86,42 +89,101 @@ class MusicListenTracker {
 
   List<MusicListen> get log => List.unmodifiable(_log);
 
-  Future<File> _file() async {
-    final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}${Platform.pathSeparator}music_listens.json');
-  }
+  /// The log is append-only, one listen per line: a listen adds one short
+  /// line instead of rewriting the whole log (up to [_maxLog] listens,
+  /// several MB). Pending scrobbles are few and kept in their own file.
+  Future<Directory> _dir() async => getApplicationSupportDirectory();
+
+  Future<File> _logFile() async =>
+      File('${(await _dir()).path}${Platform.pathSeparator}music_listens.jsonl');
+
+  Future<File> _pendingFile() async =>
+      File('${(await _dir()).path}${Platform.pathSeparator}music_listens_pending.json');
+
+  /// The former single-file format (1.3), converted on first load.
+  Future<File> _legacyFile() async =>
+      File('${(await _dir()).path}${Platform.pathSeparator}music_listens.json');
 
   Future<void> load() => _loaded ??= _load();
 
   Future<void> _load() async {
     try {
-      final file = await _file();
-      if (!await file.exists()) return;
-      final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      _log.addAll([
-        for (final e in ((json['log'] as List?) ?? const []).whereType<Map>())
-          MusicListen.fromJson(Map<String, dynamic>.from(e)),
-      ]);
-      _pending.addAll([
-        for (final e in ((json['pending'] as List?) ?? const []).whereType<Map>())
-          MusicListen.fromJson(Map<String, dynamic>.from(e)),
-      ]);
+      final legacy = await _legacyFile();
+      final logFile = await _logFile();
+      if (await legacy.exists() && !await logFile.exists()) {
+        final json = jsonDecode(await legacy.readAsString()) as Map<String, dynamic>;
+        _log.addAll([
+          for (final e in ((json['log'] as List?) ?? const []).whereType<Map>())
+            MusicListen.fromJson(Map<String, dynamic>.from(e)),
+        ]);
+        _pending.addAll([
+          for (final e in ((json['pending'] as List?) ?? const []).whereType<Map>())
+            MusicListen.fromJson(Map<String, dynamic>.from(e)),
+        ]);
+        await _rewriteLog();
+        await _savePending();
+        await legacy.delete();
+        return;
+      }
+      if (await logFile.exists()) {
+        for (final line in await logFile.readAsLines()) {
+          if (line.isEmpty) continue;
+          try {
+            _log.add(MusicListen.fromJson(jsonDecode(line) as Map<String, dynamic>));
+          } catch (_) {
+            // A line cut off by a crash; the rest of the log stays.
+          }
+        }
+        if (_log.length > _maxLog) {
+          _log.removeRange(0, _log.length - _maxLog);
+          await _rewriteLog();
+        }
+      }
+      final pendingFile = await _pendingFile();
+      if (await pendingFile.exists()) {
+        _pending.addAll([
+          for (final e in (jsonDecode(await pendingFile.readAsString()) as List).whereType<Map>())
+            MusicListen.fromJson(Map<String, dynamic>.from(e)),
+        ]);
+      }
     } catch (e) {
       appLogger.d('Music listen log unreadable', error: e);
     }
   }
 
-  Future<void> _save() async {
+  /// Writes [content] to a temporary file first, so a crash mid-write
+  /// leaves the previous file intact.
+  static Future<void> _writeAtomic(File file, String content) async {
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(content, flush: true);
+    await tmp.rename(file.path);
+  }
+
+  Future<void> _rewriteLog() async {
     try {
-      final file = await _file();
-      await file.writeAsString(
-        jsonEncode({
-          'log': [for (final l in _log) l.toJson()],
-          'pending': [for (final l in _pending) l.toJson()],
-        }),
-      );
+      final buffer = StringBuffer();
+      for (final l in _log) {
+        buffer.writeln(jsonEncode(l.toJson()));
+      }
+      await _writeAtomic(await _logFile(), buffer.toString());
     } catch (e) {
       appLogger.d('Saving the music listen log failed', error: e);
+    }
+  }
+
+  Future<void> _appendLog(MusicListen listen) async {
+    try {
+      await (await _logFile()).writeAsString('${jsonEncode(listen.toJson())}\n', mode: FileMode.append, flush: true);
+    } catch (e) {
+      appLogger.d('Saving the music listen log failed', error: e);
+    }
+  }
+
+  Future<void> _savePending() async {
+    try {
+      await _writeAtomic(await _pendingFile(), jsonEncode([for (final l in _pending) l.toJson()]));
+    } catch (e) {
+      appLogger.d('Saving pending scrobbles failed', error: e);
     }
   }
 
@@ -166,16 +228,25 @@ class MusicListenTracker {
       server: track.serverId,
     );
     _log.add(listen);
-    if (_log.length > _maxLog) _log.removeRange(0, _log.length - _maxLog);
-    if (_scrobblingOn) _pending.add(listen);
-    await _save();
+    if (_log.length > _maxLog + 500) {
+      // Trimmed in steps, so the file is rewritten once per 500 listens.
+      _log.removeRange(0, _log.length - _maxLog);
+      await _rewriteLog();
+    } else {
+      await _appendLog(listen);
+    }
+    if (_scrobblingOn) {
+      _pending.add(listen);
+      if (_pending.length > _maxPending) _pending.removeRange(0, _pending.length - _maxPending);
+      await _savePending();
+    }
     await flush();
   }
 
   /// Removes every listen of the log (statistics), keeps pending scrobbles.
   Future<void> clearLog() async {
     _log.clear();
-    await _save();
+    await _rewriteLog();
   }
 
   // ---------------------------------------------------------------------
@@ -203,7 +274,7 @@ class MusicListenTracker {
       if (_lastFmOn) ok = await _lastFmScrobble(batch) && ok;
       if (ok) {
         _pending.removeRange(0, batch.length);
-        await _save();
+        await _savePending();
         if (_pending.isNotEmpty) unawaited(Future<void>.delayed(const Duration(seconds: 2), flush));
       }
     } finally {
