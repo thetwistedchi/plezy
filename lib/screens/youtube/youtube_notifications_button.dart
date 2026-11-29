@@ -25,6 +25,9 @@ class _YouTubeNotificationsButtonState extends State<YouTubeNotificationsButton>
   final _history = YouTubeNotificationHistory.instance;
   final _menu = MenuController();
 
+  /// The bell and the panel: a click anywhere else closes the panel.
+  final _tapGroup = Object();
+
   @override
   void initState() {
     super.initState();
@@ -46,14 +49,23 @@ class _YouTubeNotificationsButtonState extends State<YouTubeNotificationsButton>
         return MenuAnchor(
           controller: _menu,
           alignmentOffset: const Offset(-360, 4),
-          menuChildren: [_panel(context)],
-          builder: (context, controller, _) => IconButton(
-            tooltip: unread > 0 ? YtStrings.notificationsUnread(unread) : YtStrings.notifications,
-            onPressed: () => controller.isOpen ? controller.close() : controller.open(),
-            icon: Badge(
-              isLabelVisible: unread > 0,
-              label: Text(unread > 99 ? '99+' : '$unread'),
-              child: const AppIcon.retro(Symbols.notifications_rounded),
+          menuChildren: [
+            TapRegion(
+              groupId: _tapGroup,
+              onTapOutside: (_) => _menu.close(),
+              child: _panel(context),
+            ),
+          ],
+          builder: (context, controller, _) => TapRegion(
+            groupId: _tapGroup,
+            child: IconButton(
+              tooltip: unread > 0 ? YtStrings.notificationsUnread(unread) : YtStrings.notifications,
+              onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text(unread > 99 ? '99+' : '$unread'),
+                child: const AppIcon.retro(Symbols.notifications_rounded),
+              ),
             ),
           ),
         );
