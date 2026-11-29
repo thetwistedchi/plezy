@@ -1240,6 +1240,14 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
 
   private fun mediaKey(event: android.view.KeyEvent): Boolean? {
     val code = event.keyCode
+    // Fork: Back leaves a video's fullscreen right here. Through Flutter it
+    // could get lost (the fullscreen view has the focus, or a dialog state
+    // still counted as open), leaving no way out.
+    if (code == android.view.KeyEvent.KEYCODE_BACK) {
+      if (fullscreenView == null && pageFullscreenTab == 0) return null
+      if (event.action == android.view.KeyEvent.ACTION_UP && !event.isCanceled) exitFullscreen()
+      return true
+    }
     // The Plex player page is a player too: OK and Left/Right control it.
     val playerPage = fullscreenView == null && playerTab?.webView?.isAttachedToWindow == true
     if (playerPage) plexControlKey(event)?.let { return it }
@@ -1532,9 +1540,11 @@ e.dispatchEvent(new Event('change',{bubbles:true}));}})"""
           }
           remoteDpad(code)
         }
-        "back" -> if (web?.canGoBack() == true) web.goBack()
+        // Fork: Back on the phone leaves a video's fullscreen first, like the
+        // TV remote's Back.
+        "back" -> if (!exitFullscreen() && web?.canGoBack() == true) web.goBack()
         "nav" -> when (e.optString("v")) {
-          "back" -> if (web?.canGoBack() == true) web.goBack()
+          "back" -> if (!exitFullscreen() && web?.canGoBack() == true) web.goBack()
           "forward" -> if (web?.canGoForward() == true) web.goForward()
           "reload" -> if (web != null) web.reload() else tab?.let { revive(it) }
         }
