@@ -19,7 +19,7 @@ import org.json.JSONObject
 /**
  * The browser's phone remote: a small web server in the local network. The
  * QR code on the TV holds its address with a random key; the first phone
- * that opens it is the only one accepted until the remote is stopped.
+ * that opens it is the only one accepted while the remote runs.
  * Events from the phone's page (assets/browser_remote.html) go to
  * [onEvents] on a server thread.
  */
@@ -31,7 +31,9 @@ internal class PhoneRemoteServer(
   companion object {
     private const val TAG = "PlezyBrowser"
     private val PORTS = 8790..8799
-    private const val IDLE_MS = 30 * 60 * 1000L
+    // A locked phone stops checking in (its page is paused), so this covers
+    // a long film watched without touching the remote.
+    private const val IDLE_MS = 6 * 60 * 60 * 1000L
   }
 
   private var server: ServerSocket? = null
@@ -47,8 +49,13 @@ internal class PhoneRemoteServer(
   fun start(): String? {
     val ip = localAddress() ?: return null
     server?.let { return url(ip, it.localPort) }
-    val bytes = ByteArray(12).also { SecureRandom().nextBytes(it) }
-    key = bytes.joinToString("") { "%02x".format(it) }
+    // The key survives an idle stop: a phone whose page is still open
+    // reconnects once the remote is started again. Which phone is paired is
+    // decided again, the first one to get through wins.
+    if (key.isEmpty()) {
+      val bytes = ByteArray(12).also { SecureRandom().nextBytes(it) }
+      key = bytes.joinToString("") { "%02x".format(it) }
+    }
     client = null
     lastUse = System.currentTimeMillis()
     var socket: ServerSocket? = null
@@ -72,7 +79,7 @@ internal class PhoneRemoteServer(
         override fun run() {
           if (System.currentTimeMillis() - lastUse > IDLE_MS) {
             Log.i(TAG, "Phone remote: idle, stopping")
-            stop()
+            stop(keepKey = true)
           }
         }
       }, 60_000, 60_000)
@@ -83,8 +90,14 @@ internal class PhoneRemoteServer(
 
   private var idleTimer: java.util.Timer? = null
 
+  /**
+   * Stops the server. [keepKey] (stopped for being idle): the open page on the
+   * phone works again once the remote is started. Stopped by the user: a new
+   * key, the old QR code no longer works.
+   */
   @Synchronized
-  fun stop() {
+  fun stop(keepKey: Boolean = false) {
+    if (!keepKey) key = ""
     idleTimer?.cancel()
     idleTimer = null
     try {
@@ -93,7 +106,6 @@ internal class PhoneRemoteServer(
     }
     if (server != null) Log.i(TAG, "Phone remote stopped")
     server = null
-    client = null
   }
 
   private fun url(ip: String, port: Int) = "http://$ip:$port/?k=$key"
@@ -119,7 +131,7 @@ internal class PhoneRemoteServer(
       }
       if (System.currentTimeMillis() - lastUse > IDLE_MS) {
         connection.close()
-        stop()
+        stop(keepKey = true)
         break
       }
       Thread({ serve(connection) }, "plezy-remote-conn").apply { isDaemon = true }.start()
