@@ -90,11 +90,15 @@ class YouTubeAccountWatchLater extends ChangeNotifier {
     return true;
   }
 
-  /// Hides [videoId] here (youtube.com keeps it until the next refresh).
-  Future<void> remove(String videoId) async {
+  /// Removes [videoId] from Watch later on youtube.com and, when that
+  /// worked, here. False when youtube.com could not be changed.
+  Future<bool> remove(String videoId) async {
     await load();
+    final ok = await YouTubeWebView.removeFromAccountWatchLater(videoId);
+    if (!ok) return false;
     _items.removeWhere((v) => v.id == videoId);
     await _prefs!.setString(_kKey, jsonEncode([for (final v in _items) v.toJson()]));
     notifyListeners();
+    return true;
   }
 }

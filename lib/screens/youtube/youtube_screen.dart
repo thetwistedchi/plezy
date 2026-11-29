@@ -956,7 +956,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                 index: i,
                 video: items[i],
                 onTap: () => unawaited(YouTubePlayerScreen.open(context, _accountWatchLater.items, startIndex: i)),
-                onRemove: () => unawaited(_accountWatchLater.remove(items[i].id)),
+                onRemove: () => unawaited(removeFromYouTubeWatchLater(context, items[i])),
               ),
             ),
           ),

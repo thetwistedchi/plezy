@@ -460,13 +460,17 @@ class YtStrings {
   static String get inAccountWatchLater => _t('In YouTube Watch later', 'In „Später ansehen“ auf YouTube');
   static String get accountWatchLaterAdding => _t('Adding to YouTube Watch later…', 'Wird zu „Später ansehen“ hinzugefügt…');
   static String get accountWatchLaterAdded => _t('Added to YouTube Watch later', 'Zu „Später ansehen“ hinzugefügt');
+  static String get accountWatchLaterRemoveFailed => _t(
+    'Could not remove it on YouTube. Sign in to YouTube in the player settings and try again.',
+    'Konnte auf YouTube nicht entfernt werden. Melde dich in den Player-Einstellungen bei YouTube an und versuche es erneut.',
+  );
   static String get accountWatchLaterFailed => _t(
     'Could not add it. Sign in to YouTube in the player settings and try again.',
     'Konnte nicht hinzugefügt werden. Melde dich in den Player-Einstellungen bei YouTube an und versuche es erneut.',
   );
   static String get accountWatchLaterSubtitle => _t(
-    'Your Watch later list on youtube.com. Removing here hides a video until the next refresh.',
-    'Deine Später-ansehen-Liste auf youtube.com. Entfernen blendet ein Video bis zum nächsten Laden aus.',
+    'Your Watch later list on youtube.com. Removing a video here removes it there, too.',
+    'Deine Später-ansehen-Liste auf youtube.com. Wird ein Video hier entfernt, verschwindet es auch dort.',
   );
   static String get accountWatchLaterEmpty => _t(
     'Nothing loaded yet. Refresh reads it from your signed-in YouTube account.',

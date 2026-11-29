@@ -14,3 +14,11 @@ Future<void> addToYouTubeWatchLater(BuildContext context, YouTubeVideo video) as
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(ok ? YtStrings.accountWatchLaterAdded : YtStrings.accountWatchLaterFailed)));
 }
+
+/// Fork: removes [video] from the account's Watch later on youtube.com (and
+/// from the list here), with a note when that failed.
+Future<void> removeFromYouTubeWatchLater(BuildContext context, YouTubeVideo video) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final ok = await YouTubeAccountWatchLater.instance.remove(video.id);
+  if (!ok) messenger?.showSnackBar(SnackBar(content: Text(YtStrings.accountWatchLaterRemoveFailed)));
+}

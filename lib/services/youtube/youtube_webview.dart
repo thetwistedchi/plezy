@@ -732,17 +732,26 @@ class YouTubeWebView {
   /// Fork: adds [videoId] to the signed-in account's Watch later on
   /// youtube.com (the API may not change that list). Runs in the hidden view
   /// like the comment likes; false when it could not be done.
-  static Future<bool> addToAccountWatchLater(String videoId) async {
-    if (videoId.isEmpty) return false;
+  static Future<bool> addToAccountWatchLater(String videoId) => _editWatchLater(videoId, add: true);
+
+  /// Fork: removes [videoId] from the account's Watch later on youtube.com.
+  static Future<bool> removeFromAccountWatchLater(String videoId) => _editWatchLater(videoId, add: false);
+
+  static Future<bool> _editWatchLater(String videoId, {required bool add}) async {
+    // Goes into the script as text: only a plain video id.
+    if (!RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(videoId)) return false;
+    final action = add
+        ? "{ addedVideoId: '$videoId', action: 'ACTION_ADD_VIDEO' }"
+        : "{ removedVideoId: '$videoId', action: 'ACTION_REMOVE_VIDEO_BY_VIDEO_ID' }";
     final r = await _runHidden(
       Uri.https('www.youtube.com', '/'),
-      _watchLaterAddScript.replaceAll('__VID__', videoId),
-      'watch later add',
+      _watchLaterEditScript.replaceAll('__ACTION__', action),
+      add ? 'watch later add' : 'watch later remove',
     );
     return r != null && r['r'] == 'ok';
   }
 
-  static const _watchLaterAddScript = r'''
+  static const _watchLaterEditScript = r'''
 (() => {
   const S = window.__plezyWl || (window.__plezyWl = { state: 'idle' });
   if (S.state === 'running') return 'wait';
@@ -779,7 +788,7 @@ class YouTubeWebView {
       body: JSON.stringify({
         context: cfg.get('INNERTUBE_CONTEXT'),
         playlistId: 'WL',
-        actions: [{ addedVideoId: '__VID__', action: 'ACTION_ADD_VIDEO' }],
+        actions: [__ACTION__],
       }),
     });
     if (!res.ok) return JSON.stringify({ r: 'http', s: res.status });
