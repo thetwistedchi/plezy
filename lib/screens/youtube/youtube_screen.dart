@@ -25,6 +25,7 @@ import 'youtube_playlist_screen.dart';
 import 'youtube_resume.dart';
 import 'youtube_settings_screen.dart';
 import 'youtube_strings.dart';
+import 'youtube_watch_later_action.dart';
 import 'youtube_channel_groups_bar.dart';
 import '../../services/youtube/youtube_categories.dart';
 import '../../services/youtube/youtube_channel_groups.dart';
@@ -226,6 +227,11 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
         (s) => BorderSide(color: s.contains(WidgetState.selected) ? accent : mono.outline),
       ),
       textStyle: const WidgetStatePropertyAll(TextStyle(fontWeight: FontWeight.w600)),
+      // Same height as the search field beside them.
+      minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+      maximumSize: const WidgetStatePropertyAll(Size(double.infinity, 40)),
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
 
@@ -446,7 +452,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           ),
           const SizedBox(height: 12),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               _searchField(context),
               const SizedBox(width: 16),
@@ -634,7 +640,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     if (!pinHeader) return scroll;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [header, Expanded(child: scroll)],
+      // A gap below the pinned header, so the feed doesn't scroll right
+      // against the switches.
+      children: [header, const SizedBox(height: 12), Expanded(child: scroll)],
     );
   }
 
@@ -701,6 +709,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           value: 'watchlist',
           child: Text(_watchlist.contains(video.id) ? YtStrings.removeFromWatchlist : YtStrings.addToWatchlist),
         ),
+        // Fork: Watch later of the YouTube account.
+        if (YouTubeWebView.isSupported && !_accountWatchLater.contains(video.id))
+          PopupMenuItem(value: 'accountWatchLater', child: Text(YtStrings.addToAccountWatchLater)),
         PopupMenuItem(value: 'channel', child: Text(YtStrings.openChannel)),
         PopupMenuItem(value: 'share', child: Text(YtStrings.copyLink)),
         if (resumeAt != null) PopupMenuItem(value: 'shareAt', child: Text(YtStrings.copyLinkAt(_clock(resumeAt)))),
@@ -717,6 +728,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     switch (action) {
       case 'watchlist':
         await _watchlist.toggle(video);
+      case 'accountWatchLater':
+        await addToYouTubeWatchLater(context, video);
       case 'channel':
         await _openChannel(video);
       case 'share' || 'shareAt':

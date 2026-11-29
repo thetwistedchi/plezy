@@ -74,6 +74,22 @@ class YouTubeAccountWatchLater extends ChangeNotifier {
     }
   }
 
+  bool contains(String videoId) => _items.any((v) => v.id == videoId);
+
+  /// Adds [video] to Watch later on youtube.com and, when that worked, at
+  /// the top of the list here.
+  Future<bool> add(YouTubeVideo video) async {
+    await load();
+    final ok = await YouTubeWebView.addToAccountWatchLater(video.id);
+    if (!ok) return false;
+    _items
+      ..removeWhere((v) => v.id == video.id)
+      ..insert(0, video);
+    await _prefs!.setString(_kKey, jsonEncode([for (final v in _items) v.toJson()]));
+    notifyListeners();
+    return true;
+  }
+
   /// Hides [videoId] here (youtube.com keeps it until the next refresh).
   Future<void> remove(String videoId) async {
     await load();

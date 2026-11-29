@@ -20,18 +20,22 @@ import '../../services/youtube/youtube_extras.dart';
 import '../../services/youtube/youtube_player_host.dart';
 import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
+import '../../services/browser/browser_native.dart';
+import '../../services/youtube/youtube_account_watch_later.dart';
 import '../../services/youtube/youtube_watchlist.dart';
 import '../../services/youtube/youtube_webview.dart';
 import '../../theme/gapped_track_shape.dart';
 import '../../theme/player_style.dart';
 import '../../utils/app_logger.dart';
 import '../../widgets/app_icon.dart';
+import '../browser/browser_screen.dart';
 import 'youtube_channel_panel.dart';
 import 'youtube_channel_screen.dart';
 import 'youtube_comments_panel.dart';
 import 'youtube_description_panel.dart';
 import 'youtube_queue_panel.dart';
 import 'youtube_strings.dart';
+import 'youtube_watch_later_action.dart';
 import 'youtube_routes.dart';
 import '../../theme/retrowave_colors.dart';
 
@@ -1442,7 +1446,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             // Reports where the native WebView goes; paints nothing.
             _VideoSurface(host: _host),
             if (_initError != null)
-              _CenterMessage(text: _initError!, onOpen: _openOnYouTube)
+              _CenterMessage(
+                text: _initError!,
+                onOpen: _openOnYouTube,
+                onOpenInApp: BrowserNative.isSupported ? _openInAppBrowser : null,
+              )
             else if (!_webReady)
               ColoredBox(color: Colors.black, child: Center(child: CircularProgressIndicator(color: accent)))
             else ...[
@@ -1486,6 +1494,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                     ? YtStrings.embedBlocked
                     : YtStrings.videoUnavailable,
                 onOpen: _openOnYouTube,
+                onOpenInApp: BrowserNative.isSupported ? _openInAppBrowser : null,
               ),
             IgnorePointer(
               child: AnimatedOpacity(
@@ -1579,13 +1588,26 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _focusNode.requestFocus();
   }
 
+  Uri get _youTubeUrl => Uri.https('www.youtube.com', '/watch', {
+    'v': _video.id,
+    if (_position > 1) 't': '${_position.floor()}s',
+  });
+
   Future<void> _openOnYouTube() async {
-    final url = Uri.https('www.youtube.com', '/watch', {
-      'v': _video.id,
-      if (_position > 1) 't': '${_position.floor()}s',
-    });
     _send({'cmd': 'pause'});
-    await launchUrl(url, mode: LaunchMode.externalApplication);
+    await launchUrl(_youTubeUrl, mode: LaunchMode.externalApplication);
+  }
+
+  /// Fork: the video on youtube.com in the app's own browser (for videos
+  /// their creator keeps from playing outside YouTube).
+  Future<void> _openInAppBrowser() async {
+    _send({'cmd': 'pause'});
+    // The player's native view would show above the browser page.
+    unawaited(_host.setVisible(false));
+    await BrowserScreen.open(context, url: _youTubeUrl.toString());
+    if (!mounted) return;
+    unawaited(_host.setVisible(true));
+    _focusNode.requestFocus();
   }
 
   Widget _buildTopBar(BuildContext context) {
@@ -1639,6 +1661,20 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             active: _panel == _SidePanel.queue,
             onPressed: () => _togglePanel(_SidePanel.queue),
           ),
+          // Fork: Watch later of the YouTube account.
+          if (YouTubeWebView.isSupported && _show('accountWatchLater'))
+            ListenableBuilder(
+              listenable: YouTubeAccountWatchLater.instance,
+              builder: (context, _) {
+                final inList = YouTubeAccountWatchLater.instance.contains(_video.id);
+                return _PlayerButton(
+                  icon: Symbols.schedule_rounded,
+                  tooltip: inList ? YtStrings.inAccountWatchLater : YtStrings.addToAccountWatchLater,
+                  active: inList,
+                  onPressed: inList ? () {} : () => unawaited(addToYouTubeWatchLater(context, _video)),
+                );
+              },
+            ),
           if (_settings.isSignedIn && _show('comments'))
             _PlayerButton(
               icon: Symbols.comment_rounded,
@@ -2333,10 +2369,15 @@ class _SkipToast extends StatelessWidget {
 }
 
 class _CenterMessage extends StatelessWidget {
-  const _CenterMessage({required this.text, required this.onOpen});
+  const _CenterMessage({required this.text, required this.onOpen, this.onOpenInApp});
 
   final String text;
+
+  /// Opens the video in the external browser.
   final VoidCallback onOpen;
+
+  /// Opens it in the app's own browser, where that exists.
+  final VoidCallback? onOpenInApp;
 
   @override
   Widget build(BuildContext context) {
@@ -2354,10 +2395,31 @@ class _CenterMessage extends StatelessWidget {
                 style: const TextStyle(color: Colors.white, fontSize: 16),
               ),
               const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: onOpen,
-                icon: const AppIcon(Symbols.open_in_new_rounded, size: 18),
-                label: Text(YtStrings.openOnYouTube),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  if (onOpenInApp case final openInApp?)
+                    FilledButton.icon(
+                      autofocus: true,
+                      onPressed: openInApp,
+                      icon: const AppIcon(Symbols.public_rounded, size: 18),
+                      label: Text(YtStrings.openInAppBrowser),
+                    ),
+                  if (onOpenInApp == null)
+                    FilledButton.icon(
+                      onPressed: onOpen,
+                      icon: const AppIcon(Symbols.open_in_new_rounded, size: 18),
+                      label: Text(YtStrings.openOnYouTube),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: onOpen,
+                      icon: const AppIcon(Symbols.open_in_new_rounded, size: 18),
+                      label: Text(YtStrings.openInExternalBrowser),
+                    ),
+                ],
               ),
             ],
           ),

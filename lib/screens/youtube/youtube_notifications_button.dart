@@ -5,14 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../services/youtube/youtube_notification_history.dart';
+import '../../services/youtube/youtube_watchlist.dart';
 import '../../theme/mono_tokens.dart';
 import '../../widgets/app_icon.dart';
 import 'youtube_player_screen.dart';
 import 'youtube_strings.dart';
 
 /// Fork: the bell in the feed bar. Opens a panel with the new videos from
-/// favourite channels; a click plays one, a right click (or long press)
-/// removes it from the list.
+/// favourite channels; a click plays one, the plus adds it to the watchlist,
+/// a right click (or long press) removes it from the list.
 class YouTubeNotificationsButton extends StatefulWidget {
   const YouTubeNotificationsButton({super.key});
 
@@ -190,6 +191,23 @@ class _YouTubeNotificationsButtonState extends State<YouTubeNotificationsButton>
                   ),
                 ],
               ),
+            ),
+            // Adds the video to the app's watchlist (again: removes it).
+            ListenableBuilder(
+              listenable: YouTubeWatchlist.instance,
+              builder: (context, _) {
+                final queued = YouTubeWatchlist.instance.contains(video.id);
+                return IconButton(
+                  tooltip: queued ? YtStrings.removeFromWatchlist : YtStrings.addToWatchlist,
+                  onPressed: () => unawaited(YouTubeWatchlist.instance.toggle(video)),
+                  icon: AppIcon(
+                    queued ? Symbols.check_rounded : Symbols.add_rounded,
+                    fill: 1,
+                    size: 20,
+                    color: queued ? theme.colorScheme.primary : mono.textMuted,
+                  ),
+                );
+              },
             ),
           ],
         ),

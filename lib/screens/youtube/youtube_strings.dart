@@ -139,6 +139,8 @@ class YtStrings {
   static String get fullscreen => _t('Fullscreen', 'Vollbild');
   static String get exitFullscreen => _t('Exit fullscreen', 'Vollbild beenden');
   static String get openOnYouTube => _t('Open on YouTube', 'Auf YouTube öffnen');
+  static String get openInAppBrowser => _t('Play in the app browser', 'Im App-Browser abspielen');
+  static String get openInExternalBrowser => _t('Open in external browser', 'Im externen Browser öffnen');
   static String get like => _t('Like', 'Mag ich');
   static String get dislike => _t('Dislike', 'Mag ich nicht');
   static String get needWriteAccess => _t(
@@ -292,6 +294,7 @@ class YtStrings {
   static String get moreOptions => _t('More options', 'Weitere Optionen');
   static String buttonLabel(String id) => switch (id) {
     'watchlist' => watchlist,
+    'accountWatchLater' => addToAccountWatchLater,
     'comments' => comments,
     'description' => description,
     'channelVideos' => moreFromChannel,
@@ -453,6 +456,14 @@ class YtStrings {
       _t('$total videos in YouTube Watch later', '$total Videos in YouTube: Später ansehen');
   static String accountWatchLaterCount(int n) => _t('YouTube Watch later ($n)', 'YouTube: Später ansehen ($n)');
   static String get accountWatchLater => _t('YouTube Watch later', 'YouTube: Später ansehen');
+  static String get addToAccountWatchLater => _t('Add to YouTube Watch later', 'Zu „Später ansehen“ auf YouTube hinzufügen');
+  static String get inAccountWatchLater => _t('In YouTube Watch later', 'In „Später ansehen“ auf YouTube');
+  static String get accountWatchLaterAdding => _t('Adding to YouTube Watch later…', 'Wird zu „Später ansehen“ hinzugefügt…');
+  static String get accountWatchLaterAdded => _t('Added to YouTube Watch later', 'Zu „Später ansehen“ hinzugefügt');
+  static String get accountWatchLaterFailed => _t(
+    'Could not add it. Sign in to YouTube in the player settings and try again.',
+    'Konnte nicht hinzugefügt werden. Melde dich in den Player-Einstellungen bei YouTube an und versuche es erneut.',
+  );
   static String get accountWatchLaterSubtitle => _t(
     'Your Watch later list on youtube.com. Removing here hides a video until the next refresh.',
     'Deine Später-ansehen-Liste auf youtube.com. Entfernen blendet ein Video bis zum nächsten Laden aus.',

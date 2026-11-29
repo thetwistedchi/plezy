@@ -86,6 +86,7 @@ class YouTubeSettings extends ChangeNotifier {
   /// Player controls that can be hidden in the settings, in display order.
   static const List<String> playerButtons = [
     'watchlist',
+    'accountWatchLater',
     'comments',
     'channelVideos',
     'openChannel',

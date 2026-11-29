@@ -729,6 +729,71 @@ class YouTubeWebView {
     return [for (final i in r['items'] as List) if (i is Map<String, dynamic>) i];
   }
 
+  /// Fork: adds [videoId] to the signed-in account's Watch later on
+  /// youtube.com (the API may not change that list). Runs in the hidden view
+  /// like the comment likes; false when it could not be done.
+  static Future<bool> addToAccountWatchLater(String videoId) async {
+    if (videoId.isEmpty) return false;
+    final r = await _runHidden(
+      Uri.https('www.youtube.com', '/'),
+      _watchLaterAddScript.replaceAll('__VID__', videoId),
+      'watch later add',
+    );
+    return r != null && r['r'] == 'ok';
+  }
+
+  static const _watchLaterAddScript = r'''
+(() => {
+  const S = window.__plezyWl || (window.__plezyWl = { state: 'idle' });
+  if (S.state === 'running') return 'wait';
+  if (S.state === 'done') return S.result;
+  if (!window.ytcfg || !window.ytcfg.get || !window.ytcfg.get('INNERTUBE_API_KEY')) return 'wait';
+  S.state = 'running';
+  const run = async () => {
+    const cfg = window.ytcfg;
+    const cookie = (n) => {
+      const c = document.cookie.split('; ').find((x) => x.startsWith(n + '='));
+      return c ? c.substring(n.length + 1) : '';
+    };
+    const sapisid = cookie('SAPISID') || cookie('__Secure-3PAPISID');
+    if (!sapisid) return JSON.stringify({ r: 'signedout' });
+    const ts = Math.floor(Date.now() / 1000);
+    const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(ts + ' ' + sapisid + ' ' + location.origin));
+    const hex = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': 'SAPISIDHASH ' + ts + '_' + hex,
+      'X-Origin': location.origin,
+      'X-Goog-AuthUser': String(cfg.get('SESSION_INDEX') || 0),
+      'X-Youtube-Client-Name': String(cfg.get('INNERTUBE_CONTEXT_CLIENT_NAME') || 1),
+      'X-Youtube-Client-Version': String(cfg.get('INNERTUBE_CLIENT_VERSION') || ''),
+    };
+    const pageId = cfg.get('DELEGATED_SESSION_ID');
+    if (pageId) headers['X-Goog-PageId'] = String(pageId);
+    const visitor = cfg.get('VISITOR_DATA');
+    if (visitor) headers['X-Goog-Visitor-Id'] = String(visitor);
+    const res = await fetch('/youtubei/v1/browse/edit_playlist?key=' + cfg.get('INNERTUBE_API_KEY') + '&prettyPrint=false', {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: JSON.stringify({
+        context: cfg.get('INNERTUBE_CONTEXT'),
+        playlistId: 'WL',
+        actions: [{ addedVideoId: '__VID__', action: 'ACTION_ADD_VIDEO' }],
+      }),
+    });
+    if (!res.ok) return JSON.stringify({ r: 'http', s: res.status });
+    const data = await res.json();
+    return JSON.stringify({ r: data.status === 'STATUS_SUCCEEDED' ? 'ok' : 'failed', s: data.status || '' });
+  };
+  run()
+    .then((v) => { S.result = v; })
+    .catch((e) => { S.result = JSON.stringify({ r: 'error', e: String(e) }); })
+    .finally(() => { S.state = 'done'; });
+  return 'wait';
+})()
+''';
+
   /// Fork: subscribed channels whose bell is set to "All".
   static Future<List<({String id, String title})>?> bellChannels() async {
     final r = await _import('bells');
