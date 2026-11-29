@@ -1408,10 +1408,12 @@ abstract class PlayerBase with PlayerStreamControllersMixin implements Player {
     await _applyAudioFilters();
   }
 
-  /// Fork: night mode. Squeezes loud scenes (a compressor over all channels
-  /// together), lifts the speech band and caps peaks, so dialogue stays
-  /// clear at low volume. Cheap enough for TV boxes; mpv backends only.
+  /// Fork: night mode. Lowers the bass a little (below 150 Hz, before the
+  /// compressor so booms don't drive it), squeezes loud scenes (a compressor
+  /// over all channels together), lifts the speech band and caps peaks, so
+  /// dialogue stays clear at low volume. Cheap enough for TV boxes.
   static const String _nightModeFilter =
+      'bass=g=-4:f=150:t=q:w=0.7,'
       'acompressor=threshold=-24dB:ratio=6:knee=6dB:attack=10:release=250:makeup=3dB:link=maximum,'
       'equalizer=f=2500:t=q:w=1.2:g=3,'
       'alimiter=limit=-6dB:attack=1:release=60:level=false';

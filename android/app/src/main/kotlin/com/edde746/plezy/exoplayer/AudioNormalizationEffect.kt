@@ -47,7 +47,8 @@ class AudioNormalizationEffect(private val log: (String, String, String) -> Unit
 
     // Fork: night mode. Loud passages are pulled down hard (ratio 6 above
     // -24 dB, ceiling -6 dB) with only a little make-up gain, so the overall
-    // level drops while speech (1 to 4 kHz, +3 dB) stays clear.
+    // level drops while speech (1 to 4 kHz, +3 dB) stays clear and the bass
+    // is turned down a little.
     const val NIGHT_THRESHOLD_DB = -24f
     const val NIGHT_RATIO = 6f
     const val NIGHT_ATTACK_MS = 10f
@@ -55,6 +56,9 @@ class AudioNormalizationEffect(private val log: (String, String, String) -> Unit
     const val NIGHT_POST_GAIN_DB = 3f
     const val NIGHT_SPEECH_GAIN_DB = 3f
     const val NIGHT_LIMITER_THRESHOLD_DB = -6f
+    // Bass below 150 Hz is lowered a little, so rumble and booms carry less.
+    const val NIGHT_BASS_CUTOFF_HZ = 150f
+    const val NIGHT_BASS_GAIN_DB = -4f
 
     // LoudnessEnhancer fallback: fixed boost, internally limited.
     const val LOUDNESS_ENHANCER_GAIN_MB = 900 // +9 dB
@@ -123,13 +127,15 @@ class AudioNormalizationEffect(private val log: (String, String, String) -> Unit
       0f,
       if (night) NIGHT_POST_GAIN_DB else MBC_POST_GAIN_DB
     )
-    // Night mode pre-EQ: below 1 kHz flat, 1 to 4 kHz lifted, above flat.
-    val preEqBands = if (night) 3 else 0
+    // Night mode pre-EQ: bass below 150 Hz lowered, up to 1 kHz flat, 1 to
+    // 4 kHz lifted, above flat.
+    val preEqBands = if (night) 4 else 0
     val preEq = if (night) {
       DynamicsProcessing.Eq(true, true, preEqBands).apply {
-        setBand(0, DynamicsProcessing.EqBand(true, 1_000f, 0f))
-        setBand(1, DynamicsProcessing.EqBand(true, 4_000f, NIGHT_SPEECH_GAIN_DB))
-        setBand(2, DynamicsProcessing.EqBand(true, 20_000f, 0f))
+        setBand(0, DynamicsProcessing.EqBand(true, NIGHT_BASS_CUTOFF_HZ, NIGHT_BASS_GAIN_DB))
+        setBand(1, DynamicsProcessing.EqBand(true, 1_000f, 0f))
+        setBand(2, DynamicsProcessing.EqBand(true, 4_000f, NIGHT_SPEECH_GAIN_DB))
+        setBand(3, DynamicsProcessing.EqBand(true, 20_000f, 0f))
       }
     } else {
       null
