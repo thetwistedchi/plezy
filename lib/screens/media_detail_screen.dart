@@ -4966,7 +4966,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         );
       }
     }
-    // Fork: studio, crew and box office as a thin row of text boxes above
+    // Fork: studio, crew and box office as two fixed lines of text above
     // the cast; a director's or producer's box opens their titles.
     final crew = _tvDetailCrewItems(metadata);
     if (crew.isNotEmpty) {
@@ -4974,7 +4974,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         MediaHub(
           id: _tvDetailCrewHubId,
           title: RetroStrings.detailInfo,
-          type: TvBrowseRailLayout.textHubType,
+          type: TvBrowseRailLayout.textGridHubType,
           items: crew,
           size: crew.length,
         ),
@@ -5107,13 +5107,18 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   }
 
   List<MediaItem> _buildTvDetailCrewItems(MediaItem metadata) {
-    MediaItem box(String id, String label, String value, {String? person}) => MediaItem(
+    // Line 0: studio and crew; line 1: budget and box office.
+    MediaItem box(String id, String label, String value, {String? person, int line = 0}) => MediaItem(
       id: '${metadata.id}_crew_$id',
       backend: metadata.backend,
       kind: MediaKind.unknown,
       title: value,
       serverId: metadata.serverId,
-      raw: {TvBrowseRailLayout.textLabelKey: label, _tvDetailCrewPersonKey: ?person},
+      raw: {
+        TvBrowseRailLayout.textLabelKey: label,
+        TvBrowseRailLayout.textLineKey: line,
+        _tvDetailCrewPersonKey: ?person,
+      },
     );
     final directors = metadata.directors ?? const <String>[];
     final producers = (metadata.producers ?? const <String>[]).take(3).toList();
@@ -5121,8 +5126,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       if (metadata.studio case final studio?) box('studio', t.discover.studio, studio),
       for (final (i, d) in directors.indexed) box('director_$i', t.discover.director, d, person: d),
       for (final (i, p) in producers.indexed) box('producer_$i', t.discover.producer, p, person: p),
-      if (_boxOffice?.budget case final budget?) box('budget', t.explore.detail.budget, _usd(budget)),
-      if (_boxOffice?.revenue case final revenue?) box('revenue', t.explore.detail.revenue, _usd(revenue)),
+      if (_boxOffice?.budget case final budget?) box('budget', t.explore.detail.budget, _usd(budget), line: 1),
+      if (_boxOffice?.revenue case final revenue?) box('revenue', t.explore.detail.revenue, _usd(revenue), line: 1),
     ];
   }
 

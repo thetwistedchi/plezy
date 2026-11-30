@@ -160,6 +160,19 @@ class TvBrowseRailLayout {
   static const personTitleImdbKey = 'retrowave_title_imdb';
   static bool isTextHub(MediaHub hub) => hub.type == textHubType;
 
+  /// Fork: a hub shown as borderless "LABEL value" entries in fixed lines
+  /// (no scrolling); `raw[textLineKey]` (int) picks the line. Items must be
+  /// ordered by line. Up/down moves between lines before leaving the hub.
+  static const textGridHubType = 'retrowave_text_grid';
+  static const textLineKey = 'retrowave_text_line';
+  static bool isTextGridHub(MediaHub hub) => hub.type == textGridHubType;
+  static int textLineOf(MediaItem item) => switch (item.raw?[textLineKey]) {
+    final int line => line,
+    _ => 0,
+  };
+  static double textGridLineHeightForScale(double scale) => 30 * scale;
+  static double textGridLineGapForScale(double scale) => 4 * scale;
+
   /// Fork: `raw` key of a person item's German voice actor (third line).
   static const voiceKey = tvPersonVoiceKey;
 
@@ -234,10 +247,16 @@ class TvBrowseRailLayout {
       horizontalPadding: railEdgePadding * 2,
       itemGap: itemGap,
     );
-    final isTextHub = TvBrowseRailLayout.isTextHub(hub);
+    final isTextGrid = TvBrowseRailLayout.isTextGridHub(hub);
+    final isTextHub = isTextGrid || TvBrowseRailLayout.isTextHub(hub);
+    final gridLines = isTextGrid
+        ? {for (final item in hub.items) TvBrowseRailLayout.textLineOf(item)}.length
+        : 0;
     final cardWidth = isTextHub ? 300 * scale : baseCardWidth * (useWideLayout ? widePosterScale : tallPosterScale);
     final posterWidth = fullCardLayout || isTextHub ? cardWidth : cardWidth - (6 * scale);
-    final posterHeight = isTextHub
+    final posterHeight = isTextGrid
+        ? gridLines * textGridLineHeightForScale(scale) + math.max(0, gridLines - 1) * textGridLineGapForScale(scale)
+        : isTextHub
         ? 46 * scale
         : (isPersonHub || isSquareHub)
         ? posterWidth
@@ -250,7 +269,7 @@ class TvBrowseRailLayout {
     final hasVoices = isPersonHub && hub.items.any((item) => item.raw?[tvPersonVoiceKey] is String);
     final labelHeight = fullCardLayout || isTextHub ? 0.0 : ((isPersonHub ? (hasVoices ? 68 : 52) : 36) * scale) + pillsBand;
     final containerHeight = (posterHeight + labelHeight).ceilToDouble();
-    final height = containerHeight + focusExtra + (22 * scale);
+    final height = isTextGrid ? containerHeight + (8 * scale) : containerHeight + focusExtra + (22 * scale);
 
     return TvBrowseRailLayoutMetrics(
       isPersonHub: isPersonHub,
@@ -887,6 +906,8 @@ class TvBrowseRailState extends State<TvBrowseRail> with TickerProviderStateMixi
     if (hub == null) return KeyEventResult.ignored;
     if (key.isDpadDirection || key.isContextMenuKey) _hasUserInteracted = true;
 
+    if (TvBrowseRailLayout.isTextGridHub(hub) && _moveInTextGrid(hub, key)) return KeyEventResult.handled;
+
     if (key.isLeftKey) {
       if (_itemIndex > 0) {
         _moveItem(-1);
@@ -923,6 +944,39 @@ class TvBrowseRailState extends State<TvBrowseRail> with TickerProviderStateMixi
     }
 
     return KeyEventResult.ignored;
+  }
+
+  /// Fork: line-aware moves in a [TvBrowseRailLayout.textGridHubType] hub.
+  /// Returns false to fall through to the normal handling (left at the very
+  /// first entry, up from the first line, down from the last line).
+  bool _moveInTextGrid(MediaHub hub, LogicalKeyboardKey key) {
+    final items = hub.items;
+    if (_itemIndex < 0 || _itemIndex >= items.length) return false;
+    final line = TvBrowseRailLayout.textLineOf(items[_itemIndex]);
+    List<int> indicesOf(int l) => [
+      for (var i = 0; i < items.length; i++)
+        if (TvBrowseRailLayout.textLineOf(items[i]) == l) i,
+    ];
+    final current = indicesOf(line);
+    final column = current.indexOf(_itemIndex);
+    if (key.isLeftKey) {
+      if (column > 0) {
+        _moveItem(-1);
+        return true;
+      }
+      return _itemIndex != 0;
+    }
+    if (key.isRightKey) {
+      if (column < current.length - 1) _moveItem(1);
+      return true;
+    }
+    if (key.isUpKey || key.isDownKey) {
+      final target = indicesOf(line + (key.isUpKey ? -1 : 1));
+      if (target.isEmpty) return false;
+      _moveItem(target[math.min(column, target.length - 1)] - _itemIndex);
+      return true;
+    }
+    return false;
   }
 
   void _moveItem(int delta) {
@@ -1693,6 +1747,17 @@ class TvBrowseRailState extends State<TvBrowseRail> with TickerProviderStateMixi
     );
     _metricsByHub[_hubKey(hub)] = metrics;
 
+    if (TvBrowseRailLayout.isTextGridHub(hub)) {
+      return Transform.translate(
+        offset: Offset(-interactionExpansion, 0),
+        child: SizedBox(
+          width: railViewportWidth,
+          height: metrics.height,
+          child: _buildTextGrid(hub: hub, hubIndex: hubIndex, metrics: metrics, scale: scale),
+        ),
+      );
+    }
+
     final rail = _buildHubRailList(
       hub: hub,
       hubIndex: hubIndex,
@@ -1718,6 +1783,63 @@ class TvBrowseRailState extends State<TvBrowseRail> with TickerProviderStateMixi
           ),
           child: rail,
         ),
+      ),
+    );
+  }
+
+  /// Fork: the fixed lines of a [TvBrowseRailLayout.textGridHubType] hub.
+  Widget _buildTextGrid({
+    required MediaHub hub,
+    required int hubIndex,
+    required TvBrowseRailLayoutMetrics metrics,
+    required double scale,
+  }) {
+    final lines = <int, List<int>>{};
+    for (var i = 0; i < hub.items.length; i++) {
+      (lines[TvBrowseRailLayout.textLineOf(hub.items[i])] ??= []).add(i);
+    }
+    final lineHeight = TvBrowseRailLayout.textGridLineHeightForScale(scale);
+    final keys = lines.keys.toList()..sort();
+    return Padding(
+      padding: .fromLTRB(metrics.railEdgePadding - 10 * scale, 2 * scale, metrics.railEdgePadding, 0),
+      child: Column(
+        crossAxisAlignment: .start,
+        children: [
+          for (final (n, line) in keys.indexed)
+            Padding(
+              padding: .only(top: n == 0 ? 0 : TvBrowseRailLayout.textGridLineGapForScale(scale)),
+              child: SizedBox(
+                height: lineHeight,
+                child: Row(
+                  mainAxisSize: .min,
+                  children: [
+                    for (final index in lines[line]!)
+                      Flexible(
+                        child: MouseRegion(
+                          onEnter: (_) => _setHoveredItem(_liveHub(hub, hubIndex), index),
+                          child: GestureDetector(
+                            onTap: () {
+                              _selectHubItem(_liveHub(hub, hubIndex), hubIndex, index);
+                              unawaited(_activateCurrentItem());
+                            },
+                            child: ListenableSelector<bool>(
+                              listenable: _focusModel,
+                              selector: () => _focusModel.railHasFocus && _focusModel.position == (hubIndex, index),
+                              builder: (context, focused, _) => _TvTextEntry(
+                                item: hub.items[index],
+                                focused: focused,
+                                height: lineHeight,
+                                scale: scale,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -2508,6 +2630,58 @@ class _HubArtworkDim extends Animation<double> {
 
 /// Fork: `MediaItem.raw` key carrying a person card's German voice actor.
 const String tvPersonVoiceKey = 'retro_voice';
+
+/// Fork: one borderless "LABEL value" entry of a text grid hub; focus draws
+/// a themed border around it.
+class _TvTextEntry extends StatelessWidget {
+  const _TvTextEntry({required this.item, required this.focused, required this.height, required this.scale});
+
+  final MediaItem item;
+  final bool focused;
+  final double height;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final mono = tokens(context);
+    final primary = Theme.of(context).colorScheme.primary;
+    final label = item.raw?[TvBrowseRailLayout.textLabelKey];
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      height: height,
+      padding: EdgeInsets.symmetric(horizontal: 10 * scale),
+      decoration: BoxDecoration(
+        color: focused ? primary.withValues(alpha: 0.14) : Colors.transparent,
+        borderRadius: BorderRadius.circular(mono.radiusSm),
+        border: Border.all(color: focused ? primary : Colors.transparent, width: 1.6),
+      ),
+      child: Row(
+        mainAxisSize: .min,
+        children: [
+          if (label is String) ...[
+            Text(
+              label.toUpperCase(),
+              style: TextStyle(
+                fontSize: 11 * scale,
+                letterSpacing: 1.2,
+                color: isRetrowave(context) ? const Color(0xFF5FEFFF) : mono.textMuted,
+              ),
+            ),
+            SizedBox(width: 8 * scale),
+          ],
+          Flexible(
+            child: Text(
+              item.title ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 15 * scale, fontWeight: FontWeight.w600, color: mono.text),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Fork: a small text box in a [TvBrowseRailLayout.textHubType] rail.
 class _TvTextCard extends StatelessWidget {
