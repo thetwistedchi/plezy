@@ -74,7 +74,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - Volume levelling (ReplayGain or automatic), fading between albums, an equalizer, night mode, lyrics from LRCLIB when the server has none, scrobbling to ListenBrainz and Last.fm, music statistics, and Plex radio stations and "Sonically similar".
 
 **YouTube** (Windows only)
-- A tab with the newest videos of the channels you follow, channel groups, your own playlists, YouTube Watch later and bell subscriptions imported from your account, **Continue where you left off**, search, a minimum length filter, a word filter, NEW markers, a notification history, Play all in different orders, audio only, speed and captions per channel, channel playlists, played with the retrowave controls, SponsorBlock, DeArrow, chapters, captions, audio tracks, a watchlist, comments (liking them with a signed-in account) and Return YouTube Dislike counts. No account is needed; Google sign-in is optional, and YouTube Premium works through the player's own sign-in.
+- A tab with the newest videos of the channels you follow, channel groups, your own playlists, YouTube Watch later (adding and removing videos with a signed-in account) and bell subscriptions imported from your account, **Continue where you left off**, search, a minimum length filter, a word filter, NEW markers, a notification history, Play all in different orders, audio only, speed and captions per channel, channel playlists, played with the retrowave controls, SponsorBlock, DeArrow, chapters, captions, audio tracks, a watchlist, comments (liking them with a signed-in account) and Return YouTube Dislike counts. No account is needed; Google sign-in is optional, and YouTube Premium works through the player's own sign-in.
 
 **Android and Android TV**
 - Free on plex.tv is controlled with the remote.
@@ -83,7 +83,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - No YouTube tab.
 
 **Your viewing**
-- **Upcoming episodes**: next air dates of every show in your TV libraries (from TVmaze).
+- **Upcoming episodes**: next air dates of every show in your TV libraries (from TVmaze), plus the shows you follow on Trakt when signed in to Trakt.
 - **Watch statistics** (sidebar, above Settings): hours, films, episodes, streaks, most watched shows, rewatches, directors and actors with pictures, genres, decades and a year in review. Every number opens the titles behind it.
 - **Trakt history import** (Settings).
 
