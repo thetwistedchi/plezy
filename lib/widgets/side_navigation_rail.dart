@@ -1604,7 +1604,11 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         ],
       ),
       isSelected: isSelected,
-      onTap: () => virtual ? unawaited(VirtualLibraries.open(context, library)) : widget.onLibrarySelected(library.globalKey),
+      // Fork: Upcoming and Kids open inside the libraries page like a
+      // library; Free on plex.tv keeps its own page.
+      onTap: () => virtual && !VirtualLibraries.opensInline(library)
+          ? unawaited(VirtualLibraries.open(context, library))
+          : widget.onLibrarySelected(library.globalKey),
       focusNode: focusNode,
       iconSize: 18,
       expandedHeight: 40,

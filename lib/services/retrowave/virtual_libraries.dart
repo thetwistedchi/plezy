@@ -6,14 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../i18n/retro_strings.dart';
 import '../../media/ids.dart';
 import '../../media/media_backend.dart';
-import '../../media/media_hub.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
 import '../../providers/hidden_libraries_provider.dart';
 import '../../providers/libraries_provider.dart';
 import '../../screens/free_on_plex_screen.dart' show FreeOnPlexScreen;
-import '../../screens/hub_detail_screen.dart';
 import '../../screens/retrowave/upcoming_episodes_screen.dart';
 import '../../utils/provider_extensions.dart';
 import 'kids_library.dart';
@@ -91,14 +89,24 @@ class VirtualLibraries {
     return [for (final library in merged) if (!isVirtual(library)) library];
   }
 
-  static Future<void> open(BuildContext context, MediaLibrary library) {
-    if (library.id == kidsId) return openKids(context);
-    return Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => library.id == upcomingId ? const UpcomingEpisodesScreen() : const FreeOnPlexScreen(),
-      ),
-    );
+  /// App pages shown inside the libraries page (selected like a library)
+  /// rather than as a page of their own.
+  static bool opensInline(MediaLibrary library) => library.id == upcomingId || library.id == kidsId;
+
+  /// The app page with [globalKey] that [opensInline], if it is one.
+  static MediaLibrary? inlineFor(String? globalKey) {
+    if (globalKey == null) return null;
+    for (final entry in entries(withPlex: true)) {
+      if (entry.globalKey == globalKey && opensInline(entry)) return entry;
+    }
+    return null;
   }
+
+  static Future<void> open(BuildContext context, MediaLibrary library) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => library.id == upcomingId ? const UpcomingEpisodesScreen() : const FreeOnPlexScreen(),
+    ),
+  );
 
   /// Fork: starts (or reuses) the Kids library scan for the current
   /// libraries; hidden libraries are left out.
@@ -107,32 +115,5 @@ class VirtualLibraries {
     final hidden = context.read<HiddenLibrariesProvider>().hiddenLibraryKeys;
     MediaServerClient? clientFor(String serverId) => context.tryGetMediaClientForServer(ServerId(serverId));
     return KidsLibrary.instance.refresh(libraries, hidden, clientFor, force: force);
-  }
-
-  /// Fork: the Kids library as a grid page (sorting like a Home row's
-  /// "View all"); waits for the first scan when there is no list yet.
-  static Future<void> openKids(BuildContext context) {
-    final scan = refreshKids(context);
-    final known = KidsLibrary.instance.items.value;
-    final hub = MediaHub(
-      id: KidsLibrary.hubIdentifier,
-      identifier: KidsLibrary.hubIdentifier,
-      title: RetroStrings.kidsLibrary,
-      type: 'movie',
-      items: known ?? const [],
-      size: known?.length ?? 0,
-      more: known == null,
-    );
-    return Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => HubDetailScreen(
-          hub: hub,
-          loadItems: () async {
-            await scan;
-            return KidsLibrary.instance.items.value ?? const [];
-          },
-        ),
-      ),
-    );
   }
 }

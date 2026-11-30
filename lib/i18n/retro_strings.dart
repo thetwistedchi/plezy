@@ -57,11 +57,20 @@ class RetroStrings {
   static String get notInLibrary => _t('Not in your library', 'Nicht in deiner Mediathek');
   static String get yourViewing => _t('Your viewing', 'Dein Schauen');
   static String get kidsLibrary => _t('Kids', 'Kinder');
+  static String get kidsAll => _t('All', 'Alle');
+  static String get kidsMovies => _t('Movies', 'Filme');
+  static String get kidsShows => _t('Shows', 'Serien');
+  static String get kidsUnwatched => _t('Unwatched', 'Ungesehen');
+  static String get kidsWatched => _t('Watched', 'Gesehen');
+  static String get kidsAllGenres => _t('All genres', 'Alle Genres');
+  static String get kidsEmpty => _t('No titles match.', 'Keine passenden Titel.');
+  static String get sortDescending => _t('Descending', 'Absteigend');
+  static String get sortAscending => _t('Ascending', 'Aufsteigend');
   static String get kidsMaxAge => _t('Kids library: age limit', 'Kinder-Bibliothek: Altersgrenze');
   static String kidsAge(int age) => _t('Rated up to $age', 'Freigegeben bis $age Jahre');
   static String get kidsMaxAgeHint => _t(
-    'Movies and shows from all servers rated up to this age. Titles without a rating only when they are kids, family or animation titles. Hidden libraries are left out.',
-    'Filme und Serien aller Server bis zu dieser Altersfreigabe. Titel ohne Freigabe nur, wenn sie Kinder-, Familien- oder Animationstitel sind. Ausgeblendete Bibliotheken bleiben außen vor.',
+    'Kids, family and animation movies and shows from all servers, rated up to this age or not rated. Hidden libraries are left out.',
+    'Kinder-, Familien- und Animationsfilme und -serien aller Server mit Freigabe bis zu diesem Alter oder ohne Freigabe. Ausgeblendete Bibliotheken bleiben außen vor.',
   );
   static String get upcomingRefresh => _t('Check again', 'Erneut prüfen');
   static String get upcomingEpisodes => _t('Upcoming episodes', 'Kommende Folgen');

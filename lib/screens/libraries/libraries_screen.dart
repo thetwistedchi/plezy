@@ -21,6 +21,9 @@ import '../../providers/libraries_provider.dart';
 import '../../providers/multi_server_provider.dart';
 import '../../services/settings_service.dart';
 import '../../services/retrowave/top_bar_pin.dart';
+import '../../services/retrowave/virtual_libraries.dart';
+import '../retrowave/kids_library_view.dart';
+import '../retrowave/upcoming_episodes_screen.dart';
 import '../../widgets/settings_builder.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/platform_detector.dart';
@@ -584,7 +587,22 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     _loadLibraryContent(libraryGlobalKey);
   }
 
+  // Fork: Upcoming and Kids shown here like a library.
+  final _upcomingKey = GlobalKey<UpcomingEpisodesScreenState>();
+
   Future<void> _loadLibraryContent(String libraryGlobalKey) async {
+    if (VirtualLibraries.inlineFor(libraryGlobalKey) case final virtual?) {
+      _librarySearchDebounce?.cancel();
+      _librarySearchController.clear();
+      _librarySearch = '';
+      _updateState(() {
+        _selectedLibraryGlobalKey = libraryGlobalKey;
+        _loadedTabs.clear();
+      });
+      widget.onLibrarySelected?.call(libraryGlobalKey);
+      if (virtual.id == VirtualLibraries.kidsId) unawaited(VirtualLibraries.refreshKids(context));
+      return;
+    }
     final librariesProvider = context.read<LibrariesProvider>();
     final allLibraries = librariesProvider.libraries;
 
@@ -688,6 +706,14 @@ class _LibrariesScreenState extends State<LibrariesScreen>
   /// the library list itself (the build selects one once they arrive).
   @override
   void manualRefresh() {
+    if (VirtualLibraries.inlineFor(_selectedLibraryGlobalKey) case final virtual?) {
+      if (virtual.id == VirtualLibraries.kidsId) {
+        unawaited(VirtualLibraries.refreshKids(context, force: true));
+      } else {
+        _upcomingKey.currentState?.refresh();
+      }
+      return;
+    }
     if (_selectedLibraryGlobalKey == null) {
       unawaited(context.read<LibrariesProvider>().refresh());
       return;
@@ -1053,7 +1079,43 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     }
 
     Widget body;
-    if (isLoadingLibraries) {
+    final inline = VirtualLibraries.inlineFor(_selectedLibraryGlobalKey);
+    if (inline != null) {
+      // Fork: Upcoming or Kids under the app bar, with the libraries' actions.
+      body = CustomScrollView(
+        controller: _outerScrollController,
+        slivers: [
+          DesktopSliverAppBar(
+            title: Text(inline.title),
+            pinned: true,
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            surfaceTintColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+            scrolledUnderElevation: 0,
+            actions: [
+              FocusableActionBar(
+                retroGlyphs: true,
+                key: _actionBarKey,
+                actions: [
+                  if (allLibraries.isNotEmpty)
+                    FocusableAction(
+                      icon: Symbols.edit_rounded,
+                      tooltip: t.libraries.manageLibraries,
+                      onPressed: _showLibraryManagementSheet,
+                    ),
+                  FocusableAction(icon: Symbols.refresh_rounded, tooltip: t.common.refresh, onPressed: manualRefresh),
+                ],
+              ),
+            ],
+          ),
+          SliverFillRemaining(
+            child: inline.id == VirtualLibraries.kidsId
+                ? const KidsLibraryView()
+                : UpcomingEpisodesScreen(key: _upcomingKey, embedded: true),
+          ),
+        ],
+      );
+    } else if (isLoadingLibraries) {
       body = buildSimpleScroll(body: const Center(child: CircularProgressIndicator()));
     } else if (librariesErrorMessage != null && visibleLibraries.isEmpty && selectedLibrary == null) {
       body = buildSimpleScroll(

@@ -12,10 +12,9 @@ import '../../utils/app_logger.dart';
 import '../settings_service.dart';
 import 'json_store.dart';
 
-/// Fork: the Kids library. Movies and shows from every visible movie and TV
-/// library of all servers whose age rating is at most
-/// [SettingsService.kidsMaxAge]; titles without a rating only when their
-/// genres mark them as made for children (kids, family, animation).
+/// Fork: the Kids library. Kids, family and animation movies and shows from
+/// every visible movie and TV library of all servers, rated at most
+/// [SettingsService.kidsMaxAge] (or not rated).
 ///
 /// The libraries are read at most every 12 hours (or when asked); the result
 /// is kept on the device, so the Home row and the page show at once.
@@ -26,7 +25,7 @@ class KidsLibrary {
   /// Hub identifier of the Home row.
   static const hubIdentifier = '_retrowave_kids_';
 
-  static const _storeKey = 'retrowave_kids_v1';
+  static const _storeKey = 'retrowave_kids_v2';
   static const _maxAge = Duration(hours: 12);
 
   /// The titles, newest additions first. Null until loaded or scanned.
@@ -120,11 +119,12 @@ class KidsLibrary {
     unawaited(_store(result));
   }
 
-  /// Whether [item] belongs in the Kids library at age [limit].
+  /// Whether [item] belongs in the Kids library at age [limit]: a kids,
+  /// family or animation title, rated at most [limit] (or not rated).
   static bool allows(MediaItem item, int limit) {
+    if (!isKidsTitle(item.genres)) return false;
     final age = ageOf(item.contentRating);
-    if (age != null) return age <= limit;
-    return isKidsTitle(item.genres);
+    return age == null || age <= limit;
   }
 
   static final _countryPrefix = RegExp(r'^[a-z]{2}/');

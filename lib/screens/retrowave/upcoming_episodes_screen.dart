@@ -21,13 +21,17 @@ import '../../widgets/desktop_app_bar.dart';
 /// dates from TVmaze. No account or key needed. Opened from the libraries
 /// list; the same scan feeds the Upcoming row on Home.
 class UpcomingEpisodesScreen extends StatefulWidget {
-  const UpcomingEpisodesScreen({super.key});
+  const UpcomingEpisodesScreen({super.key, this.embedded = false});
+
+  /// Inside the libraries page (its app bar has the title and refresh):
+  /// no own page, app bar or Check again button.
+  final bool embedded;
 
   @override
-  State<UpcomingEpisodesScreen> createState() => _UpcomingEpisodesScreenState();
+  State<UpcomingEpisodesScreen> createState() => UpcomingEpisodesScreenState();
 }
 
-class _UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
+class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
   final _service = UpcomingEpisodes.instance;
 
   @override
@@ -37,6 +41,9 @@ class _UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
     _service.allProgress.addListener(_changed);
     _scan();
   }
+
+  /// Checks every show (and the Trakt calendar) again now.
+  void refresh() => _scan(force: true);
 
   void _scan({bool force = false}) {
     final libraries = context.read<LibrariesProvider>().libraries;
@@ -146,9 +153,9 @@ class _UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
     final mono = tokens(context);
     final theme = Theme.of(context);
     final items = _service.all.value;
-    return Scaffold(
-      body: CustomScrollView(
+    final view = CustomScrollView(
         slivers: [
+          if (!widget.embedded)
           CustomAppBar(
             title: Text(RetroStrings.upcomingEpisodes),
             actions: [
@@ -218,7 +225,7 @@ class _UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
             ),
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
-      ),
-    );
+      );
+    return widget.embedded ? view : Scaffold(body: view);
   }
 }

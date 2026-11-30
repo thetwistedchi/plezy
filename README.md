@@ -83,7 +83,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - No YouTube tab.
 
 **Your viewing**
-- **Kids library**: movies and shows of all servers up to an age limit you choose (unrated kids, family and animation titles included), as an entry in the libraries list and a Home row.
+- **Kids library**: the kids, family and animation movies and shows of all servers up to an age limit you choose, with filters, as an entry in the libraries list and a Home row.
 - **Upcoming episodes**: next air dates of every show in your TV libraries (from TVmaze), plus the shows you follow on Trakt when signed in to Trakt.
 - **Watch statistics** (sidebar, above Settings): hours, films, episodes, streaks, most watched shows, rewatches, directors and actors with pictures, genres, decades and a year in review. Every number opens the titles behind it.
 - **Trakt history import** (Settings).

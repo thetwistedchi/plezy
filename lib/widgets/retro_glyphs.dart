@@ -69,6 +69,9 @@ abstract final class RetroGlyphs {
   static const _recentlyAdded = '<path d="M10.5 3.5l1.8 5.2 5.2 1.8-5.2 1.8-1.8 5.2-1.8-5.2-5.2-1.8 5.2-1.8Z"/>|<path d="M18 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/>';
   static const _trending = '<path d="M3.5 16.5 9 11l4 4 7.5-7.5"/>|<path d="M15 7.5h5.5V13"/>';
   static const _hot = '<path d="M12 19.5a2.3 2.3 0 0 1-2.3-2.3c0-1.5 1.2-2.4 2.3-3.7 1.1 1.3 2.3 2.2 2.3 3.7a2.3 2.3 0 0 1-2.3 2.3Z"/>|<path d="M12 2.5c1 3.5 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2.3 1-3.8 2.5-5.2.3 1.8 1.1 2.9 2.4 3.4C10.9 8.5 11 5.5 12 2.5Z"/>';
+  // Fork: Kids library: a child's face with a curl on top.
+  static const _kids =
+      '<circle cx="12" cy="13.2" r="7.3"/><path d="M9.4 15.4c1.5 1.3 3.7 1.3 5.2 0M9.4 11.8h.01M14.6 11.8h.01"/>|<path d="M12 5.9c-.3-1.7.8-2.9 2.2-2.6"/>';
   static const _calendar = '<rect x="3.5" y="5.5" width="17" height="15" rx="2.2"/><path d="M3.5 10.5h17"/>|<path d="M8 3.5v4M16 3.5v4"/>';
   static const _medal = '<circle cx="12" cy="15" r="5.8"/>|<path d="M8 2.5l3 5.5M16 2.5l-3 5.5"/>';
   static const _warning = '<path d="M10.3 4.2a2 2 0 0 1 3.4 0l7.6 13.3a2 2 0 0 1-1.7 3H4.4a2 2 0 0 1-1.7-3Z"/>|<path d="M12 9.5v4.5M12 17h.01"/>';
@@ -256,6 +259,7 @@ abstract final class RetroGlyphs {
     Symbols.trending_up_rounded: _trending,
     Symbols.whatshot_rounded: _hot,
     Symbols.calendar_month_rounded: _calendar,
+    Symbols.child_care_rounded: _kids,
     Symbols.military_tech_rounded: _medal,
     Symbols.warning_amber_rounded: _warning,
     Symbols.mood_rounded: _mood,
