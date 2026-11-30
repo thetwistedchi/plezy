@@ -46,6 +46,7 @@ import '../profiles/profile.dart';
 import '../profiles/profile_activation.dart';
 import '../profiles/profile_avatar.dart';
 import '../services/retrowave/home_row_styles.dart';
+import '../services/retrowave/kids_library.dart';
 import '../services/retrowave/upcoming_episodes.dart';
 import '../services/retrowave/virtual_libraries.dart';
 import '../services/settings_service.dart';
@@ -183,38 +184,66 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   // Fork: Upcoming episodes row, placed among the rows like a library (its
   // place in the libraries list). Fed by the scan over all TV libraries.
   ValueNotifier<bool>? _upcomingListenable;
-  (List<MediaHub>, List<UpcomingEpisode>?, int, bool)? _hubsCacheKey;
+  Listenable? _kidsListenable;
+  (List<MediaHub>, List<UpcomingEpisode>?, List<MediaItem>?, int, bool, bool)? _hubsCacheKey;
   List<MediaHub> _hubsCache = const [];
 
-  /// The provider's hubs with the Upcoming row at its place.
+  /// The provider's hubs with the Upcoming and Kids rows at their places.
   List<MediaHub> get _hubs {
     final base = _discover.hubs;
     final results = UpcomingEpisodes.instance.all.value;
-    final on = SettingsService.instance.read(SettingsService.upcomingOnHome);
-    final key = (base, results, VirtualLibraries.revision.value, on);
+    final kids = KidsLibrary.instance.items.value;
+    final upcomingOn = SettingsService.instance.read(SettingsService.upcomingOnHome);
+    final kidsOn = SettingsService.instance.read(SettingsService.kidsOnHome);
+    final key = (base, results, kids, VirtualLibraries.revision.value, upcomingOn, kidsOn);
     if (key == _hubsCacheKey) return _hubsCache;
     _hubsCacheKey = key;
-    if (!on || results == null || results.isEmpty) return _hubsCache = base;
-    final hub = MediaHub(
-      id: 'retrowave_upcoming',
-      title: RetroStrings.upcomingEpisodes,
-      type: 'show',
-      identifier: UpcomingEpisodes.hubIdentifier,
-      size: results.length,
-      items: [for (final e in results) e.show],
-    );
-    // After the rows of the libraries placed before it in the list.
+    final rows = <(String, MediaHub)>[
+      if (upcomingOn && results != null && results.isNotEmpty)
+        (
+          VirtualLibraries.upcomingId,
+          MediaHub(
+            id: 'retrowave_upcoming',
+            title: RetroStrings.upcomingEpisodes,
+            type: 'show',
+            identifier: UpcomingEpisodes.hubIdentifier,
+            size: results.length,
+            items: [for (final e in results) e.show],
+          ),
+        ),
+      if (kidsOn && kids != null && kids.isNotEmpty)
+        (
+          VirtualLibraries.kidsId,
+          MediaHub(
+            id: KidsLibrary.hubIdentifier,
+            title: RetroStrings.kidsLibrary,
+            type: 'movie',
+            identifier: KidsLibrary.hubIdentifier,
+            size: kids.length,
+            items: kids,
+          ),
+        ),
+    ];
+    if (rows.isEmpty) return _hubsCache = base;
+    // Each row after the rows of the libraries placed before it in the list.
     final libraries = VirtualLibraries.merge(context.read<LibrariesProvider>().libraries);
-    final at = libraries.indexWhere((l) => l.id == VirtualLibraries.upcomingId);
-    final before = {for (final l in libraries.take(at < 0 ? 0 : at)) l.globalKey};
-    var insertAt = 0;
-    for (var i = 0; i < base.length; i++) {
-      final h = base[i];
-      final hubKey = h.serverId != null && h.libraryId != null ? '${h.serverId}:${h.libraryId}' : null;
-      if (hubKey != null && before.contains(hubKey)) insertAt = i + 1;
+    final upcomingKey = libraries.where((l) => l.id == VirtualLibraries.upcomingId).firstOrNull?.globalKey;
+    final hubs = List<MediaHub>.of(base);
+    for (final (libraryId, hub) in rows) {
+      final at = libraries.indexWhere((l) => l.id == libraryId);
+      final before = {for (final l in libraries.take(at < 0 ? 0 : at)) l.globalKey};
+      var insertAt = 0;
+      for (var i = 0; i < hubs.length; i++) {
+        final h = hubs[i];
+        final hubKey = h.serverId != null && h.libraryId != null ? '${h.serverId}:${h.libraryId}' : null;
+        if (hubKey != null && before.contains(hubKey)) insertAt = i + 1;
+        // A row placed earlier (Upcoming) counts like its library.
+        if (h.identifier == UpcomingEpisodes.hubIdentifier && before.contains(upcomingKey)) insertAt = i + 1;
+      }
+      if (at < 0 || at >= libraries.length - 1) insertAt = hubs.length;
+      hubs.insert(insertAt, hub);
     }
-    if (at < 0 || at >= libraries.length - 1) insertAt = base.length;
-    return _hubsCache = [...base.take(insertAt), hub, ...base.skip(insertAt)];
+    return _hubsCache = hubs;
   }
 
   void _onUpcomingSettingChanged() {
@@ -229,6 +258,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   void _startUpcomingScan() {
+    if (SettingsService.instance.read(SettingsService.kidsOnHome)) unawaited(VirtualLibraries.refreshKids(context));
     if (!SettingsService.instance.read(SettingsService.upcomingOnHome)) return;
     MediaServerClient? clientFor(String serverId) => context.tryGetMediaClientForServer(ServerId(serverId));
     unawaited(UpcomingEpisodes.instance.refreshAll(context.read<LibrariesProvider>().libraries, clientFor));
@@ -428,6 +458,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _discover.addListener(_onDiscoverChanged);
     _upcomingListenable = SettingsService.instance.listenable(SettingsService.upcomingOnHome)
       ..addListener(_onUpcomingSettingChanged);
+    _kidsListenable = Listenable.merge([
+      SettingsService.instance.listenable(SettingsService.kidsOnHome),
+      SettingsService.instance.listenable(SettingsService.kidsMaxAge),
+    ])..addListener(_onUpcomingSettingChanged);
+    KidsLibrary.instance.items.addListener(_onUpcomingChanged);
     UpcomingEpisodes.instance.all.addListener(_onUpcomingChanged);
     VirtualLibraries.revision.addListener(_onUpcomingChanged);
     _updateHubKeys();
@@ -545,6 +580,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   void dispose() {
     _discover.removeListener(_onDiscoverChanged);
     _upcomingListenable?.removeListener(_onUpcomingSettingChanged);
+    _kidsListenable?.removeListener(_onUpcomingSettingChanged);
+    KidsLibrary.instance.items.removeListener(_onUpcomingChanged);
     UpcomingEpisodes.instance.all.removeListener(_onUpcomingChanged);
     VirtualLibraries.revision.removeListener(_onUpcomingChanged);
     WidgetsBinding.instance.removeObserver(this);

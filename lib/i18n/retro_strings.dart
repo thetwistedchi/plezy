@@ -56,6 +56,13 @@ class RetroStrings {
   );
   static String get notInLibrary => _t('Not in your library', 'Nicht in deiner Mediathek');
   static String get yourViewing => _t('Your viewing', 'Dein Schauen');
+  static String get kidsLibrary => _t('Kids', 'Kinder');
+  static String get kidsMaxAge => _t('Kids library: age limit', 'Kinder-Bibliothek: Altersgrenze');
+  static String kidsAge(int age) => _t('Rated up to $age', 'Freigegeben bis $age Jahre');
+  static String get kidsMaxAgeHint => _t(
+    'Movies and shows from all servers rated up to this age. Titles without a rating only when they are kids, family or animation titles. Hidden libraries are left out.',
+    'Filme und Serien aller Server bis zu dieser Altersfreigabe. Titel ohne Freigabe nur, wenn sie Kinder-, Familien- oder Animationstitel sind. Ausgeblendete Bibliotheken bleiben außen vor.',
+  );
   static String get upcomingRefresh => _t('Check again', 'Erneut prüfen');
   static String get upcomingEpisodes => _t('Upcoming episodes', 'Kommende Folgen');
   static String get upcomingEpisodesDescription =>

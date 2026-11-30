@@ -9,6 +9,7 @@ import '../../i18n/retro_strings.dart';
 import '../../i18n/strings.g.dart';
 import '../../providers/catalog_sources_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../services/retrowave/kids_library.dart';
 import '../../services/settings_service.dart' hide ThemeMode;
 import '../../focus/focusable_slider.dart';
 import '../../services/device_performance.dart';
@@ -182,6 +183,16 @@ class AppearanceSettingsScreen extends StatelessWidget {
               icon: Symbols.vertical_align_top_rounded,
               title: RetroStrings.pinTopBar,
               subtitle: RetroStrings.pinTopBarHint,
+            ),
+            // Fork: the Kids library's age limit.
+            SettingSelectionTile<int>(
+              pref: SettingsService.kidsMaxAge,
+              icon: Symbols.child_care_rounded,
+              title: RetroStrings.kidsMaxAge,
+              subtitleBuilder: (age) => '${RetroStrings.kidsAge(age)}. ${RetroStrings.kidsMaxAgeHint}',
+              options: [
+                for (final age in KidsLibrary.ageChoices) DialogOption(value: age, title: RetroStrings.kidsAge(age)),
+              ],
             ),
             if (!PlatformDetector.shouldUseSideNavigation(context))
               SettingSwitchTile(

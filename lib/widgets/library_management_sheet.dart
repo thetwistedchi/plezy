@@ -405,12 +405,21 @@ class _LibraryManagementSheetState extends State<_LibraryManagementSheet>
     return RetroStrings.libraryLanguagesActive(name(rule.audio), name(rule.subtitle));
   }
 
-  /// Fork: Upcoming episodes carries its "Show on Home" switch in the row.
-  bool _hasHomeSwitch(MediaLibrary library) => library.id == VirtualLibraries.upcomingId;
+  /// Fork: Upcoming episodes and the Kids library carry their "Show on
+  /// Home" switch in the row.
+  bool _hasHomeSwitch(MediaLibrary library) => _homePref(library) != null;
 
-  void _toggleHome() {
+  static BoolPref? _homePref(MediaLibrary library) => switch (library.id) {
+    VirtualLibraries.upcomingId => SettingsService.upcomingOnHome,
+    VirtualLibraries.kidsId => SettingsService.kidsOnHome,
+    _ => null,
+  };
+
+  void _toggleHome(MediaLibrary library) {
+    final pref = _homePref(library);
+    if (pref == null) return;
     final svc = SettingsService.instance;
-    unawaited(svc.write(SettingsService.upcomingOnHome, !svc.read(SettingsService.upcomingOnHome)));
+    unawaited(svc.write(pref, !svc.read(pref)));
     setState(() {});
   }
 
@@ -428,7 +437,7 @@ class _LibraryManagementSheetState extends State<_LibraryManagementSheet>
     if (column == 1) {
       widget.onToggleVisibility(library);
     } else if (column == 2 && _hasHomeSwitch(library)) {
-      _toggleHome();
+      _toggleHome(library);
     } else if (column == 2 && _hasLibraryMenu(library)) {
       _showLibraryMenuBottomSheet(context, library);
     }
@@ -707,8 +716,8 @@ class _LibraryManagementSheetState extends State<_LibraryManagementSheet>
                     children: [
                       const AppIcon(Symbols.home_rounded, size: 18),
                       Switch(
-                        value: SettingsService.instance.read(SettingsService.upcomingOnHome),
-                        onChanged: (_) => _toggleHome(),
+                        value: SettingsService.instance.read(_homePref(library)!),
+                        onChanged: (_) => _toggleHome(library),
                       ),
                     ],
                   ),

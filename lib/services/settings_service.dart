@@ -894,6 +894,12 @@ class SettingsService extends BaseSharedPreferencesService {
 
   /// Fork: Upcoming episodes row on Home.
   static const upcomingOnHome = BoolPref('retrowave_upcoming_on_home', defaultValue: true);
+
+  /// Fork: the Kids library as a Home row.
+  static const kidsOnHome = BoolPref('retrowave_kids_on_home', defaultValue: true);
+
+  /// Fork: highest age rating (years) in the Kids library.
+  static const kidsMaxAge = IntPref('retrowave_kids_max_age', defaultValue: 6);
   /// Fork: servers left out of Upcoming episodes.
   static const upcomingServersOff = StringListPref('retrowave_upcoming_servers_off');
 
@@ -1625,6 +1631,8 @@ class SettingsService extends BaseSharedPreferencesService {
     gamepadInputEnabled,
     nightModeAudio,
     upcomingOnHome,
+    kidsOnHome,
+    kidsMaxAge,
     homeRowCardStyles,
     upcomingServersOff,
     upcomingHiddenShows,
