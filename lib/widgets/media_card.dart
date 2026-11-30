@@ -35,6 +35,7 @@ import '../services/download_storage_service.dart';
 import '../services/settings_service.dart';
 import 'catalog_context_menu.dart';
 import 'settings_builder.dart';
+import 'catalog_source_logo.dart';
 import 'watched_indicator.dart';
 import '../utils/content_utils.dart';
 import '../utils/media_image_helper.dart';
@@ -694,6 +695,9 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
     final overlays = <Widget>[
       if (item is MediaItem && _showsWatchedIndicator(item)) WatchedIndicator(item: item),
       if (badgeLabels.isNotEmpty) _CatalogBadges(labels: badgeLabels),
+      // Fork: a show from the Trakt calendar (in no library) in Upcoming.
+      if (item is MediaItem && item.isCatalogItem && UpcomingLabelScope.active(context))
+        const _TraktUpcomingBadge(),
       if (badgeLabels.isEmpty && item is MediaItem && _showsRatingMedian(item))
         _RatingMedianOverlay(item: item, isOffline: widget.isOffline),
     ];
@@ -1495,6 +1499,39 @@ List<String> _buildCatalogBadgeLabels(CatalogItem? item, DateTime? now) {
 
   add(_catalogEpisodeBadge(item));
   return labels;
+}
+
+/// Fork: the Trakt mark in the top-right corner, styled like the watched
+/// check: a dark disc with the mark as a magenta neon tube (glow off on TV).
+class _TraktUpcomingBadge extends StatelessWidget {
+  const _TraktUpcomingBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    const size = WatchedIndicatorSize.standard;
+    final diameter = size.pillHeight * 1.1;
+    final retro = isRetrowave(context);
+    return Positioned(
+      top: size.inset,
+      right: size.inset,
+      child: Container(
+        width: diameter,
+        height: diameter,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: retro ? NeonCheckPainter.disc : Colors.black.withValues(alpha: 0.76),
+          shape: BoxShape.circle,
+          boxShadow: retro && !PlatformDetector.isTV()
+              ? [BoxShadow(color: NeonCheckPainter.tube.withValues(alpha: 0.55), blurRadius: 6)]
+              : null,
+        ),
+        child: IconTheme(
+          data: IconThemeData(color: retro ? NeonCheckPainter.tube : Colors.white),
+          child: CatalogSourceLogo(CatalogSourceId.trakt, size: diameter * 0.78),
+        ),
+      ),
+    );
+  }
 }
 
 class _CatalogBadges extends StatelessWidget {
