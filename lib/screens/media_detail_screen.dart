@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import '../media/ids.dart';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 
 import '../navigation/profile_navigation_scope.dart';
 import '../services/device_performance.dart';
@@ -54,6 +55,7 @@ import '../utils/external_ids.dart';
 import '../widgets/fitted_metadata_line.dart';
 import '../i18n/retro_strings.dart';
 import '../widgets/retro_pill.dart' show isRetrowave, retroHeadingColor, retroTitleColor, retroTitleGlow;
+import '../i18n/app_locale_utils.dart';
 import '../i18n/strings.g.dart';
 import '../theme/mono_tokens.dart';
 import '../widgets/clickable_cursor.dart';
@@ -126,6 +128,7 @@ import '../providers/account_preferences_controller.dart';
 import '../services/playback_track_preview.dart';
 import '../utils/error_message_utils.dart';
 import '../theme/retrowave_colors.dart';
+import '../services/retrowave/box_office.dart';
 import '../services/retrowave/film_series.dart';
 
 part 'media_detail/action_buttons.dart';
@@ -956,6 +959,19 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   /// Fetch the title's external ids for the Ratings & links row, then top up
   /// the Letterboxd and Trakt scores no connected tracker supplied.
+  /// Fork: budget and worldwide box office (Plex's online metadata), shown
+  /// with the studio once known.
+  ({int? budget, int? revenue})? _boxOffice;
+
+  Future<void> _loadBoxOffice(ExternalIds ids) async {
+    final catalogSources = Provider.of<CatalogSourcesProvider?>(context, listen: false);
+    if (catalogSources == null) return;
+    final movie = _metadata;
+    final result = await BoxOffice.instance.forMovie(movie, ids: ids, session: catalogSources.resolvePlexSession);
+    if (result == null || !_canUseDetail || _metadata.id != movie.id) return;
+    setState(() => _boxOffice = result);
+  }
+
   Future<void> _initTitleLinks() async {
     if (widget.isOffline || (!_metadata.isMovie && !_metadata.isShow)) return;
     final client = _getMediaClientForMetadata(context);
@@ -978,6 +994,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (!_canUseDetail || !ids.hasCatalogIds) return;
     setState(() => _externalIds = ids);
     if (_metadata.isMovie && ids.imdb != null) unawaited(_loadFilmSeries(client, ids.imdb!));
+    if (_metadata.isMovie) unawaited(_loadBoxOffice(ids));
     final fetched = await TitleLinksService.instance.withFetchedScores(
       _titleLinksFor(_metadata),
       kind: _metadata.kind,
@@ -1150,7 +1167,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   }
 
   bool _hasCredits(MediaItem metadata) =>
-      metadata.studio != null || metadata.producers?.isNotEmpty == true || metadata.directors?.isNotEmpty == true;
+      metadata.studio != null ||
+      metadata.producers?.isNotEmpty == true ||
+      metadata.directors?.isNotEmpty == true ||
+      _boxOffice != null;
 
   /// Studio, producers and directors as small label-over-name entries,
   /// shown under the overview.
@@ -1184,9 +1204,18 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
           entry(producers.length > 1 ? t.discover.producers : t.discover.producer, producers.take(3).join(', ')),
         if (directors.isNotEmpty)
           entry(directors.length > 1 ? t.discover.directors : t.discover.director, directors.join(', ')),
+        // Fork: budget and worldwide box office.
+        if (_boxOffice?.budget case final budget?) entry(t.explore.detail.budget, _usd(budget)),
+        if (_boxOffice?.revenue case final revenue?) entry(t.explore.detail.revenue, _usd(revenue)),
       ],
     );
   }
+
+  String _usd(int amount) => NumberFormat.simpleCurrency(
+    locale: LocaleSettings.currentLocale.intlLocaleName,
+    name: 'USD',
+    decimalDigits: 0,
+  ).format(amount);
 
   /// Ask the connected trackers for this title's scores. They resolve the
   /// title through the watchlist's cached ids, so this costs no extra
