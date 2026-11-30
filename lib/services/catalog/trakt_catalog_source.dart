@@ -315,6 +315,9 @@ class TraktCatalogSource with CatalogWatchlistMachinery implements CatalogSource
     _ => null,
   };
 
+  /// Fork: a Trakt show as a catalog item (Upcoming episodes).
+  CatalogItem showItem(TraktCatalogMedia media) => _toCatalogItem(media, MediaKind.show);
+
   CatalogItem _toCatalogItem(TraktCatalogMedia media, MediaKind kind, {int? watchers, DateTime? addedAt}) {
     final audience = CatalogAudience(watchingNow: watchers, comments: media.commentCount);
     final broadcast = CatalogBroadcast(

@@ -5,13 +5,17 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
 import '../../i18n/retro_strings.dart';
+import '../../media/catalog_item_ref.dart';
 import '../../media/library_query.dart';
 import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
+import '../../models/trakt/trakt_catalog_media.dart';
 import '../../utils/app_logger.dart';
+import '../catalog/trakt_catalog_source.dart';
 import '../settings_service.dart';
+import '../trackers/trakt/trakt_tracker.dart';
 import 'json_store.dart';
 
 /// One upcoming episode of a show in the library.
@@ -29,7 +33,8 @@ class UpcomingEpisode {
   String get code => season != null && number != null ? 'S$season E$number' : '';
 }
 
-/// Fork: next air dates from TVmaze (no account or key), shared by the
+/// Fork: next air dates from TVmaze (no account or key), plus the Trakt
+/// calendar when signed in to Trakt, shared by the
 /// Upcoming episodes screen, the Home row and the TV library tab.
 ///
 /// TVmaze allows about 20 calls per 10 seconds, so calls are spaced out and
@@ -249,7 +254,8 @@ class UpcomingEpisodes {
           'items': [
             for (final e in list)
               {
-                'show': e.show.copyWith(raw: null).toJson(),
+                // Trakt entries keep their catalog data (it is what they open).
+                'show': (e.show.isCatalogItem ? e.show : e.show.copyWith(raw: null)).toJson(),
                 'airs': e.airs.toUtc().toIso8601String(),
                 'name': e.name,
                 'season': e.season,
@@ -320,10 +326,90 @@ class UpcomingEpisodes {
       },
     );
     if (isStale()) return;
-    all.value = results;
-    unawaited(_storeAll(results));
+    final merged = await _withTrakt(results, shows);
+    if (isStale()) return;
+    all.value = merged;
+    unawaited(_storeAll(merged));
     allProgress.value = null;
     _allAt = DateTime.now();
+  }
+
+  /// Fork: the next 30 days of the Trakt calendar (shows followed on
+  /// Trakt), when signed in to Trakt. A show from a library that TVmaze had
+  /// nothing for is added with its library entry; a show in no library is
+  /// added as a Trakt entry (opens its Trakt page). Shows already listed
+  /// keep their TVmaze date.
+  Future<List<UpcomingEpisode>> _withTrakt(List<UpcomingEpisode> results, List<MediaItem> shows) async {
+    final client = TraktTracker.instance.client;
+    if (client == null) return results;
+    final List<dynamic> calendar;
+    try {
+      calendar = await client.getMyShowsCalendar(DateTime.now(), 30);
+    } catch (e) {
+      appLogger.d('Upcoming: Trakt calendar failed', error: e);
+      return results;
+    }
+    final cache = await _load();
+    final ids = (cache['ids'] as Map?) ?? const {};
+    final hiddenShows = hidden;
+    final titles = (cache['titles'] as Map?) ?? const {};
+    final hiddenTitles = {
+      for (final k in hiddenShows)
+        if (titles[k] is String) (titles[k] as String).trim().toLowerCase(),
+    };
+    String norm(String? title) => (title ?? '').trim().toLowerCase();
+    // Library shows by their ids and title.
+    final library = <String, MediaItem>{};
+    for (final show in shows) {
+      final known = ids['${show.serverId}:${show.id}'];
+      if (known is Map) {
+        if (known['t'] != null) library.putIfAbsent('tvdb:${known['t']}', () => show);
+        if (known['i'] != null) library.putIfAbsent('imdb:${known['i']}', () => show);
+      }
+      library.putIfAbsent('title:${norm(show.title)}:${show.year ?? ''}', () => show);
+    }
+    final listed = {for (final e in results) norm(e.show.title)};
+    final catalog = TraktCatalogSource(client);
+    final now = DateTime.now().subtract(const Duration(minutes: 30));
+    final added = <String>{};
+    final extra = <UpcomingEpisode>[];
+    // The calendar is in air order: the first entry of a show is its next.
+    for (final raw in calendar.whereType<Map>()) {
+      try {
+        final entry = Map<String, dynamic>.from(raw);
+        final airs = DateTime.tryParse(entry['first_aired'] as String? ?? '')?.toLocal();
+        final showJson = entry['show'];
+        if (airs == null || airs.isBefore(now) || showJson is! Map) continue;
+        final media = TraktCatalogMedia.fromJson(Map<String, dynamic>.from(showJson));
+        final key = 'trakt:${media.ids.trakt ?? media.ids.slug ?? norm(media.title)}';
+        if (!added.add(key)) continue;
+        final title = norm(media.title);
+        if (title.isEmpty || listed.contains(title) || hiddenTitles.contains(title)) continue;
+        final match = [
+          if (media.ids.tvdb != null) library['tvdb:${media.ids.tvdb}'],
+          if (media.ids.imdb != null) library['imdb:${media.ids.imdb}'],
+          library['title:$title:${media.year ?? ''}'],
+        ].nonNulls.firstOrNull;
+        if (match != null && hiddenShows.contains('${match.serverId}:${match.id}')) continue;
+        final episode = entry['episode'] is Map ? Map<String, dynamic>.from(entry['episode'] as Map) : const {};
+        final e = UpcomingEpisode(
+          show: match ?? catalog.showItem(media).toMediaItem(),
+          airs: airs,
+          name: episode['title'] as String?,
+          season: (episode['season'] as num?)?.toInt(),
+          number: (episode['number'] as num?)?.toInt(),
+          network: media.network,
+        );
+        extra.add(e);
+        listed.add(title);
+        _labels['${e.show.serverId}:${e.show.id}'] = caption(e);
+      } catch (e) {
+        appLogger.d('Upcoming: Trakt calendar entry unreadable', error: e);
+      }
+    }
+    if (extra.isEmpty) return results;
+    appLogger.d('Upcoming: ${extra.length} more from the Trakt calendar');
+    return [...results, ...extra]..sort((a, b) => a.airs.compareTo(b.airs));
   }
 
   /// "S2 E5 · Tomorrow 21:00".

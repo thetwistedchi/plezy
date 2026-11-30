@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/retro_strings.dart';
+import '../../media/catalog_item_ref.dart';
 import '../../media/ids.dart';
 import '../../media/media_server_client.dart';
 import '../../providers/libraries_provider.dart';
@@ -190,7 +191,12 @@ class _UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                       title: Text(e.show.title ?? ''),
                       onTap: () => unawaited(navigateToMediaItem(context, e.show)),
-                      subtitle: Text([code, ?e.name, ?e.network].where((s) => s.isNotEmpty).join(' · ')),
+                      // A show in no library, from the Trakt calendar.
+                      subtitle: Text(
+                        [code, ?e.name, ?e.network, if (e.show.isCatalogItem) 'Trakt']
+                            .where((s) => s.isNotEmpty)
+                            .join(' · '),
+                      ),
                       trailing: Text(
                         '${e.airs.hour.toString().padLeft(2, '0')}:${e.airs.minute.toString().padLeft(2, '0')}',
                         style: TextStyle(color: mono.textMuted),

@@ -105,6 +105,16 @@ class TraktClient implements DisposableTrackerClient {
     return TrackerPage.fromResponse(res, _decodeEntries(res.body));
   }
 
+  /// Fork: episodes airing from [start] over [days] (Trakt allows up to 33)
+  /// for the shows the user follows on Trakt, as `{first_aired, episode,
+  /// show}`. OAuth-required.
+  Future<List<dynamic>> getMyShowsCalendar(DateTime start, int days) async {
+    final d = start.toUtc();
+    final date = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    return (await _request('GET', '/calendars/my/shows/$date/${days.clamp(1, 33)}?$_catalogExtended')) as List? ??
+        const [];
+  }
+
   /// Items are wrapped as `{watchers, movie|show}`. Public endpoint, but sent
   /// authenticated: the tab only exists with a session and per-user rate
   /// limiting is cleaner than app-level.
