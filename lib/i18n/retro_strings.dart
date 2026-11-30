@@ -56,6 +56,7 @@ class RetroStrings {
   );
   static String get notInLibrary => _t('Not in your library', 'Nicht in deiner Mediathek');
   static String get yourViewing => _t('Your viewing', 'Dein Schauen');
+  static String get upcomingRefresh => _t('Check again', 'Erneut prüfen');
   static String get upcomingEpisodes => _t('Upcoming episodes', 'Kommende Folgen');
   static String get upcomingEpisodesDescription =>
       _t('Next air dates of the shows in your libraries', 'Nächste Sendetermine der Serien in deinen Mediatheken');

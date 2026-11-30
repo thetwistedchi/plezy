@@ -149,7 +149,17 @@ class _UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          CustomAppBar(title: Text(RetroStrings.upcomingEpisodes)),
+          CustomAppBar(
+            title: Text(RetroStrings.upcomingEpisodes),
+            actions: [
+              // Fork: checks every show (and the Trakt calendar) again now.
+              IconButton(
+                tooltip: RetroStrings.upcomingRefresh,
+                icon: const AppIcon.retro(Symbols.refresh_rounded),
+                onPressed: _service.allProgress.value != null ? null : () => _scan(force: true),
+              ),
+            ],
+          ),
           SliverToBoxAdapter(child: _serverFilter()),
           if (_service.allProgress.value case final progress?)
             SliverToBoxAdapter(

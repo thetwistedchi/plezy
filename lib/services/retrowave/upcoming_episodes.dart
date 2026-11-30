@@ -239,7 +239,10 @@ class UpcomingEpisodes {
         _labels['${e.show.serverId}:${e.show.id}'] = caption(e);
       }
       all.value ??= current;
-      _allAt ??= DateTime.fromMillisecondsSinceEpoch((json['at'] as num?)?.toInt() ?? 0);
+      // A list made with a different Trakt sign-in (or before the Trakt
+      // calendar was checked) is shown, but scanned again right away.
+      final sameTrakt = json['trakt'] == (TraktTracker.instance.client != null);
+      if (sameTrakt) _allAt ??= DateTime.fromMillisecondsSinceEpoch((json['at'] as num?)?.toInt() ?? 0);
     } catch (e) {
       appLogger.d('Upcoming: stored list unreadable', error: e);
     }
@@ -251,6 +254,7 @@ class UpcomingEpisodes {
         _listKey,
         jsonEncode({
           'at': DateTime.now().millisecondsSinceEpoch,
+          'trakt': TraktTracker.instance.client != null,
           'items': [
             for (final e in list)
               {
@@ -341,14 +345,18 @@ class UpcomingEpisodes {
   /// keep their TVmaze date.
   Future<List<UpcomingEpisode>> _withTrakt(List<UpcomingEpisode> results, List<MediaItem> shows) async {
     final client = TraktTracker.instance.client;
-    if (client == null) return results;
+    if (client == null) {
+      appLogger.d('Upcoming: not signed in to Trakt, calendar skipped');
+      return results;
+    }
     final List<dynamic> calendar;
     try {
       calendar = await client.getMyShowsCalendar(DateTime.now(), 30);
     } catch (e) {
-      appLogger.d('Upcoming: Trakt calendar failed', error: e);
+      appLogger.w('Upcoming: Trakt calendar failed', error: e);
       return results;
     }
+    appLogger.i('Upcoming: Trakt calendar has ${calendar.length} episodes');
     final cache = await _load();
     final ids = (cache['ids'] as Map?) ?? const {};
     final hiddenShows = hidden;
@@ -407,8 +415,8 @@ class UpcomingEpisodes {
         appLogger.d('Upcoming: Trakt calendar entry unreadable', error: e);
       }
     }
+    appLogger.i('Upcoming: ${extra.length} shows added from the Trakt calendar');
     if (extra.isEmpty) return results;
-    appLogger.d('Upcoming: ${extra.length} more from the Trakt calendar');
     return [...results, ...extra]..sort((a, b) => a.airs.compareTo(b.airs));
   }
 
