@@ -1195,21 +1195,149 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     );
     final producers = metadata.producers ?? const <String>[];
     final directors = metadata.directors ?? const <String>[];
+    // Fork: a person's name opens their titles on this server.
+    Widget people(String label, List<String> names) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: isRetrowave(context) ? const Color(0xFF5FEFFF) : mono.textMuted,
+            letterSpacing: 1.4,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Wrap(
+          spacing: 4,
+          children: [
+            for (var i = 0; i < names.length; i++)
+              _personLink(
+                names[i] + (i < names.length - 1 ? ',' : ''),
+                names[i],
+                theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
+          ],
+        ),
+      ],
+    );
     return Wrap(
       spacing: 28,
       runSpacing: 10,
       children: [
         if (metadata.studio != null) entry(t.discover.studio, metadata.studio!),
         if (producers.isNotEmpty)
-          entry(producers.length > 1 ? t.discover.producers : t.discover.producer, producers.take(3).join(', ')),
+          people(producers.length > 1 ? t.discover.producers : t.discover.producer, producers.take(3).toList()),
         if (directors.isNotEmpty)
-          entry(directors.length > 1 ? t.discover.directors : t.discover.director, directors.join(', ')),
+          people(directors.length > 1 ? t.discover.directors : t.discover.director, directors),
         // Fork: budget and worldwide box office.
         if (_boxOffice?.budget case final budget?) entry(t.explore.detail.budget, _usd(budget)),
         if (_boxOffice?.revenue case final revenue?) entry(t.explore.detail.revenue, _usd(revenue)),
       ],
     );
   }
+
+  /// Fork: [label] as a link to [name]'s titles (found by name on this
+  /// server when clicked; directors and producers carry no person id).
+  Widget _personLink(String label, String name, TextStyle? style) => InkWell(
+    borderRadius: BorderRadius.circular(4),
+    onTap: () => unawaited(_openPersonByName(name)),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+      child: Text(label, style: style),
+    ),
+  );
+
+  Future<void> _openPersonByName(String name) async {
+    final client = _getMediaClientForMetadata(context);
+    final serverId = _metadata.serverId;
+    if (client == null || serverId == null) return;
+    try {
+      final people = await client.searchPeople(name, limit: 10);
+      final lower = name.trim().toLowerCase();
+      final person = people.where((p) => p.name.trim().toLowerCase() == lower).firstOrNull;
+      if (!mounted) return;
+      if (person == null) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(RetroStrings.personNotFound(name))));
+        return;
+      }
+      await navigateToPersonMedia(
+        context,
+        personId: person.id,
+        name: person.name,
+        thumbPath: person.thumbPath,
+        serverId: serverId,
+        serverName: _metadata.serverName,
+        backend: _metadata.backend,
+      );
+    } catch (e) {
+      appLogger.d('Person lookup failed for $name', error: e);
+    }
+  }
+
+  /// Fork, TV: studio, directors, producers and box office as one thin
+  /// line; the names can be focused and opened.
+  Widget _buildCreditsStrip(MediaItem metadata) {
+    final theme = Theme.of(context);
+    final mono = tokens(context);
+    final labelStyle = theme.textTheme.labelSmall?.copyWith(
+      color: isRetrowave(context) ? const Color(0xFF5FEFFF) : mono.textMuted,
+      letterSpacing: 1.2,
+    );
+    final valueStyle = theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600);
+    final producers = (metadata.producers ?? const <String>[]).take(3).toList();
+    final directors = metadata.directors ?? const <String>[];
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Text(text.toUpperCase(), style: labelStyle),
+    );
+    final groups = <List<Widget>>[
+      if (metadata.studio != null) [label(t.discover.studio), Text(metadata.studio!, style: valueStyle)],
+      if (directors.isNotEmpty)
+        [
+          label(directors.length > 1 ? t.discover.directors : t.discover.director),
+          for (final d in directors) _focusablePerson(d, valueStyle),
+        ],
+      if (producers.isNotEmpty)
+        [
+          label(producers.length > 1 ? t.discover.producers : t.discover.producer),
+          for (final p in producers) _focusablePerson(p, valueStyle),
+        ],
+      if (_boxOffice?.budget case final budget?) [label(t.explore.detail.budget), Text(_usd(budget), style: valueStyle)],
+      if (_boxOffice?.revenue case final revenue?)
+        [label(t.explore.detail.revenue), Text(_usd(revenue), style: valueStyle)],
+    ];
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 0,
+      runSpacing: 4,
+      children: [
+        for (var i = 0; i < groups.length; i++) ...[
+          if (i > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text('·', style: TextStyle(color: mono.textMuted)),
+            ),
+          ...groups[i],
+        ],
+      ],
+    );
+  }
+
+  /// A name the remote can focus and open (thin focus ring, no extra size).
+  Widget _focusablePerson(String name, TextStyle? style) => Padding(
+    padding: const EdgeInsets.only(right: 4),
+    child: TextButton(
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+      onPressed: () => unawaited(_openPersonByName(name)),
+      child: Text(name, style: style),
+    ),
+  );
 
   String _usd(int amount) => NumberFormat.simpleCurrency(
     locale: LocaleSettings.currentLocale.intlLocaleName,
@@ -4029,6 +4157,13 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                                 else
                                   _sectionEmpty(context, t.messages.noEpisodesFoundGeneral),
                                 SizedBox(height: isTv ? 24 : 12),
+                              ],
+
+                              // Fork: on TV a thin line of studio, crew and box office above
+                              // the cast (the overview area has no room for it there).
+                              if (isTv && _hasCredits(metadata)) ...[
+                                _buildCreditsStrip(metadata),
+                                const SizedBox(height: 16),
                               ],
 
                               // Cast
