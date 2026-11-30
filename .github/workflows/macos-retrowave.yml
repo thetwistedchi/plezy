@@ -14,6 +14,11 @@ on:
         description: Existing release tag to attach the DMG to (e.g. v0.9.0); leave empty for an artifact only
         default: ''
         type: string
+      runner:
+        description: Mac runner (macos-15 uses its Xcode 26 when macos-26 runners are scarce)
+        default: macos-26
+        type: choice
+        options: [macos-26, macos-15]
 
 permissions:
   contents: write
@@ -28,10 +33,21 @@ jobs:
     # macOS 26 with Xcode 26: connectivity_plus needs the macOS 26 SDK
     # (NWPath.isUltraConstrained), which the Intel macOS 15 image lacks.
     # Flutter's release build is universal, so the DMG runs on Intel too.
-    runs-on: macos-26
+    # A manual run can pick macos-15 with its Xcode 26 (same SDK) when no
+    # macos-26 runner is free.
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Select Xcode 26 (macos-15)
+        if: ${{ inputs.runner == 'macos-15' }}
+        run: |
+          set -euo pipefail
+          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)
+          echo "Using $xcode"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
