@@ -57,6 +57,7 @@ class RetroStrings {
   static String get notInLibrary => _t('Not in your library', 'Nicht in deiner Mediathek');
   static String get yourViewing => _t('Your viewing', 'Dein Schauen');
   static String get kidsLibrary => _t('Kids', 'Kinder');
+  static String get detailInfo => _t('Info', 'Info');
   static String personNotFound(String name) =>
       _t('No titles with $name found on this server.', 'Keine Titel mit $name auf diesem Server gefunden.');
   static String get kidsHide => _t('Hide from Kids', 'Aus Kinder ausblenden');

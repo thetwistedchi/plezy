@@ -152,6 +152,10 @@ class TvBrowseRailLayout {
   static const textMissingKey = 'retrowave_missing';
   static const textCurrentKey = 'retrowave_current';
 
+  /// Fork: `raw` key of a small label shown before a text box's title
+  /// (instead of the check), e.g. "Director".
+  static const textLabelKey = 'retrowave_text_label';
+
   /// Fork: `raw` key of a person card's title IMDb id (picture matching).
   static const personTitleImdbKey = 'retrowave_title_imdb';
   static bool isTextHub(MediaHub hub) => hub.type == textHubType;
@@ -2521,6 +2525,7 @@ class _TvTextCard extends StatelessWidget {
     final missing = item.raw?[TvBrowseRailLayout.textMissingKey] == true;
     final current = item.raw?[TvBrowseRailLayout.textCurrentKey] == true;
     final title = item.title ?? '';
+    final label = item.raw?[TvBrowseRailLayout.textLabelKey];
     return Container(
       width: width,
       height: height,
@@ -2535,11 +2540,21 @@ class _TvTextCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppIcon.retro(
-            missing ? Symbols.remove_rounded : Symbols.check_rounded,
-            size: 20 * scale,
-            color: missing ? mono.textMuted : theme.colorScheme.primary,
-          ),
+          if (label is String)
+            Text(
+              label.toUpperCase(),
+              style: TextStyle(
+                fontSize: 11 * scale,
+                letterSpacing: 1.2,
+                color: isRetrowave(context) ? const Color(0xFF5FEFFF) : mono.textMuted,
+              ),
+            )
+          else
+            AppIcon.retro(
+              missing ? Symbols.remove_rounded : Symbols.check_rounded,
+              size: 20 * scale,
+              color: missing ? mono.textMuted : theme.colorScheme.primary,
+            ),
           SizedBox(width: 10 * scale),
           Expanded(
             child: Text(

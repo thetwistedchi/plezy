@@ -168,6 +168,11 @@ const String _tvDetailSeasonsErrorHubId = 'detail_seasons_error';
 const String _tvDetailSeasonHubIdPrefix = 'detail_season_';
 const String _tvDetailExtrasHubId = 'detail_extras';
 const String _tvDetailActorsHubId = 'detail_actors';
+
+/// Fork: studio, crew and box office row on TV, and the `raw` key of a
+/// person's name in it.
+const String _tvDetailCrewHubId = 'detail_crew';
+const String _tvDetailCrewPersonKey = 'retrowave_crew_person';
 const String _tvDetailFilmSeriesHubId = 'detail_film_series';
 const String _tvDetailActorPersonIdRawKey = 'tvDetailActorPersonId';
 
@@ -1274,70 +1279,6 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       appLogger.d('Person lookup failed for $name', error: e);
     }
   }
-
-  /// Fork, TV: studio, directors, producers and box office as one thin
-  /// line; the names can be focused and opened.
-  Widget _buildCreditsStrip(MediaItem metadata) {
-    final theme = Theme.of(context);
-    final mono = tokens(context);
-    final labelStyle = theme.textTheme.labelSmall?.copyWith(
-      color: isRetrowave(context) ? const Color(0xFF5FEFFF) : mono.textMuted,
-      letterSpacing: 1.2,
-    );
-    final valueStyle = theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600);
-    final producers = (metadata.producers ?? const <String>[]).take(3).toList();
-    final directors = metadata.directors ?? const <String>[];
-    Widget label(String text) => Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: Text(text.toUpperCase(), style: labelStyle),
-    );
-    final groups = <List<Widget>>[
-      if (metadata.studio != null) [label(t.discover.studio), Text(metadata.studio!, style: valueStyle)],
-      if (directors.isNotEmpty)
-        [
-          label(directors.length > 1 ? t.discover.directors : t.discover.director),
-          for (final d in directors) _focusablePerson(d, valueStyle),
-        ],
-      if (producers.isNotEmpty)
-        [
-          label(producers.length > 1 ? t.discover.producers : t.discover.producer),
-          for (final p in producers) _focusablePerson(p, valueStyle),
-        ],
-      if (_boxOffice?.budget case final budget?) [label(t.explore.detail.budget), Text(_usd(budget), style: valueStyle)],
-      if (_boxOffice?.revenue case final revenue?)
-        [label(t.explore.detail.revenue), Text(_usd(revenue), style: valueStyle)],
-    ];
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 0,
-      runSpacing: 4,
-      children: [
-        for (var i = 0; i < groups.length; i++) ...[
-          if (i > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text('·', style: TextStyle(color: mono.textMuted)),
-            ),
-          ...groups[i],
-        ],
-      ],
-    );
-  }
-
-  /// A name the remote can focus and open (thin focus ring, no extra size).
-  Widget _focusablePerson(String name, TextStyle? style) => Padding(
-    padding: const EdgeInsets.only(right: 4),
-    child: TextButton(
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
-      ),
-      onPressed: () => unawaited(_openPersonByName(name)),
-      child: Text(name, style: style),
-    ),
-  );
 
   String _usd(int amount) => NumberFormat.simpleCurrency(
     locale: LocaleSettings.currentLocale.intlLocaleName,
@@ -4159,13 +4100,6 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                                 SizedBox(height: isTv ? 24 : 12),
                               ],
 
-                              // Fork: on TV a thin line of studio, crew and box office above
-                              // the cast (the overview area has no room for it there).
-                              if (isTv && _hasCredits(metadata)) ...[
-                                _buildCreditsStrip(metadata),
-                                const SizedBox(height: 16),
-                              ],
-
                               // Cast
                               if (metadata.roles != null && metadata.roles!.isNotEmpty) ...[
                                 Row(
@@ -5032,6 +4966,20 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         );
       }
     }
+    // Fork: studio, crew and box office as a thin row of text boxes above
+    // the cast; a director's or producer's box opens their titles.
+    final crew = _tvDetailCrewItems(metadata);
+    if (crew.isNotEmpty) {
+      hubs.add(
+        MediaHub(
+          id: _tvDetailCrewHubId,
+          title: RetroStrings.detailInfo,
+          type: TvBrowseRailLayout.textHubType,
+          items: crew,
+          size: crew.length,
+        ),
+      );
+    }
     final actors = _tvDetailActorItems(metadata);
     if (actors.isNotEmpty) {
       hubs.add(
@@ -5147,7 +5095,42 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     );
   }
 
+  // Cached like the cast items: the rail memoizes cards by item identity.
+  (MediaItem, Object?, List<MediaItem>)? _tvDetailCrewItemsCache;
+
+  List<MediaItem> _tvDetailCrewItems(MediaItem metadata) {
+    final cached = _tvDetailCrewItemsCache;
+    if (cached != null && identical(cached.$1, metadata) && cached.$2 == _boxOffice) return cached.$3;
+    final items = _buildTvDetailCrewItems(metadata);
+    _tvDetailCrewItemsCache = (metadata, _boxOffice, items);
+    return items;
+  }
+
+  List<MediaItem> _buildTvDetailCrewItems(MediaItem metadata) {
+    MediaItem box(String id, String label, String value, {String? person}) => MediaItem(
+      id: '${metadata.id}_crew_$id',
+      backend: metadata.backend,
+      kind: MediaKind.unknown,
+      title: value,
+      serverId: metadata.serverId,
+      raw: {TvBrowseRailLayout.textLabelKey: label, _tvDetailCrewPersonKey: ?person},
+    );
+    final directors = metadata.directors ?? const <String>[];
+    final producers = (metadata.producers ?? const <String>[]).take(3).toList();
+    return [
+      if (metadata.studio case final studio?) box('studio', t.discover.studio, studio),
+      for (final (i, d) in directors.indexed) box('director_$i', t.discover.director, d, person: d),
+      for (final (i, p) in producers.indexed) box('producer_$i', t.discover.producer, p, person: p),
+      if (_boxOffice?.budget case final budget?) box('budget', t.explore.detail.budget, _usd(budget)),
+      if (_boxOffice?.revenue case final revenue?) box('revenue', t.explore.detail.revenue, _usd(revenue)),
+    ];
+  }
+
   Future<bool> _handleTvDetailRailItemActivated(MediaHub hub, MediaItem item) async {
+    if (hub.id == _tvDetailCrewHubId) {
+      if (item.raw?[_tvDetailCrewPersonKey] case final String name) unawaited(_openPersonByName(name));
+      return true;
+    }
     // Fork: film series boxes: missing parts and this film do nothing.
     if (hub.id == _tvDetailFilmSeriesHubId &&
         (item.raw?[TvBrowseRailLayout.textMissingKey] == true || item.raw?[TvBrowseRailLayout.textCurrentKey] == true)) {
@@ -5323,6 +5306,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (hub.id == _tvDetailExtrasHubId) return Symbols.theaters_rounded;
     if (hub.id == _tvDetailActorsHubId) return Symbols.group_rounded;
     if (hub.id == _tvDetailFilmSeriesHubId) return Symbols.movie_rounded;
+    if (hub.id == _tvDetailCrewHubId) return Symbols.info_rounded;
     return _getRelatedHubIcon(hub);
   }
 
