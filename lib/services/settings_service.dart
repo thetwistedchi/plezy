@@ -900,6 +900,9 @@ class SettingsService extends BaseSharedPreferencesService {
 
   /// Fork: highest age rating (years) in the Kids library.
   static const kidsMaxAge = IntPref('retrowave_kids_max_age', defaultValue: 6);
+
+  /// Fork: titles left out of the Kids library by hand (`kind:title:year`).
+  static const kidsHidden = StringListPref('retrowave_kids_hidden');
   /// Fork: servers left out of Upcoming episodes.
   static const upcomingServersOff = StringListPref('retrowave_upcoming_servers_off');
 
@@ -1633,6 +1636,7 @@ class SettingsService extends BaseSharedPreferencesService {
     upcomingOnHome,
     kidsOnHome,
     kidsMaxAge,
+    kidsHidden,
     homeRowCardStyles,
     upcomingServersOff,
     upcomingHiddenShows,

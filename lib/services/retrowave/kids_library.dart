@@ -25,7 +25,7 @@ class KidsLibrary {
   /// Hub identifier of the Home row.
   static const hubIdentifier = '_retrowave_kids_';
 
-  static const _storeKey = 'retrowave_kids_v2';
+  static const _storeKey = 'retrowave_kids_v3';
   static const _maxAge = Duration(hours: 12);
 
   /// The titles, newest additions first. Null until loaded or scanned.
@@ -87,7 +87,8 @@ class KidsLibrary {
     // Clients are looked up now: the caller's context may be gone later.
     final clients = <String, MediaServerClient?>{for (final l in sources) l.serverId!: clientFor(l.serverId!)};
     final result = <MediaItem>[];
-    final seen = <String>{};
+    // Titles hidden by hand count as seen.
+    final seen = hidden;
     for (final library in sources) {
       if (isStale()) return;
       final client = clients[library.serverId!];
@@ -102,7 +103,7 @@ class KidsLibrary {
           if (item.kind != MediaKind.movie && item.kind != MediaKind.show) continue;
           if (!allows(item, limit)) continue;
           // The same title on several servers is listed once.
-          if (!seen.add('${item.kind.id}:${(item.title ?? '').trim().toLowerCase()}:${item.year ?? ''}')) continue;
+          if (!seen.add(keyOf(item))) continue;
           result.add(item);
         }
       } catch (e) {
@@ -119,12 +120,47 @@ class KidsLibrary {
     unawaited(_store(result));
   }
 
-  /// Whether [item] belongs in the Kids library at age [limit]: a kids,
-  /// family or animation title, rated at most [limit] (or not rated).
+  /// Whether [item] belongs in the Kids library at age [limit]: never with
+  /// an adult genre (horror, thriller, crime, war, erotic); rated at most
+  /// [limit] as a kids, family or animation title; not rated only as a kids
+  /// or family title (an animation tag alone is not enough there).
   static bool allows(MediaItem item, int limit) {
-    if (!isKidsTitle(item.genres)) return false;
+    final genres = item.genres;
+    if (hasAdultGenre(genres)) return false;
     final age = ageOf(item.contentRating);
-    return age == null || age <= limit;
+    if (age == null) return isKidsTitle(genres, strict: true);
+    return age <= limit && isKidsTitle(genres);
+  }
+
+  static final _adultGenre = RegExp(
+    r'\b(horror|thriller|crime|krimi\w*|kriminal\w*|war|krieg\w*|erotic|erotik|adult|hentai|sexploitation|splatter|gore)\b',
+  );
+
+  /// Whether [genres] hold one that keeps a title out of the Kids library.
+  static bool hasAdultGenre(List<String>? genres) =>
+      genres != null && genres.any((g) => _adultGenre.hasMatch(g.toLowerCase()));
+
+  /// Key of a title across servers (kind, title, year).
+  static String keyOf(MediaItem item) => '${item.kind.id}:${(item.title ?? '').trim().toLowerCase()}:${item.year ?? ''}';
+
+  /// Titles left out by hand ("Hide from Kids"), by [keyOf].
+  Set<String> get hidden => SettingsService.instance.read(SettingsService.kidsHidden).toSet();
+
+  /// Whether [item] is in the Kids library now.
+  bool contains(MediaItem item) {
+    final key = keyOf(item);
+    return items.value?.any((i) => keyOf(i) == key) ?? false;
+  }
+
+  /// Leaves [item] out of the Kids library on every server.
+  Future<void> hide(MediaItem item) async {
+    final key = keyOf(item);
+    await SettingsService.instance.write(SettingsService.kidsHidden, {...hidden, key}.toList());
+    final list = items.value;
+    if (list == null) return;
+    final next = [for (final i in list) if (keyOf(i) != key) i];
+    items.value = next;
+    unawaited(_store(next));
   }
 
   static final _countryPrefix = RegExp(r'^[a-z]{2}/');
@@ -155,22 +191,17 @@ class KidsLibrary {
     return match == null ? null : int.tryParse(match.group(1)!);
   }
 
-  static const _kidsGenres = [
-    'kids',
-    'kinder',
-    'children',
-    'family',
-    'familie',
-    'animation',
-    'zeichentrick',
-  ];
+  static const _kidsGenres = ['kids', 'kinder', 'children', 'family', 'familie'];
+  static const _animationGenres = ['animation', 'zeichentrick'];
 
-  /// Whether [genres] mark a title as made for children.
-  static bool isKidsTitle(List<String>? genres) {
+  /// Whether [genres] mark a title as made for children. [strict]: only
+  /// kids or family genres count, not animation.
+  static bool isKidsTitle(List<String>? genres, {bool strict = false}) {
     if (genres == null) return false;
     for (final g in genres) {
       final lower = g.toLowerCase();
       if (_kidsGenres.any(lower.contains)) return true;
+      if (!strict && _animationGenres.any(lower.contains)) return true;
     }
     return false;
   }

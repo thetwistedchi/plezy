@@ -62,6 +62,7 @@ import 'watchlist_source_chooser.dart';
 import '../widgets/rating_bottom_sheet.dart';
 import '../i18n/strings.g.dart';
 import '../utils/error_message_utils.dart';
+import '../services/retrowave/kids_library.dart';
 import '../services/retrowave/upcoming_episodes.dart';
 import '../i18n/retro_strings.dart';
 import '../services/retrowave/audio/audio_extras.dart';
@@ -691,6 +692,9 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         ),
       // Lists and downloads
       ..._libraryMenuActions(context, menu, mediaItem),
+      // Fork: leaves a title out of the Kids library.
+      if (isMovieOrShow && KidsLibrary.instance.contains(mediaItem))
+        _MenuAction(value: 'kids_hide', icon: Symbols.visibility_off_rounded, label: RetroStrings.kidsHide),
       // Remove from Collection (only when viewing items within a collection).
       // Every backend implements `removeFromCollection`.
       if (widget.collectionId != null && menu.canManageCollections)
@@ -950,6 +954,9 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         break;
       case 'upcoming_hide':
         await UpcomingEpisodes.instance.hide(mediaItem);
+        break;
+      case 'kids_hide':
+        await KidsLibrary.instance.hide(mediaItem);
         break;
       case 'details':
         outcome.didNavigate = true;
