@@ -420,10 +420,13 @@ class UpcomingEpisodes {
     return [...results, ...extra]..sort((a, b) => a.airs.compareTo(b.airs));
   }
 
-  /// "S2 E5 · Tomorrow 21:00".
+  /// "S2 E5 · Tomorrow 21:00" (and "· Trakt" for a show in no library).
   static String caption(UpcomingEpisode e) {
     final time = '${e.airs.hour.toString().padLeft(2, '0')}:${e.airs.minute.toString().padLeft(2, '0')}';
-    return [e.code, '${dayLabel(e.airs)} $time'].where((s) => s.isNotEmpty).join(' · ');
+    // A show in no library, from the Trakt calendar.
+    return [e.code, '${dayLabel(e.airs)} $time', if (e.show.isCatalogItem) 'Trakt']
+        .where((s) => s.isNotEmpty)
+        .join(' · ');
   }
 
   static String dayLabel(DateTime d) {
