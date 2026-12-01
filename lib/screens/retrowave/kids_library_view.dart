@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../i18n/retro_strings.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
+import '../../providers/watch_state_store.dart';
 import '../../services/retrowave/kids_library.dart';
 import '../../services/settings_service.dart';
 import '../../theme/mono_tokens.dart';
@@ -149,8 +151,11 @@ class _KidsLibraryViewState extends State<KidsLibraryView> {
 
   @override
   Widget build(BuildContext context) {
-    final all = _service.items.value;
-    if (all == null) return const Center(child: CircularProgressIndicator());
+    final stored = _service.items.value;
+    if (stored == null) return const Center(child: CircularProgressIndicator());
+    // Watched state as it is now (the list itself is from the last scan).
+    final store = context.watch<WatchStateStore?>();
+    final all = store == null ? stored : store.applyAll(stored);
     final items = _filtered(all);
     // Card key → position, so scrolling doesn't search the list per card.
     final positions = {for (final (i, item) in items.indexed) item.globalKey: i};

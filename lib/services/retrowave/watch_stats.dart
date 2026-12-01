@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import '../../media/library_query.dart';
+import '../../media/media_backend.dart';
+import '../../media/media_filter.dart';
 import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_library.dart';
@@ -182,18 +184,39 @@ class WatchStatsStore {
     return DateTime.fromMillisecondsSinceEpoch(raw > 100000000000 ? raw : raw * 1000);
   }
 
-  static Future<List<MediaItem>> _all(MediaServerClient client, MediaLibrary library, MediaKind kind) async {
-    final items = <MediaItem>[];
-    for (var offset = 0; ; offset += _pageSize) {
-      final page = await client.fetchLibraryPagedContent(
-        library.id,
-        libraryKind: library.kind,
-        query: LibraryQuery(kind: kind, offset: offset, limit: _pageSize),
-      );
-      items.addAll(page.items);
-      if (page.items.length < _pageSize || items.length >= page.totalCount) break;
+  static Future<List<MediaItem>> _all(
+    MediaServerClient client,
+    MediaLibrary library,
+    MediaKind kind, {
+    bool watchedOnly = false,
+  }) async {
+    Future<List<MediaItem>> read(List<LibraryFilter> filters) async {
+      final items = <MediaItem>[];
+      for (var offset = 0; ; offset += _pageSize) {
+        final page = await client.fetchLibraryPagedContent(
+          library.id,
+          libraryKind: library.kind,
+          query: LibraryQuery(kind: kind, offset: offset, limit: _pageSize, filters: filters),
+        );
+        items.addAll(page.items);
+        if (page.items.length < _pageSize || items.length >= page.totalCount) break;
+      }
+      return items;
     }
-    return items;
+
+    if (!watchedOnly) return read(const []);
+    // Only what was watched: in a big library a fraction of everything.
+    try {
+      // Plex: unwatched=0; Jellyfin: "not unwatched" (IsPlayed).
+      return await read([
+        client.backend == MediaBackend.plex
+            ? const LibraryFilter(field: MediaFilterField.unwatched, values: ['0'])
+            : const LibraryFilter(field: MediaFilterField.unwatched, op: LibraryFilterOperator.isNot, values: ['1']),
+      ]);
+    } catch (e) {
+      appLogger.d('Watch stats: watched filter refused for ${library.title}, reading everything', error: e);
+      return read(const []);
+    }
   }
 
   /// Reads every film and TV library. [onProgress] gets the library being read.
@@ -212,7 +235,7 @@ class WatchStatsStore {
       onProgress?.call(library.title);
       try {
         if (library.kind == MediaKind.movie) {
-          for (final m in await _all(client, library, MediaKind.movie)) {
+          for (final m in await _all(client, library, MediaKind.movie, watchedOnly: true)) {
             final plays = m.viewCount ?? 0;
             if (plays <= 0) continue;
             records.add(
@@ -250,7 +273,7 @@ class WatchStatsStore {
               ),
             );
           }
-          for (final e in await _all(client, library, MediaKind.episode)) {
+          for (final e in await _all(client, library, MediaKind.episode, watchedOnly: true)) {
             final plays = e.viewCount ?? 0;
             if (plays <= 0) continue;
             final show = byId[e.grandparentId];

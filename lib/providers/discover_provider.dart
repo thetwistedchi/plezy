@@ -394,19 +394,34 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
   /// shows the ones that already answered.
   static const _firstPaintBudget = Duration(seconds: 3);
 
+  /// Fork: bumped by each full pass; late answers of an older pass are
+  /// dropped (the newer pass asks those servers itself).
+  int _fullPassGeneration = 0;
+
+  /// Late servers' answers waiting for their delta turn (see [_loadOnce]).
+  final Map<String, _LateResult> _lateResults = {};
+
   Future<void> _loadOnce() async {
+    final generation = ++_fullPassGeneration;
+    _lateResults.clear();
     final lateServers = <_LateServerFetch>[];
     ({int watermark, Object epoch})? passObservation;
     await _loadPass(lateServers, (o) => passObservation = o);
-    var pending = List<_LateServerFetch>.of(lateServers);
-    while (pending.isNotEmpty) {
-      final next = await Future.any([for (final late in pending) late.done.then((_) => late)]);
-      pending = [for (final late in pending) if (!identical(late, next)) late];
-      if (isDisposed || isProfileBinding()) return;
-      if (_onDeckState != DiscoverLoadState.loaded || _hubsState != DiscoverLoadState.loaded) return;
-      final result = await next.done;
-      appLogger.d('DiscoverProvider: merging late server ${next.serverId}');
-      await _mergeFreshContent({next.serverId}, passObservation, result.onDeck, result.hubs);
+    // Not awaited: a slow server must not hold back the next refresh. Each
+    // answer is merged through the delta queue, one merge at a time.
+    for (final late in lateServers) {
+      unawaited(
+        late.done.then((result) {
+          if (isDisposed || generation != _fullPassGeneration) return;
+          _lateResults[late.serverId] = (
+            generation: generation,
+            observation: passObservation,
+            onDeck: result.onDeck,
+            hubs: result.hubs,
+          );
+          unawaited(_loadCoordinator.requestDelta({late.serverId}));
+        }),
+      );
     }
   }
 
@@ -754,6 +769,24 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     final onDeckIds = ids.difference(_loadedOnDeckServerIds);
     final hubIds = ids.difference(_loadedHubServerIds);
     if (onDeckIds.isEmpty && hubIds.isEmpty) return;
+
+    // Fork: late servers of the last full pass: their answer is already here.
+    final arrived = <String, _LateResult>{};
+    for (final id in ids) {
+      final late = _lateResults.remove(id);
+      if (late != null && late.generation == _fullPassGeneration) arrived[id] = late;
+    }
+    if (arrived.isNotEmpty) {
+      for (final MapEntry(key: id, value: late) in arrived.entries) {
+        if (isDisposed || isProfileBinding()) return;
+        if (_onDeckState != DiscoverLoadState.loaded || _hubsState != DiscoverLoadState.loaded) return;
+        appLogger.d('DiscoverProvider: merging late server $id');
+        await _mergeFreshContent({id}, late.observation, late.onDeck, late.hubs);
+      }
+      final rest = serverIds.difference(arrived.keys.toSet());
+      if (rest.isEmpty) return;
+      return _loadDeltaOnce(rest);
+    }
     appLogger.d('DiscoverProvider: merging content from newly-online servers $ids (onDeck=$onDeckIds, hubs=$hubIds)');
 
     try {
@@ -1396,6 +1429,14 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     super.dispose();
   }
 }
+
+/// Fork: a late server's answer, kept until its delta turn.
+typedef _LateResult = ({
+  int generation,
+  ({int watermark, Object epoch})? observation,
+  OnDeckAggregationResult? onDeck,
+  HubAggregationResult? hubs,
+});
 
 /// Fork: one server's leg of the budgeted first Home pass. A null half means
 /// that leg errored.

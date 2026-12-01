@@ -11,7 +11,7 @@ import 'audio_settings.dart';
 
 /// Fork: lyrics from LRCLIB (lrclib.net, free, no account) for tracks the
 /// server has none for. Timed lyrics are preferred over plain text. Results
-/// and misses are kept for the session.
+/// and misses are kept for the session (the last 300 tracks).
 class OnlineLyrics {
   OnlineLyrics._();
   static final instance = OnlineLyrics._();
@@ -36,6 +36,10 @@ class OnlineLyrics {
       return null; // not cached: a network error may pass
     }
     _cache[key] = result;
+    // The oldest go first past a few hundred tracks.
+    while (_cache.length > 300) {
+      _cache.remove(_cache.keys.first);
+    }
     return result;
   }
 

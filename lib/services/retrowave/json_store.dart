@@ -9,9 +9,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// setting. A key that is still in the shared preferences (older versions)
 /// is moved over on first read.
 abstract final class JsonStore {
+  static final _unsafe = RegExp(r'[^A-Za-z0-9_.-]');
+
   static Future<File> _file(String key) async {
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}${Platform.pathSeparator}$key.json');
+    // Keys may hold characters a file name can't (":" on Windows).
+    return File('${dir.path}${Platform.pathSeparator}${key.replaceAll(_unsafe, '_')}.json');
+  }
+
+  /// Removes [key] (its file and any copy left in the shared preferences).
+  static Future<void> delete(String key) async {
+    await (_writes[key] ?? Future<void>.value()).catchError((Object _) {});
+    final file = await _file(key);
+    if (await file.exists()) await file.delete();
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.containsKey(key)) await prefs.remove(key);
   }
 
   static Future<String?> read(String key) async {

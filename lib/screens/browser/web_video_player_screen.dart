@@ -62,7 +62,7 @@ class _WebVideoPlayerScreenState extends State<WebVideoPlayerScreen> {
     final player = Player();
     _player = player;
     _subs
-      ..add(player.streams.position.listen((p) => _update(() => _position = p)))
+      ..add(player.streams.position.listen(_onPosition))
       ..add(player.streams.duration.listen((d) => _update(() => _duration = d)))
       ..add(player.streams.playing.listen((p) => _update(() => _playing = p)))
       ..add(player.streams.fileLoadFailed.listen((_) => _failed()));
@@ -87,6 +87,14 @@ class _WebVideoPlayerScreenState extends State<WebVideoPlayerScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(RetroStrings.videoNotPlayable)));
     unawaited(Navigator.of(context).maybePop());
+  }
+
+  /// The position only shows in the controls, in whole seconds: rebuild
+  /// only then, not on every update of the player.
+  void _onPosition(Duration p) {
+    final shownBefore = _position.inSeconds;
+    _position = p;
+    if (_controls && p.inSeconds != shownBefore) _update(() {});
   }
 
   void _update(VoidCallback change) {

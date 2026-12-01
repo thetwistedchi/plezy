@@ -25,20 +25,7 @@ class HoverPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final retro = RetroColors.isActive(context);
     final chrome = PlayerChrome.of(context);
-    final textColor = retro ? RetroColors.moon : theme.colorScheme.onSurface;
-    final muted = textColor.withValues(alpha: 0.72);
-
-    final facts = <String>[
-      if (item.year != null) '${item.year}',
-      if ((item.durationMs ?? 0) > 0) formatDurationTextual(item.durationMs!),
-      ...?item.genres?.take(3),
-    ];
-    final median = RatingMedianCache.instance.medianFor(item);
-    if (median != null) facts.add('★ ${median.score}');
-
     return Tooltip(
       waitDuration: Duration(milliseconds: SettingsService.instance.read(SettingsService.hoverPreviewDelayMs)),
       showDuration: const Duration(seconds: 30),
@@ -54,44 +41,67 @@ class HoverPreview extends StatelessWidget {
         border: Border.all(color: chrome.outline),
         boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],
       ),
-      richMessage: WidgetSpan(
-        child: SizedBox(
-          width: 320,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.isEpisode && item.grandparentTitle != null ? '${item.grandparentTitle} · ${item.title ?? ''}' : (item.title ?? ''),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: retro ? retroPreviewTitle : textColor,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (facts.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(facts.join(' · '), style: theme.textTheme.labelMedium?.copyWith(color: muted)),
-                ],
-                // Seasons and some episodes carry no plot in lists.
-                if ((item.summary ?? '').trim().isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    item.summary!.trim(),
-                    maxLines: 7,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(color: textColor, height: 1.35),
-                  ),
-                ],
-              ],
+      // The card is built when it shows, not with every poster.
+      richMessage: WidgetSpan(child: _HoverCard(item: item)),
+      child: child,
+    );
+  }
+}
+
+class _HoverCard extends StatelessWidget {
+  const _HoverCard({required this.item});
+
+  final MediaItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final retro = RetroColors.isActive(context);
+    final textColor = retro ? RetroColors.moon : theme.colorScheme.onSurface;
+    final muted = textColor.withValues(alpha: 0.72);
+
+    final facts = <String>[
+      if (item.year != null) '${item.year}',
+      if ((item.durationMs ?? 0) > 0) formatDurationTextual(item.durationMs!),
+      ...?item.genres?.take(3),
+    ];
+    final median = RatingMedianCache.instance.medianFor(item);
+    if (median != null) facts.add('★ ${median.score}');
+
+    return SizedBox(
+      width: 320,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.isEpisode && item.grandparentTitle != null ? '${item.grandparentTitle} · ${item.title ?? ''}' : (item.title ?? ''),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: retro ? retroPreviewTitle : textColor,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
+            if (facts.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(facts.join(' · '), style: theme.textTheme.labelMedium?.copyWith(color: muted)),
+            ],
+            // Seasons and some episodes carry no plot in lists.
+            if ((item.summary ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                item.summary!.trim(),
+                maxLines: 7,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: textColor, height: 1.35),
+              ),
+            ],
+          ],
         ),
       ),
-      child: child,
     );
   }
 }

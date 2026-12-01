@@ -94,12 +94,20 @@ class KidsLibrary {
       final client = clients[library.serverId!];
       if (client == null) continue;
       try {
-        final page = await client.fetchLibraryPagedContent(
-          library.id,
-          libraryKind: library.kind,
-          query: LibraryQuery(kind: library.kind, limit: 5000),
-        );
-        for (final item in page.items) {
+        // In pages of 2000 (a library of any size is read whole).
+        final items = <MediaItem>[];
+        const pageSize = 2000;
+        for (var offset = 0; ; offset += pageSize) {
+          if (isStale()) return;
+          final page = await client.fetchLibraryPagedContent(
+            library.id,
+            libraryKind: library.kind,
+            query: LibraryQuery(kind: library.kind, offset: offset, limit: pageSize),
+          );
+          items.addAll(page.items);
+          if (page.items.length < pageSize || items.length >= page.totalCount) break;
+        }
+        for (final item in items) {
           if (item.kind != MediaKind.movie && item.kind != MediaKind.show) continue;
           if (!allows(item, limit)) continue;
           // The same title on several servers is listed once.

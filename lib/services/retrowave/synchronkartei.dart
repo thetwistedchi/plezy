@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../utils/app_logger.dart';
 import '../../utils/external_ids.dart';
+import 'json_store.dart';
 
 /// German voice actors of a film or series.
 class DubCast {
@@ -88,8 +88,7 @@ class Synchronkartei {
   }
 
   Future<DubCast?> _lookup(String key, ExternalIds ids, bool isShow) async {
-    final prefs = await SharedPreferences.getInstance();
-    final cache = _cache ??= _readCache(prefs);
+    final cache = _cache ??= await _readCache();
     final cached = cache[key];
     if (cached is Map) {
       final at = DateTime.fromMillisecondsSinceEpoch((cached['at'] as num?)?.toInt() ?? 0);
@@ -147,13 +146,18 @@ class Synchronkartei {
         cache.remove(e.key);
       }
     }
-    await prefs.setString(_prefsKey, jsonEncode(cache));
+    // Its own file (see JsonStore), not the shared preferences.
+    try {
+      await JsonStore.write(_prefsKey, jsonEncode(cache));
+    } catch (e) {
+      appLogger.d('Synchronkartei: saving the cache failed', error: e);
+    }
     return cast;
   }
 
-  Map<String, dynamic> _readCache(SharedPreferences prefs) {
+  Future<Map<String, dynamic>> _readCache() async {
     try {
-      final raw = prefs.getString(_prefsKey);
+      final raw = await JsonStore.read(_prefsKey);
       if (raw != null) return Map<String, dynamic>.from(jsonDecode(raw) as Map);
     } catch (_) {}
     return {};

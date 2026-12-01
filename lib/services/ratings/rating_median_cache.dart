@@ -19,6 +19,7 @@ import '../device_performance.dart';
 import '../../utils/rating_median.dart';
 import 'rating_keys.dart';
 import 'rating_providers.dart';
+import '../../utils/keyed_notifier.dart';
 
 /// Rating medians for posters, kept on disk across sessions.
 ///
@@ -29,7 +30,7 @@ import 'rating_providers.dart';
 /// - posters without one ask the title's own Plex server for the item
 ///   (IMDb, Rotten Tomatoes, TMDB). That is the user's server, not an outside
 ///   site: a few at a time, newest request first, each title once a fortnight.
-class RatingMedianCache extends ChangeNotifier {
+class RatingMedianCache extends ChangeNotifier with KeyedNotifier {
   RatingMedianCache._();
   static final instance = RatingMedianCache._();
 
@@ -49,7 +50,6 @@ class RatingMedianCache extends ChangeNotifier {
   int _running = 0;
   Future<void>? _loading;
   Timer? _saveTimer;
-  Timer? _notifyTimer;
 
   Future<void> _load() => _loading ??= () async {
     try {
@@ -64,7 +64,7 @@ class RatingMedianCache extends ChangeNotifier {
         final entry = _Entry((v[0] as num).toInt(), (v[1] as num).toInt(), v[2] == 1, DateTime.fromMillisecondsSinceEpoch((v[3] as num).toInt()));
         if (!entry.expired(now)) _entries['${e.key}'] = entry;
       }
-      _notify();
+      markAllChanged();
     } catch (e) {
       appLogger.d('Rating median cache not loaded: $e');
     }
@@ -78,6 +78,9 @@ class RatingMedianCache extends ChangeNotifier {
   /// The cached median for [item], if any. Starts loading the cache file on
   /// first use (listeners hear when it is in).
   ({int score, int sources})? medianFor(MediaItem item) => _medianForKey(_Target.of(item).key);
+
+  /// Fires only when [item]'s median changed (see [KeyedNotifier]).
+  Listenable listenableForItem(MediaItem item) => listenableFor(_Target.of(item).key);
 
   ({int score, int sources})? _medianForKey(String key) {
     unawaited(_load());
@@ -205,17 +208,10 @@ class RatingMedianCache extends ChangeNotifier {
     while (_entries.length > _maxEntries) {
       _entries.remove(_entries.keys.first);
     }
-    _notify();
+    markChanged(key);
     _saveTimer ??= Timer(const Duration(seconds: 5), () => unawaited(_save()));
   }
 
-  /// Bundled, so a burst of results redraws the posters once.
-  void _notify() {
-    _notifyTimer ??= Timer(const Duration(milliseconds: 300), () {
-      _notifyTimer = null;
-      notifyListeners();
-    });
-  }
 
   Future<void> _save() async {
     _saveTimer = null;

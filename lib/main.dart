@@ -43,6 +43,7 @@ import 'services/macos_window_service.dart';
 import 'services/native_window_service.dart';
 import 'services/fullscreen_state_manager.dart';
 import 'services/settings_service.dart';
+import 'services/title_track_memory.dart';
 import 'services/agent_control_service.dart';
 import 'widgets/agent_control_scope.dart';
 import 'widgets/settings_builder.dart';
@@ -1065,6 +1066,7 @@ void _startNonessentialInitialization(SettingsService settings) {
     // Fork: per-library audio/subtitle languages, read synchronously later.
     unawaited(LibraryLanguageRules.load());
     unawaited(VirtualLibraries.load());
+    unawaited(TitleTrackMemory.load());
     if (PlatformDetector.isAppleTV()) AppleTvRemoteTouchService.instance.start();
   });
 

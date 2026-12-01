@@ -2798,6 +2798,11 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       apply: (relatedHubs) {
         _relatedHubs = relatedHubs;
         _relatedHubKeys = List.generate(relatedHubs.length, (_) => GlobalKey<HubSectionState>());
+        // Fork: room was kept for these rows on TV; with none, give it back.
+        if (relatedHubs.isEmpty) {
+          _tvDetailStableRailHeight = null;
+          _tvDetailPendingRailHeight = null;
+        }
       },
       markLoaded: () => _hasLoadedRelatedHubs = true,
     );
@@ -4258,6 +4263,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     }
     final stableRailHeight = _tvDetailStableRailHeight;
     final railHeight = stableRailHeight == null || rawRailHeight > stableRailHeight ? rawRailHeight : stableRailHeight;
+    // Fork: given back after the related rows came empty; steady again from here.
+    if (_tvDetailRevealed && stableRailHeight == null) _tvDetailStableRailHeight = rawRailHeight;
     final railTopPadding = 12 * detailScale;
     final foregroundBottom = (railHeight - railTopPadding) + (_tvDetailActionRailGap * detailScale);
     final spotlightLeft = (24 * detailScale).clamp(18.0, 40.0).toDouble();

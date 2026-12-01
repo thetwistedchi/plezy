@@ -170,11 +170,22 @@ class YouTubeService extends ChangeNotifier {
 
   /// Shows the cached feed, starts the periodic refresh and refreshes once
   /// when the cache is stale.
+  int? _timerMinutes;
+
   void ensureStarted() {
     final settings = YouTubeSettings.instance;
-    _timer?.cancel();
-    if (!isAvailable) return;
-    _timer = Timer.periodic(Duration(minutes: settings.refreshMinutes), (_) => unawaited(refresh()));
+    if (!isAvailable) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    // Kept when already running at this interval: opening the page again
+    // must not push the next automatic refresh further out.
+    if (!(_timer?.isActive ?? false) || _timerMinutes != settings.refreshMinutes) {
+      _timer?.cancel();
+      _timerMinutes = settings.refreshMinutes;
+      _timer = Timer.periodic(Duration(minutes: settings.refreshMinutes), (_) => unawaited(refresh()));
+    }
     unawaited(() async {
       await _loadCache();
       final last = _lastUpdated;

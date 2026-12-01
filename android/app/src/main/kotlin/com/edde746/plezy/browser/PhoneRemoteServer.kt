@@ -34,7 +34,12 @@ internal class PhoneRemoteServer(
     // A locked phone stops checking in (its page is paused), so this covers
     // a long film watched without touching the remote.
     private const val IDLE_MS = 6 * 60 * 60 * 1000L
+    // The phone's page needs two or three; more are turned away so a
+    // misbehaving device in the network can't start threads without end.
+    private const val MAX_CONNECTIONS = 16
   }
+
+  private val connections = java.util.concurrent.atomic.AtomicInteger(0)
 
   private var server: ServerSocket? = null
   private var key = ""
@@ -134,7 +139,21 @@ internal class PhoneRemoteServer(
         stop(keepKey = true)
         break
       }
-      Thread({ serve(connection) }, "plezy-remote-conn").apply { isDaemon = true }.start()
+      if (connections.incrementAndGet() > MAX_CONNECTIONS) {
+        connections.decrementAndGet()
+        try {
+          connection.close()
+        } catch (_: Exception) {
+        }
+        continue
+      }
+      Thread({
+        try {
+          serve(connection)
+        } finally {
+          connections.decrementAndGet()
+        }
+      }, "plezy-remote-conn").apply { isDaemon = true }.start()
     }
   }
 

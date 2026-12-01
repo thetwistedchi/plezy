@@ -15,6 +15,7 @@ import '../utils/codec_utils.dart';
 import '../utils/platform_detector.dart';
 import 'device_performance.dart';
 import 'plex_client.dart';
+import '../utils/keyed_notifier.dart';
 
 /// Quality, audio format and audio languages of a title, for the pills
 /// under a poster.
@@ -156,7 +157,7 @@ class PosterInfo {
 /// movies and episodes but not their languages, and nothing for series, so a
 /// title is asked from its own Plex server once (a series through its first
 /// episode): a few at a time, newest request first, kept for a month.
-class PosterInfoCache extends ChangeNotifier {
+class PosterInfoCache extends ChangeNotifier with KeyedNotifier {
   PosterInfoCache._();
   static final instance = PosterInfoCache._();
 
@@ -172,7 +173,6 @@ class PosterInfoCache extends ChangeNotifier {
   int _running = 0;
   Future<void>? _loading;
   Timer? _saveTimer;
-  Timer? _notifyTimer;
 
   Future<void> _load() => _loading ??= () async {
     try {
@@ -188,7 +188,7 @@ class PosterInfoCache extends ChangeNotifier {
         final at = DateTime.fromMillisecondsSinceEpoch((v[1] as num).toInt());
         if (info != null && now.difference(at) < _ttl) _entries['${e.key}'] = (info: info, at: at);
       }
-      _notify();
+      markAllChanged();
     } catch (e) {
       appLogger.d('Poster info cache not loaded: $e');
     }
@@ -201,6 +201,9 @@ class PosterInfoCache extends ChangeNotifier {
 
   /// What is known about [item]: the cached lookup, else what its listing
   /// carries. Asks the server in the background when languages are missing.
+  /// Fires only when [item]'s info changed (see [KeyedNotifier]).
+  Listenable listenableForItem(MediaItem item) => listenableFor(item.globalKey);
+
   PosterInfo infoFor(MediaItem item, MediaServerClient? client) {
     unawaited(_load());
     final key = item.globalKey;
@@ -274,16 +277,10 @@ class PosterInfoCache extends ChangeNotifier {
     while (_entries.length > _maxEntries) {
       _entries.remove(_entries.keys.first);
     }
-    _notify();
+    markChanged(key);
     _saveTimer ??= Timer(const Duration(seconds: 5), () => unawaited(_save()));
   }
 
-  void _notify() {
-    _notifyTimer ??= Timer(const Duration(milliseconds: 300), () {
-      _notifyTimer = null;
-      notifyListeners();
-    });
-  }
 
   Future<void> _save() async {
     _saveTimer = null;

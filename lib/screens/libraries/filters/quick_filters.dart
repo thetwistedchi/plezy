@@ -7,7 +7,7 @@ import '../../../i18n/strings.g.dart';
 import '../../../media/library_filter_selection.dart';
 import '../../../media/library_query.dart';
 import '../../../media/media_filter.dart';
-import '../../../services/storage_service.dart';
+import '../../../services/retrowave/json_store.dart';
 import '../../../utils/app_logger.dart';
 
 /// Texts for the fork's library filter additions, English and German. Kept
@@ -356,8 +356,9 @@ abstract final class SavedFilterSets {
   static String _key(String libraryKey) => 'retro_saved_filter_sets_$libraryKey';
 
   static Future<List<SavedFilterSet>> load(String libraryKey) async {
-    final storage = await StorageService.getInstance();
-    final raw = storage.prefs.getString(_key(libraryKey));
+    // In a file of its own (moved over from the shared preferences on first
+    // read), so saving a set doesn't rewrite every setting.
+    final raw = await JsonStore.read(_key(libraryKey));
     if (raw == null || raw.isEmpty) return const [];
     try {
       final decoded = json.decode(raw);
@@ -370,12 +371,11 @@ abstract final class SavedFilterSets {
   }
 
   static Future<void> save(String libraryKey, List<SavedFilterSet> sets) async {
-    final storage = await StorageService.getInstance();
     if (sets.isEmpty) {
-      await storage.prefs.remove(_key(libraryKey));
+      await JsonStore.delete(_key(libraryKey));
       return;
     }
-    await storage.prefs.setString(_key(libraryKey), json.encode(sets.map((s) => s.toJson()).toList()));
+    await JsonStore.write(_key(libraryKey), json.encode(sets.map((s) => s.toJson()).toList()));
   }
 
   /// Adds [set], replacing one with the same name (case-insensitive).

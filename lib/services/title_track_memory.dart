@@ -5,6 +5,7 @@ import '../media/ids.dart';
 import '../media/media_item.dart';
 import '../mpv/mpv.dart';
 import '../utils/global_key_utils.dart';
+import 'retrowave/json_store.dart';
 import 'settings_service.dart';
 import 'subtitle_preference.dart';
 
@@ -18,6 +19,19 @@ abstract final class TitleTrackMemory {
 
   static Map<String, dynamic>? _cache;
 
+  /// Reads the memory from its own file (moved over from the shared
+  /// preferences once), at startup, so the player can ask without waiting.
+  static Future<void> load() async {
+    if (_cache != null) return;
+    try {
+      final raw = await JsonStore.read(_key);
+      final decoded = raw == null || raw.isEmpty ? null : json.decode(raw);
+      _cache ??= decoded is Map<String, dynamic> ? decoded : {};
+    } catch (_) {
+      _cache ??= {};
+    }
+  }
+
   static bool get _enabled => SettingsService.instanceOrNull?.read(SettingsService.rememberTitleTracks) ?? false;
 
   static String? _titleKey(MediaItem? item) {
@@ -30,6 +44,8 @@ abstract final class TitleTrackMemory {
   static Map<String, dynamic> _entries() {
     final cached = _cache;
     if (cached != null) return cached;
+    // Not loaded yet (asked before [load] finished): the old copy in the
+    // shared preferences, if any.
     final raw = SettingsService.instanceOrNull?.prefs.getString(_key);
     Map<String, dynamic> parsed = {};
     if (raw != null && raw.isNotEmpty) {
@@ -38,7 +54,8 @@ abstract final class TitleTrackMemory {
         if (decoded is Map<String, dynamic>) parsed = decoded;
       } catch (_) {}
     }
-    return _cache = parsed;
+    // Not kept: once [load] has read the file, that is the memory.
+    return parsed;
   }
 
   static Map<String, dynamic>? _entryFor(MediaItem? item) {
@@ -53,6 +70,11 @@ abstract final class TitleTrackMemory {
     if (!_enabled) return;
     final key = _titleKey(item);
     if (key == null) return;
+    // Changes wait for the file, so a save can't drop what is in it.
+    if (_cache == null) {
+      unawaited(load().then((_) => _update(item, change)));
+      return;
+    }
     final entries = _entries();
     final entry = Map<String, dynamic>.from(entries[key] as Map? ?? const {});
     change(entry);
@@ -65,12 +87,16 @@ abstract final class TitleTrackMemory {
         ..clear()
         ..addEntries(sorted.take(_maxEntries));
     }
-    unawaited(_save());
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(seconds: 2), () => unawaited(_save()));
   }
 
+  static Timer? _saveTimer;
+
   static Future<void> _save() async {
-    final settings = await SettingsService.getInstance();
-    await settings.prefs.setString(_key, json.encode(_entries()));
+    try {
+      await JsonStore.write(_key, json.encode(_entries()));
+    } catch (_) {}
   }
 
   // ── Audio ──

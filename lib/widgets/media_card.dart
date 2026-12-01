@@ -1591,7 +1591,8 @@ class _RatingMedianOverlay extends StatelessWidget {
       top: inset,
       left: inset,
       child: ListenableBuilder(
-      listenable: cache,
+      // Only this title's updates rebuild it, not every poster's.
+      listenable: cache.listenableForItem(item),
       builder: (context, _) {
         // A season's or episode's own scores are not the series' median.
         final listing = item.isEpisode || item.isSeason ? null : ratingMedian(item.ratings ?? const []);
@@ -1737,7 +1738,8 @@ class _InfoPills extends StatelessWidget {
     final cache = PosterInfoCache.instance;
     final client = isOffline ? null : context.tryGetMediaClientForServer(serverIdOrNull(item.serverId));
     return ListenableBuilder(
-      listenable: cache,
+      // Only this title's updates rebuild it, not every poster's.
+      listenable: cache.listenableForItem(item),
       builder: (context, _) {
         final info = cache.infoFor(item, client);
         return LayoutBuilder(
