@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
@@ -25,11 +26,24 @@ abstract final class JsonStore {
     return raw;
   }
 
+  /// The last write of each key: writes of one key run one after another,
+  /// so two of them never share the temporary file.
+  static final Map<String, Future<void>> _writes = {};
+
   /// Through a temporary file, so a crash mid-write keeps the old file.
-  static Future<void> write(String key, String content) async {
-    final file = await _file(key);
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(content, flush: true);
-    await tmp.rename(file.path);
+  static Future<void> write(String key, String content) {
+    final previous = _writes[key] ?? Future<void>.value();
+    final next = previous.catchError((Object _) {}).then((_) async {
+      final file = await _file(key);
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(content, flush: true);
+      await tmp.rename(file.path);
+    });
+    _writes[key] = next;
+    // Forget finished chains (the map stays small).
+    unawaited(next.catchError((Object _) {}).whenComplete(() {
+      if (identical(_writes[key], next)) _writes.remove(key);
+    }));
+    return next;
   }
 }
