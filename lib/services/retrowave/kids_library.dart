@@ -229,7 +229,9 @@ class KidsLibrary {
       await JsonStore.write(
         _storeKey,
         jsonEncode({
-          'at': DateTime.now().millisecondsSinceEpoch,
+          // The scan time, not now: hiding a title must not make an old
+          // list look fresh.
+          'at': (_at ?? DateTime.now()).millisecondsSinceEpoch,
           'limit': _limit,
           'scope': _scope,
           'items': [for (final i in list) i.copyWith(raw: null).toJson()],

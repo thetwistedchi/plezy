@@ -969,10 +969,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   ({int? budget, int? revenue})? _boxOffice;
 
   Future<void> _loadBoxOffice(ExternalIds ids) async {
+    // IMDb needs no account; the Plex session only fills gaps.
     final catalogSources = Provider.of<CatalogSourcesProvider?>(context, listen: false);
-    if (catalogSources == null) return;
     final movie = _metadata;
-    final result = await BoxOffice.instance.forMovie(movie, ids: ids, session: catalogSources.resolvePlexSession);
+    final result = await BoxOffice.instance.forMovie(
+      movie,
+      ids: ids,
+      session: catalogSources?.resolvePlexSession ?? () async => null,
+    );
     if (result == null || !_canUseDetail || _metadata.id != movie.id) return;
     setState(() => _boxOffice = result);
   }

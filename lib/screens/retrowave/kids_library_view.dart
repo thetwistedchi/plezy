@@ -152,6 +152,8 @@ class _KidsLibraryViewState extends State<KidsLibraryView> {
     final all = _service.items.value;
     if (all == null) return const Center(child: CircularProgressIndicator());
     final items = _filtered(all);
+    // Card key → position, so scrolling doesn't search the list per card.
+    final positions = {for (final (i, item) in items.indexed) item.globalKey: i};
     return SettingsBuilder(
       prefs: const [SettingsService.viewMode, SettingsService.libraryDensity],
       builder: (context) {
@@ -172,11 +174,7 @@ class _KidsLibraryViewState extends State<KidsLibraryView> {
                 itemCount: items.length,
                 density: svc.read(SettingsService.libraryDensity),
                 padding: const EdgeInsets.all(8),
-                findChildIndexCallback: (key) {
-                  final id = (key as ValueKey<String>).value;
-                  final index = items.indexWhere((item) => item.globalKey == id);
-                  return index < 0 ? null : index;
-                },
+                findChildIndexCallback: (key) => key is ValueKey<String> ? positions[key.value] : null,
                 itemBuilder: (context, position) {
                   final item = items[position.index];
                   return FocusableMediaCard(key: Key(item.globalKey), item: item);
