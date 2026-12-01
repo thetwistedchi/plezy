@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -13,7 +14,14 @@ import 'dart:convert';
 
 /// A newer fork release on GitHub.
 class RetrowaveRelease {
-  const RetrowaveRelease({required this.version, required this.name, required this.notes, required this.pageUrl, required this.assets});
+  const RetrowaveRelease({
+    required this.version,
+    required this.name,
+    required this.notes,
+    required this.pageUrl,
+    required this.assets,
+    this.digests = const {},
+  });
 
   final String version;
   final String name;
@@ -23,8 +31,17 @@ class RetrowaveRelease {
   /// File name → download URL.
   final Map<String, String> assets;
 
-  RetrowaveRelease withNotes(String notes) =>
-      RetrowaveRelease(version: version, name: name, notes: notes, pageUrl: pageUrl, assets: assets);
+  /// File name → SHA-256 (hex) that GitHub reports for it, where known.
+  final Map<String, String> digests;
+
+  RetrowaveRelease withNotes(String notes) => RetrowaveRelease(
+    version: version,
+    name: name,
+    notes: notes,
+    pageUrl: pageUrl,
+    assets: assets,
+    digests: digests,
+  );
 }
 
 /// How [RetrowaveUpdater.install] can update this copy of the app.
@@ -130,6 +147,11 @@ abstract final class RetrowaveUpdater {
         for (final a in (data['assets'] as List? ?? const []))
           if (a is Map && a['name'] is String && a['browser_download_url'] is String)
             a['name'] as String: a['browser_download_url'] as String,
+      },
+      digests: {
+        for (final a in (data['assets'] as List? ?? const []))
+          if (a is Map && a['name'] is String && a['digest'] is String && (a['digest'] as String).startsWith('sha256:'))
+            a['name'] as String: (a['digest'] as String).substring(7).toLowerCase(),
       },
     );
   }
@@ -244,7 +266,7 @@ abstract final class RetrowaveUpdater {
       case RetrowaveUpdateMode.windowsInstaller:
         final url = release.assets[_installerAsset];
         if (url == null) return 'missing:$_installerAsset';
-        final file = await _download(url, _installerAsset, onProgress);
+        final file = await _download(url, _installerAsset, onProgress, sha256Hex: release.digests[_installerAsset]);
         // Remembered so a release whose files are older than they claim is
         // not offered on every start (Android's prompt can be cancelled, so
         // only here).
@@ -272,7 +294,7 @@ abstract final class RetrowaveUpdater {
         // Fork: a second try uses the APK already downloaded for this release.
         var file = _readyApk;
         if (_readyApkVersion != release.version || file == null || !await file.exists()) {
-          file = await _download(url, name, onProgress);
+          file = await _download(url, name, onProgress, sha256Hex: release.digests[name]);
           _readyApk = file;
           _readyApkVersion = release.version;
         }
@@ -310,13 +332,23 @@ abstract final class RetrowaveUpdater {
     }
   }
 
-  static Future<File> _download(String url, String name, void Function(double)? onProgress) async {
+  static Future<File> _download(
+    String url,
+    String name,
+    void Function(double)? onProgress, {
+    String? sha256Hex,
+  }) async {
+    // Only files of the release on GitHub, over HTTPS.
+    final uri = Uri.parse(url);
+    if (uri.scheme != 'https' || uri.host != 'github.com' || !uri.path.startsWith('/$_repo/releases/download/')) {
+      throw StateError('Unexpected download address $url');
+    }
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}${Platform.pathSeparator}$name');
     final client = http.Client();
     try {
       // A stalled connection fails instead of leaving the dialog busy forever.
-      final response = await client.send(http.Request('GET', Uri.parse(url))).timeout(const Duration(seconds: 30));
+      final response = await client.send(http.Request('GET', uri)).timeout(const Duration(seconds: 30));
       if (response.statusCode != 200) throw StateError('Download answered ${response.statusCode}');
       final total = response.contentLength ?? 0;
       var received = 0;
@@ -332,6 +364,14 @@ abstract final class RetrowaveUpdater {
       }
       // A cut-off download must not be handed to the installer.
       if (total > 0 && received != total) throw StateError('Download incomplete ($received of $total bytes)');
+      // The file GitHub published, not a damaged or changed copy.
+      if (sha256Hex != null) {
+        final actual = (await sha256.bind(file.openRead()).first).toString();
+        if (actual != sha256Hex) {
+          await file.delete().catchError((_) => file);
+          throw StateError('Download does not match the release (checksum)');
+        }
+      }
       return file;
     } finally {
       client.close();
