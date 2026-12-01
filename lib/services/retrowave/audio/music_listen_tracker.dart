@@ -265,16 +265,34 @@ class MusicListenTracker {
 
   bool _flushing = false;
 
+  /// Pending listens a service already accepted (this session).
+  final Set<String> _sentListenBrainz = {};
+  final Set<String> _sentLastFm = {};
+  static String _id(MusicListen l) => '${l.key}@${l.at.millisecondsSinceEpoch}';
+
   /// Sends the pending scrobbles; failed ones stay for the next try.
   Future<void> flush() async {
     if (_flushing || _pending.isEmpty || !_scrobblingOn) return;
     _flushing = true;
     try {
       final batch = _pending.take(50).toList();
+      // Each service is sent only what it hasn't accepted yet: when one
+      // fails and the batch is retried, the other gets no duplicates.
+      Future<bool> send(Set<String> done, Future<bool> Function(List<MusicListen>) submit) async {
+        final todo = [for (final l in batch) if (!done.contains(_id(l))) l];
+        if (todo.isEmpty) return true;
+        final ok = await submit(todo);
+        if (ok) done.addAll(todo.map(_id));
+        return ok;
+      }
       var ok = true;
-      if (_lbToken.isNotEmpty) ok = await _listenBrainz('import', batch) && ok;
-      if (_lastFmOn) ok = await _lastFmScrobble(batch) && ok;
+      if (_lbToken.isNotEmpty) ok = await send(_sentListenBrainz, (l) => _listenBrainz('import', l)) && ok;
+      if (_lastFmOn) ok = await send(_sentLastFm, _lastFmScrobble) && ok;
       if (ok) {
+        for (final l in batch) {
+          _sentListenBrainz.remove(_id(l));
+          _sentLastFm.remove(_id(l));
+        }
         _pending.removeRange(0, batch.length);
         await _savePending();
         if (_pending.isNotEmpty) unawaited(Future<void>.delayed(const Duration(seconds: 2), flush));
@@ -385,7 +403,16 @@ class MusicListenTracker {
           .post(Uri.parse('https://ws.audioscrobbler.com/2.0/'), body: all)
           .timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) appLogger.d('Last.fm: ${response.statusCode} ${response.body}');
-      return response.statusCode == 200 || (response.statusCode >= 400 && response.statusCode < 500);
+      if (response.statusCode == 200) return true;
+      // Sign-in and service errors are kept for later (an expired session
+      // must not drop the scrobbles); other bad requests won't get better.
+      final error = switch (jsonDecode(response.body)) {
+        {'error': final num code} => code.toInt(),
+        _ => null,
+      };
+      const retry = {4, 9, 10, 11, 14, 16, 26, 29};
+      if (error != null && retry.contains(error)) return false;
+      return response.statusCode >= 400 && response.statusCode < 500 && response.statusCode != 429;
     } catch (e) {
       appLogger.d('Last.fm unreachable', error: e);
       return false;

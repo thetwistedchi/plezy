@@ -696,8 +696,15 @@ class AudioExtras extends ChangeNotifier {
 
   void _fadeOut(MusicPlaybackService service, MediaItem track, Duration position, Duration? duration) {
     final seconds = SettingsService.instance.read(AudioSettings.fadeSeconds);
-    if (seconds <= 0 || _mode != AudioMode.music || duration == null || duration <= Duration.zero) return;
-    if (service.repeatMode == MusicRepeatMode.one) return;
+    if (seconds <= 0 || _mode != AudioMode.music || duration == null || duration <= Duration.zero ||
+        service.repeatMode == MusicRepeatMode.one) {
+      // Fade turned off (or repeat one turned on) mid-fade: back to full.
+      if (_fadeFactor < 1) {
+        _fadeFactor = 1;
+        unawaited(_setFadedVolume());
+      }
+      return;
+    }
     final i = service.currentIndex;
     final queue = service.queue;
     if (i < 0 || i + 1 >= queue.length || queue[i + 1].parentId == track.parentId) {
