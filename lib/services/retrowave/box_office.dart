@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
+
 import '../../media/media_item.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/external_ids.dart';
@@ -8,17 +10,19 @@ import '../../media/media_kind.dart';
 import '../plex_discover_client.dart';
 import 'json_store.dart';
 
-/// Fork: a movie's budget and worldwide box office from Plex's online
-/// metadata (the same source as Explore), for the library details page.
+/// Fork: a movie's budget and worldwide box office, for the library details
+/// page. IMDb (Box Office Mojo figures) comes first when the movie has an
+/// IMDb id; Plex's online metadata fills what IMDb lacks (its revenue is
+/// sometimes the US gross only).
 ///
-/// One request per movie, or two when it has no Plex id (found by its IMDb
-/// or TMDB id first), made after the page is shown. Answers are kept on the
+/// One IMDb request per movie, plus up to two Plex requests when IMDb is
+/// missing a figure, made after the page is shown. Answers are kept on the
 /// device: figures for 90 days, "none known" for 14.
 class BoxOffice {
   BoxOffice._();
   static final instance = BoxOffice._();
 
-  static const _storeKey = 'retrowave_box_office_v1';
+  static const _storeKey = 'retrowave_box_office_v2';
   static const _hitMaxAge = Duration(days: 90);
   static const _missMaxAge = Duration(days: 14);
   static const _maxEntries = 3000;
@@ -55,6 +59,64 @@ class BoxOffice {
         return hit ? (budget: budget, revenue: revenue) : null;
       }
     }
+    final imdb = ids.imdb != null ? await _fromImdb(ids.imdb!) : null;
+    var budget = imdb?.budget;
+    var revenue = imdb?.revenue;
+    if (budget == null || revenue == null) {
+      final plex = await _fromPlex(plexKey, ids, session);
+      if (plex == null && imdb == null) return null; // nothing reachable: try again next time
+      budget ??= plex?.budget;
+      revenue ??= plex?.revenue;
+    }
+    cache.remove(key);
+    cache[key] = {'at': DateTime.now().millisecondsSinceEpoch, 'b': ?budget, 'r': ?revenue};
+    while (cache.length > _maxEntries) {
+      cache.remove(cache.keys.first);
+    }
+    _scheduleSave();
+    return budget == null && revenue == null ? null : (budget: budget, revenue: revenue);
+  }
+
+  /// IMDb's worldwide lifetime gross and production budget (USD only), or
+  /// null when IMDb couldn't be reached.
+  Future<({int? budget, int? revenue})?> _fromImdb(String imdbId) async {
+    if (!RegExp(r'^tt\d+$').hasMatch(imdbId)) return null;
+    const query =
+        r'query($id: ID!) { title(id: $id) { '
+        r'lifetimeGross(boxOfficeArea: WORLDWIDE) { total { amount currency } } '
+        r'productionBudget { budget { amount currency } } } }';
+    try {
+      final response = await http
+          .post(
+            Uri.https('caching.graphql.imdb.com', '/'),
+            headers: const {'content-type': 'application/json'},
+            body: jsonEncode({
+              'query': query,
+              'variables': {'id': imdbId},
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return null;
+      final title = (jsonDecode(response.body) as Map)['data']?['title'];
+      if (title is! Map) return (budget: null, revenue: null);
+      int? usd(Object? money) =>
+          money is Map && money['currency'] == 'USD' ? _positive(money['amount']) : null;
+      return (
+        budget: usd(title['productionBudget']?['budget']),
+        revenue: usd(title['lifetimeGross']?['total']),
+      );
+    } catch (e) {
+      appLogger.d('Box office: IMDb lookup failed for $imdbId', error: e);
+      return null;
+    }
+  }
+
+  /// Plex's online metadata figures, or null when Plex couldn't be reached.
+  Future<({int? budget, int? revenue})?> _fromPlex(
+    String? plexKey,
+    ExternalIds ids,
+    Future<PlexDiscoverSession?> Function() session,
+  ) async {
     final s = await session();
     if (s == null || !s.isUsable) return null;
     final client = PlexDiscoverClient(s, requestTimeout: const Duration(seconds: 8));
@@ -65,17 +127,9 @@ class BoxOffice {
         ratingKey = match?['ratingKey']?.toString();
       }
       final metadata = ratingKey == null ? null : await client.getMetadata(ratingKey);
-      final budget = _positive(metadata?['budget']);
-      final revenue = _positive(metadata?['revenue']);
-      cache.remove(key);
-      cache[key] = {'at': DateTime.now().millisecondsSinceEpoch, 'b': ?budget, 'r': ?revenue};
-      while (cache.length > _maxEntries) {
-        cache.remove(cache.keys.first);
-      }
-      _scheduleSave();
-      return budget == null && revenue == null ? null : (budget: budget, revenue: revenue);
+      return (budget: _positive(metadata?['budget']), revenue: _positive(metadata?['revenue']));
     } catch (e) {
-      appLogger.d('Box office: lookup failed for ${movie.title}', error: e);
+      appLogger.d('Box office: Plex lookup failed', error: e);
       return null;
     } finally {
       client.dispose();
