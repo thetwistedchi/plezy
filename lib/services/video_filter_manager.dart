@@ -247,7 +247,12 @@ class VideoFilterManager {
   int? _cropSourceHeight;
 
 
+  /// Bumped for each new file and on dispose: a detection still running
+  /// for the previous file must not crop the new one.
+  int _letterboxFile = 0;
+
   void _resetLetterbox() {
+    _letterboxFile++;
     _letterboxChecked = false;
     _letterboxRetryAt = null;
     _letterboxRechecked = false;
@@ -295,12 +300,15 @@ class VideoFilterManager {
   /// shrink: the new picture area is joined with the current one.
   Future<void> _detectLetterbox({bool recheck = false}) async {
     var sampledDark = false;
+    final file = _letterboxFile;
+    bool stale() => file != _letterboxFile;
     try {
       final width = int.tryParse(await player.getProperty('width') ?? '');
       final height = int.tryParse(await player.getProperty('height') ?? '');
       if (width == null || height == null || width <= 0 || height <= 0) return;
 
       var content = await _sampleContent();
+      if (stale()) return;
       if (content == null) {
         // Fork: every shot was dark (a night scene, a fade): look again in
         // 20 s instead of giving up for the whole file.
@@ -339,7 +347,9 @@ class VideoFilterManager {
       appLogger.w('Letterbox detection failed, trying again shortly', error: e);
       if (!recheck) sampledDark = true;
     } finally {
-      if (recheck) {
+      if (stale()) {
+        // Another file (or none): its own detection starts from scratch.
+      } else if (recheck) {
         _letterboxRechecked = true;
       } else if (sampledDark) {
         _letterboxRetryAt = DateTime.now().add(const Duration(seconds: 20));
@@ -680,6 +690,7 @@ class VideoFilterManager {
   void debouncedUpdateVideoFilter() => _debouncedUpdateVideoFilter();
 
   void dispose() {
+    _letterboxFile++;
     _debouncedUpdateVideoFilter.cancel();
     unawaited(_fileLoadedSub?.cancel());
     unawaited(_aspectFileSub?.cancel());
