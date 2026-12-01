@@ -50,7 +50,8 @@ class Synchronkartei {
 
   final _client = http.Client();
   final _inFlight = <String, Future<DubCast?>>{};
-  Map<String, dynamic>? _cache;
+  /// One read shared by lookups that start together (one map for all).
+  Future<Map<String, dynamic>>? _cache;
 
   /// Lowercase letters and digits only, accents folded.
   static String normalize(String name) {
@@ -88,7 +89,7 @@ class Synchronkartei {
   }
 
   Future<DubCast?> _lookup(String key, ExternalIds ids, bool isShow) async {
-    final cache = _cache ??= await _readCache();
+    final cache = await (_cache ??= _readCache());
     final cached = cache[key];
     if (cached is Map) {
       final at = DateTime.fromMillisecondsSinceEpoch((cached['at'] as num?)?.toInt() ?? 0);

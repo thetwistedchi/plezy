@@ -199,7 +199,8 @@ class WatchStatsStore {
           query: LibraryQuery(kind: kind, offset: offset, limit: _pageSize, filters: filters),
         );
         items.addAll(page.items);
-        if (page.items.length < _pageSize || items.length >= page.totalCount) break;
+        // A total of 0 means the server didn't say; read on until a short page.
+        if (page.items.length < _pageSize || (page.totalCount > 0 && items.length >= page.totalCount)) break;
       }
       return items;
     }

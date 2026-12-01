@@ -105,7 +105,8 @@ class KidsLibrary {
             query: LibraryQuery(kind: library.kind, offset: offset, limit: pageSize),
           );
           items.addAll(page.items);
-          if (page.items.length < pageSize || items.length >= page.totalCount) break;
+          // A total of 0 means the server didn't say; read on until a short page.
+          if (page.items.length < pageSize || (page.totalCount > 0 && items.length >= page.totalCount)) break;
         }
         for (final item in items) {
           if (item.kind != MediaKind.movie && item.kind != MediaKind.show) continue;

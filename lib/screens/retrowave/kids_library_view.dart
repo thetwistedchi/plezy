@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +10,7 @@ import '../../media/media_kind.dart';
 import '../../providers/watch_state_store.dart';
 import '../../services/retrowave/kids_library.dart';
 import '../../services/settings_service.dart';
+import '../../utils/watch_state_notifier.dart';
 import '../../theme/mono_tokens.dart';
 import '../../widgets/focusable_media_card.dart';
 import '../../widgets/media_card_sliver_layout.dart';
@@ -37,15 +40,23 @@ class _KidsLibraryViewState extends State<KidsLibraryView> {
   var _sort = _KidsSort.added;
   var _descending = true;
 
+  StreamSubscription<WatchStateEvent>? _watchEvents;
+
   @override
   void initState() {
     super.initState();
     _service.items.addListener(_changed);
+    _watchEvents = WatchStateNotifier().stream.listen((event) {
+      if (event.changeType == WatchStateChangeType.watched || event.changeType == WatchStateChangeType.unwatched) {
+        _changed();
+      }
+    });
   }
 
   @override
   void dispose() {
     _service.items.removeListener(_changed);
+    unawaited(_watchEvents?.cancel());
     super.dispose();
   }
 
@@ -154,7 +165,9 @@ class _KidsLibraryViewState extends State<KidsLibraryView> {
     final stored = _service.items.value;
     if (stored == null) return const Center(child: CircularProgressIndicator());
     // Watched state as it is now (the list itself is from the last scan).
-    final store = context.watch<WatchStateStore?>();
+    // Read, not watched: the store also changes with every progress update
+    // during playback; marks as (un)watched rebuild through [_watchEvents].
+    final store = Provider.of<WatchStateStore?>(context, listen: false);
     final all = store == null ? stored : store.applyAll(stored);
     final items = _filtered(all);
     // Card key → position, so scrolling doesn't search the list per card.

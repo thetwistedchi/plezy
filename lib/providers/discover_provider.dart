@@ -779,7 +779,9 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     if (arrived.isNotEmpty) {
       for (final MapEntry(key: id, value: late) in arrived.entries) {
         if (isDisposed || isProfileBinding()) return;
-        if (_onDeckState != DiscoverLoadState.loaded || _hubsState != DiscoverLoadState.loaded) return;
+        // Home not loaded (the pass failed): nothing to merge into; other
+        // servers in this delta still get their turn below.
+        if (_onDeckState != DiscoverLoadState.loaded || _hubsState != DiscoverLoadState.loaded) break;
         appLogger.d('DiscoverProvider: merging late server $id');
         await _mergeFreshContent({id}, late.observation, late.onDeck, late.hubs);
       }
