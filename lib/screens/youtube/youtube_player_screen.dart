@@ -240,6 +240,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         if (mounted) setState(() => _initError = YtStrings.webviewMissing);
         return;
       }
+      // Closed while the runtime was checked: don't open a page nobody
+      // releases.
+      if (!mounted) return;
       _messages = _host.messages.listen(_onMessage);
       await _host.open(
         YouTubeWebView.playerUrl(
