@@ -1463,7 +1463,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   bool _hasLoadedTvDetailSupplementalSections(MediaItem metadata) {
     if (widget.isOffline || (!metadata.isMovie && !metadata.isShow)) return true;
-    return _hasLoadedExtras && _hasLoadedRelatedHubs;
+    // Fork: related hubs ("Similar", "More like this") come from slow
+    // server queries (10+ s on a busy server); they join the rail after the
+    // page shows, with room reserved by [_estimateTvDetailRailHeight].
+    return _hasLoadedExtras;
   }
 
   void _scheduleTvDetailReveal(double railHeight, {required bool focusPrimaryAction}) {
@@ -4829,8 +4832,12 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   double _estimateTvDetailRailHeight(Size size, List<MediaHub> hubs) {
     final hubRailHeight = _estimateTvBrowseRailHeight(size, hubs);
-    if (hubRailHeight > 0) return hubRailHeight;
-    return _estimateTvDetailEmptyRailReserveHeight(size);
+    // Fork: poster rows may still arrive (related hubs load after the page
+    // shows); reserve their height so the page doesn't jump when they do.
+    final relatedPending =
+        !_hasLoadedRelatedHubs && !widget.isOffline && (_metadata.isMovie || _metadata.isShow);
+    if (hubRailHeight > 0 && !relatedPending) return hubRailHeight;
+    return math.max(hubRailHeight, _estimateTvDetailEmptyRailReserveHeight(size));
   }
 
   double _estimateTvDetailEmptyRailReserveHeight(Size size) {
