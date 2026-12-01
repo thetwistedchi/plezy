@@ -174,6 +174,8 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
 
   @override
   void dispose() {
+    _vodClient?.dispose();
+    _fallbackClient?.dispose();
     _backButtonFocusNode.dispose();
     _spoilerTagFocusNode.dispose();
     _overviewFocusNode.dispose();
@@ -353,6 +355,9 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
   /// Fork: a Plex title (e.g. from Free on plex.tv) while Plex Discover is
   /// not among the connected catalog sources: its details (ratings, facts,
   /// cast) come from Discover through the account's Plex session anyway.
+  /// The client of [_plexFallbackSource], closed with the page.
+  PlexDiscoverClient? _fallbackClient;
+
   Future<CatalogSource?> _plexFallbackSource() async {
     if (widget.item.source != CatalogSourceId.plex) return null;
     final key = widget.item.ids.plex;
@@ -360,7 +365,8 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
     try {
       final session = await context.read<CatalogSourcesProvider>().resolvePlexSession();
       if (session == null) return null;
-      return PlexCatalogSource(PlexDiscoverClient(session));
+      _fallbackClient?.dispose();
+      return PlexCatalogSource(_fallbackClient = PlexDiscoverClient(session));
     } catch (e) {
       appLogger.d('Plex detail fallback unavailable', error: e);
       return null;
@@ -482,9 +488,9 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
     final key = _item.ids.plex;
     if (_item.kind != MediaKind.show || key == null || key.isEmpty) return await _openExternalUrl(free.url);
     try {
-      final session = await context.read<CatalogSourcesProvider>().resolvePlexSession();
-      if (session == null || !mounted) return await _openExternalUrl(free.url);
-      final vod = PlexDiscoverClient(session, baseUri: PlexDiscoverClient.vodBaseUri);
+      // The page's own free-catalog client (closed with the page).
+      final vod = await _vod();
+      if (vod == null || !mounted) return await _openExternalUrl(free.url);
       final seasons = (await vod.getPage('/library/metadata/$key/children', limit: 100)).items;
       if (!mounted) return;
       if (seasons.isEmpty) return await _openExternalUrl(free.url);
@@ -590,9 +596,8 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
     var free = _freeVodKnown[key];
     if (free == null) {
       try {
-        final session = await context.read<CatalogSourcesProvider>().resolvePlexSession();
-        if (session == null) return;
-        final vod = PlexDiscoverClient(session, baseUri: PlexDiscoverClient.vodBaseUri);
+        final vod = await _vod();
+        if (vod == null) return;
         free = await vod.getMetadata(key) != null;
         _freeVodKnown[key] = free;
       } catch (e) {

@@ -151,7 +151,7 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
       return;
     }
     try {
-      final discover = PlexDiscoverClient(session);
+      final discover = _discoverFor(session);
       final keys = <String>[];
       for (var page = 1; page <= 8; page++) {
         final result = await discover.getWatchlist(page: page, limit: 25);
@@ -187,7 +187,7 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
     }
     _continueLoading = true;
     try {
-      final discover = PlexDiscoverClient(session);
+      final discover = _discoverFor(session);
       ({String id, String key, String title})? found;
       for (final (client, section) in [
         (_client!, '/hubs/sections/home'),
@@ -245,7 +245,7 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
       _searchMessage = null;
     });
     try {
-      final results = await PlexDiscoverClient(session).search(query, limit: 25);
+      final results = await _discoverFor(session).search(query, limit: 25);
       final keys = [
         for (final r in results)
           if (r.metadata['ratingKey']?.toString() case final String key when key.isNotEmpty) key,
@@ -273,8 +273,21 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
     }
   }
 
+  /// One account-catalog client for the page (closed with it).
+  PlexDiscoverClient? _discover;
+  PlexDiscoverSession? _discoverSession;
+
+  PlexDiscoverClient _discoverFor(PlexDiscoverSession session) {
+    if (_discover != null && identical(_discoverSession, session)) return _discover!;
+    _discover?.dispose();
+    _discoverSession = session;
+    return _discover = PlexDiscoverClient(session);
+  }
+
   @override
   void dispose() {
+    _discover?.dispose();
+    _client?.dispose();
     _searchText.dispose();
     _searchFocus.dispose();
     super.dispose();
