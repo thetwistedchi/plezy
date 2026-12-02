@@ -205,6 +205,7 @@ abstract final class RetroGlyphs {
     Symbols.search_rounded: _search,
     Symbols.smart_display_rounded: _youtube,
     Symbols.download_rounded: _downloads,
+    Symbols.download_for_offline_rounded: _downloads,
     Symbols.settings_rounded: _settings,
     Symbols.movie_rounded: _movie,
     Symbols.tv_rounded: _tv,

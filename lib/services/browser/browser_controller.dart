@@ -11,6 +11,7 @@ import '../fullscreen_state_manager.dart';
 import 'adblock_lists.dart';
 import 'browser_history.dart';
 import 'browser_native.dart';
+import 'video_download/video_downloader.dart';
 import 'browser_settings.dart';
 import '../youtube/youtube_webview.dart';
 
@@ -65,17 +66,29 @@ class BrowserTabState {
 enum BrowserDownloadState { running, paused, completed, failed }
 
 class BrowserDownload {
-  BrowserDownload(this.id, {required this.url, required this.path});
+  BrowserDownload(this.id, {required this.url, required this.path, this.name, this.mime});
 
+  /// Positive: the browser engine's download. Negative: a page video the
+  /// app downloads itself ([VideoDownloader]).
   final int id;
   String url;
+
+  /// Where the file is (Android videos: a content URI once saved).
   String path;
+
+  /// Shown name when [path] doesn't carry one (a content URI).
+  String? name;
+  String? mime;
   int received = 0;
   int total = 0;
+
+  /// Progress by other means than bytes (HLS: pieces done), 0..1.
+  double? fraction;
   BrowserDownloadState state = BrowserDownloadState.running;
 
-  String get fileName => path.split(RegExp(r'[\\/]')).last;
-  double? get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+  bool get isVideo => id < 0;
+  String get fileName => name ?? path.split(RegExp(r'[\\/]')).last;
+  double? get progress => fraction ?? (total > 0 ? (received / total).clamp(0.0, 1.0) : null);
   bool get active => state == BrowserDownloadState.running || state == BrowserDownloadState.paused;
 }
 
@@ -620,9 +633,28 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get hasActiveDownloads => downloads.any((d) => d.active);
 
-  Future<void> cancelDownload(int id) => _native.cancelDownload(id);
-  Future<void> pauseDownload(int id) => _native.pauseDownload(id);
-  Future<void> resumeDownload(int id) => _native.resumeDownload(id);
+  Future<void> cancelDownload(int id) =>
+      id < 0 ? VideoDownloader.instance.cancel(id) : _native.cancelDownload(id);
+  Future<void> pauseDownload(int id) => id < 0 ? VideoDownloader.instance.pause(id) : _native.pauseDownload(id);
+  Future<void> resumeDownload(int id) => id < 0 ? VideoDownloader.instance.resume(id) : _native.resumeDownload(id);
+
+  /// Whether [d] can pause (the app's own video downloads always can).
+  bool canPause(BrowserDownload d) => d.isVideo || _native.pauseDownloads;
+
+  /// Fork: adds a page video download ([VideoDownloader]) to the list.
+  void addVideoDownload(BrowserDownload d) {
+    downloads.insert(0, d);
+    notifyListeners();
+  }
+
+  /// Fork: a cancelled video download leaves the list.
+  void removeVideoDownload(BrowserDownload d) {
+    downloads.remove(d);
+    notifyListeners();
+  }
+
+  /// Fork: a video download's progress or state changed.
+  void videoDownloadChanged() => notifyListeners();
 
   void clearFinishedDownloads() {
     downloads.removeWhere((d) => !d.active);

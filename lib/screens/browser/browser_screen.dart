@@ -33,6 +33,7 @@ import 'adblock_lists_screen.dart';
 import 'browser_history_page.dart';
 import 'browser_settings_screen.dart';
 import '../../services/browser/page_extract.dart';
+import '../../services/browser/video_download/video_downloader.dart';
 import 'reader_screen.dart';
 import 'web_video_player_screen.dart';
 import '../youtube/youtube_player_screen.dart';
@@ -922,6 +923,88 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
   }
 
+  /// Fork: the page's video for a download: the stream the page plays, the
+  /// address itself, or one named in its markup. YouTube is left out.
+  Future<void> _downloadPageVideo(String url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) => messenger.showSnackBar(SnackBar(content: Text(text)));
+    final tab = _controller.active;
+    final title = tab?.title ?? url;
+    if (PageExtract.youTubeVideoId(url) != null) return say(RetroStrings.videoYouTubeNoDownload);
+    say(RetroStrings.checkingVideo);
+    try {
+      var video = tab?.mediaUrl;
+      var referer = tab?.mediaReferer ?? url;
+      if (video == null && PageExtract.isMediaUrl(url)) video = url;
+      if (video == null) {
+        final found = PageExtract.findVideoUrls(await PageExtract.fetchHtml(url), url);
+        if (found.any((v) => PageExtract.youTubeVideoId(v) != null) && !found.any(PageExtract.isMediaUrl)) {
+          return say(RetroStrings.videoYouTubeNoDownload);
+        }
+        video = found.where(PageExtract.isMediaUrl).firstOrNull;
+        referer = url;
+      }
+      if (video == null) return say(RetroStrings.noVideoFound);
+      final prepared = await VideoDownloader.instance.prepare(video, referer: referer, title: title);
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      final choice = await _pickVideoChoice(prepared);
+      if (choice == null || !mounted) return;
+      await VideoDownloader.instance.start(prepared, choice);
+      say(RetroStrings.videoDownloadStarted);
+    } on VideoDownloadException catch (e) {
+      appLogger.d('Video download refused: $e');
+      messenger.hideCurrentSnackBar();
+      say(switch (e.problem) {
+        VideoDownloadProblem.protected => RetroStrings.videoProtected,
+        VideoDownloadProblem.live => RetroStrings.videoLive,
+        VideoDownloadProblem.separateAudio => RetroStrings.videoSeparateAudio,
+        VideoDownloadProblem.dash => RetroStrings.videoDash,
+        VideoDownloadProblem.notVideo => RetroStrings.noVideoFound,
+        VideoDownloadProblem.unreachable => RetroStrings.videoUnreachable,
+      });
+    } catch (e) {
+      appLogger.d('Video download: $e');
+      messenger.hideCurrentSnackBar();
+      say(RetroStrings.noVideoFound);
+    }
+  }
+
+  /// Asks which quality to save (or confirms a single file).
+  Future<VideoChoice?> _pickVideoChoice(PreparedVideo video) {
+    final t = tokens(context);
+    String size(int? bytes) => bytes == null || bytes <= 0 ? '' : '~${_formatSize(bytes)}';
+    return showScopedDialog<VideoChoice>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(RetroStrings.downloadVideo),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              if (video.choices.length > 1)
+                Text(RetroStrings.videoQuality, style: TextStyle(color: t.textMuted, fontSize: 12)),
+              for (final (i, c) in video.choices.indexed)
+                ListTile(
+                  autofocus: i == 0,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const BrowserIcon(Symbols.download_rounded, size: 20),
+                  title: Text(c.label.isEmpty ? '${RetroStrings.videoOriginal} · ${video.extension.toUpperCase()}' : c.label),
+                  subtitle: size(c.estimatedBytes).isEmpty ? null : Text(size(c.estimatedBytes)),
+                  onTap: () => Navigator.pop(context, c),
+                ),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(RetroStrings.cancel))],
+      ),
+    );
+  }
+
   Future<void> _playYouTube(String id, String pageTitle) async {
     final found = await YouTubeService.instance.search(id, limit: 5).catchError((Object _) => <YouTubeVideo>[]);
     final video =
@@ -956,6 +1039,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       // Fork: reader view and the page's video in the app's player.
       _menuItem('reader', Symbols.chrome_reader_mode_rounded, RetroStrings.readerView, enabled: url != null && !internal),
       _menuItem('video', Symbols.smart_display_rounded, RetroStrings.playInAppPlayer, enabled: url != null && !internal),
+      _menuItem('videoDownload', Symbols.download_for_offline_rounded, RetroStrings.downloadVideo, enabled: url != null && !internal),
       _MenuEntry.divider,
       _menuItem('history', Symbols.history_rounded, RetroStrings.history),
       _menuItem('downloads', Symbols.download_rounded, RetroStrings.downloads),
@@ -989,6 +1073,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
         if (url != null && mounted) await ReaderScreen.open(context, url);
       case 'video':
         if (url != null) await _playPageVideo(url);
+      case 'videoDownload':
+        if (url != null) await _downloadPageVideo(url);
       case 'history':
         await _controller.openInternal(BrowserController.historyPage);
       case 'downloads':
@@ -2088,6 +2174,9 @@ class _DownloadRow extends StatelessWidget {
       BrowserDownloadState.completed => '${RetroStrings.downloadDone} · ${_size(d.total > 0 ? d.total : d.received)}',
       BrowserDownloadState.failed => RetroStrings.downloadFailed,
       BrowserDownloadState.paused => '${RetroStrings.downloadPaused} · ${_size(d.received)}',
+      // Fork: HLS videos count pieces; their size is only an estimate.
+      BrowserDownloadState.running when d.fraction != null =>
+        '${_size(d.received)} · ${(d.fraction! * 100).floor()} %',
       BrowserDownloadState.running => d.total > 0 ? '${_size(d.received)} / ${_size(d.total)}' : _size(d.received),
     };
     final done = d.state == BrowserDownloadState.completed;
@@ -2107,12 +2196,18 @@ class _DownloadRow extends StatelessWidget {
         ],
       ),
       onTap: done
-          ? () => unawaited(Platform.isAndroid ? controller.openDownload(d) : launchUrl(Uri.file(d.path)))
+          ? () => unawaited(switch ((d.isVideo, Platform.isAndroid)) {
+              // Fork: the app's own video downloads.
+              (true, true) => VideoDownloader.instance.open(d),
+              (true, false) => WebVideoPlayerScreen.open(context, url: d.path, title: d.fileName),
+              (false, true) => controller.openDownload(d),
+              (false, false) => launchUrl(Uri.file(d.path)),
+            })
           : null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (done)
+          if (done && !(d.isVideo && Platform.isAndroid))
             IconButton(
               icon: const BrowserIcon(Symbols.folder_rounded, size: 18),
               tooltip: Platform.isAndroid ? RetroStrings.openDownloads : RetroStrings.showInFolder,
@@ -2122,7 +2217,7 @@ class _DownloadRow extends StatelessWidget {
                     : Process.run('explorer.exe', ['/select,', d.path]),
               ),
             ),
-          if (d.state == BrowserDownloadState.running && controller.canPauseDownloads)
+          if (d.state == BrowserDownloadState.running && controller.canPause(d))
             IconButton(
               icon: const BrowserIcon(Symbols.pause_rounded, size: 18),
               tooltip: RetroStrings.pause,

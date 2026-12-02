@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -14,6 +15,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.provider.MediaStore
 import android.util.Base64
 import android.util.Log
 import android.view.View
@@ -33,6 +35,7 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.core.content.FileProvider
 import androidx.webkit.ProfileStore
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
@@ -1732,6 +1735,27 @@ e.dispatchEvent(new Event('change',{bubbles:true}));}})"""
         val path = call.argument<String>("path") ?: ""
         result.success(openDownload(path))
       }
+      // Fork: a video the app downloaded itself (lib/services/browser/
+      // video_download): moved into Movies/Plezy where other apps see it.
+      "saveVideo" -> {
+        val path = call.argument<String>("path") ?: ""
+        val name = call.argument<String>("name") ?: "video"
+        val mime = call.argument<String>("mime") ?: "video/*"
+        Thread({
+          try {
+            val location = saveVideo(path, name, mime)
+            main.post { result.success(location) }
+          } catch (e: Exception) {
+            Log.d(TAG, "save video: $e")
+            main.post { result.error("save", e.message, null) }
+          }
+        }, "plezy-save-video").start()
+      }
+      "openVideo" -> {
+        val location = call.argument<String>("location") ?: ""
+        val mime = call.argument<String>("mime") ?: "video/*"
+        result.success(openVideo(location, mime))
+      }
       "showDownloads" -> {
         try {
           activity?.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -1924,6 +1948,69 @@ e.dispatchEvent(new Event('change',{bubbles:true}));}})"""
       }
     }
     result.success(null)
+  }
+
+  /** Moves [path] into Movies/Plezy; returns its content URI (Android 10+)
+   * or, before that, a file in the app's own Movies folder (no storage
+   * permission needed). */
+  private fun saveVideo(path: String, name: String, mime: String): String {
+    val src = File(path)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      val resolver = appContext.contentResolver
+      val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, name)
+        put(MediaStore.Video.Media.MIME_TYPE, mime)
+        put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Plezy")
+        put(MediaStore.Video.Media.IS_PENDING, 1)
+      }
+      val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+        ?: throw java.io.IOException("No place in Movies")
+      try {
+        val out = resolver.openOutputStream(uri) ?: throw java.io.IOException("Can't write to Movies")
+        out.use { o -> src.inputStream().use { it.copyTo(o, 1 shl 16) } }
+        values.clear()
+        values.put(MediaStore.Video.Media.IS_PENDING, 0)
+        resolver.update(uri, values, null, null)
+      } catch (e: Exception) {
+        resolver.delete(uri, null, null)
+        throw e
+      }
+      src.delete()
+      return uri.toString()
+    }
+    val dir = File(appContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Plezy").apply { mkdirs() }
+    val base = name.substringBeforeLast('.')
+    val ext = name.substringAfterLast('.', "")
+    var target = File(dir, name)
+    var n = 2
+    while (target.exists()) {
+      target = File(dir, if (ext.isEmpty()) "$base ($n)" else "$base ($n).$ext")
+      n++
+    }
+    if (!src.renameTo(target)) {
+      src.copyTo(target)
+      src.delete()
+    }
+    return target.absolutePath
+  }
+
+  /** Opens a saved video ([saveVideo]'s location) in the app chosen for it. */
+  private fun openVideo(location: String, mime: String): Boolean {
+    val activity = activity ?: return false
+    return try {
+      val uri = if (location.startsWith("content://")) {
+        Uri.parse(location)
+      } else {
+        FileProvider.getUriForFile(appContext, appContext.packageName + ".fileprovider", File(location))
+      }
+      activity.startActivity(
+        Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+      )
+      true
+    } catch (e: Exception) {
+      Log.d(TAG, "open video: $e")
+      false
+    }
   }
 
   private fun openDownload(path: String): Boolean {

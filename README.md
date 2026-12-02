@@ -66,6 +66,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 **Browser** (Windows; Android as a beta)
 - Tabs, bookmarks, private tabs, a pop-up blocker, HTTPS upgrades, tracking prevention, Dark Reader and an ad blocker (Brave's adblock-rust with uBlock Origin's lists).
 - Reader view, playing a page's video in the app's player, and importing bookmarks from other browsers.
+- Downloading a page's video for licence-free, DRM-free content: plain video files and HLS streams (joined into one file, with a choice of quality). Copy-protected videos, live streams and YouTube are not downloaded.
 
 **Music, audiobooks, audio dramas and podcasts**
 - Music libraries can be marked as audiobooks, audio dramas or podcasts: skip buttons, speed per book, continue where you stopped, chapters, bookmarks, a sleep timer (end of chapter, track or folder) and "Only this track".
@@ -100,7 +101,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 
 - Windows is the main platform. Android gets less testing, and the macOS build is experimental (no YouTube tab, no browser).
 - The YouTube tab is Windows only.
-- The browser on Android is a beta: downloads can't be paused, websites get no camera, microphone or location access, and private tabs need a recent Android System WebView.
+- The browser on Android is a beta: file downloads can't be paused (video downloads can), websites get no camera, microphone or location access, and private tabs need a recent Android System WebView.
 - Free on plex.tv plays in Plex Web with Plex's ads, not in the app's own player.
 - Letterboxd scores and parts of the YouTube player rely on unofficial interfaces and can stop working when those sites change.
 - The builds are not code-signed, so Windows and macOS warn on first launch (see Download).

@@ -48,6 +48,32 @@ class RetroStrings {
     'No playable video found on this page.',
     'Auf dieser Seite wurde kein abspielbares Video gefunden.',
   );
+  // Fork: page video downloads (lib/services/browser/video_download).
+  static String get downloadVideo => _t('Download video', 'Video herunterladen');
+  static String get checkingVideo => _t('Checking the video…', 'Video wird geprüft …');
+  static String get videoDownloadStarted =>
+      _t('Download started. It shows under Downloads.', 'Download gestartet. Er erscheint unter Downloads.');
+  static String get videoQuality => _t('Quality', 'Qualität');
+  static String get videoOriginal => _t('Original', 'Original');
+  static String get videoYouTubeNoDownload => _t(
+    "YouTube videos can't be downloaded here.",
+    'YouTube-Videos können hier nicht heruntergeladen werden.',
+  );
+  static String get videoProtected => _t(
+    'This video is copy protected and can only be played by licensed players.',
+    'Dieses Video ist kopiergeschützt und kann nur in lizenzierten Playern abgespielt werden.',
+  );
+  static String get videoLive =>
+      _t("Live streams can't be downloaded.", 'Livestreams können nicht heruntergeladen werden.');
+  static String get videoSeparateAudio => _t(
+    "This stream keeps picture and sound apart; it can't be saved as one file yet.",
+    'Dieser Stream liefert Bild und Ton getrennt; er kann noch nicht als eine Datei gespeichert werden.',
+  );
+  static String get videoDash =>
+      _t("This stream format (DASH) can't be downloaded.", 'Dieses Streamformat (DASH) kann nicht heruntergeladen werden.');
+  static String get videoUnreachable =>
+      _t("The video couldn't be loaded from the site.", 'Das Video konnte nicht von der Seite geladen werden.');
+  static String get playVideo => _t('Play', 'Abspielen');
   static String get back10 => _t('Back 10 seconds', '10 Sekunden zurück');
   static String get forward10 => _t('Forward 10 seconds', '10 Sekunden vor');
   static String filmSeries(String name, int have, int total) => _t(

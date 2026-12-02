@@ -189,6 +189,17 @@ class BrowserNative {
   /// Android: the system's downloads list.
   Future<void> showDownloads() => _channel.invokeMethod<void>('showDownloads').catchError((_) {});
 
+  /// Android: moves a downloaded video into Movies/Plezy; returns where it
+  /// is now (a content URI, or a file path before Android 10). Throws when
+  /// it couldn't be saved.
+  Future<String> saveVideo(String path, String name, String mime) async =>
+      (await _channel.invokeMethod<String>('saveVideo', {'path': path, 'name': name, 'mime': mime}))!;
+
+  /// Android: opens a video saved by [saveVideo] in the app chosen for it.
+  Future<bool> openVideo(String location, String mime) async =>
+      await _channel.invokeMethod<bool>('openVideo', {'location': location, 'mime': mime}).catchError((_) => false) ??
+      false;
+
   /// Android: leaves a page's video fullscreen; true when there was one.
   Future<bool> exitFullscreen() async =>
       await _channel.invokeMethod<bool>('exitFullscreen').catchError((_) => false) ?? false;
