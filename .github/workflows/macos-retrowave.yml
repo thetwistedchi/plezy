@@ -5,9 +5,9 @@ name: macOS build (Plezy Retrowave)
 # attaches the DMG to it; can also be started by hand under Actions ›
 # "macOS build (Plezy Retrowave)" › Run workflow (with a tag to attach to).
 
+# Releases are built on Codemagic now (codemagic.yaml): GitHub's Mac
+# runners stayed unavailable for weeks. This workflow is kept for manual runs.
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       release_tag:

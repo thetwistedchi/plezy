@@ -1,12 +1,25 @@
-# Codemagic: macOS build of Plezy Retrowave. Start it in Codemagic with
-# "Start new build" and pick the workflow "macOS (Plezy Retrowave)"; the DMG
-# appears under the build's artifacts.
+# Codemagic: macOS build of Plezy Retrowave. Runs by itself for every new
+# release tag (v*) and attaches the DMG to that GitHub release; can also be
+# started by hand ("Start new build", workflow "macOS (Plezy Retrowave)"),
+# then the DMG is only kept under the build's artifacts.
+#
+# Needs in Codemagic (once): the environment variable group "github" with
+# GITHUB_TOKEN (a token with write access to the repo's releases, marked
+# secure).
 workflows:
   macos-retrowave:
     name: macOS (Plezy Retrowave)
     instance_type: mac_mini_m2
     max_build_duration: 60
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'v*'
+          include: true
     environment:
+      groups:
+        - github
       flutter: 3.47.1
       xcode: latest
       cocoapods: default
@@ -33,3 +46,29 @@ workflows:
           hdiutil create -volname "Plezy Retrowave" -srcfolder "$STAGE" -ov -format UDZO "$CM_BUILD_DIR/plezy-retrowave-macos.dmg"
     artifacts:
       - plezy-retrowave-macos.dmg
+    publishing:
+      scripts:
+        - name: Attach DMG to the GitHub release
+          script: |
+            set -euo pipefail
+            if [ -z "${CM_TAG:-}" ]; then echo "No tag: DMG kept as artifact only"; exit 0; fi
+            DMG="$CM_BUILD_DIR/plezy-retrowave-macos.dmg"
+            [ -f "$DMG" ] || { echo "No DMG built"; exit 1; }
+            API="https://api.github.com/repos/thetwistedchi/plezy"
+            AUTH=(-H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json")
+            # The release script creates the release with the tag; wait for it.
+            RELEASE=""
+            for i in $(seq 1 30); do
+              RELEASE=$(curl -fsS "${AUTH[@]}" "$API/releases/tags/$CM_TAG" || true)
+              [ -n "$RELEASE" ] && break
+              sleep 20
+            done
+            [ -n "$RELEASE" ] || { echo "Release $CM_TAG not found"; exit 1; }
+            ID=$(echo "$RELEASE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+            # Replace an older DMG of the same release.
+            OLD=$(echo "$RELEASE" | python3 -c 'import json,sys; print(next((a["id"] for a in json.load(sys.stdin)["assets"] if a["name"]=="plezy-retrowave-macos.dmg"), ""))')
+            [ -n "$OLD" ] && curl -fsS -X DELETE "${AUTH[@]}" "$API/releases/assets/$OLD"
+            curl -fsS "${AUTH[@]}" -H "Content-Type: application/x-apple-diskimage" \
+              --data-binary @"$DMG" \
+              "https://uploads.github.com/repos/thetwistedchi/plezy/releases/$ID/assets?name=plezy-retrowave-macos.dmg" >/dev/null
+            echo "DMG attached to $CM_TAG"
