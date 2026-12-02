@@ -925,7 +925,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   /// Fork: the page's video for a download: the stream the page plays, the
   /// address itself, or one named in its markup. YouTube is left out.
-  Future<void> _downloadPageVideo(String url) async {
+  Future<void> _downloadPageVideo(String url, Rect anchor) async {
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) => messenger.showSnackBar(SnackBar(content: Text(text)));
     final tab = _controller.active;
@@ -948,7 +948,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       final prepared = await VideoDownloader.instance.prepare(video, referer: referer, title: title);
       if (!mounted) return;
       messenger.hideCurrentSnackBar();
-      final choice = await _pickVideoChoice(prepared);
+      final choice = await _pickVideoChoice(prepared, anchor);
       if (choice == null || !mounted) return;
       await VideoDownloader.instance.start(prepared, choice);
       say(RetroStrings.videoDownloadStarted);
@@ -970,38 +970,44 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
   }
 
-  /// Asks which quality to save (or confirms a single file).
-  Future<VideoChoice?> _pickVideoChoice(PreparedVideo video) {
-    final t = tokens(context);
+  /// Asks which quality to save (or confirms a single file), in the same
+  /// pop-out as the downloads list and the page menu.
+  Future<VideoChoice?> _pickVideoChoice(PreparedVideo video, Rect anchor) {
     String size(int? bytes) => bytes == null || bytes <= 0 ? '' : '~${_formatSize(bytes)}';
-    return showScopedDialog<VideoChoice>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(RetroStrings.downloadVideo),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              if (video.choices.length > 1)
-                Text(RetroStrings.videoQuality, style: TextStyle(color: t.textMuted, fontSize: 12)),
-              for (final (i, c) in video.choices.indexed)
-                ListTile(
-                  autofocus: i == 0,
-                  contentPadding: EdgeInsets.zero,
-                  leading: const BrowserIcon(Symbols.download_rounded, size: 20),
-                  title: Text(c.label.isEmpty ? '${RetroStrings.videoOriginal} · ${video.extension.toUpperCase()}' : c.label),
-                  subtitle: size(c.estimatedBytes).isEmpty ? null : Text(size(c.estimatedBytes)),
-                  onTap: () => Navigator.pop(context, c),
-                ),
-            ],
-          ),
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(RetroStrings.cancel))],
-      ),
+    return _popup<VideoChoice>(
+      anchor,
+      width: 400,
+      (context) {
+        final t = tokens(context);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _popupHeader(Symbols.download_for_offline_rounded, RetroStrings.downloadVideo),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.textMuted)),
+            ),
+            if (video.choices.length > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+                child: Text(RetroStrings.videoQuality, style: TextStyle(color: t.textMuted, fontSize: 12)),
+              ),
+            for (final (i, c) in video.choices.indexed)
+              ListTile(
+                autofocus: i == 0,
+                dense: true,
+                leading: const BrowserIcon(Symbols.download_rounded, size: 20),
+                title: Text(c.label.isEmpty ? '${RetroStrings.videoOriginal} · ${video.extension.toUpperCase()}' : c.label),
+                trailing: size(c.estimatedBytes).isEmpty
+                    ? null
+                    : Text(size(c.estimatedBytes), style: TextStyle(color: t.textMuted, fontSize: 12)),
+                onTap: () => Navigator.pop(context, c),
+              ),
+            const SizedBox(height: 8),
+          ],
+        );
+      },
     );
   }
 
@@ -1074,7 +1080,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       case 'video':
         if (url != null) await _playPageVideo(url);
       case 'videoDownload':
-        if (url != null) await _downloadPageVideo(url);
+        if (url != null) await _downloadPageVideo(url, anchor);
       case 'history':
         await _controller.openInternal(BrowserController.historyPage);
       case 'downloads':
