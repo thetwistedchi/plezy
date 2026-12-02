@@ -151,7 +151,7 @@ class VideoDownloader {
         }
         final playlist = HlsPlaylist.parse(utf8.decode(rest.takeBytes(), allowMalformed: true), at);
         if (playlist == null) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
-        return _prepareHls(playlist, at, headers, title, client);
+        return await _prepareHls(playlist, at, headers, title, client);
       }
       await it.cancel();
       // A plain file: its type from the address, the server or its bytes.
