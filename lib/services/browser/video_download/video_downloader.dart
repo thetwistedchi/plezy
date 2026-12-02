@@ -133,15 +133,33 @@ class VideoDownloader {
       }
       final type = (response.headers['content-type'] ?? '').toLowerCase();
       if (type.contains('dash+xml')) throw const VideoDownloadException(VideoDownloadProblem.dash);
-      if (_looksHls(url) || type.contains('mpegurl')) {
-        final text = await _readText(response.stream);
-        final playlist = HlsPlaylist.parse(text, at);
+      // The first bytes decide when the address and type don't: players
+      // often get playlists and files without an extension or with a
+      // generic type (text/plain, application/octet-stream).
+      final it = StreamIterator(response.stream);
+      final head = BytesBuilder(copy: false);
+      while (head.length < 512 && await it.moveNext()) {
+        head.add(it.current);
+      }
+      final first = head.toBytes();
+      final playlistStart = utf8.decode(first.take(16).toList(), allowMalformed: true).trimLeft();
+      if (_looksHls(url) || type.contains('mpegurl') || playlistStart.startsWith('#EXTM3U')) {
+        final rest = BytesBuilder(copy: false)..add(first);
+        while (await it.moveNext()) {
+          rest.add(it.current);
+          if (rest.length > 8 * 1024 * 1024) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
+        }
+        final playlist = HlsPlaylist.parse(utf8.decode(rest.takeBytes(), allowMalformed: true), at);
         if (playlist == null) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
         return _prepareHls(playlist, at, headers, title, client);
       }
-      // A plain file: its size and type from the answer; the body isn't read.
-      final ext = _extensionFor(at, type);
-      if (ext == null) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
+      await it.cancel();
+      // A plain file: its type from the address, the server or its bytes.
+      final ext = _extensionFor(at, type) ?? _extensionOfBytes(first);
+      if (ext == null) {
+        appLogger.d('Video download: no video at $at (type "$type")');
+        throw const VideoDownloadException(VideoDownloadProblem.notVideo);
+      }
       final size = response.contentLength;
       return PreparedVideo(
         isHls: false,
@@ -167,6 +185,14 @@ class VideoDownloader {
       if (bytes.length > 8 * 1024 * 1024) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
     }
     return utf8.decode(bytes.takeBytes(), allowMalformed: true);
+  }
+
+  /// The container by its first bytes (MP4/MOV, Matroska/WebM, MPEG-TS).
+  static String? _extensionOfBytes(Uint8List b) {
+    if (b.length >= 12 && String.fromCharCodes(b.sublist(4, 8)) == 'ftyp') return 'mp4';
+    if (b.length >= 4 && b[0] == 0x1A && b[1] == 0x45 && b[2] == 0xDF && b[3] == 0xA3) return 'mkv';
+    if (b.length >= 189 && b[0] == 0x47 && b[188] == 0x47) return 'ts';
+    return null;
   }
 
   static String? _extensionFor(Uri uri, String type) {
