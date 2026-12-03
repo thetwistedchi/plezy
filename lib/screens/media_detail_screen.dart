@@ -1577,6 +1577,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     Color? color,
     Color? shadowColor,
     TextAlign? textAlign,
+    Alignment? alignment,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     // Fork: the retrowave title glows like the section titles (not on TV).
@@ -1595,7 +1596,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       title,
       style: baseStyle,
       textAlign: textAlign,
-      alignment: textAlign == TextAlign.center ? Alignment.center : Alignment.centerLeft,
+      alignment: alignment ?? (textAlign == TextAlign.center ? Alignment.center : Alignment.centerLeft),
     );
   }
 
@@ -5588,7 +5589,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                           width: logoWidth,
                           height: logoHeight,
                           availableWidth: constraints.maxWidth,
-                          alignment: centered ? Alignment.center : Alignment.centerLeft,
+                          // Wide, flat logos sit on the chips too.
+                          alignment: centered ? Alignment.bottomCenter : Alignment.bottomLeft,
                           titleBuilder: (context, title) => _buildDetailTitle(
                             context,
                             title,
@@ -5596,6 +5598,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                             fontWeight: .bold,
                             shadowBlur: 8,
                             textAlign: centered ? TextAlign.center : null,
+                            // Fork: a title in place of a logo sits on the
+                            // chips, not in the middle of the logo's space.
+                            alignment: centered ? Alignment.bottomCenter : Alignment.bottomLeft,
                           ),
                         ),
                         if (effectiveLogoGap > 0) SizedBox(height: effectiveLogoGap),
