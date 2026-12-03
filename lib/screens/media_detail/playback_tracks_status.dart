@@ -421,8 +421,9 @@ extension _MediaDetailTrackPickers on _MediaDetailScreenState {
         return Padding(
           padding: const EdgeInsets.only(bottom: 20),
           child: Wrap(
-            spacing: 12,
-            runSpacing: 8,
+            // Fork: the hero chips' rhythm (6 between pills).
+            spacing: 6,
+            runSpacing: 6,
             children: [
               if (source.audioTracks.isNotEmpty)
                 _TrackPickerButton<int>(
@@ -502,16 +503,19 @@ class _TrackPickerButton<T> extends StatelessWidget {
           ),
       ],
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 420),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        // Fork: shaped like the hero chips above (pill, 34 high, 13px
+        // semibold, the cyan rim of the technical chips), one step taller
+        // since it is a control.
+        constraints: const BoxConstraints(maxWidth: 420, minHeight: 34, maxHeight: 34),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: isRetrowave(context) ? RetroColors.night80 : scheme.secondaryContainer,
-          borderRadius: BorderRadius.circular(22),
+          color: isRetrowave(context) ? RetroColors.night80 : scheme.secondaryContainer.withValues(alpha: 0.8),
+          borderRadius: BorderRadius.circular(999),
         ),
-        // Fork: a cyan neon rim on retrowave (no layout padding).
+        // A cyan neon rim on retrowave (no layout padding).
         foregroundDecoration: isRetrowave(context)
             ? BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(999),
                 border: Border.all(color: const Color(0xFF00E5FF), width: 1.5),
               )
             : null,
@@ -522,19 +526,19 @@ class _TrackPickerButton<T> extends StatelessWidget {
             AppIcon(
               icon,
               fill: 1,
-              size: isRetrowave(context) ? 20 : 18,
+              size: isRetrowave(context) ? 18 : 16,
               color: scheme.onSecondaryContainer,
               retro: true,
               retroSoft: true,
               retroGlow: false,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w600),
+                style: TextStyle(color: scheme.onSecondaryContainer, fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(width: 4),

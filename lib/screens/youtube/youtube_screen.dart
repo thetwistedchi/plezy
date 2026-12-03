@@ -34,6 +34,7 @@ import 'youtube_notifications_button.dart';
 import 'youtube_play_all.dart';
 import '../../services/youtube/youtube_notification_history.dart';
 import '../../theme/retrowave_colors.dart';
+import '../../utils/dialogs.dart';
 
 /// The YouTube tab: newest uploads of the signed-in user's subscriptions.
 class YouTubeScreen extends StatefulWidget {
@@ -213,20 +214,35 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
 
   /// Segmented buttons in the theme's highlight: the selected segment is a
   /// darker shade of it with light text, unselected ones stay light and muted.
+  /// The view / sort / filter switches. The active segment is drawn like
+  /// an active chip of the channel groups below (tinted fill, bright border,
+  /// white bold text); the others stay muted.
   ButtonStyle _segmentStyle(BuildContext context) {
     final mono = tokens(context);
-    final accent = playerActiveColor(context);
-    final selectedBg = Color.lerp(accent, Colors.black, 0.55)!;
-    final idleBg = Color.lerp(mono.surface, Colors.white, 0.07)!;
+    final retro = RetroColors.isActive(context);
+    final accent = retro ? const Color(0xFFFF28C8) : playerActiveColor(context);
+    final selectedBg = retro ? const Color(0x59C10093) : Color.lerp(mono.surface, accent, 0.38)!;
+    final idleBg = Color.lerp(mono.surface, Colors.white, 0.04)!;
     return ButtonStyle(
-      backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? selectedBg : idleBg),
+      backgroundColor: WidgetStateProperty.resolveWith((s) {
+        if (s.contains(WidgetState.selected)) return selectedBg;
+        if (s.contains(WidgetState.hovered) || s.contains(WidgetState.focused)) {
+          return Color.lerp(idleBg, accent, 0.12);
+        }
+        return idleBg;
+      }),
       foregroundColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? Colors.white : mono.textMuted,
+        (s) => s.contains(WidgetState.selected) ? Colors.white : mono.textMuted.withValues(alpha: 0.85),
       ),
+      iconColor: WidgetStatePropertyAll(retro ? const Color(0xFFFF8BE3) : Colors.white),
       side: WidgetStateProperty.resolveWith(
-        (s) => BorderSide(color: s.contains(WidgetState.selected) ? accent : mono.outline),
+        (s) => s.contains(WidgetState.selected)
+            ? BorderSide(color: accent, width: 1.6)
+            : BorderSide(color: mono.outline.withValues(alpha: 0.6)),
       ),
-      textStyle: const WidgetStatePropertyAll(TextStyle(fontWeight: FontWeight.w600)),
+      textStyle: WidgetStateProperty.resolveWith(
+        (s) => TextStyle(fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500),
+      ),
       // Same height as the search field beside them.
       minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
       maximumSize: const WidgetStatePropertyAll(Size(double.infinity, 40)),
@@ -701,6 +717,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     final resumeAt = progress != null && progress.position >= 10 && progress.position / progress.duration < 0.95
         ? progress.position.floor()
         : null;
+    final fraction = _settings.progressFraction(video.id);
+    final unfinished = fraction != null && fraction > 0 && fraction < 0.95;
     final action = await showMenu<String>(
       context: context,
       position: RelativeRect.fromRect(position & const Size(1, 1), Offset.zero & overlay.size),
@@ -720,6 +738,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           child: Text(favorite ? YtStrings.unfavoriteChannel : YtStrings.favoriteChannelAction),
         ),
         const PopupMenuDivider(),
+        // Fork: out of Continue watching (one, or all of them).
+        if (unfinished) PopupMenuItem(value: 'removeContinue', child: Text(YtStrings.removeFromContinue)),
+        if (_filter == YouTubeFilter.continueWatching)
+          PopupMenuItem(value: 'clearContinue', child: Text(YtStrings.clearContinue)),
         PopupMenuItem(value: 'hide', child: Text(YtStrings.notInterested)),
         PopupMenuItem(value: 'mute', child: Text(YtStrings.muteChannel(video.channelTitle))),
       ],
@@ -740,6 +762,17 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
         }
       case 'favorite':
         await _settings.setFavorite(video.channelId, video.channelTitle, !favorite);
+      case 'removeContinue':
+        await _settings.removeProgress(video.id);
+      case 'clearContinue':
+        final ok = await showConfirmDialog(
+          context,
+          title: YtStrings.clearContinue,
+          message: YtStrings.clearContinueMessage,
+          confirmText: YtStrings.clearContinueConfirm,
+          isDestructive: true,
+        );
+        if (ok) await _settings.clearUnfinishedProgress();
       case 'hide':
         await _settings.hideVideo(video.id);
       case 'mute':

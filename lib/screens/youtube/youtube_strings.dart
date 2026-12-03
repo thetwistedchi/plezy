@@ -247,6 +247,13 @@ class YtStrings {
   static String get linkCopied => _t('Link copied.', 'Link kopiert.');
   static String get continueWatching => _t('Continue', 'Weiterschauen');
   static String get notInterested => _t('Not interested (hide video)', 'Kein Interesse (Video ausblenden)');
+  static String get removeFromContinue => _t('Remove from Continue watching', 'Aus „Weiterschauen“ entfernen');
+  static String get clearContinue => _t('Remove all from Continue watching', 'Alle aus „Weiterschauen“ entfernen');
+  static String get clearContinueMessage => _t(
+    'All unfinished videos leave Continue watching. Finished videos keep their watched mark.',
+    'Alle angefangenen Videos verschwinden aus „Weiterschauen“. Fertig geschaute behalten ihre Markierung.',
+  );
+  static String get clearContinueConfirm => _t('Remove all', 'Alle entfernen');
   static String muteChannel(String c) => _t('Hide all videos from $c', 'Alle Videos von $c ausblenden');
   static String get favoriteChannelAction =>
       _t('Favourite channel (notify on new videos)', 'Lieblingskanal (bei neuen Videos benachrichtigen)');

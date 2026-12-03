@@ -229,23 +229,45 @@ class YouTubeSettings extends ChangeNotifier {
   Future<void> setSyncHistory(bool v) => _setBool(_kHistorySync, v);
 
   /// Videos already added to the YouTube history (kept to the last 3000).
-  Set<String> get historySynced => (_prefs?.getStringList(_kHistorySynced) ?? const <String>[]).toSet();
+  /// Fork: video id → seconds it was put into the YouTube history at.
+  /// Entries are "id@seconds"; a bare id (older app versions) counts as
+  /// synced without a known position and is left alone.
+  Map<String, double?> get historySynced => {
+    for (final entry in _prefs?.getStringList(_kHistorySynced) ?? const <String>[])
+      if (entry.lastIndexOf('@') case final at when at > 0)
+        entry.substring(0, at): double.tryParse(entry.substring(at + 1))
+      else
+        entry: null,
+  };
 
-  Future<void> markHistorySynced(String videoId) async {
+  Future<void> markHistorySynced(String videoId, double position) async {
     await load();
-    final list = [...(_prefs!.getStringList(_kHistorySynced) ?? const <String>[]).where((id) => id != videoId), videoId];
+    final list = [
+      ...(_prefs!.getStringList(_kHistorySynced) ?? const <String>[]).where(
+        (e) => e != videoId && !e.startsWith('$videoId@'),
+      ),
+      '$videoId@${position.floor()}',
+    ];
     await _prefs!.setStringList(_kHistorySynced, list.length > 3000 ? list.sublist(list.length - 3000) : list);
   }
 
-  /// Videos watched in the app for at least 30 seconds that are not in the
-  /// YouTube history yet, oldest first, with where to open them.
+  /// Fork: whether the YouTube history should hear about [position] of
+  /// [videoId]: never sent, or at least a minute further than last time
+  /// (a video left at a third and finished later gets its end too).
+  static bool historyNeedsUpdate(double? syncedAt, bool known, double position) =>
+      !known || (syncedAt != null && position >= syncedAt + 60);
+
+  /// Videos watched in the app for at least 30 seconds whose YouTube
+  /// history is missing or behind, oldest first, with where to open them.
   Future<List<(String, double)>> historyBacklog() async {
     await load();
     final synced = historySynced;
     return [
       for (final e in _progress.entries)
-        if (!synced.contains(e.key) && e.value[0] >= 30)
-          (e.key, e.value[1] > 10 && e.value[0] >= e.value[1] * 0.95 ? e.value[1] - 5 : e.value[0]),
+        if (e.value[0] >= 30)
+          if ((e.value[1] > 10 && e.value[0] >= e.value[1] * 0.95 ? e.value[1] - 5 : e.value[0]) case final position
+              when historyNeedsUpdate(synced[e.key], synced.containsKey(e.key), position))
+            (e.key, position),
     ];
   }
   Future<void> setNotifyFavorites(bool v) => _setBool(_kNotify, v);
@@ -624,6 +646,32 @@ class YouTubeSettings extends ChangeNotifier {
     } else {
       _progressTimer ??= Timer(const Duration(seconds: 30), () => unawaited(flushProgress()));
     }
+  }
+
+  /// Fork: takes [videoId] out of Continue watching (its saved position
+  /// goes; it stays marked as opened).
+  Future<void> removeProgress(String videoId) async {
+    await load();
+    if (_progress.remove(videoId) == null) return;
+    _progressDirty = true;
+    await flushProgress();
+  }
+
+  /// Fork: empties Continue watching: every unfinished position goes,
+  /// finished videos keep theirs (their "watched" bar).
+  Future<int> clearUnfinishedProgress() async {
+    await load();
+    final unfinished = [
+      for (final e in _progress.entries)
+        if (e.value[1] > 0 && e.value[0] > 0 && e.value[0] / e.value[1] < 0.95) e.key,
+    ];
+    if (unfinished.isEmpty) return 0;
+    for (final id in unfinished) {
+      _progress.remove(id);
+    }
+    _progressDirty = true;
+    await flushProgress();
+    return unfinished.length;
   }
 
   bool _progressDirty = false;

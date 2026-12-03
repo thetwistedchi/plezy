@@ -1079,6 +1079,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   void _onEnded() {
+    // Fork: the end is the end. The last reported position can lag far
+    // behind (the page reports rarely while the window is hidden or
+    // minimized); the saves that follow (video change, closing) used it and
+    // turned a finished video back into a third watched.
+    if (_duration > 0) {
+      _position = _duration;
+      unawaited(_settings.saveProgress(_video.id, _duration, _duration, flush: true));
+    }
+    // Watched to the end on the account too (also when sleep stops here).
+    _syncHistory(ended: true);
     if (_sleepAfterVideo && _minimized) {
       // Finished all the same: off the watchlist before the bar closes.
       unawaited(YouTubeWatchlist.instance.remove(_video.id));
@@ -1092,8 +1102,6 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _snack(YtStrings.sleepDone);
       return;
     }
-    if (_duration > 0) unawaited(_settings.saveProgress(_video.id, _duration, _duration));
-    _syncHistory(ended: true);
     unawaited(YouTubeWatchlist.instance.remove(_video.id));
     if (_index < _queue.length - 1) {
       _playIndex(_index + 1);

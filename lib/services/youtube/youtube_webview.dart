@@ -136,7 +136,8 @@ class YouTubeWebView {
   static bool _signInOpen = false;
 
   static Future<void> _historyChain = Future<void>.value();
-  static final Set<String> _historyDone = {};
+  /// Video id → position sent this run (a later, further one is sent again).
+  static final Map<String, double> _historyDone = {};
   static bool _backfillStarted = false;
 
   /// Once per app run with the setting on: the videos watched in the app
@@ -151,7 +152,11 @@ class YouTubeWebView {
     final backlog = await settings.historyBacklog();
     if (backlog.isEmpty) return 0;
     // A visit that failed before may be tried again.
-    if (now) _historyDone.removeAll([for (final (id, _) in backlog) id]);
+    if (now) {
+      for (final (id, _) in backlog) {
+        _historyDone.remove(id);
+      }
+    }
     appLogger.i('YouTube history: adding ${backlog.length} earlier videos in the background');
     for (final (id, position) in backlog) {
       addToHistory(id, position);
@@ -165,7 +170,12 @@ class YouTubeWebView {
   /// [position] seconds, and closed again after a few seconds. One video at
   /// a time; skipped while the sign-in page is open.
   static void addToHistory(String videoId, double position) {
-    if (!isSupported || videoId.isEmpty || !_historyDone.add(videoId)) return;
+    if (!isSupported || videoId.isEmpty) return;
+    // Fork: once per video, unless it was watched a minute further since
+    // (left at a third, finished later: YouTube gets the end too).
+    final sent = _historyDone[videoId];
+    if (sent != null && position < sent + 60) return;
+    _historyDone[videoId] = position;
     _historyChain = _historyChain.then((_) async {
       // Likes go first: the history can wait, a click should not.
       while (_likesWaiting > 0) {
@@ -195,7 +205,7 @@ class YouTubeWebView {
             _historyDone.remove(videoId);
             appLogger.d('YouTube history: visit cut short');
           } else {
-            await YouTubeSettings.instance.markHistorySynced(videoId);
+            await YouTubeSettings.instance.markHistorySynced(videoId, position);
             appLogger.d('YouTube history: watch page visited');
           }
         } catch (e) {

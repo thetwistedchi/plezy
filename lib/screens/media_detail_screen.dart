@@ -151,7 +151,7 @@ const double _heroChromeHeight = 58;
 const double _heroLogoHeight = 120;
 const double _heroLogoGap = 12;
 const double _heroActionHeight = 48;
-const double _heroBottomInset = 16;
+const double _heroBottomInset = 12;
 const double _heroSideInset = 16;
 
 /// Whether a non-TV hero whose content is [contentWidth] wide uses the phone
@@ -302,8 +302,10 @@ enum _ChipTone {
 }
 
 abstract final class _HeroChips {
-  /// Gap between chips, and between the two chip rows.
-  static const double spacing = 4;
+  /// Gap between chips, and between the chip rows. Fork: one rhythm for the
+  /// hero: 6 between pills (chips and track pickers alike), 14 between
+  /// groups (chips → buttons → track pickers).
+  static const double spacing = 6;
   static const double paddingH = 10;
   static const double paddingV = 5;
 
@@ -313,7 +315,7 @@ abstract final class _HeroChips {
 
   /// Gap between the last chip row and the action buttons; shorter heroes
   /// (under 180px of content) use the compact value.
-  static const double actionGap = 10;
+  static const double actionGap = 14;
   static const double shortActionGap = 6;
 
   static const EdgeInsets padding = EdgeInsets.symmetric(horizontal: paddingH, vertical: paddingV);
@@ -4013,7 +4015,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                           // contributes its own bottom inset above this).
                           padding: .fromLTRB(
                             isTv ? TvLayoutConstants.horizontalInset : 16,
-                            isTv ? 8 : 4,
+                            // Fork: with the hero's 12 below the buttons, the
+                            // track pickers sit the same 14 under them as the
+                            // buttons sit under the chips.
+                            isTv ? 8 : 2,
                             isTv ? TvLayoutConstants.horizontalInset : 16,
                             isTv ? 8 : 16,
                           ),
