@@ -645,6 +645,7 @@ void BrowserWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
       deferral->second->Complete();
       deferrals_.erase(deferral);
     }
+    request_tabs_.erase(request);
     if (method == "answerDownload" && allow) WatchDownload(request);
     result->Success();
     return;
@@ -1359,6 +1360,7 @@ void BrowserWebPlugin::Wire(BrowserTab& tab) {
             const int request = next_request_++;
             deferrals_[request] = deferral;
             permission_args_[request] = args;
+            request_tabs_[request] = id;
             Send(id, "permission",
                  {{flutter::EncodableValue("request"), flutter::EncodableValue(request)},
                   {flutter::EncodableValue("kind"), flutter::EncodableValue(static_cast<int>(kind))},
@@ -1392,6 +1394,7 @@ void BrowserWebPlugin::Wire(BrowserTab& tab) {
               const int request = next_request_++;
               deferrals_[request] = deferral;
               download_args_[request] = args;
+              request_tabs_[request] = id;
               if (operation) {
                 pending_downloads_[request] = operation;
                 pending_download_tabs_[request] = id;
@@ -1504,6 +1507,31 @@ void BrowserWebPlugin::CloseTab(int id) {
   auto it = tabs_.find(id);
   if (it == tabs_.end()) return;
   BrowserTab& tab = *it->second;
+  // Fork: questions of this tab still open (permission, download) are
+  // answered "no" now, while its WebView still exists. Answered later, after
+  // the WebView closed, they hit a WebView2 check and took the app down.
+  for (auto r = request_tabs_.begin(); r != request_tabs_.end();) {
+    if (r->second != id) {
+      ++r;
+      continue;
+    }
+    const int request = r->first;
+    if (auto p = permission_args_.find(request); p != permission_args_.end()) {
+      p->second->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY);
+      permission_args_.erase(p);
+    }
+    if (auto d = download_args_.find(request); d != download_args_.end()) {
+      d->second->put_Cancel(TRUE);
+      download_args_.erase(d);
+    }
+    pending_downloads_.erase(request);
+    pending_download_tabs_.erase(request);
+    if (auto d = deferrals_.find(request); d != deferrals_.end()) {
+      d->second->Complete();
+      deferrals_.erase(d);
+    }
+    r = request_tabs_.erase(r);
+  }
   if (tab.webview) {
     ComPtr<ICoreWebView2_4> webview4;
     ComPtr<ICoreWebView2_8> webview8;
@@ -1555,6 +1583,7 @@ void BrowserWebPlugin::DisposeAll() {
   for (auto& [request, deferral] : deferrals_) deferral->Complete();
   permission_args_.clear();
   download_args_.clear();
+  request_tabs_.clear();
   pending_downloads_.clear();
   pending_download_tabs_.clear();
   downloads_.clear();

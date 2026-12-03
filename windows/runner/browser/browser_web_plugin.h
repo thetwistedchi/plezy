@@ -168,6 +168,9 @@ class BrowserWebPlugin : public flutter::Plugin {
   // Permission and download requests waiting for the Dart side's answer.
   int next_request_ = 1;
   std::map<int, Microsoft::WRL::ComPtr<ICoreWebView2Deferral>> deferrals_;
+  // Fork: the tab each open permission/download question belongs to, so
+  // closing a tab answers its questions before its WebView goes away.
+  std::map<int, int> request_tabs_;
   std::map<int, Microsoft::WRL::ComPtr<ICoreWebView2PermissionRequestedEventArgs>> permission_args_;
   std::map<int, Microsoft::WRL::ComPtr<ICoreWebView2DownloadStartingEventArgs>> download_args_;
 };
