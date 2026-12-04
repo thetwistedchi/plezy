@@ -235,7 +235,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       var insertAt = 0;
       for (var i = 0; i < hubs.length; i++) {
         final h = hubs[i];
-        final hubKey = h.serverId != null && h.libraryId != null ? '${h.serverId}:${h.libraryId}' : null;
+        // Jellyfin/Emby rows don't name their library; their items do.
+        final libraryId = h.libraryId ?? h.items.firstOrNull?.libraryId;
+        final hubKey = h.serverId != null && libraryId != null ? '${h.serverId}:$libraryId' : null;
         if (hubKey != null && before.contains(hubKey)) insertAt = i + 1;
         // A row placed earlier (Upcoming) counts like its library.
         if (h.identifier == UpcomingEpisodes.hubIdentifier && before.contains(upcomingKey)) insertAt = i + 1;
