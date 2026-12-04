@@ -457,7 +457,8 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
   Timer? _collapseTimer;
   static const double collapsedWidth = 80.0;
   static const double tvCollapsedWidth = 48.0;
-  static const double expandedWidth = 220.0;
+  // Fork: wider (was 220) for the indented libraries tree.
+  static const double expandedWidth = 248.0;
   static const double _horizontalPadding = 12.0;
   static const double _collapsedHorizontalPadding = 4.0;
   static const double _itemGap = 4.0;
@@ -1470,13 +1471,17 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
   // Fork: the libraries list as a tree. Level 1 (servers, app pages) sits
   // a step in from the Libraries entry, level 2 (a server's libraries) a
   // step in from its server; faint lines run down from each parent icon.
-  static const double _treeStep = 16;
+  static const double _treeStep = 13;
   // Centre of a 22 px icon after the rows' 17 px padding.
   static const double _treeRootX = 17 + 11;
 
   Widget _buildLibraryGroupedColumn(List<_LibraryNavRow> rows, dynamic t) {
     final retro = RetroColors.isActive(context);
-    final lineColor = retro ? RetroColors.violet.withValues(alpha: 0.45) : (t.textMuted as Color).withValues(alpha: 0.22);
+    // One colour per level: cyan under Libraries, magenta under a server.
+    final muted = t.textMuted as Color;
+    final lineColors = retro
+        ? [RetroColors.cyan.withValues(alpha: 0.32), RetroColors.pink.withValues(alpha: 0.38)]
+        : [muted.withValues(alpha: 0.22), muted.withValues(alpha: 0.12)];
     var inServer = false;
     final children = <Widget>[];
     for (final row in rows) {
@@ -1500,7 +1505,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
       }
       children.add(
         CustomPaint(
-          painter: _TreeLinesPainter(lines, lineColor),
+          painter: _TreeLinesPainter(lines, lineColors),
           child: child,
         ),
       );
@@ -1691,21 +1696,22 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
 
 /// Fork: the faint vertical lines of the libraries tree, one per level.
 class _TreeLinesPainter extends CustomPainter {
-  _TreeLinesPainter(this.xs, this.color);
+  _TreeLinesPainter(this.xs, this.colors);
 
+  /// Line positions, outermost level first; [colors] by level.
   final List<double> xs;
-  final Color color;
+  final List<Color> colors;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1;
-    for (final x in xs) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    for (var i = 0; i < xs.length; i++) {
+      final paint = Paint()
+        ..color = colors[i.clamp(0, colors.length - 1)]
+        ..strokeWidth = 1;
+      canvas.drawLine(Offset(xs[i], 0), Offset(xs[i], size.height), paint);
     }
   }
 
   @override
-  bool shouldRepaint(_TreeLinesPainter old) => old.color != color || old.xs.length != xs.length;
+  bool shouldRepaint(_TreeLinesPainter old) => old.colors.first != colors.first || old.xs.length != xs.length;
 }
