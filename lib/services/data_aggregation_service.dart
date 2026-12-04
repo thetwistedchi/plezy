@@ -744,8 +744,9 @@ class DataAggregationService {
     // Fork: a Jellyfin/Emby library of mixed movies and shows has no
     // collection type (kind unknown, browses as movies + shows). Its rows
     // were left out of Home; it is a video library like the others.
-    bool mixed(MediaLibrary l) =>
-        l.kind == MediaKind.unknown && l.defaultBrowseKinds.isNotEmpty && kinds.contains(MediaKind.movie);
+    // Servers name that type differently (none, "mixed", "folders"), so any
+    // library of unknown kind counts.
+    bool mixed(MediaLibrary l) => l.kind == MediaKind.unknown && kinds.contains(MediaKind.movie);
     final visible = libs.where((l) {
       if (!kinds.contains(l.kind) && !mixed(l)) return false;
       if (l.hidden) return false;
