@@ -88,6 +88,7 @@ import 'database/download_operations.dart';
 import 'database/tvos_database_recovery_store.dart';
 import 'screens/video_player_screen.dart';
 import 'utils/app_logger.dart';
+import 'utils/session_log.dart';
 import 'utils/certificate_trust.dart';
 import 'utils/managed_http_client.dart';
 import 'utils/media_server_http_client.dart';
@@ -171,6 +172,8 @@ void main() {
   // the plugins we use.
   _registerTvosPlatformPlugins();
   _registerAppLicenses();
+  // Fork: the log also goes to a file (kept after a crash).
+  unawaited(SessionLog.start());
   _bootstrapApp();
 }
 
@@ -1473,6 +1476,7 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
     _appLifecycleListener = AppLifecycleListener(
       onExitRequested: () async {
         await _shutdownForExit();
+        SessionLog.markCleanExit();
         return AppExitResponse.exit;
       },
     );

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 
 import '../utils/platform_detector.dart';
+import '../utils/session_log.dart';
 
 typedef AppExitApplication = Future<ui.AppExitResponse> Function(ui.AppExitType exitType, int exitCode);
 
@@ -35,6 +36,7 @@ class AppExitService {
       final exitApplication =
           exitApplicationForTesting ??
           (exitType, exitCode) => ServicesBinding.instance.exitApplication(exitType, exitCode);
+      SessionLog.markCleanExit();
       final response = await exitApplication(ui.AppExitType.required, 0);
       return response == ui.AppExitResponse.exit;
     }
@@ -61,6 +63,7 @@ class AppExitService {
   static Future<bool> _requestGracefulExit() async {
     final response = await ServicesBinding.instance.handleRequestAppExit();
     if (response != ui.AppExitResponse.exit) return false;
+    SessionLog.markCleanExit();
     // The root observer bounds teardown. This separate deadline applies only
     // after acceptance, so a stalled platform exit can reach the window fallback.
     final nativeResponse = await ServicesBinding.instance

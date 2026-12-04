@@ -20,6 +20,7 @@ import '../../focus/key_event_utils.dart';
 import '../../navigation/page_refresh_shortcut.dart';
 import '../../i18n/strings.g.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
+import '../../utils/session_log.dart';
 import '../../utils/dialogs.dart';
 import '../../main.dart' show gitCommit;
 import '../../services/background_work_diagnostics_service.dart';
@@ -266,6 +267,17 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
   /// matching the upload path.
   static const int _maxClipboardBytes = 256 * 1024;
 
+  /// Fork: the previous session's log file (kept after a crash).
+  Future<void> _savePreviousLog() async {
+    final text = await SessionLog.previous();
+    if (!mounted) return;
+    if (text == null || text.trim().isEmpty) {
+      showErrorSnackBar(context, RetroStrings.previousLogNone);
+      return;
+    }
+    await _saveLogs(text: text, kind: 'previous-log');
+  }
+
   void _copyAllLogs() {
     Clipboard.setData(ClipboardData(text: _formatAllLogs(maxBytes: _maxClipboardBytes)));
     showSuccessSnackBar(context, t.messages.logsCopied);
@@ -275,10 +287,10 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
   /// the upstream Plezy log service, whose developers can't help with this
   /// fork. Android TV has no file picker, so there the file goes to the
   /// app's own folder on shared storage, which `adb pull` can read.
-  Future<void> _saveLogs() async {
-    final bytes = Uint8List.fromList(utf8.encode(_formatAllLogs()));
+  Future<void> _saveLogs({String? text, String kind = 'log'}) async {
+    final bytes = Uint8List.fromList(utf8.encode(text ?? _formatAllLogs()));
     final stamp = DateTime.now().toIso8601String().substring(0, 19).replaceAll(RegExp('[:T]'), '-');
-    final fileName = 'plezy-retrowave-log-$stamp.txt';
+    final fileName = 'plezy-retrowave-$kind-$stamp.txt';
     try {
       if (Platform.isAndroid && PlatformDetector.isTV()) {
         final dir = await getExternalStorageDirectory() ?? await getApplicationDocumentsDirectory();
@@ -504,6 +516,11 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
                                 icon: Symbols.save_rounded,
                                 tooltip: RetroStrings.saveLogs,
                                 onPressed: _hasDiagnostics ? _saveLogs : null,
+                              ),
+                              FocusableAction(
+                                icon: Symbols.history_rounded,
+                                tooltip: RetroStrings.previousLogSave,
+                                onPressed: _savePreviousLog,
                               ),
                               FocusableAction(
                                 icon: Symbols.content_copy_rounded,

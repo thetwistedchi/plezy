@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:logger/logger.dart';
 
 import 'log_redaction_manager.dart';
+import 'session_log.dart';
 
 /// Represents a single log entry stored in memory
 class LogEntry {
@@ -76,9 +77,16 @@ class MemoryAwareLogPrinter extends LogPrinter {
         ? StackTrace.fromString(LogRedactionManager.redact(event.stackTrace.toString()))
         : null;
 
-    MemoryLogOutput.add(
-      LogEntry(timestamp: DateTime.now(), level: event.level, message: message, error: error, stackTrace: stackTrace),
+    final entry = LogEntry(
+      timestamp: DateTime.now(),
+      level: event.level,
+      message: message,
+      error: error,
+      stackTrace: stackTrace,
     );
+    MemoryLogOutput.add(entry);
+    // Fork: also on disk (kept after a crash).
+    SessionLog.add(entry);
 
     return _wrappedPrinter.log(LogEvent(event.level, message, time: event.time, error: error, stackTrace: stackTrace));
   }

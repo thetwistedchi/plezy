@@ -395,6 +395,13 @@ class RetroStrings {
   static String get saveLogs => _t('Save logs to a file', 'Logs in Datei speichern');
   static String get logsSaved => _t('Logs saved', 'Logs gespeichert');
   static String get logsSaveFailed => _t('Could not save the logs', 'Logs konnten nicht gespeichert werden');
+  static String get previousLogSave =>
+      _t('Save the previous session\'s log', 'Log der vorherigen Sitzung speichern');
+  static String get previousLogNone =>
+      _t('There is no log from a previous session', 'Es gibt kein Log einer vorherigen Sitzung');
+  static String get previousCrashed =>
+      _t('Plezy closed unexpectedly last time. Its log was kept.', 'Plezy wurde zuletzt unerwartet beendet. Das Log wurde behalten.');
+  static String get previousLogShow => _t('Logs', 'Logs');
   static String get logsSavedTvHint =>
       _t('Copy the file to a computer with this command:', 'Die Datei mit diesem Befehl auf einen Computer kopieren:');
   static String get gamepadInput => _t('Game controller input', 'Controller-Eingaben');

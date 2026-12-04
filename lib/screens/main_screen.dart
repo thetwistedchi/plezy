@@ -29,6 +29,8 @@ import 'browser/browser_screen.dart';
 import '../utils/iphone_duo.dart';
 import '../utils/platform_detector.dart';
 import '../utils/snackbar_helper.dart';
+import '../utils/session_log.dart';
+import 'settings/logs_screen.dart';
 import '../utils/video_player_navigation.dart';
 import '../mixins/mounted_set_state_mixin.dart';
 import '../mixins/refreshable.dart';
@@ -565,6 +567,28 @@ class _MainScreenState extends State<MainScreen>
     );
   }
 
+  static bool _crashOffered = false;
+
+  /// Fork: after a session that ended in a crash, offer its log.
+  void _offerCrashLog() {
+    if (_crashOffered || !SessionLog.previousCrashed) return;
+    _crashOffered = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      rootScaffoldMessengerKey.currentState?.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 12),
+          content: Text(RetroStrings.previousCrashed),
+          action: SnackBarAction(
+            label: RetroStrings.previousLogShow,
+            onPressed: () => rootNavigatorKey.currentState?.push(
+              MaterialPageRoute<void>(builder: (_) => const LogsScreen()),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -573,6 +597,7 @@ class _MainScreenState extends State<MainScreen>
     // Fork: reminders for new episodes of chosen shows (Upcoming).
     UpcomingEpisodes.onReminder = _announceEpisode;
     unawaited(UpcomingEpisodes.instance.startReminders());
+    _offerCrashLog();
     _isOffline = widget.isOfflineMode;
     _offlineUntilConnected = widget.isOfflineMode;
 
