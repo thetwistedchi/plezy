@@ -120,12 +120,16 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
         children: [
           if (!widget.physical) ...[
             FilterChip(
+              // Fork: the icon stays (the checkmark swap animated on every switch).
+              showCheckmark: false,
               avatar: const AppIcon.retro(Symbols.theaters_rounded, size: 18),
               label: Text(RetroStrings.moviesCinema),
               selected: _cinema,
               onSelected: (v) => setState(() => _cinema = v),
             ),
             FilterChip(
+              // Fork: the icon stays (the checkmark swap animated on every switch).
+              showCheckmark: false,
               avatar: const AppIcon.retro(Symbols.live_tv_rounded, size: 18),
               label: Text(RetroStrings.moviesStreaming),
               selected: _streaming,
@@ -133,6 +137,8 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
             ),
           ],
           FilterChip(
+            // Fork: the icon stays (the checkmark swap animated on every switch).
+            showCheckmark: false,
             label: Text(RetroStrings.moviesNotableOnly),
             tooltip: RetroStrings.moviesNotableOnlyHint,
             selected: _notableOnly,

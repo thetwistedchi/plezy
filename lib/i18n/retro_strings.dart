@@ -143,8 +143,8 @@ class RetroStrings {
   static String upcomingChecking(int done, int total) =>
       _t('Checking air dates: $done of $total shows', 'Prüfe Sendetermine: $done von $total Serien');
   static String get upcomingOnHome => _t('Show on Home', 'Auf der Startseite zeigen');
-  static String get upcomingMovies => _t('Upcoming movies', 'Kommende Filme');
-  static String get upcomingDiscs => _t('Upcoming on disc', 'Kommende Blu-rays & DVDs');
+  static String get upcomingMovies => _t('Upcoming Movies', 'Kommende Filme');
+  static String get upcomingDiscs => _t('Upcoming on Disc', 'Kommende Blu-rays & DVDs');
   static String get moviesCinema => _t('Cinema', 'Kino');
   static String get moviesStreaming => _t('Streaming', 'Streaming');
   static String get moviesDisc => _t('Blu-ray & DVD', 'Blu-ray & DVD');
