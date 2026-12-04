@@ -730,6 +730,11 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
         // Fork: Watch later of the YouTube account.
         if (YouTubeWebView.isSupported && !_accountWatchLater.contains(video.id))
           PopupMenuItem(value: 'accountWatchLater', child: Text(YtStrings.addToAccountWatchLater)),
+        // Fork: into the open player's queue.
+        if (YouTubePlayerScreen.isOpen && !YouTubePlayerScreen.isPlaying(video.id)) ...[
+          PopupMenuItem(value: 'playNext', child: Text(YtStrings.playNext)),
+          PopupMenuItem(value: 'playLater', child: Text(YtStrings.playLater)),
+        ],
         PopupMenuItem(value: 'channel', child: Text(YtStrings.openChannel)),
         PopupMenuItem(value: 'share', child: Text(YtStrings.copyLink)),
         if (resumeAt != null) PopupMenuItem(value: 'shareAt', child: Text(YtStrings.copyLinkAt(_clock(resumeAt)))),
@@ -752,6 +757,12 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
         await _watchlist.toggle(video);
       case 'accountWatchLater':
         await addToYouTubeWatchLater(context, video);
+      case 'playNext' || 'playLater':
+        if (YouTubePlayerScreen.enqueue(video, next: action == 'playNext')) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text(action == 'playNext' ? YtStrings.queuedNext : YtStrings.queuedLater)),
+          );
+        }
       case 'channel':
         await _openChannel(video);
       case 'share' || 'shareAt':
@@ -894,6 +905,14 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     );
   }
 
+  /// Fork: Watch later in its order, videos already watched left out
+  /// (all of them when every one was watched).
+  Future<void> _playAccountWatchLater() {
+    final items = _accountWatchLater.items;
+    final unwatched = [for (final v in items) if (!_settings.isWatched(v.id) && !v.isUpcoming) v];
+    return YouTubePlayerScreen.open(context, unwatched.isEmpty ? items : unwatched);
+  }
+
   Future<void> _refreshAccountWatchLater() async {
     final ok = await _accountWatchLater.refresh();
     if (!ok && mounted) {
@@ -949,12 +968,12 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                   children: [
                     _viewSwitch(context),
                     FilledButton.icon(
-                      onPressed: items.isEmpty
-                          ? null
-                          : () => unawaited(YouTubePlayerScreen.open(context, _accountWatchLater.items)),
+                      onPressed: items.isEmpty ? null : () => unawaited(_playAccountWatchLater()),
                       icon: const AppIcon(Symbols.play_arrow_rounded, fill: 1),
                       label: Text(YtStrings.playAll),
                     ),
+                    // Fork: the other orders (newest, shuffle, …).
+                    if (items.length > 1) YouTubePlayAllButton(videos: () => _accountWatchLater.items),
                     IconButton(
                       tooltip: YtStrings.refresh,
                       onPressed: _accountWatchLater.loading ? null : () => unawaited(_refreshAccountWatchLater()),

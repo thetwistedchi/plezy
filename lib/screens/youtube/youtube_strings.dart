@@ -248,6 +248,10 @@ class YtStrings {
   static String get continueWatching => _t('Continue', 'Weiterschauen');
   static String get notInterested => _t('Not interested (hide video)', 'Kein Interesse (Video ausblenden)');
   static String get removeFromContinue => _t('Remove from Continue watching', 'Aus „Weiterschauen“ entfernen');
+  static String get playNext => _t('Play next', 'Als Nächstes abspielen');
+  static String get playLater => _t('Play later', 'Später abspielen');
+  static String get queuedNext => _t('Plays next', 'Wird als Nächstes abgespielt');
+  static String get queuedLater => _t('Added to the end of the queue', 'Ans Ende der Warteschlange gestellt');
   static String get clearContinue => _t('Remove all from Continue watching', 'Alle aus „Weiterschauen“ entfernen');
   static String get clearContinueMessage => _t(
     'All unfinished videos leave Continue watching. Finished videos keep their watched mark.',

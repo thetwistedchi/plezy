@@ -59,6 +59,21 @@ class YouTubePlayerScreen extends StatefulWidget {
     return current != null && current.mounted && current._video.id == videoId;
   }
 
+  /// Fork: whether a player is open (full or minimized), for "Play next".
+  static bool get isOpen {
+    final current = _YouTubePlayerScreenState._current;
+    return current != null && current.mounted;
+  }
+
+  /// Fork: puts [video] in the open player's queue, right after the current
+  /// video ([next]) or at the end. False when no player is open.
+  static bool enqueue(YouTubeVideo video, {required bool next}) {
+    final current = _YouTubePlayerScreenState._current;
+    if (current == null || !current.mounted) return false;
+    current._enqueue(video, next: next);
+    return true;
+  }
+
   static Future<void> open(
     BuildContext context,
     List<YouTubeVideo> queue, {
@@ -977,6 +992,19 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _index = _queue.indexWhere((v) => v.id == currentId);
     });
     unawaited(YouTubeWatchlist.instance.setOrder([for (final v in _queue) v.id]));
+  }
+
+  void _enqueue(YouTubeVideo video, {required bool next}) {
+    if (video.id == _video.id) return;
+    setState(() {
+      final existing = _queue.indexWhere((v) => v.id == video.id);
+      if (existing >= 0) {
+        _queue.removeAt(existing);
+        if (existing < _index) _index -= 1;
+      }
+      _queue.insert(next ? _index + 1 : _queue.length, video);
+    });
+    if (_fromWatchlist) unawaited(YouTubeWatchlist.instance.add(video));
   }
 
   /// Adds [video] to the end of the queue and to the watchlist.
