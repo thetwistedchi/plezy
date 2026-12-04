@@ -192,15 +192,30 @@ class VideoFilterManager {
   StreamSubscription<void>? _hdrFileSub;
   StreamSubscription<void>? _hdrRestartSub;
   bool _isHdr = false;
+  bool _disposed = false;
 
   Future<void> _checkHdr() async {
-    try {
-      final gamma = await player.getProperty('video-params/gamma');
+    // video-params can still be empty right after the restart; then look
+    // again a few times instead of taking the video for SDR.
+    for (var attempt = 0; attempt < 6; attempt++) {
+      if (_disposed) return;
+      String? gamma;
+      try {
+        gamma = await player.getProperty('video-params/gamma');
+      } catch (_) {}
+      if (gamma == null || gamma.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        continue;
+      }
       final hdr = gamma == 'pq' || gamma == 'hlg';
-      if (hdr == _isHdr) return;
-      _isHdr = hdr;
-      unawaited(updateVideoFilter());
-    } catch (_) {}
+      if (hdr != _isHdr) {
+        _isHdr = hdr;
+        appLogger.d('HDR brightness: video gamma $gamma, boost ${hdr ? _hdrGamma : 'off'}');
+        unawaited(updateVideoFilter());
+      }
+      return;
+    }
+    appLogger.d('HDR brightness: video-params/gamma unavailable');
   }
 
   /// mpv `gamma` for the current video: 0 to +40 for HDR, 0 otherwise.
@@ -690,6 +705,7 @@ class VideoFilterManager {
   void debouncedUpdateVideoFilter() => _debouncedUpdateVideoFilter();
 
   void dispose() {
+    _disposed = true;
     _letterboxFile++;
     _debouncedUpdateVideoFilter.cancel();
     unawaited(_fileLoadedSub?.cancel());

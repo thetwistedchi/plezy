@@ -14,7 +14,11 @@ extension _VideoPlayerMiniMethods on VideoPlayerScreenState {
   void _minimizePlayer() {
     final route = ModalRoute.of(context);
     if (route is! MinimizableRoute || _minimized || player == null || !_isPlayerInitialized) return;
-    if (FullscreenStateManager().isFullscreen) unawaited(FullscreenStateManager().exitFullscreen());
+    // Fork: the app stays fullscreen (back to the pages beneath), unless
+    // "Exit fullscreen on player close" is on.
+    if (_exitFullscreenOnPlayerClose && FullscreenStateManager().isFullscreen) {
+      unawaited(FullscreenStateManager().exitFullscreen());
+    }
     final session = _miniSession ??= _PlexMiniSession(this);
     FocusManager.instance.primaryFocus?.unfocus();
     _setPlayerState(() => _minimized = true);
