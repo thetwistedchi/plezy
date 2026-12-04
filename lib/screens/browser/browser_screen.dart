@@ -950,6 +950,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       messenger.hideCurrentSnackBar();
       final choice = await _pickVideoChoice(prepared, anchor);
       if (choice == null || !mounted) return;
+      if (prepared.choices.length > 1) unawaited(BrowserSettings.instance.rememberVideoQuality(choice.label));
       await VideoDownloader.instance.start(prepared, choice);
       say(RetroStrings.videoDownloadStarted);
     } on VideoDownloadException catch (e) {
@@ -970,10 +971,24 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
   }
 
+  /// Index of the choice matching the last picked quality: the same label,
+  /// else the best one not above it (choices are best first).
+  static int _preferredChoice(List<VideoChoice> choices, String last) {
+    if (last.isEmpty || choices.length < 2) return 0;
+    final exact = choices.indexWhere((c) => c.label == last);
+    if (exact >= 0) return exact;
+    int? height(String label) => int.tryParse(RegExp(r'^(\d+)p$').firstMatch(label)?.group(1) ?? '');
+    final want = height(last);
+    if (want == null) return 0;
+    final below = choices.indexWhere((c) => (height(c.label) ?? 1 << 30) <= want);
+    return below >= 0 ? below : choices.length - 1;
+  }
+
   /// Asks which quality to save (or confirms a single file), in the same
   /// pop-out as the downloads list and the page menu.
   Future<VideoChoice?> _pickVideoChoice(PreparedVideo video, Rect anchor) {
     String size(int? bytes) => bytes == null || bytes <= 0 ? '' : '~${_formatSize(bytes)}';
+    final preferred = _preferredChoice(video.choices, BrowserSettings.instance.videoQuality);
     return _popup<VideoChoice>(
       anchor,
       width: 400,
@@ -995,7 +1010,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
               ),
             for (final (i, c) in video.choices.indexed)
               ListTile(
-                autofocus: i == 0,
+                autofocus: i == preferred,
+                selected: video.choices.length > 1 && i == preferred,
                 dense: true,
                 leading: const BrowserIcon(Symbols.download_rounded, size: 20),
                 title: Text(c.label.isEmpty ? '${RetroStrings.videoOriginal} · ${video.extension.toUpperCase()}' : c.label),

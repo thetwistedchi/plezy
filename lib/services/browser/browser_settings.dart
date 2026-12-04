@@ -52,6 +52,15 @@ class BrowserSettings extends ChangeNotifier {
   /// Where downloads are saved; empty = the Windows Downloads folder.
   String downloadFolder = '';
 
+  /// Fork: the quality last picked for a page video ("1080p"), offered first next time.
+  String videoQuality = '';
+
+  Future<void> rememberVideoQuality(String label) async {
+    if (label.isEmpty || label == videoQuality) return;
+    videoQuality = label;
+    await _prefs?.setString('${_prefix}videoQuality', label);
+  }
+
   /// Ask for the place and name of every download.
   bool askWhereToSave = false;
 
@@ -101,6 +110,7 @@ class BrowserSettings extends ChangeNotifier {
     keepHistory = p.getBool('${_prefix}keepHistory') ?? keepHistory;
     httpsUpgrade = p.getBool('${_prefix}httpsUpgrade') ?? httpsUpgrade;
     downloadFolder = p.getString('${_prefix}downloadFolder') ?? '';
+    videoQuality = p.getString('${_prefix}videoQuality') ?? '';
     askWhereToSave = p.getBool('${_prefix}askWhereToSave') ?? false;
     popupSites = p.getStringList('${_prefix}popupSites') ?? const [];
     popupQuietSites = p.getStringList('${_prefix}popupQuietSites') ?? const [];
