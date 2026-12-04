@@ -1086,6 +1086,9 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Windows: lifts the midtones of HDR videos, 0 (as mastered) to 100.
   static const hdrBrightness = IntPref('hdr_brightness', defaultValue: 0);
 
+  /// Fork: the same lift for SDR (non-HDR) video, 0 = off (Windows).
+  static const sdrBrightness = IntPref('sdr_brightness', defaultValue: 0);
+
   /// Rating sources for the Ratings & links row. MDBList and OMDb need the
   /// user's own free API key; Jikan (MyAnimeList, anime only) needs none.
   static const mdblistApiKey = StringPref('mdblist_api_key', defaultValue: '');
@@ -1748,6 +1751,7 @@ class SettingsService extends BaseSharedPreferencesService {
     backMinimizesPlayer,
     cropLetterbox,
     hdrBrightness,
+    sdrBrightness,
     jikanRatings,
     posterInfoPills,
     homeRowsHideWatched,

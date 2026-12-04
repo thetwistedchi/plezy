@@ -279,17 +279,20 @@ class _SettingsToggleItemState extends State<_SettingsToggleItem> {
 /// The HDR brightness boost ([SettingsService.hdrBrightness]) as a slider row.
 /// The value is written while dragging, so the picture follows the thumb.
 class _HdrBoostItem extends StatelessWidget {
-  const _HdrBoostItem();
+  const _HdrBoostItem({this.sdr = false});
+
+  /// Fork: the SDR boost ([SettingsService.sdrBrightness]) instead.
+  final bool sdr;
 
   @override
   Widget build(BuildContext context) {
-    final pref = SettingsService.hdrBrightness;
+    final pref = sdr ? SettingsService.sdrBrightness : SettingsService.hdrBrightness;
     final style = PlayerStyle.of(context);
     final gradient = style.progressGradient;
     return ValueListenableBuilder<int>(
       valueListenable: SettingsService.instance.listenable(pref),
       builder: (context, value, _) {
-        final label = value == 0 ? YtStrings.hdrBrightnessOff : '+$value %';
+        final label = value == 0 ? (sdr ? YtStrings.sdrBrightnessOff : YtStrings.hdrBrightnessOff) : '+$value %';
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: Row(
@@ -305,9 +308,9 @@ class _HdrBoostItem extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('${YtStrings.hdrBrightness} · $label'),
+                    Text('${sdr ? YtStrings.sdrBrightness : YtStrings.hdrBrightness} · $label'),
                     Text(
-                      YtStrings.hdrBoostShort,
+                      sdr ? YtStrings.sdrBoostShort : YtStrings.hdrBoostShort,
                       style: TextStyle(color: tokens(context).textMuted, fontSize: 12),
                     ),
                     SliderTheme(
@@ -953,7 +956,13 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
           ),
 
         // Windows: the HDR brightness boost, live while the video plays.
-        if (_supportsHdrControl && Platform.isWindows) const _HdrBoostItem(),
+        // Fork: the slider matching the video (HDR or SDR).
+        if (Platform.isWindows)
+          ValueListenableBuilder<bool>(
+            valueListenable: VideoFilterManager.currentIsHdr,
+            builder: (context, hdr, _) =>
+                hdr && _supportsHdrControl ? const _HdrBoostItem() : const _HdrBoostItem(sdr: true),
+          ),
 
         // Only meaningful where the plane can actually carry HDR, and only the
         // Linux plane lets us pick the curve: elsewhere the platform decides who

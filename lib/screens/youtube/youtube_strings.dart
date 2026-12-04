@@ -98,6 +98,13 @@ class YtStrings {
     'An extra lift for HDR videos that look too dark. Off keeps the full HDR picture exactly as mastered; higher values brighten the midtones on top of it. HDR stays on at every setting. Changes apply right away.',
     'Zusätzliche Aufhellung für HDR-Videos, die zu dunkel wirken. Aus zeigt das volle HDR-Bild genau wie gemastert; höhere Werte hellen die Mitteltöne zusätzlich auf. HDR bleibt bei jeder Einstellung aktiv. Änderungen wirken sofort.',
   );
+  static String get sdrBrightness => _t('SDR brightness boost', 'SDR-Helligkeitsboost');
+  static String get sdrBrightnessOff => _t('Off · unchanged', 'Aus · unverändert');
+  static String get sdrBoostShort => _t('Extra lift for dark non-HDR videos.', 'Extra-Aufhellung für dunkle Videos ohne HDR.');
+  static String get sdrBrightnessDescription => _t(
+    'The same lift for normal (non-HDR) videos that look too dark: higher values brighten the midtones, highlights and black stay where they are. Changes apply right away.',
+    'Dieselbe Aufhellung für normale Videos (ohne HDR), die zu dunkel wirken: Höhere Werte hellen die Mitteltöne auf, Lichter und Schwarz bleiben, wie sie sind. Änderungen wirken sofort.',
+  );
   static String get cropLetterbox => _t('Fill the screen when letterboxed', 'Bildschirm bei Letterbox füllen');
   static String get cropLetterboxDescription => _t(
     'Detects black bars baked into a video and crops them, so wide films fill ultrawide screens. The aspect ratio is always kept. Applies to newly started videos.',

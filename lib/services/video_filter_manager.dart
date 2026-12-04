@@ -123,7 +123,12 @@ class VideoFilterManager {
     if (Platform.isWindows) {
       _hdrBrightness = SettingsService.instanceOrNull?.listenable(SettingsService.hdrBrightness);
       _hdrBrightness?.addListener(updateVideoFilter);
-      _hdrFileSub = player.streams.fileLoaded.listen((_) => _isHdr = false);
+      _sdrBrightness = SettingsService.instanceOrNull?.listenable(SettingsService.sdrBrightness);
+      _sdrBrightness?.addListener(updateVideoFilter);
+      _hdrFileSub = player.streams.fileLoaded.listen((_) {
+        _isHdr = false;
+        currentIsHdr.value = false;
+      });
       _hdrRestartSub = player.streams.playbackRestart.listen((_) => unawaited(_checkHdr()));
     }
     if (_canCrop) {
@@ -189,6 +194,11 @@ class VideoFilterManager {
   // for dark rooms. SDR video is left alone.
 
   ValueNotifier<int>? _hdrBrightness;
+  ValueNotifier<int>? _sdrBrightness;
+
+  /// Whether the video now playing is HDR, for the player's settings sheet
+  /// (it offers the matching brightness slider).
+  static final ValueNotifier<bool> currentIsHdr = ValueNotifier(false);
   StreamSubscription<void>? _hdrFileSub;
   StreamSubscription<void>? _hdrRestartSub;
   bool _isHdr = false;
@@ -208,20 +218,22 @@ class VideoFilterManager {
         continue;
       }
       final hdr = gamma == 'pq' || gamma == 'hlg';
+      currentIsHdr.value = hdr;
       if (hdr != _isHdr) {
         _isHdr = hdr;
-        appLogger.d('HDR brightness: video gamma $gamma, boost ${hdr ? _hdrGamma : 'off'}');
+        appLogger.d('Brightness boost: video gamma $gamma (${hdr ? 'HDR' : 'SDR'}), mpv gamma $_hdrGamma');
         unawaited(updateVideoFilter());
       }
       return;
     }
-    appLogger.d('HDR brightness: video-params/gamma unavailable');
+    appLogger.d('Brightness boost: video-params/gamma unavailable');
   }
 
-  /// mpv `gamma` for the current video: 0 to +40 for HDR, 0 otherwise.
+  /// mpv `gamma` for the current video: 0 to +40 from the HDR or (fork)
+  /// the SDR brightness setting, whichever matches the video.
   String get _hdrGamma {
-    final level = (_hdrBrightness?.value ?? 0).clamp(0, 100);
-    return _isHdr && level > 0 ? (level * 0.4).round().toString() : '0';
+    final level = ((_isHdr ? _hdrBrightness : _sdrBrightness)?.value ?? 0).clamp(0, 100);
+    return level > 0 ? (level * 0.4).round().toString() : '0';
   }
 
   // ---- Letterbox crop ----
@@ -712,6 +724,7 @@ class VideoFilterManager {
     unawaited(_aspectFileSub?.cancel());
     unawaited(_aspectRestartSub?.cancel());
     _hdrBrightness?.removeListener(updateVideoFilter);
+    _sdrBrightness?.removeListener(updateVideoFilter);
     unawaited(_hdrFileSub?.cancel());
     unawaited(_hdrRestartSub?.cancel());
     unawaited(_positionSub?.cancel());

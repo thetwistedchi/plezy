@@ -289,6 +289,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
           subtitle: t.settings.clickVideoTogglesPlaybackDescription,
         ),
       if (Platform.isWindows) const _HdrBrightnessTile(),
+      if (Platform.isWindows) const _HdrBrightnessTile(sdr: true),
       SettingSwitchTile(
           pref: SettingsService.rememberTitleTracks,
           icon: Symbols.audiotrack_rounded,
@@ -771,27 +772,32 @@ class PlaybackSettingsScreen extends StatelessWidget {
   );
 }
 
-/// Slider row for [SettingsService.hdrBrightness].
+/// Slider row for [SettingsService.hdrBrightness] or (fork, [sdr])
+/// [SettingsService.sdrBrightness].
 class _HdrBrightnessTile extends StatelessWidget {
-  const _HdrBrightnessTile();
+  const _HdrBrightnessTile({this.sdr = false});
+
+  final bool sdr;
 
   @override
   Widget build(BuildContext context) {
-    final pref = SettingsService.hdrBrightness;
+    final pref = sdr ? SettingsService.sdrBrightness : SettingsService.hdrBrightness;
+    final title = sdr ? YtStrings.sdrBrightness : YtStrings.hdrBrightness;
+    final off = sdr ? YtStrings.sdrBrightnessOff : YtStrings.hdrBrightnessOff;
     return ValueListenableBuilder<int>(
       valueListenable: SettingsService.instance.listenable(pref),
       builder: (context, value, _) => ListTile(
-        leading: const AppIcon(Symbols.hdr_on_rounded, fill: 1),
-        title: Text('${YtStrings.hdrBrightness} · ${value == 0 ? YtStrings.hdrBrightnessOff : '+$value %'}'),
+        leading: AppIcon(sdr ? Symbols.brightness_6_rounded : Symbols.hdr_on_rounded, fill: 1),
+        title: Text('$title · ${value == 0 ? off : '+$value %'}'),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(YtStrings.hdrBrightnessDescription),
+            Text(sdr ? YtStrings.sdrBrightnessDescription : YtStrings.hdrBrightnessDescription),
             Slider(
               value: value.clamp(0, 100).toDouble(),
               max: 100,
               divisions: 20,
-              label: value == 0 ? YtStrings.hdrBrightnessOff : '+$value %',
+              label: value == 0 ? off : '+$value %',
               onChanged: (v) => unawaited(SettingsService.instance.write(pref, v.round())),
             ),
           ],
