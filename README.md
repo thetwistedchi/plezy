@@ -8,7 +8,7 @@
 
 An unofficial fork of [Plezy](https://github.com/edde746/plezy) for Windows and Android / Android TV. It keeps everything Plezy does and adds a retrowave look, ratings from the major movie sites, Plex's free movies and shows, a YouTube tab and a built-in browser.
 
-Current version: **1.4.1.1**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
+Current version: **1.4.2**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
 
 ## Download
 
@@ -84,7 +84,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - No YouTube tab.
 
 **Your viewing**
-- **Kids library**: the kids, family and animation movies and shows of all servers up to an age limit you choose, with filters, as an entry in the libraries list and a Home row.
+- **Kids library**: the kids, family and animation movies and shows of all servers up to an age limit you choose, with filters, as an entry in the libraries list and a Home row, with a "New in Kids" row for titles added lately.
 - **Upcoming episodes**: next air dates of every show in your TV libraries (from TVmaze), plus the shows you follow on Trakt when signed in to Trakt. Aired episodes stay listed for a chosen number of days, and reminders announce new episodes of chosen shows when they air.
 - **Watch statistics** (sidebar, above Settings): hours, films, episodes, streaks, most watched shows, rewatches, directors and actors with pictures, genres, decades and a year in review. Every number opens the titles behind it.
 - **Trakt history import** (Settings).

@@ -24,6 +24,7 @@ class KidsLibrary {
 
   /// Hub identifier of the Home row.
   static const hubIdentifier = '_retrowave_kids_';
+  static const newHubIdentifier = '_retrowave_kids_new_';
 
   static const _storeKey = 'retrowave_kids_v3';
   static const _maxAge = Duration(hours: 12);

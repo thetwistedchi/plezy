@@ -243,7 +243,30 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       if (at < 0 || at >= libraries.length - 1) insertAt = hubs.length;
       hubs.insert(insertAt, hub);
     }
+    // Fork: the Kids titles added lately, right before the Kids row.
+    final fresh = kidsOn ? _newKids(kids) : const <MediaItem>[];
+    if (fresh.isNotEmpty) {
+      final at = hubs.indexWhere((h) => h.identifier == KidsLibrary.hubIdentifier);
+      hubs.insert(
+        at < 0 ? hubs.length : at,
+        MediaHub(
+          id: KidsLibrary.newHubIdentifier,
+          title: RetroStrings.kidsNew,
+          type: 'movie',
+          identifier: KidsLibrary.newHubIdentifier,
+          size: fresh.length,
+          items: fresh,
+        ),
+      );
+    }
     return _hubsCache = hubs;
+  }
+
+  /// Kids titles added in the last 30 days (the list is newest first).
+  static List<MediaItem> _newKids(List<MediaItem>? kids) {
+    if (kids == null) return const [];
+    final since = DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch ~/ 1000;
+    return [for (final k in kids.take(40)) if ((k.addedAt ?? 0) >= since) k];
   }
 
   void _onUpcomingSettingChanged() {
