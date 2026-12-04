@@ -38,6 +38,8 @@ import '../mixins/refreshable.dart';
 import '../widgets/overlay_sheet.dart';
 import '../mixins/tab_visibility_aware.dart';
 import 'youtube/youtube_screen.dart';
+import 'retrowave/upcoming_movies_screen.dart';
+import '../services/retrowave/upcoming_movies.dart';
 import '../navigation/navigation_tabs.dart';
 import '../widgets/shortcuts_overlay.dart';
 import '../widgets/retrowave_update_dialog.dart';
@@ -571,6 +573,26 @@ class _MainScreenState extends State<MainScreen>
     );
   }
 
+  void _announceMovie(UpcomingMovie m) {
+    final title = m.media.title ?? '';
+    final body = UpcomingMovies.releaseLabel(m.release);
+    void open() {
+      if (mounted) unawaited(navigateToMediaItem(context, m.item));
+    }
+
+    if (Platform.isWindows) unawaited(UpcomingNotifier.show(RetroStrings.moviesOutToday(title), body, open));
+    final timing = actionSnackBarTiming();
+    rootScaffoldMessengerKey.currentState?.showSnackBar(
+      SnackBar(
+        duration: timing.duration,
+        persist: timing.persist,
+        showCloseIcon: true,
+        content: Text('${RetroStrings.moviesOutToday(title)} · $body'),
+        action: SnackBarAction(label: RetroStrings.upcomingOpen, onPressed: open),
+      ),
+    );
+  }
+
   static bool _crashOffered = false;
 
   /// Fork: after a session that ended in a crash, offer its log.
@@ -604,6 +626,9 @@ class _MainScreenState extends State<MainScreen>
     // Fork: reminders for new episodes of chosen shows (Upcoming).
     UpcomingEpisodes.onReminder = _announceEpisode;
     unawaited(UpcomingEpisodes.instance.startReminders());
+    // Fork: release-day reminders of Upcoming movies / on disc.
+    UpcomingMovies.onReminder = _announceMovie;
+    unawaited(UpcomingMovies.instance.startReminders());
     _offerCrashLog();
     // Fork: video downloads the app was closed during carry on.
     if (BrowserNative.isSupported) {
@@ -1317,6 +1342,8 @@ class _MainScreenState extends State<MainScreen>
       NavigationTabId.liveTv => LiveTvScreen(key: _screenKeys[tab]),
       NavigationTabId.search => SearchScreen(key: _screenKeys[tab]),
       NavigationTabId.youtube => YouTubeScreen(key: _screenKeys[tab]),
+      NavigationTabId.upcomingMovies => UpcomingMoviesScreen(key: _screenKeys[tab]),
+      NavigationTabId.upcomingDiscs => UpcomingMoviesScreen(key: _screenKeys[tab], physical: true),
       NavigationTabId.downloads => DownloadsScreen(key: _screenKeys[tab]),
       NavigationTabId.settings => SettingsScreen(key: _screenKeys[tab]),
     };

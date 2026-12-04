@@ -37,7 +37,6 @@ import '../widgets/backend_badge.dart';
 import '../i18n/retro_strings.dart';
 import '../i18n/strings.g.dart';
 import '../screens/retrowave/watch_stats_screen.dart';
-import '../screens/retrowave/upcoming_movies_screen.dart';
 import '../services/retrowave/virtual_libraries.dart';
 
 enum _LibraryNavSection { visible, hidden }
@@ -483,6 +482,10 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
   static const _kBrowser = 'browser';
   static const _kStats = 'watch_stats';
   static const _kUpcomingMovies = 'upcoming_movies';
+
+  /// Fork: the Upcoming movies / on disc entries (desktop, online).
+  bool get _showUpcomingMovies =>
+      !widget.isOfflineMode && NavigationTab.getVisibleTabs(isOffline: false).any((t) => t.id == NavigationTabId.upcomingMovies);
   static const _kUpcomingDiscs = 'upcoming_discs';
   static const _kSettings = 'settings';
   static const _kReconnect = 'reconnect';
@@ -653,6 +656,10 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         return _kSearch;
       case NavigationTabId.youtube:
         return _kYouTube;
+      case NavigationTabId.upcomingMovies:
+        return _kUpcomingMovies;
+      case NavigationTabId.upcomingDiscs:
+        return _kUpcomingDiscs;
       case NavigationTabId.downloads:
         return _showDownloads ? _kDownloads : null;
       case NavigationTabId.settings:
@@ -700,7 +707,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
       _kSearch,
       _kYouTube,
       _kBrowser,
-      if (!widget.isOfflineMode) ...[_kUpcomingMovies, _kUpcomingDiscs],
+      if (_showUpcomingMovies) ...[_kUpcomingMovies, _kUpcomingDiscs],
       if (_showDownloads) _kDownloads,
       if (!widget.isOfflineMode) _kStats,
       _kSettings,
@@ -819,7 +826,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         if (YouTubeWebView.isSupported) _kYouTube,
         if (BrowserNative.isSupported) _kBrowser,
       ],
-      if (!widget.isOfflineMode) ...[_kUpcomingMovies, _kUpcomingDiscs],
+      if (_showUpcomingMovies) ...[_kUpcomingMovies, _kUpcomingDiscs],
       if (_showDownloads) _kDownloads,
       if (!widget.isOfflineMode) _kStats,
       _kSettings,
@@ -1150,13 +1157,13 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                       ],
                                     ],
                                     // Fork: movies coming to cinemas, streaming and disc.
-                                    if (!widget.isOfflineMode) ...[
+                                    if (_showUpcomingMovies) ...[
                                       _buildNavItem(
-                                        icon: Symbols.theaters_rounded,
-                                        selectedIcon: Symbols.theaters_rounded,
+                                        icon: Symbols.local_movies_rounded,
+                                        selectedIcon: Symbols.local_movies_rounded,
                                         label: RetroStrings.upcomingMovies,
-                                        isSelected: false,
-                                        onTap: () => unawaited(UpcomingMoviesScreen.open(context)),
+                                        isSelected: widget.selectedTab == NavigationTabId.upcomingMovies,
+                                        onTap: () => widget.onDestinationSelected(NavigationTabId.upcomingMovies),
                                         focusNode: _focusTracker.get(_kUpcomingMovies),
                                         isCollapsed: isCollapsed,
                                       ),
@@ -1165,8 +1172,8 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                         icon: Symbols.album_rounded,
                                         selectedIcon: Symbols.album_rounded,
                                         label: RetroStrings.upcomingDiscs,
-                                        isSelected: false,
-                                        onTap: () => unawaited(UpcomingMoviesScreen.open(context, physical: true)),
+                                        isSelected: widget.selectedTab == NavigationTabId.upcomingDiscs,
+                                        onTap: () => widget.onDestinationSelected(NavigationTabId.upcomingDiscs),
                                         focusNode: _focusTracker.get(_kUpcomingDiscs),
                                         isCollapsed: isCollapsed,
                                       ),

@@ -918,6 +918,14 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Fork: shows to be reminded of when a new episode airs (lowercase titles).
   static const upcomingReminders = StringListPref('retrowave_upcoming_reminders');
 
+  /// Fork: Upcoming movies / on disc: Home rows, "well-known only", hidden
+  /// movies and release-day reminders (Trakt ids).
+  static const upcomingMoviesOnHome = BoolPref('retrowave_upcoming_movies_on_home', defaultValue: false);
+  static const upcomingDiscsOnHome = BoolPref('retrowave_upcoming_discs_on_home', defaultValue: false);
+  static const upcomingMoviesNotable = BoolPref('retrowave_upcoming_movies_notable', defaultValue: true);
+  static const upcomingMoviesHidden = StringListPref('retrowave_upcoming_movies_hidden');
+  static const upcomingMovieReminders = StringListPref('retrowave_upcoming_movie_reminders');
+
   /// Fork: entries per statistics list (10, 20 or 50).
   static const statsListLength = IntPref('retrowave_stats_list_length', defaultValue: 10);
 
@@ -1655,6 +1663,11 @@ class SettingsService extends BaseSharedPreferencesService {
     upcomingKeepAiredDays,
     actionMessageSeconds,
     upcomingReminders,
+    upcomingMoviesOnHome,
+    upcomingDiscsOnHome,
+    upcomingMoviesNotable,
+    upcomingMoviesHidden,
+    upcomingMovieReminders,
     showFilmSeries,
     showHiddenLibrariesEntry,
     pinTopBar,

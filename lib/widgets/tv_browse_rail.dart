@@ -262,7 +262,7 @@ class TvBrowseRailLayout {
         ? posterWidth
         : (useWideLayout ? posterWidth * 9 / 16 : posterWidth * 1.5);
     // Fork: room for the quality/language pill row under the caption.
-    final pillsBand = !fullCardLayout && !isPersonHub && !isTextHub && hub.identifier != UpcomingEpisodes.hubIdentifier && SettingsService.instance.read(SettingsService.posterInfoPills)
+    final pillsBand = !fullCardLayout && !isPersonHub && !isTextHub && !UpcomingLabelScope.isUpcomingHub(hub.identifier) && SettingsService.instance.read(SettingsService.posterInfoPills)
         ? MediaCard.infoPillsBand
         : 0.0;
     // Fork: a third caption line for the German voice actor.
@@ -2101,7 +2101,7 @@ class TvBrowseRailState extends State<TvBrowseRail> with TickerProviderStateMixi
             infoPills: !fullCardLayout,
           );
     // Fork: the Upcoming row's cards show the next air date.
-    return hub.identifier == UpcomingEpisodes.hubIdentifier ? UpcomingLabelScope(child: card) : card;
+    return UpcomingLabelScope.wrap(hub.identifier, card);
   }
 
   void _forwardRefresh(MediaItem source) => widget.onRefresh?.call(source);

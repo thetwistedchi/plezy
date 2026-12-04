@@ -18,6 +18,7 @@ import '../catalog/trakt_catalog_source.dart';
 import '../settings_service.dart';
 import '../trackers/trakt/trakt_tracker.dart';
 import 'json_store.dart';
+import 'upcoming_movies.dart';
 
 /// One upcoming episode of a show in the library.
 class UpcomingEpisode {
@@ -706,13 +707,35 @@ class UpcomingNotifier {
 /// Marks a subtree whose media cards show the upcoming episode caption
 /// instead of their usual metadata line.
 class UpcomingLabelScope extends InheritedWidget {
-  const UpcomingLabelScope({super.key, required super.child});
+  const UpcomingLabelScope({super.key, this.movies = false, required super.child});
+
+  /// Fork: an Upcoming movies / on disc row (no Trakt mark on its cards).
+  final bool movies;
 
   static bool active(BuildContext context) => context.getInheritedWidgetOfExactType<UpcomingLabelScope>() != null;
 
+  static bool moviesIn(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<UpcomingLabelScope>()?.movies ?? false;
+
   /// The caption for [item] when [context] is under a scope.
-  static String? labelIn(BuildContext context, MediaItem item) =>
-      active(context) ? UpcomingEpisodes.instance.labelFor(item) : null;
+  static String? labelIn(BuildContext context, MediaItem item) => active(context)
+      ? UpcomingEpisodes.instance.labelFor(item) ?? UpcomingMovies.instance.labelFor(item)
+      : null;
+
+  /// The release / air day for the card's Today / Tomorrow mark.
+  static DateTime? dayOf(MediaItem item) =>
+      UpcomingEpisodes.instance.airsFor(item) ?? UpcomingMovies.instance.dayFor(item);
+
+  /// Whether a Home row is one of the Upcoming rows.
+  static bool isUpcomingHub(String? identifier) =>
+      identifier == UpcomingEpisodes.hubIdentifier ||
+      identifier == UpcomingMovies.moviesHubIdentifier ||
+      identifier == UpcomingMovies.discsHubIdentifier;
+
+  /// [child] under the scope when [identifier] is an Upcoming row.
+  static Widget wrap(String? identifier, Widget child) => isUpcomingHub(identifier)
+      ? UpcomingLabelScope(movies: identifier != UpcomingEpisodes.hubIdentifier, child: child)
+      : child;
 
   @override
   bool updateShouldNotify(UpcomingLabelScope oldWidget) => false;

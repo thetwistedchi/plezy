@@ -7,6 +7,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../i18n/retro_strings.dart';
 import '../../services/retrowave/upcoming_episodes.dart';
 import '../../services/retrowave/upcoming_movies.dart';
+import '../../services/settings_service.dart';
+import '../../services/base_shared_preferences_service.dart' show Pref;
 import '../../theme/mono_tokens.dart';
 import '../../utils/media_navigation_helper.dart';
 import '../../widgets/app_icon.dart';
@@ -19,10 +21,6 @@ class UpcomingMoviesScreen extends StatefulWidget {
 
   final bool physical;
 
-  static Future<void> open(BuildContext context, {bool physical = false}) => Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => UpcomingMoviesScreen(physical: physical)),
-  );
-
   @override
   State<UpcomingMoviesScreen> createState() => _UpcomingMoviesScreenState();
 }
@@ -33,7 +31,11 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
   // Kept while the app runs.
   static bool _cinema = true;
   static bool _streaming = true;
-  static bool _notableOnly = true;
+
+  bool get _notableOnly => SettingsService.instance.read(SettingsService.upcomingMoviesNotable);
+
+  Pref<bool> get _homePref =>
+      widget.physical ? SettingsService.upcomingDiscsOnHome : SettingsService.upcomingMoviesOnHome;
 
   List<UpcomingMovieRelease> get _releases => widget.physical
       ? const [UpcomingMovieRelease.disc]
@@ -45,17 +47,15 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
   @override
   void initState() {
     super.initState();
+    _service.changes.addListener(_changed);
     for (final r in _all) {
-      _service.listFor(r).addListener(_changed);
       unawaited(_service.load(r));
     }
   }
 
   @override
   void dispose() {
-    for (final r in _all) {
-      _service.listFor(r).removeListener(_changed);
-    }
+    _service.changes.removeListener(_changed);
     super.dispose();
   }
 
@@ -69,75 +69,109 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
     }
   }
 
-  /// The chosen releases merged by day, or null while the first load runs.
-  List<UpcomingMovie>? get _items {
-    final lists = [for (final r in _releases) _service.listFor(r).value];
-    if (lists.isNotEmpty && lists.every((l) => l == null)) return null;
-    final items = [
-      for (final l in lists)
-        for (final m in l ?? const <UpcomingMovie>[])
-          if (!_notableOnly || m.isNotable) m,
-    ];
-    items.sort((a, b) {
-      final d = a.date.compareTo(b.date);
-      return d != 0 ? d : (b.media.votes ?? 0).compareTo(a.media.votes ?? 0);
-    });
-    return items;
-  }
-
-  static String _releaseLabel(UpcomingMovieRelease r) => switch (r) {
-    UpcomingMovieRelease.cinema => RetroStrings.moviesCinema,
-    UpcomingMovieRelease.streaming => RetroStrings.moviesStreaming,
-    UpcomingMovieRelease.disc => RetroStrings.moviesDisc,
-  };
-
   static IconData _releaseIcon(UpcomingMovieRelease r) => switch (r) {
     UpcomingMovieRelease.cinema => Symbols.theaters_rounded,
     UpcomingMovieRelease.streaming => Symbols.live_tv_rounded,
     UpcomingMovieRelease.disc => Symbols.album_rounded,
   };
 
-  Widget _filters() => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
-    child: Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        if (!widget.physical) ...[
+  Future<void> _showHidden() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) {
+          final left = _service.hidden.toList()..sort((a, b) => _service.titleOf(a).compareTo(_service.titleOf(b)));
+          return AlertDialog(
+            title: Text(RetroStrings.moviesHidden(left.length)),
+            content: SizedBox(
+              width: 420,
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final id in left)
+                    ListTile(
+                      title: Text(_service.titleOf(id), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      trailing: TextButton(
+                        onPressed: () async {
+                          await _service.unhide(id);
+                          setDialog(() {});
+                        },
+                        child: Text(RetroStrings.statsRestore),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(RetroStrings.close)),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _filters() {
+    final hidden = _service.hidden;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (!widget.physical) ...[
+            FilterChip(
+              avatar: const AppIcon.retro(Symbols.theaters_rounded, size: 18),
+              label: Text(RetroStrings.moviesCinema),
+              selected: _cinema,
+              onSelected: (v) => setState(() => _cinema = v),
+            ),
+            FilterChip(
+              avatar: const AppIcon.retro(Symbols.live_tv_rounded, size: 18),
+              label: Text(RetroStrings.moviesStreaming),
+              selected: _streaming,
+              onSelected: (v) => setState(() => _streaming = v),
+            ),
+          ],
           FilterChip(
-            avatar: const AppIcon.retro(Symbols.theaters_rounded, size: 18),
-            label: Text(RetroStrings.moviesCinema),
-            selected: _cinema,
-            onSelected: (v) => setState(() => _cinema = v),
+            label: Text(RetroStrings.moviesNotableOnly),
+            tooltip: RetroStrings.moviesNotableOnlyHint,
+            selected: _notableOnly,
+            onSelected: (v) =>
+                unawaited(SettingsService.instance.write(SettingsService.upcomingMoviesNotable, v).then((_) => _changed())),
           ),
-          FilterChip(
-            avatar: const AppIcon.retro(Symbols.live_tv_rounded, size: 18),
-            label: Text(RetroStrings.moviesStreaming),
-            selected: _streaming,
-            onSelected: (v) => setState(() => _streaming = v),
-          ),
+          if (hidden.isNotEmpty)
+            ActionChip(
+              avatar: const AppIcon.retro(Symbols.visibility_off_rounded, size: 18),
+              label: Text(RetroStrings.moviesHidden(hidden.length)),
+              onPressed: () => unawaited(_showHidden()),
+            ),
         ],
-        FilterChip(
-          label: Text(RetroStrings.moviesNotableOnly),
-          tooltip: RetroStrings.moviesNotableOnlyHint,
-          selected: _notableOnly,
-          onSelected: (v) => setState(() => _notableOnly = v),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final mono = tokens(context);
     final theme = Theme.of(context);
-    final items = _items;
+    final items = _service.visible(_releases);
+    final onHome = SettingsService.instance.read(_homePref);
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           CustomAppBar(
+            automaticallyImplyLeading: false,
             title: Text(widget.physical ? RetroStrings.upcomingDiscs : RetroStrings.upcomingMovies),
             actions: [
+              // Fork: as a Home row, like Upcoming episodes.
+              IconButton(
+                tooltip: onHome ? RetroStrings.moviesHomeOff : RetroStrings.moviesHomeOn,
+                isSelected: onHome,
+                icon: AppIcon.retro(Symbols.home_rounded, fill: onHome ? 1.0 : 0.0),
+                onPressed: () =>
+                    unawaited(SettingsService.instance.write(_homePref, !onHome).then((_) => _changed())),
+              ),
               IconButton(
                 tooltip: RetroStrings.upcomingRefresh,
                 icon: const AppIcon.retro(Symbols.refresh_rounded),
@@ -156,10 +190,7 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
-                child: Text(
-                  RetroStrings.moviesFailed,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13),
-                ),
+                child: Text(RetroStrings.moviesFailed, style: TextStyle(color: theme.colorScheme.error, fontSize: 13)),
               ),
             ),
           if (items == null)
@@ -175,6 +206,7 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
                 final m = items[i];
                 final newDay = i == 0 || items[i - 1].date != m.date;
                 final offset = UpcomingEpisodes.dayOffset(m.date);
+                // Today in pink, tomorrow in cyan, as in Upcoming episodes.
                 final dayColor = switch (offset) {
                   0 => const Color(0xFFFF2BD0),
                   1 => const Color(0xFF00E5FF),
@@ -182,11 +214,12 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
                 };
                 final media = m.media;
                 final poster = media.images?.primaryPoster;
+                final reminds = _service.reminds(m);
                 final details = [
-                  if (!widget.physical) _releaseLabel(m.release),
+                  if (!widget.physical) UpcomingMovies.releaseLabel(m.release),
                   ?media.certification,
                   if (media.runtime != null && media.runtime! > 0) '${media.runtime} min',
-                  ...?media.genres?.take(3).map((g) => g[0].toUpperCase() + g.substring(1)),
+                  ...?media.genres?.take(3).map((g) => g.isEmpty ? g : g[0].toUpperCase() + g.substring(1)),
                 ].where((s) => s.isNotEmpty).join(' · ');
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -216,12 +249,33 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
                       ),
                       title: Text(media.year == null ? media.title ?? '' : '${media.title} (${media.year})'),
                       subtitle: details.isEmpty ? null : Text(details, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      trailing: widget.physical
-                          ? null
-                          : Tooltip(
-                              message: _releaseLabel(m.release),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!widget.physical)
+                            Tooltip(
+                              message: UpcomingMovies.releaseLabel(m.release),
                               child: AppIcon.retro(_releaseIcon(m.release), size: 20),
                             ),
+                          const SizedBox(width: 8),
+                          // Fork: a notification on the release day.
+                          IconButton(
+                            tooltip: reminds ? RetroStrings.moviesRemindOff : RetroStrings.moviesRemind,
+                            isSelected: reminds,
+                            icon: AppIcon.retro(
+                              reminds ? Symbols.notifications_active_rounded : Symbols.notifications_rounded,
+                              size: 20,
+                              fill: reminds ? 1.0 : 0.0,
+                            ),
+                            onPressed: () => unawaited(_service.setReminder(m, !reminds)),
+                          ),
+                          IconButton(
+                            tooltip: RetroStrings.moviesHide,
+                            icon: const AppIcon.retro(Symbols.visibility_off_rounded, size: 20),
+                            onPressed: () => unawaited(_service.hide(m)),
+                          ),
+                        ],
+                      ),
                       onTap: () => unawaited(navigateToMediaItem(context, m.item)),
                     ),
                   ],

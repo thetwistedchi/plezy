@@ -553,7 +553,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
     final section = _buildSection(context);
     // Fork: the Upcoming row's cards show the next air date.
     final id = widget.hub.identifier;
-    return id == UpcomingEpisodes.hubIdentifier ? UpcomingLabelScope(child: section) : section;
+    return UpcomingLabelScope.wrap(id, section);
   }
 
   Widget _buildSection(BuildContext context) {
@@ -792,7 +792,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                         ? EdgeInsets.only(right: cardGap)
                         : EdgeInsets.symmetric(horizontal: cardGap / 2);
 
-                    final infoPills = widget.hub.identifier != UpcomingEpisodes.hubIdentifier &&
+                    final infoPills = !UpcomingLabelScope.isUpcomingHub(widget.hub.identifier) &&
                         (widget.showInfoPills ?? MediaCard.showsInfoPills(context));
                     final containerHeight =
                         posterHeight + (isTv ? 48 : 33) + (infoPills ? MediaCard.infoPillsBand : 0);

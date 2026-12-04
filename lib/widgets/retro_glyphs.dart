@@ -149,7 +149,14 @@ abstract final class RetroGlyphs {
   static const _resume = '<path d="M6 6v12"/>|<path d="M10 6v12l8.5-6Z"/>';
   static const _comment = '<path d="M4 5.5a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H9l-5 3.5Z"/>|<path d="M8 9h8M8 12.5h5"/>';
 
+  // Fork: Upcoming movies (clapperboard with a clock) and Upcoming on disc
+  // (a disc with its hole and a sheen).
+  static const _upcomingMovies = '<rect x="2.5" y="10" width="12.5" height="10" rx="1.6"/><path d="M2.5 10 3.4 5.8h10.9l.7 4.2M6.6 5.8l1 4.2M10.6 5.8l1 4.2"/>|<circle cx="17.6" cy="16.6" r="4"/><path d="M17.6 14.6v2.1l1.5 1"/>';
+  static const _disc = '<circle cx="12" cy="12" r="8.8"/>|<circle cx="12" cy="12" r="2.3"/><path d="M12 6.4a5.6 5.6 0 0 1 5.6 5.6M12 17.6A5.6 5.6 0 0 1 6.4 12"/>';
+
   static final Map<IconData, String> _byIcon = {
+    Symbols.local_movies_rounded: _upcomingMovies,
+    Symbols.album_rounded: _disc,
     Symbols.skip_next_rounded: _skipNext,
     Symbols.skip_previous_rounded: _skipPrev,
     Symbols.fast_forward_rounded: _fastForward,

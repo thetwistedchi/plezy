@@ -697,11 +697,11 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
       if (item is MediaItem && _showsWatchedIndicator(item)) WatchedIndicator(item: item),
       if (badgeLabels.isNotEmpty) _CatalogBadges(labels: badgeLabels),
       // Fork: a show from the Trakt calendar (in no library) in Upcoming.
-      if (item is MediaItem && item.isCatalogItem && UpcomingLabelScope.active(context))
+      if (item is MediaItem && item.isCatalogItem && UpcomingLabelScope.active(context) && !UpcomingLabelScope.moviesIn(context))
         const _TraktUpcomingBadge(),
       // Fork: Today / Tomorrow / Aired on Upcoming cards.
       if (item is MediaItem && badgeLabels.isEmpty && UpcomingLabelScope.active(context))
-        if (UpcomingEpisodes.instance.airsFor(item) case final airs?) _UpcomingDayBadge(airs: airs),
+        if (UpcomingLabelScope.dayOf(item) case final airs?) _UpcomingDayBadge(airs: airs),
       if (badgeLabels.isEmpty && item is MediaItem && _showsRatingMedian(item))
         _RatingMedianOverlay(item: item, isOffline: widget.isOffline),
     ];
