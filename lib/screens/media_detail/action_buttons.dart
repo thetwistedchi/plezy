@@ -744,6 +744,41 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     );
   }
 
+  /// Fork: copy the title, and a link to the title on IMDb / TMDB.
+  List<MediaMenuExtraEntry> _copyEntries(MediaItem metadata) {
+    void copy(String text) {
+      unawaited(Clipboard.setData(ClipboardData(text: text)));
+      showAppSnackBar(context, RetroStrings.copied);
+    }
+
+    final title = metadata.title?.trim() ?? '';
+    final year = metadata.year;
+    final ids = _externalIds;
+    final imdb = ids?.imdb;
+    final tmdb = ids?.tmdb;
+    final tmdbKind = metadata.isMovie ? 'movie' : metadata.isShow ? 'tv' : null;
+    return [
+      if (title.isNotEmpty)
+        MediaMenuExtraEntry(
+          icon: Symbols.content_copy_rounded,
+          label: RetroStrings.copyTitle,
+          onSelected: () => copy(year != null && (metadata.isMovie || metadata.isShow) ? '$title ($year)' : title),
+        ),
+      if (imdb != null && RegExp(r'^tt\d+$').hasMatch(imdb))
+        MediaMenuExtraEntry(
+          icon: Symbols.link_rounded,
+          label: RetroStrings.copyImdbLink,
+          onSelected: () => copy('https://www.imdb.com/title/$imdb/'),
+        ),
+      if (tmdb != null && tmdb > 0 && tmdbKind != null)
+        MediaMenuExtraEntry(
+          icon: Symbols.link_rounded,
+          label: RetroStrings.copyTmdbLink,
+          onSelected: () => copy('https://www.themoviedb.org/$tmdbKind/$tmdb'),
+        ),
+    ];
+  }
+
   Widget _buildMoreActionsButton(
     MediaItem metadata,
     ButtonStyle Function({Color? foregroundColor, EdgeInsetsGeometry? padding, required bool showFocus})
@@ -757,6 +792,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       item: metadata,
       onRefresh: (source) => unawaited(_refreshItemInPlace(source)),
       onPlayTrailer: onPlayTrailer,
+      extraEntries: _copyEntries(metadata),
       child: Builder(
         builder: (buttonContext) => IconButton.filledTonal(
           onPressed: () {

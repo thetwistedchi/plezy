@@ -402,6 +402,10 @@ class RetroStrings {
   static String get previousCrashed =>
       _t('Plezy closed unexpectedly last time. Its log was kept.', 'Plezy wurde zuletzt unerwartet beendet. Das Log wurde behalten.');
   static String get previousLogShow => _t('Logs', 'Logs');
+  static String get copyTitle => _t('Copy title', 'Titel kopieren');
+  static String get copyImdbLink => _t('Copy IMDb link', 'IMDb-Link kopieren');
+  static String get copyTmdbLink => _t('Copy TMDB link', 'TMDB-Link kopieren');
+  static String get copied => _t('Copied', 'Kopiert');
   static String get logsSavedTvHint =>
       _t('Copy the file to a computer with this command:', 'Die Datei mit diesem Befehl auf einen Computer kopieren:');
   static String get gamepadInput => _t('Game controller input', 'Controller-Eingaben');
