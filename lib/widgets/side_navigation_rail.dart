@@ -19,6 +19,7 @@ import '../media/media_item.dart';
 import '../media/media_library.dart';
 import '../mixins/mounted_set_state_mixin.dart';
 import '../navigation/navigation_tabs.dart';
+import '../theme/retrowave_colors.dart';
 import '../providers/catalog_sources_provider.dart';
 import '../providers/hidden_libraries_provider.dart';
 import '../providers/libraries_provider.dart';
@@ -136,6 +137,9 @@ class NavigationRailItem extends StatelessWidget {
   /// expanded-only items (whose labels may add a second line).
   final double expandedHeight;
 
+  /// Fork: space before the icon in the expanded rail (tree levels).
+  final double indent;
+
   /// Fork: always exactly [expandedHeight], also with a second text line,
   /// so the rows of one list keep the same spacing.
   final bool fixedExpandedHeight;
@@ -170,6 +174,7 @@ class NavigationRailItem extends StatelessWidget {
     this.expandedContentWidth = SideNavigationRailState.expandedWidth - 24,
     this.expandedHeight = 48,
     this.fixedExpandedHeight = false,
+    this.indent = 0,
     this.suppressSelectedBackground = false,
     this.focusAlpha = 0.12,
     this.selectedFocusAlpha = 0.15,
@@ -268,6 +273,7 @@ class NavigationRailItem extends StatelessWidget {
   }) {
     return Row(
       children: [
+        if (indent > 0) SizedBox(width: indent),
         if (showLeading) _leadingIcon(t) else SizedBox(width: iconSize, height: iconSize),
         const SizedBox(width: 11),
         Expanded(child: _labelAtOpacity(context, labelOpacity)),
@@ -1461,34 +1467,60 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     return nameCounts.entries.where((e) => e.value > 1).map((e) => e.key).toSet();
   }
 
+  // Fork: the libraries list as a tree. Level 1 (servers, app pages) sits
+  // a step in from the Libraries entry, level 2 (a server's libraries) a
+  // step in from its server; faint lines run down from each parent icon.
+  static const double _treeStep = 16;
+  // Centre of a 22 px icon after the rows' 17 px padding.
+  static const double _treeRootX = 17 + 11;
+
   Widget _buildLibraryGroupedColumn(List<_LibraryNavRow> rows, dynamic t) {
-    return Column(
-      crossAxisAlignment: .start,
-      children: rows.map((row) {
-        return switch (row) {
-          _LibraryServerHeaderRow(:final section, :final serverId, :final serverName) => _buildServerHeader(
-            section,
-            ServerId(serverId),
-            serverName,
-            t,
-          ),
-          _LibraryItemRow(:final section, :final library, :final showServerName) => _buildLibraryItem(
+    final retro = RetroColors.isActive(context);
+    final lineColor = retro ? RetroColors.violet.withValues(alpha: 0.45) : (t.textMuted as Color).withValues(alpha: 0.22);
+    var inServer = false;
+    final children = <Widget>[];
+    for (final row in rows) {
+      final Widget child;
+      final List<double> lines;
+      switch (row) {
+        case _LibraryServerHeaderRow(:final section, :final serverId, :final serverName):
+          inServer = true;
+          lines = const [_treeRootX];
+          child = _buildServerHeader(section, ServerId(serverId), serverName, t, indent: _treeStep);
+        case _LibraryItemRow(:final section, :final library, :final showServerName):
+          final level = inServer ? 2 : 1;
+          lines = [_treeRootX, if (level == 2) _treeRootX + _treeStep];
+          child = _buildLibraryItem(
             section,
             library,
             t,
             showServerName: showServerName,
-          ),
-        };
-      }).toList(),
-    );
+            indent: _treeStep * level,
+          );
+      }
+      children.add(
+        CustomPaint(
+          painter: _TreeLinesPainter(lines, lineColor),
+          child: child,
+        ),
+      );
+    }
+    return Column(crossAxisAlignment: .start, children: children);
   }
 
-  Widget _buildServerHeader(_LibraryNavSection section, ServerId serverId, String serverName, dynamic t) {
+  Widget _buildServerHeader(
+    _LibraryNavSection section,
+    ServerId serverId,
+    String serverName,
+    dynamic t, {
+    double indent = 0,
+  }) {
     // Resolve backend per server so the badge matches the brand. Falls back
     // to the generic `dns` icon if the client isn't registered yet (rare —
     // can happen during a profile switch before the manager rehydrates).
     final backend = context.read<MultiServerProvider>().serverManager.getClient(serverId)?.backend;
     return _buildCollapsibleHeader(
+      indent: indent,
       focusKey: _serverHeaderFocusKey(section, serverId),
       icon: Symbols.dns_rounded,
       iconSize: 22,
@@ -1529,6 +1561,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
   }
 
   Widget _buildCollapsibleHeader({
+    double indent = 0,
     required String focusKey,
     required IconData icon,
     required double iconSize,
@@ -1571,7 +1604,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                 child: SizedBox(
                   width: expandedWidth - 24,
                   child: Padding(
-                    padding: .symmetric(vertical: verticalPadding, horizontal: 17),
+                    padding: EdgeInsets.fromLTRB(17 + indent, verticalPadding, 17, verticalPadding),
                     child: Row(
                       children: [
                         leading ?? AppIcon.retro(icon, fill: 1, size: iconSize, color: t.textMuted),
@@ -1598,7 +1631,13 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
   }
 
   /// Fork: Plex's free catalog as an entry under the libraries.
-  Widget _buildLibraryItem(_LibraryNavSection section, MediaLibrary library, dynamic t, {bool showServerName = false}) {
+  Widget _buildLibraryItem(
+    _LibraryNavSection section,
+    MediaLibrary library,
+    dynamic t, {
+    bool showServerName = false,
+    double indent = 0,
+  }) {
     final isSelected =
         widget.selectedTab == NavigationTabId.libraries && widget.selectedLibraryKey == library.globalKey;
     final focusKey = _libraryItemFocusKey(section, library);
@@ -1642,8 +1681,31 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
       iconSize: 21,
       expandedHeight: 40,
       fixedExpandedHeight: true,
+      indent: indent,
       suppressSelectedBackground: widget.isSidebarFocused,
       onNavigateRight: widget.onNavigateToContent,
     );
   }
+}
+
+
+/// Fork: the faint vertical lines of the libraries tree, one per level.
+class _TreeLinesPainter extends CustomPainter {
+  _TreeLinesPainter(this.xs, this.color);
+
+  final List<double> xs;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    for (final x in xs) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TreeLinesPainter old) => old.color != color || old.xs.length != xs.length;
 }
