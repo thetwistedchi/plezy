@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Fork pre-push check: catches the mistakes that kept breaking `flutter
+analyze` in this fork, without needing Flutter. Run from the repo root:
+
+    python3 tools/fork_check.py
+
+Checks (each one has broken a release before):
+  1. package imports that pubspec.yaml doesn't declare (e.g. the plain
+     `cached_network_image` when the project uses `cached_network_image_ce`)
+  2. a string getter defined twice in the fork's string classes
+  3. two icons in the retrowave glyph map that are the same character
+     (Material Symbols has aliases: `theaters` == `local_movies`)
+  4. a static and an instance member with the same name in one class
+  5. the version in lib/retrowave_version.dart without release notes
+
+Exit code 1 when something was found.
+"""
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LIB = ROOT / "lib"
+problems: list[str] = []
+
+
+def report(path: pathlib.Path, line: int, text: str) -> None:
+    problems.append(f"{path.relative_to(ROOT)}:{line}: {text}")
+
+
+def dart_files(*dirs: str):
+    for d in dirs:
+        base = ROOT / d
+        if base.exists():
+            yield from (p for p in base.rglob("*.dart") if not p.name.endswith((".g.dart", ".freezed.dart")))
+
+
+# 1. Undeclared packages -----------------------------------------------------
+def declared_packages() -> set[str]:
+    # Upstream imports these platform packages directly (pulled in by their
+    # parent plugins).
+    names = {"flutter", "flutter_test", "flutter_localizations", "flutter_driver", "integration_test", "plezy",
+             "shared_preferences_foundation"}
+    section = None
+    for raw in (ROOT / "pubspec.yaml").read_text(encoding="utf-8").splitlines():
+        if re.match(r"^\S", raw):
+            section = raw.split(":")[0].strip()
+            continue
+        m = re.match(r"^  ([A-Za-z_][\w]*)\s*:", raw)
+        if m and section in ("dependencies", "dev_dependencies", "dependency_overrides"):
+            names.add(m.group(1))
+    return names
+
+
+def check_imports() -> None:
+    declared = declared_packages()
+    for path in dart_files("lib", "test"):
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            m = re.match(r"""^\s*(?:import|export)\s+['"]package:([\w]+)/""", line)
+            if m and m.group(1) not in declared:
+                report(path, i, f"package '{m.group(1)}' is not in pubspec.yaml")
+
+
+# 2. Duplicate string getters ------------------------------------------------
+STRING_FILES = ["lib/i18n/retro_strings.dart", "lib/screens/youtube/youtube_strings.dart"]
+
+
+def check_strings() -> None:
+    for rel in STRING_FILES:
+        path = ROOT / rel
+        if not path.exists():
+            continue
+        seen: dict[str, int] = {}
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            m = re.match(r"^  static\s+[\w<>?, ]+?\s+(?:get\s+)?(\w+)\s*(?:=>|\(|=)", line)
+            if not m:
+                continue
+            name = m.group(1)
+            if name in seen:
+                report(path, i, f"'{name}' is already defined on line {seen[name]}")
+            else:
+                seen[name] = i
+
+
+# 3. Glyph map: same character twice ------------------------------------------
+def check_glyphs() -> None:
+    path = LIB / "widgets" / "retro_glyphs.dart"
+    codes_file = ROOT / "tools" / "material_symbols_rounded.codepoints"
+    if not path.exists() or not codes_file.exists():
+        return
+    codes = {}
+    for raw in codes_file.read_text(encoding="utf-8").splitlines():
+        parts = raw.split()
+        if len(parts) == 2:
+            codes[parts[0]] = parts[1]
+    seen: dict[str, tuple[str, int]] = {}
+    for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        m = re.match(r"^\s+Symbols\.(\w+?)(_rounded|_outlined|_sharp)?\s*:", line)
+        if not m:
+            continue
+        name = m.group(1)
+        code = codes.get(name)
+        if code is None:
+            continue
+        if code in seen and seen[code][0] != name:
+            report(path, i, f"Symbols.{name} is the same character as Symbols.{seen[code][0]} (line {seen[code][1]})")
+        elif code in seen:
+            report(path, i, f"Symbols.{name} is mapped twice (line {seen[code][1]})")
+        else:
+            seen[code] = (name, i)
+
+
+# 4. Static / instance name clashes --------------------------------------------------
+MEMBER = re.compile(
+    r"^  (?=\S)(static\s+)?(?:(?:const|final|late|external|abstract|override)\s+)*"
+    r"(?:[\w<>?,\s\[\]()]+?\s+)?(?:get\s+|set\s+)?(_?[a-zA-Z]\w*)\s*(=>|\(|=|;|\{)"
+)
+SKIP_NAMES = {"if", "for", "while", "switch", "return", "case", "await", "super", "this", "assert", "build"}
+
+
+def check_classes() -> None:
+    for path in dart_files("lib"):
+        text = path.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        depth = 0
+        in_class = False
+        statics: dict[str, int] = {}
+        instance: dict[str, int] = {}
+        setters: set[str] = set()
+        for i, line in enumerate(lines, 1):
+            stripped = line.strip()
+            if depth == 0 and re.match(r"^(abstract\s+|final\s+|base\s+|sealed\s+)*(class|mixin|enum)\s", stripped):
+                in_class, statics, instance, setters = True, {}, {}, set()
+            if in_class and depth == 1 and not stripped.startswith(("//", "*", "@")):
+                m = MEMBER.match(line)
+                if m and m.group(2) not in SKIP_NAMES and " set " not in f" {line} ":
+                    name = m.group(2)
+                    is_getter = " get " in f" {line} "
+                    target = statics if m.group(1) else instance
+                    other = instance if m.group(1) else statics
+                    if name in other and name not in ("Function", "async"):
+                        report(path, i, f"'{name}' is both static and instance (line {other[name]})")
+                    else:
+                        target.setdefault(name, i)
+            # Brace depth, ignoring strings and comments roughly.
+            code = re.sub(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|//.*$", "", line)
+            depth += code.count("{") - code.count("}")
+            if depth <= 0:
+                depth = 0
+                in_class = False
+
+
+# 5. Release notes for the version -------------------------------------------
+def check_release_notes() -> None:
+    version_file = LIB / "retrowave_version.dart"
+    if not version_file.exists():
+        return
+    m = re.search(r"'(\d+(?:\.\d+)+)'", version_file.read_text(encoding="utf-8"))
+    if m and not (ROOT / "release-notes" / f"{m.group(1)}.md").exists():
+        report(version_file, 1, f"no release-notes/{m.group(1)}.md for version {m.group(1)}")
+
+
+def main() -> int:
+    check_imports()
+    check_strings()
+    check_glyphs()
+    check_classes()
+    check_release_notes()
+    if problems:
+        print("Fork check found problems:")
+        for p in problems:
+            print("  " + p)
+        return 1
+    print("Fork check: OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

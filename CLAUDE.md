@@ -1,0 +1,41 @@
+# Plezy Retrowave (fork of Plezy)
+
+Branch `retrowave`, repo thetwistedchi/plezy. Fork code is marked with `// Fork:` comments.
+
+## Before every push
+
+1. `python3 tools/fork_check.py` must say OK. It catches the mistakes that broke releases before:
+   undeclared packages, duplicate strings, icon aliases in the glyph map, static/instance name clashes,
+   missing release notes. The release script runs it too.
+2. Go through the checklist below for what the change touched. Flutter isn't available in the agent
+   sandbox, so `flutter analyze` only runs on the user's PC (release script); these are the errors it found.
+
+## Checklist (recurring analyze errors in this fork)
+
+- **Packages**: use the names in `pubspec.yaml` (`cached_network_image_ce`, not `cached_network_image`).
+  Copy the import line from an existing file that uses the package.
+- **Strings** (`RetroStrings`, `YtStrings`): grep the name before adding a getter; it may exist already
+  (e.g. `yesterday`, `today`, `close`).
+- **Icons in `retro_glyphs.dart`**: Material Symbols has aliases (`theaters` == `local_movies`, both e8da).
+  Check `tools/material_symbols_rounded.codepoints` before adding a key.
+- **Names**: no static and instance member with the same name in a class, and no member name that a
+  mixin/part of the same class already uses (`_visibleItems` clash in DiscoverProvider).
+- **Types from prefs**: write the type when combining a pref read with `??` (`final bool x = a ?? read(...)`).
+- **Futures**: `return await` inside `try` blocks; `unawaited(...)` for fire-and-forget; never let a
+  future's `whenComplete` wait on itself.
+- **Imports**: don't import a file that another import already re-exports (`unnecessary_import`); remove
+  imports a change made unused.
+- **Classes**: a `const` constructor can't have `late` fields; keep `@override` on overrides only.
+- **Enums**: a new value (e.g. `NavigationTabId`) needs every exhaustive `switch` updated
+  (`main_screen.dart` `_buildScreenSlot`, `side_navigation_rail.dart` focus key switch).
+- **Doc comments**: no `<...>` in `///` comments (read as HTML).
+- **New settings**: add the pref to the backup list in `settings_service.dart`.
+- **Context**: no `BuildContext` use after an `await` without a `mounted` check.
+
+## Releases
+
+- Version in `lib/retrowave_version.dart`; bump only when the user says which version.
+- Release notes in `release-notes/<version>.md`: for a neutral user, no build/CI changes.
+- README lists bigger features only; update "Current version".
+- Publish: `git pull`, then `powershell -ExecutionPolicy Bypass -File .\windows\release.ps1`
+  (test build: add `-SkipAndroid -NoPublish`).

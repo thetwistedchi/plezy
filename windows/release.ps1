@@ -75,6 +75,16 @@ Step "Dependencies"
 Run flutter @("pub", "get")
 
 if (-not $SkipAnalyze) {
+    # Fork check first: seconds instead of a minute, and it names the
+    # mistakes that broke releases before (see tools/fork_check.py).
+    $python = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
+    if ($python) {
+        Step "Fork check"
+        Run $python.Source @("tools/fork_check.py")
+    } else {
+        Write-Host "Python not found, fork check skipped" -ForegroundColor Yellow
+    }
     Step "flutter analyze (errors stop the release, warnings do not)"
     Run flutter @("analyze", "--no-fatal-infos", "--no-fatal-warnings")
 }
