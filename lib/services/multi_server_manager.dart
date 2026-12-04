@@ -1716,6 +1716,10 @@ class MultiServerManager {
   /// auth-required health probe before publishing an offline transition.
   void _onServerEndpointsExhausted(ServerId serverId) {
     if (_endpointHealthChecks.contains(serverId)) return;
+    // Fork: a server just confirmed offline is not probed and reconnected
+    // again on every failed request (the regular offline retries go on).
+    final confirmed = _offlineConfirmedAt[serverId];
+    if (confirmed != null && DateTime.now().difference(confirmed) < const Duration(minutes: 2)) return;
 
     _reconnectDebounce[serverId]?.cancel();
     _reconnectDebounce[serverId] = Timer(const Duration(seconds: 5), () {
@@ -1723,6 +1727,8 @@ class MultiServerManager {
       unawaited(_verifyServerEndpointsExhausted(serverId));
     });
   }
+
+  final Map<ServerId, DateTime> _offlineConfirmedAt = {};
 
   /// Fire-and-forget safe: both concrete clients' `checkHealth` implementations
   /// catch every failure and fold it into a [HealthStatus], and the scheduled
@@ -1740,6 +1746,7 @@ class MultiServerManager {
       }
 
       if (health == HealthStatus.online) {
+        _offlineConfirmedAt.remove(serverId);
         _applyHealth(serverId, health);
         appLogger.d('Endpoint exhaustion not confirmed for $serverId; health probe succeeded');
         return;
@@ -1754,6 +1761,7 @@ class MultiServerManager {
       if (plexServer == null && jellyfinClient == null) return;
 
       appLogger.i('Health probe confirmed $serverId offline, triggering reconnection');
+      _offlineConfirmedAt[serverId] = DateTime.now();
 
       unawaited(
         _runServerTask(

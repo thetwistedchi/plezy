@@ -584,8 +584,10 @@ bool MpvPlayer::Initialize(HWND view) {
   has_active_source_id_ = false;
 
   // Create mpv instance.
+  last_init_error_.clear();
   mpv_ = mpv_create();
   if (!mpv_) {
+    last_init_error_ = "mpv_create failed";
     return false;
   }
 
@@ -607,6 +609,7 @@ bool MpvPlayer::Initialize(HWND view) {
         WS_EX_NOPARENTNOTIFY, L"STATIC", L"", kVideoHostWindowStyle, 0, 0, 100, 100, view, nullptr,
         GetModuleHandle(nullptr), nullptr);
     if (!hwnd_) {
+      last_init_error_ = "video window not created (error " + std::to_string(::GetLastError()) + ")";
       mpv_destroy(mpv_);
       mpv_ = nullptr;
       return false;
@@ -666,6 +669,7 @@ bool MpvPlayer::Initialize(HWND view) {
   // Initialize mpv.
   int err = mpv_initialize(mpv_);
   if (err < 0) {
+    last_init_error_ = std::string("mpv_initialize: ") + mpv_error_string(err);
     if (hwnd_) {
       DetachMpvInnerSubclass();
       forward_target_view_ = nullptr;

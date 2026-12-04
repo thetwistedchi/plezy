@@ -49,6 +49,9 @@ class MpvPlayer {
   // Returns true if mpv is initialized.
   bool IsInitialized() const { return mpv_ != nullptr; }
 
+  // Fork: why the last Initialize() failed, for the log.
+  const std::string& LastInitError() const { return last_init_error_; }
+
   // Queues an mpv command without waiting for completion.
   void Command(const std::vector<std::string>& args);
 
@@ -101,6 +104,7 @@ class MpvPlayer {
   void NotifyDisplayChange(WPARAM wparam, LPARAM lparam);
 
  private:
+  std::string last_init_error_;
   friend class MpvPlayerPropertyContractTestPeer;
 
   void StartEventLoop();

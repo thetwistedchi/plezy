@@ -391,6 +391,21 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform}) {
     // Floating snackbars auto-offset above the Scaffold's bottom NavigationBar,
     // so they don't cover it on mobile. Background color tracks the theme to
     // avoid jarring brightness on HDR playback / dark mode.
+    // Fork: hover bubbles in the app's colours (Material's default is a
+    // light grey box) - night with a violet neon edge in retrowave.
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: c == MonoPalette.retrowave ? RetroColors.night90 : c.surface,
+        borderRadius: const BorderRadius.all(Radius.circular(8)),
+        border: Border.all(color: c == MonoPalette.retrowave ? RetroColors.violet : c.outline),
+        boxShadow: c == MonoPalette.retrowave
+            ? [BoxShadow(color: RetroColors.violet.withValues(alpha: 0.35), blurRadius: 10)]
+            : null,
+      ),
+      textStyle: TextStyle(color: c.text, fontSize: 12.5, fontWeight: FontWeight.w500),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      waitDuration: const Duration(milliseconds: 400),
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: c.surface,

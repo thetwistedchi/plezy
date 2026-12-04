@@ -13,6 +13,7 @@ import '../../media/media_kind.dart';
 import '../../media/media_rating.dart';
 import '../../media/media_server_client.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/external_ids.dart';
 import '../poster_info_cache.dart' show fetchItemLight;
 import '../../utils/platform_detector.dart';
 import '../device_performance.dart';
@@ -165,7 +166,11 @@ class RatingMedianCache extends ChangeNotifier with KeyedNotifier {
         final mdbKey = await _mdbListKey();
         if (mdbKey.isNotEmpty) {
           try {
-            final ids = await client.fetchExternalIds(item.id).timeout(const Duration(seconds: 10));
+            // Jellyfin/Emby: the ids are in the item just fetched, no second request.
+            final providerIds = full?.raw is Map ? (full!.raw as Map)['ProviderIds'] : null;
+            final ids = providerIds is Map
+                ? ExternalIds.fromJellyfinProviderIds(providerIds.cast<String, Object?>())
+                : await client.fetchExternalIds(item.id).timeout(const Duration(seconds: 10));
             final scores = await _mdbList.fetch(apiKey: mdbKey, kind: full?.kind ?? item.kind, ids: ids);
             for (final rating in scores.ratings.values) {
               ratings.putIfAbsent(rating.source, () => rating);

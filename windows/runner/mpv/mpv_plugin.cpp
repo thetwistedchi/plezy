@@ -197,8 +197,10 @@ void MpvPlayerPlugin::HandleMethodCall(
       }
       result->Success(flutter::EncodableValue(true));
     } else {
+      // Fork: say why, for the log.
+      const std::string reason = player_->LastInitError();
       player_.reset();  // Clear the player so we don't have a half-initialized state
-      result->Error("INIT_FAILED", "Failed to initialize MPV player");
+      result->Error("INIT_FAILED", reason.empty() ? "Failed to initialize MPV player" : "Failed to initialize MPV player: " + reason);
     }
   } else if (method == "dispose") {
     player_generation_.fetch_add(1, std::memory_order_acq_rel);

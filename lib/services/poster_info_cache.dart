@@ -303,5 +303,25 @@ class PosterInfoCache extends ChangeNotifier with KeyedNotifier {
 /// Item metadata for background lookups (poster pills, rating medians): on
 /// Plex the plain metadata request, without chapters and markers and without
 /// writing the offline API cache, which the details page's request does.
-Future<MediaItem?> fetchItemLight(MediaServerClient client, String id) =>
-    client is PlexClient ? client.fetchEditableItem(id) : client.fetchItem(id);
+///
+/// Fork: poster pills and rating medians both ask for the same items; one
+/// request serves both for a minute (in flight or done).
+Future<MediaItem?> fetchItemLight(MediaServerClient client, String id) {
+  final key = '${identityHashCode(client)}:$id';
+  final now = DateTime.now();
+  final hit = _lightItems[key];
+  if (hit != null && now.difference(hit.at) < const Duration(minutes: 1)) return hit.item;
+  final request = client is PlexClient ? client.fetchEditableItem(id) : client.fetchItem(id);
+  _lightItems.remove(key);
+  _lightItems[key] = (at: now, item: request);
+  // A failed request is not kept.
+  unawaited(request.then<void>((_) {}, onError: (Object _) {
+    if (identical(_lightItems[key]?.item, request)) _lightItems.remove(key);
+  }));
+  while (_lightItems.length > 300) {
+    _lightItems.remove(_lightItems.keys.first);
+  }
+  return request;
+}
+
+final Map<String, ({DateTime at, Future<MediaItem?> item})> _lightItems = {};
