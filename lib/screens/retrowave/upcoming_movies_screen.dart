@@ -8,7 +8,6 @@ import '../../i18n/retro_strings.dart';
 import '../../services/retrowave/upcoming_episodes.dart';
 import '../../services/retrowave/upcoming_movies.dart';
 import '../../services/settings_service.dart';
-import '../../services/base_shared_preferences_service.dart' show Pref;
 import '../../theme/mono_tokens.dart';
 import '../../utils/media_navigation_helper.dart';
 import '../../widgets/app_icon.dart';

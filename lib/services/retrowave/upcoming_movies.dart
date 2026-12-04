@@ -97,7 +97,7 @@ class UpcomingMovies {
     }
   }
 
-  /// Hidden movies, stored as "id<TAB>title".
+  /// Hidden movies, stored as "id", a tab, then the title.
   List<String> get _hiddenRaw => SettingsService.instance.read(SettingsService.upcomingMoviesHidden);
 
   Set<String> get hidden => {for (final e in _hiddenRaw) e.split('\t').first};
@@ -147,7 +147,7 @@ class UpcomingMovies {
   List<UpcomingMovie>? visible(Iterable<UpcomingMovieRelease> releases, {bool? notableOnly}) {
     final lists = [for (final r in releases) _lists[r]!.value];
     if (lists.isEmpty || lists.every((l) => l == null)) return null;
-    final notable = notableOnly ?? SettingsService.instance.read(SettingsService.upcomingMoviesNotable);
+    final bool notable = notableOnly ?? SettingsService.instance.read(SettingsService.upcomingMoviesNotable) == true;
     final hide = hidden;
     final byId = <String, UpcomingMovie>{};
     for (final l in lists) {
@@ -208,7 +208,7 @@ class UpcomingMovies {
     }
   }
 
-  static const _days = 90;
+  static const _windowDays = 90;
   static const _maxAge = Duration(hours: 12);
 
   final Map<UpcomingMovieRelease, ValueNotifier<List<UpcomingMovie>?>> _lists = {
@@ -243,7 +243,7 @@ class UpcomingMovies {
     final items = <dynamic>[];
     try {
       // Trakt takes at most 33 days per request.
-      for (var offset = 0; offset < _days; offset += 30) {
+      for (var offset = 0; offset < _windowDays; offset += 30) {
         final start = today.add(Duration(days: offset));
         final date =
             '${start.year}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}';

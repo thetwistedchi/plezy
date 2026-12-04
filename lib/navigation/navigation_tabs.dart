@@ -136,7 +136,7 @@ const allNavigationTabs = [
   NavigationTab(
     id: NavigationTabId.upcomingMovies,
     onlineOnly: true,
-    icon: Symbols.local_movies_rounded,
+    icon: Symbols.upcoming_rounded,
     getLabel: _getUpcomingMoviesLabel,
   ),
   NavigationTab(

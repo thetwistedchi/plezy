@@ -155,7 +155,7 @@ abstract final class RetroGlyphs {
   static const _disc = '<circle cx="12" cy="12" r="8.8"/>|<circle cx="12" cy="12" r="2.3"/><path d="M12 6.4a5.6 5.6 0 0 1 5.6 5.6M12 17.6A5.6 5.6 0 0 1 6.4 12"/>';
 
   static final Map<IconData, String> _byIcon = {
-    Symbols.local_movies_rounded: _upcomingMovies,
+    Symbols.upcoming_rounded: _upcomingMovies,
     Symbols.album_rounded: _disc,
     Symbols.skip_next_rounded: _skipNext,
     Symbols.skip_previous_rounded: _skipPrev,

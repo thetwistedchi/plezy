@@ -1159,8 +1159,8 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                     // Fork: movies coming to cinemas, streaming and disc.
                                     if (_showUpcomingMovies) ...[
                                       _buildNavItem(
-                                        icon: Symbols.local_movies_rounded,
-                                        selectedIcon: Symbols.local_movies_rounded,
+                                        icon: Symbols.upcoming_rounded,
+                                        selectedIcon: Symbols.upcoming_rounded,
                                         label: RetroStrings.upcomingMovies,
                                         isSelected: widget.selectedTab == NavigationTabId.upcomingMovies,
                                         onTap: () => widget.onDestinationSelected(NavigationTabId.upcomingMovies),
