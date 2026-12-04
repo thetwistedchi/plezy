@@ -29,7 +29,6 @@ import '../utils/music_navigation.dart';
 import '../utils/content_utils.dart';
 import '../utils/platform_detector.dart';
 import '../utils/scroll_utils.dart';
-import '../utils/library_grouping.dart';
 import 'music/equalizer_icon.dart';
 import '../providers/multi_server_provider.dart';
 import '../services/fullscreen_state_manager.dart';
@@ -727,23 +726,42 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         );
       }).toList();
     }
-    final grouped = groupLibrariesByFirstAppearance(libs);
+    // Fork: an app page (Kids, Upcoming, …) stays where it was placed: in
+    // the group of the library before it, not in a group of its own at the top.
+    final serverOrder = <String>[];
+    final byServer = <String, List<MediaLibrary>>{};
+    final placed = <MediaLibrary>{};
+    var current = '';
+    for (final lib in libs) {
+      final virtual = VirtualLibraries.isVirtual(lib);
+      final key = virtual ? current : (lib.serverId ?? '');
+      if (!virtual) current = key;
+      if (virtual && key.isNotEmpty) placed.add(lib);
+      if (!byServer.containsKey(key)) serverOrder.add(key);
+      (byServer[key] ??= []).add(lib);
+    }
+    // Pages with no library before them keep their place at the top.
+    if (byServer.containsKey('')) {
+      serverOrder
+        ..remove('')
+        ..insert(0, '');
+    }
     final result = <_LibraryNavRow>[];
-    for (final serverKey in grouped.serverOrder) {
-      final bucket = grouped.byServer[serverKey]!;
+    for (final serverKey in serverOrder) {
+      final bucket = byServer[serverKey]!;
       if (serverKey.isNotEmpty) {
         result.add(
           _LibraryServerHeaderRow(
             section: section,
             serverId: serverKey,
-            serverName: bucket.first.serverName ?? serverKey,
+            serverName: bucket.firstWhere((l) => l.serverName != null, orElse: () => bucket.first).serverName ?? serverKey,
           ),
         );
       }
       if (serverKey.isEmpty ||
           !_collapsedServerGroupKeys.contains(_serverGroupStateKey(section, ServerId(serverKey)))) {
         for (final lib in bucket) {
-          result.add(_LibraryItemRow(section: section, library: lib));
+          result.add(_LibraryItemRow(section: section, library: lib, showServerName: placed.contains(lib)));
         }
       }
     }
@@ -1597,7 +1615,8 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
           ),
           if (showServerName)
             Text(
-              library.serverName!,
+              // Fork: an app page among a server's libraries draws on all servers.
+              virtual ? VirtualLibraries.sourceLabel(library) : library.serverName!,
               style: TextStyle(fontSize: 9, color: t.textMuted.withValues(alpha: 0.4)),
               overflow: .ellipsis,
             ),

@@ -406,6 +406,7 @@ class RetroStrings {
       _t('Messages with a button disappear after', 'Meldungen mit Schaltfläche verschwinden nach');
   static String actionMessageSeconds(int s) =>
       s <= 0 ? _t('Never (until closed)', 'Nie (bis geschlossen)') : _t('$s seconds', '$s Sekunden');
+  static String get allServers => _t('All servers', 'Alle Server');
   static String get kidsNew => _t('New in Kids', 'Neu für Kinder');
   static String get copyTitle => _t('Copy title', 'Titel kopieren');
   static String get copyImdbLink => _t('Copy IMDb link', 'IMDb-Link kopieren');

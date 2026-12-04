@@ -45,6 +45,10 @@ class VirtualLibraries {
     if (withPlex) MediaLibrary(id: freeOnPlexId, backend: MediaBackend.plex, title: RetroStrings.freeOnPlex),
   ];
 
+  /// Where an app page's titles come from, shown under it in the sidebar.
+  static String sourceLabel(MediaLibrary library) =>
+      library.id == freeOnPlexId ? 'plex.tv' : RetroStrings.allServers;
+
   static bool isVirtual(MediaLibrary library) => library.serverId == null && library.id.startsWith('retrowave-');
 
   static IconData iconFor(MediaLibrary library) => switch (library.id) {
