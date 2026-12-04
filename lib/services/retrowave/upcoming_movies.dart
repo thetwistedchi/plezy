@@ -62,6 +62,10 @@ class UpcomingMovies {
   };
   final Map<UpcomingMovieRelease, Future<void>?> _loading = {};
 
+  /// Releases whose last Trakt request failed (the list shown is then the
+  /// last saved one, or empty).
+  final Set<UpcomingMovieRelease> failed = {};
+
   /// Notifies when [release]'s list changes (null while loading the first time).
   ValueListenable<List<UpcomingMovie>?> listFor(UpcomingMovieRelease release) => _lists[release]!;
 
@@ -100,9 +104,13 @@ class UpcomingMovies {
       }
     } catch (e) {
       appLogger.w('Upcoming movies (${release.name}): Trakt calendar failed', error: e);
-      _lists[release]!.value ??= const [];
+      failed.add(release);
+      final list = _lists[release]!;
+      // Listeners hear about the failure even when the cached list stays.
+      list.value = list.value == null ? const [] : List.of(list.value!);
       return;
     }
+    failed.remove(release);
     _lists[release]!.value = _parse(release, items);
     appLogger.d('Upcoming movies (${release.name}): ${items.length} releases');
     unawaited(

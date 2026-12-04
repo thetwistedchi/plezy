@@ -152,6 +152,16 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
               child: Text(RetroStrings.moviesSourceNote, style: TextStyle(color: mono.textMuted, fontSize: 12)),
             ),
           ),
+          if (_releases.any(_service.failed.contains))
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
+                child: Text(
+                  RetroStrings.moviesFailed,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13),
+                ),
+              ),
+            ),
           if (items == null)
             const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
           else if (items.isEmpty)

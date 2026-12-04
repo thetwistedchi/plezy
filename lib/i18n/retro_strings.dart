@@ -151,6 +151,10 @@ class RetroStrings {
   static String get moviesNotableOnly => _t('Well-known only', 'Nur bekanntere');
   static String get moviesNotableOnlyHint =>
       _t('Hides releases without a poster, ratings or trailer', 'Blendet Veröffentlichungen ohne Poster, Bewertungen oder Trailer aus');
+  static String get moviesFailed => _t(
+    'Trakt could not be reached. Showing the last saved list, if any; refresh to try again.',
+    'Trakt war nicht erreichbar. Gezeigt wird die zuletzt gespeicherte Liste, falls vorhanden; Aktualisieren versucht es erneut.',
+  );
   static String get moviesNone => _t('Nothing found for the next three months', 'Nichts gefunden für die nächsten drei Monate');
   static String get moviesSourceNote => _t(
     'Next three months, from Trakt. Dates are mostly the US release.',
