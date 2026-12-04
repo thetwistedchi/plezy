@@ -266,7 +266,7 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
                             icon: AppIcon.retro(
                               reminds ? Symbols.notifications_active_rounded : Symbols.notifications_rounded,
                               size: 20,
-                              fill: reminds ? 1 : 0,
+                              fill: reminds ? 1.0 : 0.0,
                             ),
                             onPressed: () => unawaited(_service.setReminder(e.show, !reminds)),
                           ),
