@@ -14,7 +14,10 @@ class BackendBadge extends StatelessWidget {
   final double size;
   final Color? color;
 
-  const BackendBadge({super.key, required this.backend, this.size = 16, this.color});
+  const BackendBadge({super.key, required this.backend, this.size = 16, this.color, this.retroOpacity});
+
+  /// Fork: the neon version's opacity (the sidebar dims it like its icons).
+  final double? retroOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +35,7 @@ class BackendBadge extends StatelessWidget {
           MediaBackend.emby => RetroGlyphs.embyServer,
         },
         size: size,
+        opacity: retroOpacity ?? 1,
         glow: size >= 16,
       );
     }

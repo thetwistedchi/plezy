@@ -212,12 +212,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     // Recommended page, or a card's menu here).
     final hiddenRows = SettingsService.instance.read(SettingsService.libraryHiddenRows);
     final allLibraries = context.read<LibrariesProvider>().libraries;
-    final base = hiddenRows.isEmpty
-        ? _discover.hubs
-        : [
-            for (final hub in _discover.hubs)
-              if (!_rowSwitchedOff(hub, allLibraries)) hub,
-          ];
+    final base = [
+      for (final hub in _discover.hubs)
+        if (hiddenRows.isEmpty || !_rowSwitchedOff(hub, allLibraries))
+          LibraryRowFilter.retitled(hub, LibraryRowFilter.libraryForHub(hub, allLibraries)),
+    ];
     final results = UpcomingEpisodes.instance.all.value;
     final kids = KidsLibrary.instance.items.value;
     final upcomingOn = SettingsService.instance.read(SettingsService.upcomingOnHome);

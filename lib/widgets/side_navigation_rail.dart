@@ -1485,8 +1485,11 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     return _buildCollapsibleHeader(
       focusKey: _serverHeaderFocusKey(section, serverId),
       icon: Symbols.dns_rounded,
-      iconSize: 16,
-      leading: backend == null ? null : BackendBadge(backend: backend, size: 16, color: t.textMuted),
+      iconSize: 22,
+      // Fork: a little larger than the library icons, dimmed like them.
+      leading: backend == null
+          ? null
+          : BackendBadge(backend: backend, size: 22, color: t.textMuted, retroOpacity: 0.7),
       label: serverName,
       labelStyle: TextStyle(fontSize: 11, fontWeight: .w600, letterSpacing: 0.4, color: t.textMuted),
       verticalPadding: 6,

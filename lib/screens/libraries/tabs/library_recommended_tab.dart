@@ -212,6 +212,10 @@ class _LibraryRecommendedTabState extends BaseLibraryTabState<MediaHub, LibraryR
             ),
           );
     hubs.removeWhere((hub) => hub.items.isEmpty);
+    // Fork: "Music" in the server's row titles named for what the library holds.
+    for (var i = 0; i < hubs.length; i++) {
+      hubs[i] = LibraryRowFilter.retitled(hubs[i], widget.library);
+    }
 
     // Move Continue Watching hub to the front if present
     final cwIndex = hubs.indexWhere(_isContinueWatchingHub);

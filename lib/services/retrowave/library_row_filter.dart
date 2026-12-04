@@ -1,3 +1,4 @@
+import '../../i18n/retro_strings.dart';
 import '../../media/media_hub.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_library.dart';
@@ -20,11 +21,30 @@ class LibraryRowFilter {
 
   /// The type of the library a Home row comes from, if known.
   static String? typeForHub(MediaHub hub, List<MediaLibrary> libraries) {
+    final library = libraryForHub(hub, libraries);
+    return library == null ? null : typeOf(library);
+  }
+
+  /// The library a row comes from, if known.
+  static MediaLibrary? libraryForHub(MediaHub hub, List<MediaLibrary> libraries) {
     final libraryId = hub.libraryId ?? hub.items.firstOrNull?.libraryId;
     final serverId = hub.serverId ?? hub.items.firstOrNull?.serverId;
     if (libraryId == null || serverId == null) return null;
-    final library = libraries.where((l) => l.id == libraryId && l.serverId == serverId).firstOrNull;
-    return library == null ? null : typeOf(library);
+    return libraries.where((l) => l.id == libraryId && l.serverId == serverId).firstOrNull;
+  }
+
+  /// Fork: rows of audiobook, audio drama and podcast libraries say so
+  /// instead of "Music" (the server calls every audio library music).
+  static MediaHub retitled(MediaHub hub, MediaLibrary? library) {
+    if (library == null || library.kind != MediaKind.artist) return hub;
+    final mode = AudioSettings.modeForLibrary(library.serverId, library.id);
+    if (!mode.isSpoken) return hub;
+    final term = RetroStrings.audioRowTerm(mode);
+    final title = hub.title
+        .replaceAll(RegExp(r'\bMusic\b'), term)
+        .replaceAll(RegExp(r'\bmusic\b'), term)
+        .replaceAll(RegExp(r'\bMusik\b'), term);
+    return title == hub.title ? hub : hub.copyWith(title: title);
   }
 
   /// The kind of row: its identifier with the numbers (ids, months) left out.

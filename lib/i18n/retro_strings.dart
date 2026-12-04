@@ -264,6 +264,13 @@ class RetroStrings {
     AudioEqPreset.speech => _t('Speech', 'Sprache'),
     AudioEqPreset.vocal => _t('Vocals', 'Gesang'),
   };
+  /// The word for "music" in the server's row titles of a spoken library.
+  static String audioRowTerm(AudioMode m) => switch (m) {
+    AudioMode.music => _t('Music', 'Musik'),
+    AudioMode.audiobook => _t('Audiobooks', 'Hörbücher'),
+    AudioMode.audioDrama => _t('Audio Dramas', 'Hörspiele'),
+    AudioMode.podcast => _t('Podcasts', 'Podcasts'),
+  };
   static String audioSkipBack(int s) => _t('Back $s s', '$s s zurück');
   static String audioSkipForward(int s) => _t('Forward $s s', '$s s vor');
   static String audioMode(AudioMode m) => switch (m) {
