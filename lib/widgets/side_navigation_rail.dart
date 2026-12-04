@@ -135,6 +135,10 @@ class NavigationRailItem extends StatelessWidget {
   /// Expanded row height: fixed for collapsible items, a minimum for
   /// expanded-only items (whose labels may add a second line).
   final double expandedHeight;
+
+  /// Fork: always exactly [expandedHeight], also with a second text line,
+  /// so the rows of one list keep the same spacing.
+  final bool fixedExpandedHeight;
   final bool suppressSelectedBackground;
 
   /// Background tint while keyboard-focused, and its stronger variant used
@@ -165,6 +169,7 @@ class NavigationRailItem extends StatelessWidget {
     this.horizontalPadding = 17,
     this.expandedContentWidth = SideNavigationRailState.expandedWidth - 24,
     this.expandedHeight = 48,
+    this.fixedExpandedHeight = false,
     this.suppressSelectedBackground = false,
     this.focusAlpha = 0.12,
     this.selectedFocusAlpha = 0.15,
@@ -359,7 +364,8 @@ class NavigationRailItem extends StatelessWidget {
         final content = collapsedLabel == null
             ? SizedBox(
                 width: expandedContentWidth,
-                child: _buildExpandedLayout(context, t, focused: focused, fixedHeight: false),
+                height: fixedExpandedHeight ? expandedHeight : null,
+                child: _buildExpandedLayout(context, t, focused: focused, fixedHeight: fixedExpandedHeight),
               )
             : TweenAnimationBuilder<double>(
                 tween: Tween(end: isCollapsed ? 0.0 : 1.0),
@@ -1620,7 +1626,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
             Text(
               // Fork: an app page among a server's libraries draws on all servers.
               virtual ? VirtualLibraries.sourceLabel(library) : library.serverName!,
-              style: TextStyle(fontSize: 9, color: t.textMuted.withValues(alpha: 0.4)),
+              style: TextStyle(fontSize: 9, height: 1.1, color: t.textMuted.withValues(alpha: 0.4)),
               overflow: .ellipsis,
             ),
         ],
@@ -1635,6 +1641,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
       // Fork: a bit larger, the neon glyphs read small at 18.
       iconSize: 21,
       expandedHeight: 40,
+      fixedExpandedHeight: true,
       suppressSelectedBackground: widget.isSidebarFocused,
       onNavigateRight: widget.onNavigateToContent,
     );
