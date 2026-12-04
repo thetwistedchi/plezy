@@ -76,7 +76,14 @@ class YouTubePlayerScreen extends StatefulWidget {
     // One player at a time: they share a single WebView.
     final current = _YouTubePlayerScreenState._current;
     if (current != null && current.mounted) {
-      current._playNow(video);
+      // Fork: a whole list ("Play all", the watchlist) replaces the open
+      // player's queue; before, only its first video was slipped in and the
+      // rest never played.
+      if (queue.length > 1) {
+        current._replaceQueue(queue, startIndex, fromWatchlist: fromWatchlist);
+      } else {
+        current._playNow(video);
+      }
       current._expand();
       return;
     }
@@ -105,6 +112,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   StreamSubscription<dynamic>? _messages;
 
   late final List<YouTubeVideo> _queue = List.of(widget.queue);
+
+  /// Whether the queue is the watchlist (set again when a new list replaces it).
+  late bool _fromWatchlist = widget.fromWatchlist;
   late int _index = widget.startIndex.clamp(0, widget.queue.length - 1);
   YouTubeVideo get _video => _queue[_index];
 
@@ -923,6 +933,19 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   void _setPanel(_SidePanel panel) => setState(() => _panel = panel);
 
   /// Plays [video] right after the current one in the queue.
+  /// Fork: plays [queue] from [startIndex] in the open player.
+  void _replaceQueue(List<YouTubeVideo> queue, int startIndex, {required bool fromWatchlist}) {
+    _syncHistory();
+    _saveProgress(flush: true);
+    // No rebuild between the two: the screen never sees the new queue with
+    // the old position.
+    _queue
+      ..clear()
+      ..addAll(queue);
+    _fromWatchlist = fromWatchlist;
+    _playIndex(startIndex.clamp(0, queue.length - 1), saveCurrent: false);
+  }
+
   void _playNow(YouTubeVideo video) {
     final existing = _queue.indexWhere((v) => v.id == video.id);
     if (existing == _index) return;
@@ -941,7 +964,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _queue.removeAt(i);
       if (i < _index) _index -= 1;
     });
-    if (widget.fromWatchlist) unawaited(YouTubeWatchlist.instance.remove(removed.id));
+    if (_fromWatchlist) unawaited(YouTubeWatchlist.instance.remove(removed.id));
   }
 
   /// [newIndex] is already adjusted for the removed item (onReorderItem).
@@ -1002,10 +1025,14 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     unawaited(_settings.saveProgress(_video.id, _position, _duration, flush: flush));
   }
 
-  void _playIndex(int index) {
+  /// [saveCurrent] false: the current video was saved already (the queue
+  /// it belonged to was just replaced, see [_replaceQueue]).
+  void _playIndex(int index, {bool saveCurrent = true}) {
     if (index < 0 || index >= _queue.length) return;
-    _syncHistory();
-    _saveProgress(flush: true);
+    if (saveCurrent) {
+      _syncHistory();
+      _saveProgress(flush: true);
+    }
     setState(() {
       _index = index;
       _position = 0;
