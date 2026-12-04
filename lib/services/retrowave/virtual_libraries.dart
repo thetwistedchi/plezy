@@ -69,16 +69,19 @@ class VirtualLibraries {
         result.add(entry);
         continue;
       }
-      // The nearest earlier key that is shown now decides the place.
-      var insertAt = 0;
-      for (var i = at - 1; i >= 0; i--) {
+      // The nearest earlier library that is shown now decides the place.
+      // When none is (a server still loading or offline), the nearest later
+      // one does, so the page doesn't jump to the top meanwhile.
+      int? insertAt;
+      for (var i = at - 1; i >= 0 && insertAt == null; i--) {
         final index = result.indexWhere((l) => l.globalKey == _order[i]);
-        if (index >= 0) {
-          insertAt = index + 1;
-          break;
-        }
+        if (index >= 0) insertAt = index + 1;
       }
-      result.insert(insertAt, entry);
+      for (var i = at + 1; i < _order.length && insertAt == null; i++) {
+        final index = result.indexWhere((l) => l.globalKey == _order[i] && !isVirtual(l));
+        if (index >= 0) insertAt = index;
+      }
+      result.insert(insertAt ?? result.length, entry);
     }
     return result;
   }
@@ -86,7 +89,25 @@ class VirtualLibraries {
   /// Keeps the places of the app pages in [merged] (the whole list as shown
   /// in Manage libraries) and returns the server libraries alone, in order.
   static Future<List<MediaLibrary>> saveOrder(List<MediaLibrary> merged) async {
-    _order = [for (final library in merged) library.globalKey];
+    // Libraries not loaded right now (a server offline or still loading)
+    // keep their saved places, so the app pages placed beside them do too.
+    final order = [for (final library in merged) library.globalKey];
+    final shown = order.toSet();
+    for (var i = 0; i < _order.length; i++) {
+      final key = _order[i];
+      if (shown.contains(key)) continue;
+      var at = 0;
+      for (var j = i - 1; j >= 0; j--) {
+        final index = order.indexOf(_order[j]);
+        if (index >= 0) {
+          at = index + 1;
+          break;
+        }
+      }
+      order.insert(at, key);
+      shown.add(key);
+    }
+    _order = order;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_orderKey, _order);
     revision.value++;
