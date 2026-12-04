@@ -68,6 +68,8 @@ String? _videoCodecWithoutDecoder(Map<String, dynamic> source) {
 }
 
 mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
+  final Map<String, ({DateTime at, Future<ExternalIds> ids})> _externalIdsMemo = {};
+
   /// Fork: subtitles from the server's subtitle providers (OpenSubtitles
   /// plugin and others). [language] is a 3-letter ISO 639-2 code.
   Future<List<Map<String, dynamic>>> searchRemoteSubtitles(String itemId, String language) async {
@@ -1086,7 +1088,23 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
   }
 
   @override
-  Future<ExternalIds> fetchExternalIds(String itemId) async {
+  Future<ExternalIds> fetchExternalIds(String itemId) {
+    // Fork: one item request serves a details page's id lookups for 10 min.
+    final hit = _externalIdsMemo[itemId];
+    if (hit != null && DateTime.now().difference(hit.at) < const Duration(minutes: 10)) return hit.ids;
+    final request = _fetchExternalIdsOnce(itemId);
+    _externalIdsMemo.remove(itemId);
+    _externalIdsMemo[itemId] = (at: DateTime.now(), ids: request);
+    unawaited(request.then<void>((_) {}, onError: (Object _) {
+      if (identical(_externalIdsMemo[itemId]?.ids, request)) _externalIdsMemo.remove(itemId);
+    }));
+    while (_externalIdsMemo.length > 200) {
+      _externalIdsMemo.remove(_externalIdsMemo.keys.first);
+    }
+    return request;
+  }
+
+  Future<ExternalIds> _fetchExternalIdsOnce(String itemId) async {
     final item = await fetchItem(itemId);
     final raw = item?.raw;
     final providerIds = raw is Map<String, dynamic> ? raw['ProviderIds'] : null;

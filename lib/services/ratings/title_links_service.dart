@@ -319,9 +319,25 @@ class TitleLinksService {
   late final _jikan = JikanProvider(_client);
   final Map<String, ({DateTime until, ProviderScores value})> _scoreCache = {};
 
-  Future<ProviderScores> _cachedScores(String key, Future<ProviderScores> Function() load) async {
+  // Fork: a lookup already running is shared (a details page asks twice
+  // while it builds).
+  final Map<String, Future<Object>> _running = {};
+
+  Future<T> _shared<T extends Object>(String key, Future<T> Function() run) {
+    final running = _running[key];
+    if (running != null) return running.then((v) => v as T);
+    final future = run().whenComplete(() => _running.remove(key));
+    _running[key] = future;
+    return future;
+  }
+
+  Future<ProviderScores> _cachedScores(String key, Future<ProviderScores> Function() load) {
     final hit = _scoreCache.remove(key);
-    if (hit != null && _now().isBefore(hit.until)) return (_scoreCache[key] = hit).value;
+    if (hit != null && _now().isBefore(hit.until)) return Future.value((_scoreCache[key] = hit).value);
+    return _shared('s:$key', () => _loadScores(key, load));
+  }
+
+  Future<ProviderScores> _loadScores(String key, Future<ProviderScores> Function() load) async {
     try {
       final value = await load();
       _scoreCache[key] = (until: _now().add(cacheTtl), value: value);
@@ -336,9 +352,13 @@ class TitleLinksService {
     }
   }
 
-  Future<_Fetched> _cached(String key, Future<_Fetched> Function() load) async {
+  Future<_Fetched> _cached(String key, Future<_Fetched> Function() load) {
     final hit = _cache.remove(key);
-    if (hit != null && _now().isBefore(hit.until)) return (_cache[key] = hit).value;
+    if (hit != null && _now().isBefore(hit.until)) return Future.value((_cache[key] = hit).value);
+    return _shared('f:$key', () => _loadFetched(key, load));
+  }
+
+  Future<_Fetched> _loadFetched(String key, Future<_Fetched> Function() load) async {
     try {
       final value = await load();
       _cache[key] = (until: _now().add(cacheTtl), value: value);

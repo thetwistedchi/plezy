@@ -4813,7 +4813,27 @@ class PlexClient
   /// failure propagates from [_getWithFailover] so callers can tell a server
   /// outage from an unmatched item.
   @override
-  Future<ExternalIds> fetchExternalIds(String itemId) async {
+  Future<ExternalIds> fetchExternalIds(String itemId) {
+    // Fork: a details page's ratings, box office, Letterboxd and Trakt
+    // lookups all ask for the same ids; one request serves them for 10
+    // minutes (in flight or done).
+    final hit = _externalIdsMemo[itemId];
+    if (hit != null && DateTime.now().difference(hit.at) < const Duration(minutes: 10)) return hit.ids;
+    final request = _fetchExternalIdsOnce(itemId);
+    _externalIdsMemo.remove(itemId);
+    _externalIdsMemo[itemId] = (at: DateTime.now(), ids: request);
+    unawaited(request.then<void>((_) {}, onError: (Object _) {
+      if (identical(_externalIdsMemo[itemId]?.ids, request)) _externalIdsMemo.remove(itemId);
+    }));
+    while (_externalIdsMemo.length > 200) {
+      _externalIdsMemo.remove(_externalIdsMemo.keys.first);
+    }
+    return request;
+  }
+
+  final Map<String, ({DateTime at, Future<ExternalIds> ids})> _externalIdsMemo = {};
+
+  Future<ExternalIds> _fetchExternalIdsOnce(String itemId) async {
     final MediaServerResponse response;
     try {
       response = await _getWithFailover('/library/metadata/$itemId', queryParameters: {'includeGuids': 1});

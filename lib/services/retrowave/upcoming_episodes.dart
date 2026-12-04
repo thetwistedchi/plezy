@@ -597,7 +597,12 @@ class UpcomingEpisodes {
     var next = show['next'] as Map<String, dynamic>?;
     final nextAt = DateTime.fromMillisecondsSinceEpoch((next?['at'] as num?)?.toInt() ?? 0);
     final stored = DateTime.tryParse(next?['airs'] as String? ?? '');
-    final stale = next == null || now.difference(nextAt) > _nextMaxAge || (stored != null && stored.isBefore(now));
+    // Fork: a show with no next episode, or one weeks away, is asked again
+    // after 3 days instead of every 12 hours (dates rarely move that far
+    // ahead); one airing within a week keeps the 12 hours.
+    final soon = stored != null && stored.difference(now) < const Duration(days: 7);
+    final maxAge = soon ? _nextMaxAge : const Duration(days: 3);
+    final stale = next == null || now.difference(nextAt) > maxAge || (stored != null && stored.isBefore(now));
     if (stale) {
       final json = await _get(Uri.https('api.tvmaze.com', '/shows/$id', {'embed': 'nextepisode'}));
       if (json == null) return null;
