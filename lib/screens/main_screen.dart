@@ -559,9 +559,11 @@ class _MainScreenState extends State<MainScreen>
     }
 
     if (Platform.isWindows) unawaited(UpcomingNotifier.show(RetroStrings.upcomingNowAiring(show), body, open));
+    final timing = actionSnackBarTiming();
     rootScaffoldMessengerKey.currentState?.showSnackBar(
       SnackBar(
-        duration: const Duration(seconds: 10),
+        duration: timing.duration,
+        persist: timing.persist,
         content: Text(body.isEmpty ? RetroStrings.upcomingNowAiring(show) : '${RetroStrings.upcomingNowAiring(show)} · $body'),
         action: SnackBarAction(label: RetroStrings.upcomingOpen, onPressed: open),
       ),
@@ -575,9 +577,11 @@ class _MainScreenState extends State<MainScreen>
     if (_crashOffered || !SessionLog.previousCrashed) return;
     _crashOffered = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final timing = actionSnackBarTiming();
       rootScaffoldMessengerKey.currentState?.showSnackBar(
         SnackBar(
-          duration: const Duration(seconds: 12),
+          duration: timing.duration,
+          persist: timing.persist,
           content: Text(RetroStrings.previousCrashed),
           action: SnackBarAction(
             label: RetroStrings.previousLogShow,

@@ -40,6 +40,7 @@ class GeneralSettingsScreen extends StatelessWidget {
           title: t.settings.startup,
           children: [
             _startupSectionSelector(),
+            _actionMessageSelector(),
             _startupLibrarySelector(context),
             if (hasMultipleProfiles)
               SettingSwitchTile(
@@ -101,6 +102,15 @@ class GeneralSettingsScreen extends StatelessWidget {
   }
 
   String _startupSectionLabel(NavigationTabId id) => allNavigationTabs.firstWhere((t) => t.id == id).getLabel();
+
+  /// Fork: how long messages with a button (Open, Logs, …) stay.
+  Widget _actionMessageSelector() => SettingSelectionTile<int>(
+    pref: SettingsService.actionMessageSeconds,
+    icon: Symbols.timer_rounded,
+    title: RetroStrings.actionMessageTime,
+    subtitleBuilder: RetroStrings.actionMessageSeconds,
+    options: [for (final s in const [5, 10, 20, 0]) DialogOption(value: s, title: RetroStrings.actionMessageSeconds(s))],
+  );
 
   Widget _startupSectionSelector() => SettingSelectionTile<NavigationTabId>(
     pref: SettingsService.startupSection,

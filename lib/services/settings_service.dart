@@ -911,6 +911,8 @@ class SettingsService extends BaseSharedPreferencesService {
 
   /// Fork: days an aired episode stays in Upcoming (0: gone a few hours
   /// after airing).
+  /// Fork: seconds a message with a button stays (0 = until closed).
+  static const actionMessageSeconds = IntPref('retrowave_action_message_seconds', defaultValue: 5);
   static const upcomingKeepAiredDays = IntPref('retrowave_upcoming_keep_aired_days', defaultValue: 3);
 
   /// Fork: shows to be reminded of when a new episode airs (lowercase titles).
@@ -1648,6 +1650,7 @@ class SettingsService extends BaseSharedPreferencesService {
     upcomingServersOff,
     upcomingHiddenShows,
     upcomingKeepAiredDays,
+    actionMessageSeconds,
     upcomingReminders,
     showFilmSeries,
     showHiddenLibrariesEntry,

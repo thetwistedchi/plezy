@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../navigation/profile_navigation_scope.dart';
+import '../services/settings_service.dart';
 import 'layout_constants.dart';
 import 'platform_detector.dart';
 
@@ -13,6 +14,15 @@ enum SnackBarType { info, success, error }
 const double _kDesktopSnackBarMaxWidth = 480.0;
 const double _kDesktopSnackBarHorizontalInset = 16.0;
 const EdgeInsets _kDismissibleSnackBarPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 14);
+
+/// Fork: how long a message with a button stays, from the setting (5 s by
+/// default). Flutter keeps such messages until closed unless told otherwise.
+({Duration duration, bool persist}) actionSnackBarTiming() {
+  final seconds = SettingsService.instance.read(SettingsService.actionMessageSeconds);
+  return seconds <= 0
+      ? (duration: const Duration(days: 1), persist: true)
+      : (duration: Duration(seconds: seconds), persist: false);
+}
 
 /// Utility functions for showing snackbars throughout the application
 

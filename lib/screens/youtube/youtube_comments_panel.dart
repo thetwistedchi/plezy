@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../utils/snackbar_helper.dart';
 import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
 import '../../services/youtube/youtube_webview.dart';
@@ -631,8 +632,11 @@ class _CommentLikeButtonState extends State<_CommentLikeButton> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) {
+      final timing = actionSnackBarTiming();
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
+          duration: timing.duration,
+          persist: timing.persist,
           content: Text(YouTubeWebView.lastLikeNeedsChannel ? YtStrings.likeNeedsChannel : YtStrings.likeFailed),
           action: SnackBarAction(
             label: YtStrings.openOnYouTube,
