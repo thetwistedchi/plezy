@@ -587,6 +587,9 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
       padding: .only(
         bottom: isTv && !widget.inset && widget.cardSizing == HubCardSizing.shelf
             ? TvLayoutConstants.shelfVerticalGap
+            // Fork: some air between the rows (Home, Recommended).
+            : !widget.inset && widget.cardSizing == HubCardSizing.shelf
+            ? 16
             : 0,
       ),
       child: Column(
