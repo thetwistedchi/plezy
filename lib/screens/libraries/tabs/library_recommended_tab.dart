@@ -33,6 +33,9 @@ import '../../../i18n/retro_strings.dart';
 import '../../../services/retrowave/audio/audio_library_rows.dart';
 import '../../../media/media_kind.dart';
 import '../../../utils/formatters.dart';
+import '../../../services/retrowave/library_row_filter.dart';
+import '../../../widgets/app_icon.dart';
+import '../../../widgets/media_context_menu.dart' show MediaMenuExtraEntry;
 
 /// Recommended tab for library screen
 /// Shows library-specific hubs and recommendations, including dedicated Continue Watching
@@ -370,8 +373,80 @@ class _LibraryRecommendedTabState extends BaseLibraryTabState<MediaHub, LibraryR
   // Extra top padding for focus decoration (scale + border extends beyond item bounds)
   static const double _focusDecorationPadding = 8.0;
 
+  /// Fork: switch row kinds of this library type on and off.
+  Future<void> _editRows(List<MediaHub> all) async {
+    final type = LibraryRowFilter.typeOf(widget.library);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) {
+          // One switch per kind of row: the rows now shown, then hidden ones.
+          final seen = <String>{};
+          final shown = [
+            for (final hub in all)
+              if (seen.add(LibraryRowFilter.rowOf(hub))) hub,
+          ];
+          final hiddenOnly = {
+            for (final e in LibraryRowFilter.hiddenOf(type).entries)
+              if (!seen.contains(e.key)) e.key: e.value,
+          };
+          return AlertDialog(
+            title: Text(RetroStrings.libraryRows),
+            content: SizedBox(
+              width: 460,
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(RetroStrings.libraryRowsHint),
+                  ),
+                  for (final hub in shown)
+                    SwitchListTile(
+                      title: Text(hub.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      value: !LibraryRowFilter.isHidden(type, hub),
+                      onChanged: (on) async {
+                        await LibraryRowFilter.setHidden(type, hub, !on);
+                        setDialog(() {});
+                      },
+                    ),
+                  for (final e in hiddenOnly.entries)
+                    SwitchListTile(
+                      title: Text(e.value.isEmpty ? e.key : e.value, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      value: false,
+                      onChanged: (on) async {
+                        await LibraryRowFilter.unhide(type, e.key);
+                        setDialog(() {});
+                      },
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(RetroStrings.close)),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget buildContent(List<MediaHub> items) {
+    return SettingsBuilder(
+      prefs: const [SettingsService.libraryHiddenRows],
+      builder: (context) {
+        final type = LibraryRowFilter.typeOf(widget.library);
+        final visible = [
+          for (final hub in items)
+            if (!LibraryRowFilter.isHidden(type, hub)) hub,
+        ];
+        return _buildVisibleContent(visible, items, type);
+      },
+    );
+  }
+
+  Widget _buildVisibleContent(List<MediaHub> items, List<MediaHub> all, String type) {
     final hubKeys = _keysForHubs(items);
 
     if (PlatformDetector.isTV()) {
@@ -387,6 +462,24 @@ class _LibraryRecommendedTabState extends BaseLibraryTabState<MediaHub, LibraryR
         clipBehavior: Clip.none,
         slivers: [
           SliverOverlapInjector(handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context)),
+          // Fork: which rows this library type shows.
+          SliverToBoxAdapter(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: TextButton.icon(
+                  onPressed: () => unawaited(_editRows(all)),
+                  icon: const AppIcon.retro(Symbols.tune_rounded, size: 18),
+                  label: Text(
+                    all.length > items.length
+                        ? RetroStrings.libraryRowsHidden(all.length - items.length)
+                        : RetroStrings.libraryRows,
+                  ),
+                ),
+              ),
+            ),
+          ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(0, _focusDecorationPadding, 0, 8),
             sliver: SliverList.builder(
@@ -403,6 +496,13 @@ class _LibraryRecommendedTabState extends BaseLibraryTabState<MediaHub, LibraryR
                 return HubSection(
                   key: hubKeys[index],
                   hub: hub,
+                  menuEntries: [
+                    MediaMenuExtraEntry(
+                      icon: Symbols.visibility_off_rounded,
+                      label: RetroStrings.libraryRowHide,
+                      onSelected: () => unawaited(LibraryRowFilter.setHidden(type, hub, true)),
+                    ),
+                  ],
                   focusMemory: _hubFocusMemory,
                   icon: hubIconFor(hub),
                   isInContinueWatching: isContinueWatching,

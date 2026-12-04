@@ -429,6 +429,13 @@ class RetroStrings {
   static String actionMessageSeconds(int s) =>
       s <= 0 ? _t('Never (until closed)', 'Nie (bis geschlossen)') : _t('$s seconds', '$s Sekunden');
   static String get allServers => _t('All servers', 'Alle Server');
+  static String get libraryRows => _t('Rows', 'Zeilen');
+  static String libraryRowsHidden(int n) => _t('Rows ($n hidden)', 'Zeilen ($n ausgeblendet)');
+  static String get libraryRowsHint => _t(
+    'Switches apply to every library of this type. Rows like "More by …" or "Most played in …" count as one kind each.',
+    'Die Schalter gelten für alle Bibliotheken dieser Art. Zeilen wie „Mehr von …" oder „Meistgespielt im …" zählen jeweils als eine Art.',
+  );
+  static String get libraryRowHide => _t('Hide rows like this', 'Zeilen wie diese ausblenden');
   static String get kidsNew => _t('New in Kids', 'Neu für Kinder');
   static String get copyTitle => _t('Copy title', 'Titel kopieren');
   static String get copyImdbLink => _t('Copy IMDb link', 'IMDb-Link kopieren');

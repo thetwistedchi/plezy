@@ -926,6 +926,9 @@ class SettingsService extends BaseSharedPreferencesService {
   static const upcomingMoviesHidden = StringListPref('retrowave_upcoming_movies_hidden');
   static const upcomingMovieReminders = StringListPref('retrowave_upcoming_movie_reminders');
 
+  /// Fork: Recommended rows switched off per library type (LibraryRowFilter).
+  static const libraryHiddenRows = StringListPref('retrowave_library_hidden_rows');
+
   /// Fork: entries per statistics list (10, 20 or 50).
   static const statsListLength = IntPref('retrowave_stats_list_length', defaultValue: 10);
 
@@ -1668,6 +1671,7 @@ class SettingsService extends BaseSharedPreferencesService {
     upcomingMoviesNotable,
     upcomingMoviesHidden,
     upcomingMovieReminders,
+    libraryHiddenRows,
     showFilmSeries,
     showHiddenLibrariesEntry,
     pinTopBar,

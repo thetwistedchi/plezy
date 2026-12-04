@@ -125,7 +125,11 @@ class HubSection extends StatefulWidget {
   /// catalog. Null follows the setting.
   final bool? showInfoPills;
 
+  /// Fork: more entries for the cards' menu (e.g. switching the row off).
+  final List<MediaMenuExtraEntry> menuEntries;
+
   const HubSection({
+    this.menuEntries = const [],
     this.showInfoPills,
     this.leadingCard,
     this.onToggleHideWatched,
@@ -971,6 +975,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                                           onSelected: toggle,
                                         ),
                                       if (widget.homeRow) HomeRowStyles.menuEntry(widget.hub),
+                                      ...widget.menuEntries,
                                     ],
                                   ),
                                 ),
