@@ -601,7 +601,7 @@ class _MainScreenState extends State<MainScreen>
     _offerCrashLog();
     // Fork: video downloads the app was closed during carry on.
     if (BrowserNative.isSupported) {
-      Future<void>.delayed(const Duration(seconds: 3), () => VideoDownloader.instance.restore());
+      unawaited(Future<void>.delayed(const Duration(seconds: 3), () => VideoDownloader.instance.restore()));
     }
     _isOffline = widget.isOfflineMode;
     _offlineUntilConnected = widget.isOfflineMode;
