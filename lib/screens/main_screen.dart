@@ -564,6 +564,7 @@ class _MainScreenState extends State<MainScreen>
       SnackBar(
         duration: timing.duration,
         persist: timing.persist,
+          showCloseIcon: true,
         content: Text(body.isEmpty ? RetroStrings.upcomingNowAiring(show) : '${RetroStrings.upcomingNowAiring(show)} · $body'),
         action: SnackBarAction(label: RetroStrings.upcomingOpen, onPressed: open),
       ),
@@ -582,6 +583,7 @@ class _MainScreenState extends State<MainScreen>
         SnackBar(
           duration: timing.duration,
           persist: timing.persist,
+          showCloseIcon: true,
           content: Text(RetroStrings.previousCrashed),
           action: SnackBarAction(
             label: RetroStrings.previousLogShow,

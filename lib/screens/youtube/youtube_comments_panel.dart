@@ -637,6 +637,7 @@ class _CommentLikeButtonState extends State<_CommentLikeButton> {
         SnackBar(
           duration: timing.duration,
           persist: timing.persist,
+          showCloseIcon: true,
           content: Text(YouTubeWebView.lastLikeNeedsChannel ? YtStrings.likeNeedsChannel : YtStrings.likeFailed),
           action: SnackBarAction(
             label: YtStrings.openOnYouTube,
