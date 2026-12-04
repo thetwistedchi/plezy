@@ -721,7 +721,6 @@ class RetroStrings {
   static String get searchHistory => _t('Search history', 'Verlauf durchsuchen');
   static String get historyEmpty => _t('No visited pages.', 'Keine besuchten Seiten.');
   static String get today => _t('Today', 'Heute');
-  static String get yesterday => _t('Yesterday', 'Gestern');
   static String get earlier => _t('Earlier', 'Früher');
   static String get clearHistory => _t('Clear history', 'Verlauf löschen');
   static String get historyDescription =>
