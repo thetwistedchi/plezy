@@ -435,6 +435,7 @@ class RetroStrings {
     'Switches apply to every library of this type. Rows like "More by …" or "Most played in …" count as one kind each.',
     'Die Schalter gelten für alle Bibliotheken dieser Art. Zeilen wie „Mehr von …" oder „Meistgespielt im …" zählen jeweils als eine Art.',
   );
+  static String get libraryRowsEdit => _t('Rows of this library type…', 'Zeilen dieser Bibliotheksart…');
   static String get libraryRowHide => _t('Hide rows like this', 'Zeilen wie diese ausblenden');
   static String get kidsNew => _t('New in Kids', 'Neu für Kinder');
   static String get copyTitle => _t('Copy title', 'Titel kopieren');

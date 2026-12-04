@@ -1485,8 +1485,8 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     return _buildCollapsibleHeader(
       focusKey: _serverHeaderFocusKey(section, serverId),
       icon: Symbols.dns_rounded,
-      iconSize: 14,
-      leading: backend == null ? null : BackendBadge(backend: backend, size: 14, color: t.textMuted),
+      iconSize: 16,
+      leading: backend == null ? null : BackendBadge(backend: backend, size: 16, color: t.textMuted),
       label: serverName,
       labelStyle: TextStyle(fontSize: 11, fontWeight: .w600, letterSpacing: 0.4, color: t.textMuted),
       verticalPadding: 6,
@@ -1629,7 +1629,8 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
           ? unawaited(VirtualLibraries.open(context, library))
           : widget.onLibrarySelected(library.globalKey),
       focusNode: focusNode,
-      iconSize: 18,
+      // Fork: a bit larger, the neon glyphs read small at 18.
+      iconSize: 21,
       expandedHeight: 40,
       suppressSelectedBackground: widget.isSidebarFocused,
       onNavigateRight: widget.onNavigateToContent,

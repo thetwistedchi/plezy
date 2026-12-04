@@ -18,6 +18,15 @@ class LibraryRowFilter {
       ? 'music:${AudioSettings.modeForLibrary(library.serverId, library.id).name}'
       : library.kind.id;
 
+  /// The type of the library a Home row comes from, if known.
+  static String? typeForHub(MediaHub hub, List<MediaLibrary> libraries) {
+    final libraryId = hub.libraryId ?? hub.items.firstOrNull?.libraryId;
+    final serverId = hub.serverId ?? hub.items.firstOrNull?.serverId;
+    if (libraryId == null || serverId == null) return null;
+    final library = libraries.where((l) => l.id == libraryId && l.serverId == serverId).firstOrNull;
+    return library == null ? null : typeOf(library);
+  }
+
   /// The kind of row: its identifier with the numbers (ids, months) left out.
   static String rowOf(MediaHub hub) => (hub.identifier ?? hub.id).replaceAll(RegExp(r'\d+'), '#');
 

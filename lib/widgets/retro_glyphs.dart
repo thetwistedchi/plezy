@@ -154,6 +154,12 @@ abstract final class RetroGlyphs {
   static const _upcomingMovies = '<rect x="2.5" y="10" width="12.5" height="10" rx="1.6"/><path d="M2.5 10 3.4 5.8h10.9l.7 4.2M6.6 5.8l1 4.2M10.6 5.8l1 4.2"/>|<circle cx="17.6" cy="16.6" r="4"/><path d="M17.6 14.6v2.1l1.5 1"/>';
   static const _disc = '<circle cx="12" cy="12" r="8.8"/>|<circle cx="12" cy="12" r="2.3"/><path d="M12 6.4a5.6 5.6 0 0 1 5.6 5.6M12 17.6A5.6 5.6 0 0 1 6.4 12"/>';
 
+  // Fork: the server brands as neon signs (Plex chevron, Jellyfin's
+  // triangle in a triangle, Emby's play mark in a house-like diamond).
+  static const plexServer = '<path d="M5.5 3.5h5.2L17 12l-6.3 8.5H5.5L11.8 12Z"/>|<path d="M8.6 6.6 12.6 12l-4 5.4"/>';
+  static const jellyfinServer = '<path d="M12 3.5 21 19.5H3Z"/>|<path d="M12 10.2 15.6 16.5H8.4Z"/>';
+  static const embyServer = '<path d="M12 2.8 21.2 12 12 21.2 2.8 12Z"/>|<path d="M10.2 8.8v6.4l5.2-3.2Z"/>';
+
   static final Map<IconData, String> _byIcon = {
     Symbols.upcoming_rounded: _upcomingMovies,
     Symbols.album_rounded: _disc,

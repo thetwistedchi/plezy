@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../media/media_backend.dart';
+import '../theme/retrowave_colors.dart';
+import 'retro_glyphs.dart';
 
 /// Tiny SVG badge for a [MediaBackend] (Plex chevron / Jellyfin or Emby mark).
 /// All assets render in `currentColor` so they pick up whatever foreground
@@ -21,6 +23,18 @@ class BackendBadge extends StatelessWidget {
         DefaultTextStyle.of(context).style.color ??
         IconTheme.of(context).color ??
         Theme.of(context).colorScheme.onSurface;
+    // Fork: neon versions in the retrowave theme.
+    if (RetroColors.isActive(context)) {
+      return RetroGlyph(
+        switch (backend) {
+          MediaBackend.plex => RetroGlyphs.plexServer,
+          MediaBackend.jellyfin => RetroGlyphs.jellyfinServer,
+          MediaBackend.emby => RetroGlyphs.embyServer,
+        },
+        size: size,
+        glow: size >= 16,
+      );
+    }
     final asset = switch (backend) {
       MediaBackend.plex => 'assets/plex_chevron.svg',
       MediaBackend.jellyfin => 'assets/jellyfin_icon.svg',

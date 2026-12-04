@@ -32,6 +32,7 @@ import '../widgets/toolbar_scrim.dart';
 import '../widgets/system_clock.dart';
 import '../providers/discover_provider.dart';
 import '../providers/libraries_provider.dart';
+import '../media/media_library.dart';
 import '../providers/multi_server_provider.dart';
 import '../providers/watch_state_store.dart';
 import '../widgets/hub_section.dart';
@@ -49,6 +50,8 @@ import '../services/retrowave/home_row_styles.dart';
 import '../services/retrowave/kids_library.dart';
 import '../services/retrowave/upcoming_episodes.dart';
 import '../services/retrowave/upcoming_movies.dart';
+import '../services/retrowave/library_row_filter.dart';
+import '../widgets/library_rows_dialog.dart';
 import '../services/retrowave/virtual_libraries.dart';
 import '../services/settings_service.dart';
 import '../widgets/settings_builder.dart';
@@ -187,12 +190,34 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   ValueNotifier<bool>? _upcomingListenable;
   Listenable? _kidsListenable;
   Listenable? _moviesListenable;
-  (List<MediaHub>, List<UpcomingEpisode>?, List<MediaItem>?, int, bool, bool, int, bool, bool)? _hubsCacheKey;
+  (
+    List<MediaHub>,
+    List<UpcomingEpisode>?,
+    List<MediaItem>?,
+    int,
+    bool,
+    bool,
+    int,
+    bool,
+    bool,
+    List<String>,
+    List<MediaHub>,
+  )?
+  _hubsCacheKey;
   List<MediaHub> _hubsCache = const [];
 
   /// The provider's hubs with the Upcoming and Kids rows at their places.
   List<MediaHub> get _hubs {
-    final base = _discover.hubs;
+    // Fork: rows switched off for their library type (Rows on a library's
+    // Recommended page, or a card's menu here).
+    final hiddenRows = SettingsService.instance.read(SettingsService.libraryHiddenRows);
+    final allLibraries = context.read<LibrariesProvider>().libraries;
+    final base = hiddenRows.isEmpty
+        ? _discover.hubs
+        : [
+            for (final hub in _discover.hubs)
+              if (!_rowSwitchedOff(hub, allLibraries)) hub,
+          ];
     final results = UpcomingEpisodes.instance.all.value;
     final kids = KidsLibrary.instance.items.value;
     final upcomingOn = SettingsService.instance.read(SettingsService.upcomingOnHome);
@@ -209,6 +234,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       UpcomingMovies.instance.changes.value,
       moviesOn,
       discsOn,
+      hiddenRows,
+      _discover.hubs,
     );
     if (key == _hubsCacheKey) return _hubsCache;
     _hubsCacheKey = key;
@@ -534,6 +561,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       SettingsService.instance.listenable(SettingsService.upcomingMoviesOnHome),
       SettingsService.instance.listenable(SettingsService.upcomingDiscsOnHome),
       SettingsService.instance.listenable(SettingsService.upcomingMoviesNotable),
+      SettingsService.instance.listenable(SettingsService.libraryHiddenRows),
     ])..addListener(_onUpcomingSettingChanged);
     UpcomingMovies.instance.changes.addListener(_onUpcomingChanged);
     KidsLibrary.instance.items.addListener(_onUpcomingChanged);
@@ -1135,6 +1163,36 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     if (mounted) setState(() {});
   }
 
+  static bool _rowSwitchedOff(MediaHub hub, List<MediaLibrary> libraries) {
+    final type = LibraryRowFilter.typeForHub(hub, libraries);
+    return type != null && LibraryRowFilter.isHidden(type, hub);
+  }
+
+  /// Fork: switch off this kind of row for its library type, or open the
+  /// list of that type's rows (to switch them back on).
+  List<MediaMenuExtraEntry> _rowFilterEntries(MediaHub hub) {
+    final libraries = context.read<LibrariesProvider>().libraries;
+    final type = LibraryRowFilter.typeForHub(hub, libraries);
+    if (type == null) return const [];
+    return [
+      MediaMenuExtraEntry(
+        icon: Symbols.visibility_off_rounded,
+        label: RetroStrings.libraryRowHide,
+        onSelected: () => unawaited(LibraryRowFilter.setHidden(type, hub, true)),
+      ),
+      MediaMenuExtraEntry(
+        icon: Symbols.tune_rounded,
+        label: RetroStrings.libraryRowsEdit,
+        onSelected: () => unawaited(
+          showLibraryRowsDialog(context, type, [
+            for (final h in _discover.hubs)
+              if (LibraryRowFilter.typeForHub(h, libraries) == type) h,
+          ]),
+        ),
+      ),
+    ];
+  }
+
   void _toggleHideWatched(String rowKey) {
     final settings = SettingsService.instance;
     final current = settings.read(SettingsService.homeRowsHideWatched);
@@ -1235,6 +1293,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                       hub: hub,
                       hidesWatched: hidden,
                       homeRow: true,
+                      menuEntries: _rowFilterEntries(hub),
                       onToggleHideWatched: () => _toggleHideWatched(rowKey),
                       focusMemory: _hubFocusMemory,
                       icon: hubIconFor(_hubs[i]),
@@ -1345,6 +1404,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         final hidden = SettingsService.instance.read(SettingsService.homeRowsHideWatched).contains(rowKey);
         return [
           HomeRowStyles.menuEntry(hub),
+          ..._rowFilterEntries(hub),
           MediaMenuExtraEntry(
             icon: hidden ? Symbols.visibility_rounded : Symbols.visibility_off_rounded,
             label: hidden ? RetroStrings.showWatchedInRow : RetroStrings.hideWatchedInRow,
