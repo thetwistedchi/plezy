@@ -92,12 +92,41 @@ class DiscordRPCService {
   StreamSubscription<void>? _disconnectedSubscription;
   StreamSubscription<dynamic>? _errorSubscription;
 
-  DiscordRPCService._() : _rpcFactory = DiscordRPC.new;
+  /// Fork: Discord shows "Playing Plezy" for as long as the app is
+  /// connected, card or not. So the connection is only open while something
+  /// plays, and closed [_idleGrace] after it stops or pauses.
+  static const _idleGrace = Duration(seconds: 20);
+  Timer? _idleTimer;
+  VoidCallback? _youTubeRepost;
+  bool _youTubePlaying = false;
+
+  bool get _active => !_connectOnlyWhilePlaying || (_currentMetadata != null && _playbackStartTime != null) || _youTubePlaying;
+
+  /// Connects when something plays, disconnects a while after it stopped.
+  void _sync() {
+    if (!_isEnabled) return;
+    if (_active) {
+      _idleTimer?.cancel();
+      _idleTimer = null;
+      if (_rpc == null) unawaited(_connect());
+      return;
+    }
+    if (_rpc == null || _idleTimer != null) return;
+    _idleTimer = Timer(_idleGrace, () {
+      _idleTimer = null;
+      if (!_active) _disconnect();
+    });
+  }
+
+  DiscordRPCService._() : _rpcFactory = DiscordRPC.new, _connectOnlyWhilePlaying = true;
 
   /// Standalone instance for tests; [rpcFactory] supplies fake clients so no
   /// IPC connection is attempted.
   @visibleForTesting
-  DiscordRPCService.forTesting({required this._rpcFactory});
+  DiscordRPCService.forTesting({required this._rpcFactory}) : _connectOnlyWhilePlaying = false;
+
+  /// False in tests of the connection itself: connected whenever enabled.
+  final bool _connectOnlyWhilePlaying;
 
   final DiscordRPC Function() _rpcFactory;
 
@@ -121,9 +150,7 @@ class DiscordRPCService {
     final settings = await SettingsService.getInstance();
     _isEnabled = settings.read(SettingsService.enableDiscordRPC);
 
-    if (_isEnabled) {
-      await _connect();
-    }
+    // Fork: connects once something plays (see [_sync]).
   }
 
   Future<void> setEnabled(bool enabled) async {
@@ -132,12 +159,11 @@ class DiscordRPCService {
     _isEnabled = enabled;
 
     if (enabled) {
-      await _connect();
-      // Restore presence if we have active playback
-      if (_currentMetadata != null) {
-        await _updatePresence();
-      }
+      // Connects when something plays; the ready handler posts the card.
+      _sync();
     } else {
+      _idleTimer?.cancel();
+      _idleTimer = null;
       _disconnect();
     }
   }
@@ -154,9 +180,12 @@ class DiscordRPCService {
     _cachedThumbnailUrl = null;
     _playbackSpeed = 1.0;
 
+    _youTubePlaying = false;
+    _youTubeRepost = null;
     if (_isEnabled && _isConnected) {
       unawaited(_uploadThumbnailAndUpdatePresence(revision, metadata, client));
     }
+    _sync();
   }
 
   /// Update current playback position (for progress bar)
@@ -190,6 +219,7 @@ class DiscordRPCService {
     if (_isEnabled && _isConnected) {
       await _updatePresence();
     }
+    _sync();
   }
 
   /// Pause - clear timestamp. The card is withdrawn while paused (see
@@ -200,6 +230,7 @@ class DiscordRPCService {
     if (_isEnabled && _isConnected) {
       await _updatePresence();
     }
+    _sync();
   }
 
   /// Presence for the fork's YouTube player. The thumbnail is a public
@@ -215,6 +246,22 @@ class DiscordRPCService {
   }) async {
     _playbackRevision++;
     _currentMetadata = null;
+    _youTubePlaying = playing;
+    // Posted again once a connection opened for it is ready.
+    _youTubeRepost = playing
+        ? () => unawaited(
+            setYouTubePresence(
+              title: title,
+              channel: channel,
+              thumbnailUrl: thumbnailUrl,
+              position: position,
+              duration: duration,
+              playing: true,
+              speed: speed,
+            ),
+          )
+        : null;
+    _sync();
     if (_rpc == null || !_isEnabled || !_isConnected) return;
     if (!playing) {
       await clearPresence();
@@ -253,10 +300,13 @@ class DiscordRPCService {
     _playbackStartTime = null;
     _cachedThumbnailUrl = null;
     _playbackSpeed = 1.0;
+    _youTubePlaying = false;
+    _youTubeRepost = null;
 
     if (_isEnabled && _isConnected) {
       await clearPresence();
     }
+    _sync();
   }
 
   Future<void> clearPresence() async {
@@ -270,6 +320,7 @@ class DiscordRPCService {
   /// Dispose the service (call on app shutdown)
   Future<void> dispose() async {
     _reconnectTimer?.cancel();
+    _idleTimer?.cancel();
     _disconnect();
   }
 
@@ -301,7 +352,11 @@ class DiscordRPCService {
         final client = _currentClient;
         if (metadata != null && client != null) {
           await _uploadThumbnailAndUpdatePresence(_playbackRevision, metadata, client);
+        } else {
+          _youTubeRepost?.call();
         }
+        // Stopped while connecting: close again after the grace period.
+        _sync();
       });
 
       _disconnectedSubscription = rpc.onDisconnected.listen((_) {
@@ -366,7 +421,7 @@ class DiscordRPCService {
 
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(const Duration(seconds: 30), () {
-      if (_isEnabled && !_isConnected) {
+      if (_isEnabled && !_isConnected && _active) {
         _connect();
       }
     });
