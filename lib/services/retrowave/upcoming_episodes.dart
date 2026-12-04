@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
+import 'package:local_notifier/local_notifier.dart';
 
 import '../../i18n/retro_strings.dart';
 import '../../media/catalog_item_ref.dart';
@@ -31,6 +32,12 @@ class UpcomingEpisode {
   final String? network;
 
   String get code => season != null && number != null ? 'S$season E$number' : '';
+
+  /// Fork: aired already (kept for a few days, see [UpcomingEpisodes]).
+  bool get hasAired => airs.isBefore(DateTime.now());
+
+  /// Same show and episode (a show's title stands for it across servers).
+  String get identity => '${(show.title ?? '').trim().toLowerCase()}|$season|$number|${airs.toUtc().toIso8601String()}';
 }
 
 /// Fork: next air dates from TVmaze (no account or key), plus the Trakt
@@ -64,6 +71,117 @@ class UpcomingEpisodes {
   final _labels = <String, String>{};
 
   String? labelFor(MediaItem item) => _labels['${item.serverId}:${item.id}'];
+
+  /// Fork: when the episode a card stands for airs (or aired), for its
+  /// Today / Tomorrow / Aired mark. Read under an [UpcomingLabelScope].
+  final _airs = <String, DateTime>{};
+
+  DateTime? airsFor(MediaItem item) => _airs['${item.serverId}:${item.id}'];
+
+  /// Captions and air times for [list] (sorted by air time): a show with an
+  /// aired and a coming episode is labelled with the coming one.
+  void _relabel(List<UpcomingEpisode> list) {
+    _labels.clear();
+    _airs.clear();
+    for (final e in list) {
+      final key = '${e.show.serverId}:${e.show.id}';
+      _labels[key] = caption(e);
+      _airs[key] = e.airs;
+    }
+  }
+
+  /// Fork: how long an aired episode stays listed (at least a few hours).
+  static Duration get _keepAired {
+    final days = SettingsService.instance.read(SettingsService.upcomingKeepAiredDays);
+    return days <= 0 ? const Duration(hours: 3) : Duration(days: days);
+  }
+
+  /// [next] (a new scan) plus the aired episodes of [previous] still kept:
+  /// a scan only finds what comes next, so what aired since would vanish.
+  static List<UpcomingEpisode> _withAired(List<UpcomingEpisode> previous, List<UpcomingEpisode> next) {
+    final since = DateTime.now().subtract(_keepAired);
+    final known = {for (final e in next) e.identity};
+    final kept = [
+      for (final e in previous)
+        if (e.hasAired && e.airs.isAfter(since) && !known.contains(e.identity)) e,
+    ];
+    if (kept.isEmpty) return next;
+    return [...kept, ...next]..sort((a, b) => a.airs.compareTo(b.airs));
+  }
+
+  /// Fork: drops aired episodes past the keep setting (after it changed).
+  void pruneAired() {
+    final list = all.value;
+    if (list == null) return;
+    final since = DateTime.now().subtract(_keepAired);
+    final kept = [for (final e in list) if (e.airs.isAfter(since)) e];
+    if (kept.length == list.length) return;
+    _relabel(kept);
+    all.value = kept;
+    unawaited(_storeAll(kept));
+  }
+
+  // ---- Reminders ----
+
+  static String _remindKey(MediaItem show) => (show.title ?? '').trim().toLowerCase();
+
+  /// Fork: whether new episodes of [show] are announced when they air.
+  bool reminds(MediaItem show) =>
+      SettingsService.instance.read(SettingsService.upcomingReminders).contains(_remindKey(show));
+
+  Future<void> setReminder(MediaItem show, bool on) async {
+    final key = _remindKey(show);
+    if (key.isEmpty) return;
+    final current = SettingsService.instance.read(SettingsService.upcomingReminders).toSet();
+    on ? current.add(key) : current.remove(key);
+    await SettingsService.instance.write(SettingsService.upcomingReminders, current.toList());
+    reminderChanges.value++;
+    if (on) unawaited(checkReminders());
+  }
+
+  /// Bumped when a reminder is switched (for the bells on screen).
+  final ValueNotifier<int> reminderChanges = ValueNotifier(0);
+
+  /// Called with each announced episode (the app shows it and can open the
+  /// show); set by the app.
+  static void Function(UpcomingEpisode episode)? onReminder;
+
+  Timer? _reminderTimer;
+
+  /// Fork: at app start: the stored list is read and reminders checked,
+  /// also when Upcoming isn't opened.
+  Future<void> startReminders() async {
+    await _restoreAll();
+    await checkReminders();
+  }
+
+  /// Announces episodes of reminded shows that aired in the last two days
+  /// and weren't announced yet (also those that aired while the app was
+  /// closed). Runs after each scan and every 5 minutes.
+  Future<void> checkReminders() async {
+    _reminderTimer ??= Timer.periodic(const Duration(minutes: 5), (_) => unawaited(checkReminders()));
+    final list = all.value;
+    final reminders = SettingsService.instance.read(SettingsService.upcomingReminders).toSet();
+    if (list == null || reminders.isEmpty) return;
+    final cache = await _load();
+    final announced = ((cache['announced'] as List?) ?? const []).whereType<String>().toList();
+    final now = DateTime.now();
+    final due = [
+      for (final e in list)
+        if (reminders.contains(_remindKey(e.show)) &&
+            !e.airs.isAfter(now) &&
+            now.difference(e.airs) < const Duration(days: 2) &&
+            !announced.contains(e.identity))
+          e,
+    ];
+    if (due.isEmpty) return;
+    announced.addAll(due.map((e) => e.identity));
+    cache['announced'] = announced.length > 300 ? announced.sublist(announced.length - 300) : announced;
+    _scheduleSave();
+    for (final e in due) {
+      onReminder?.call(e);
+    }
+  }
 
   /// Fork: shows left out of Upcoming (`serverId:id`).
   Set<String> get hidden => SettingsService.instance.read(SettingsService.upcomingHiddenShows).toSet();
@@ -149,6 +267,7 @@ class UpcomingEpisodes {
             );
             results.add(e);
             _labels['${show.serverId}:${show.id}'] = caption(e);
+            _airs['${show.serverId}:${show.id}'] = e.airs;
           }
         }
       } catch (e) {
@@ -232,13 +351,14 @@ class UpcomingEpisodes {
             network: e['network'] as String?,
           ),
       ];
-      // Episodes that aired since are dropped until the next scan.
-      final now = DateTime.now().subtract(const Duration(hours: 3));
-      final current = [for (final e in list) if (e.airs.isAfter(now)) e];
-      for (final e in current) {
-        _labels['${e.show.serverId}:${e.show.id}'] = caption(e);
+      // Aired episodes stay for the chosen days (see _keepAired).
+      final since = DateTime.now().subtract(_keepAired);
+      final current = [for (final e in list) if (e.airs.isAfter(since)) e];
+      if (all.value == null) {
+        _relabel(current);
+        all.value = current;
       }
-      all.value ??= current;
+      unawaited(checkReminders());
       // A list made with a different Trakt sign-in (or before the Trakt
       // calendar was checked) is shown, but scanned again right away.
       final sameTrakt = json['trakt'] == (TraktTracker.instance.client != null);
@@ -330,12 +450,15 @@ class UpcomingEpisodes {
       },
     );
     if (isStale()) return;
-    final merged = await _withTrakt(results, shows);
+    final withTrakt = await _withTrakt(results, shows);
     if (isStale()) return;
+    final merged = _withAired(all.value ?? const [], withTrakt);
+    _relabel(merged);
     all.value = merged;
     unawaited(_storeAll(merged));
     allProgress.value = null;
     _allAt = DateTime.now();
+    unawaited(checkReminders());
   }
 
   /// Fork: the next 30 days of the Trakt calendar (shows followed on
@@ -411,6 +534,7 @@ class UpcomingEpisodes {
         extra.add(e);
         listed.add(title);
         _labels['${e.show.serverId}:${e.show.id}'] = caption(e);
+        _airs['${e.show.serverId}:${e.show.id}'] = e.airs;
       } catch (e) {
         appLogger.d('Upcoming: Trakt calendar entry unreadable', error: e);
       }
@@ -420,17 +544,26 @@ class UpcomingEpisodes {
     return [...results, ...extra]..sort((a, b) => a.airs.compareTo(b.airs));
   }
 
-  /// "S2 E5 · Tomorrow 21:00".
+  /// "S2 E5 · Tomorrow 21:00"; aired: "S2 E5 · Aired yesterday".
   static String caption(UpcomingEpisode e) {
+    if (e.hasAired) {
+      return [e.code, '${RetroStrings.aired} ${dayLabel(e.airs)}'].where((s) => s.isNotEmpty).join(' · ');
+    }
     final time = '${e.airs.hour.toString().padLeft(2, '0')}:${e.airs.minute.toString().padLeft(2, '0')}';
     return [e.code, '${dayLabel(e.airs)} $time'].where((s) => s.isNotEmpty).join(' · ');
   }
 
-  static String dayLabel(DateTime d) {
+  /// Days from today to [d] (negative: past).
+  static int dayOffset(DateTime d) {
     final today = DateTime.now();
-    final days = DateTime(d.year, d.month, d.day).difference(DateTime(today.year, today.month, today.day)).inDays;
+    return DateTime(d.year, d.month, d.day).difference(DateTime(today.year, today.month, today.day)).inDays;
+  }
+
+  static String dayLabel(DateTime d) {
+    final days = dayOffset(d);
     if (days == 0) return RetroStrings.today;
     if (days == 1) return RetroStrings.tomorrow;
+    if (days == -1) return RetroStrings.yesterday;
     return '${d.day}.${d.month}.${d.year}';
   }
 
@@ -541,6 +674,28 @@ class UpcomingEpisodes {
     });
   }
 
+}
+
+/// Fork: Windows notifications for reminded shows (see
+/// [UpcomingEpisodes.checkReminders]).
+class UpcomingNotifier {
+  UpcomingNotifier._();
+
+  static bool _setUp = false;
+
+  static Future<void> show(String title, String body, void Function() onOpen) async {
+    try {
+      if (!_setUp) {
+        await localNotifier.setup(appName: 'Plezy Retrowave');
+        _setUp = true;
+      }
+      final notification = LocalNotification(title: title, body: body);
+      notification.onClick = onOpen;
+      await notification.show();
+    } catch (e) {
+      appLogger.w('Upcoming notification failed', error: e);
+    }
+  }
 }
 
 /// Marks a subtree whose media cards show the upcoming episode caption

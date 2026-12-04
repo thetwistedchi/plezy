@@ -633,6 +633,10 @@ class MediaContextMenuState extends State<MediaContextMenu> {
           ),
         if (canLinkItem(mediaItem))
           _MenuAction(value: 'show_link', icon: Symbols.link_rounded, label: t.deepLinks.showLink),
+        if (UpcomingEpisodes.instance.reminds(mediaItem))
+          _MenuAction(value: 'upcoming_remind_off', icon: Symbols.notifications_off_rounded, label: RetroStrings.upcomingRemindOff)
+        else
+          _MenuAction(value: 'upcoming_remind', icon: Symbols.notifications_active_rounded, label: RetroStrings.upcomingRemind),
         _MenuAction(value: 'upcoming_hide', icon: Symbols.visibility_off_rounded, label: RetroStrings.upcomingHide),
       ];
     }
@@ -954,6 +958,12 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         break;
       case 'upcoming_hide':
         await UpcomingEpisodes.instance.hide(mediaItem);
+        break;
+      case 'upcoming_remind' || 'upcoming_remind_off':
+        await UpcomingEpisodes.instance.setReminder(mediaItem, selected == 'upcoming_remind');
+        if (selected == 'upcoming_remind' && context.mounted) {
+          showAppSnackBar(context, RetroStrings.upcomingReminding(mediaItem.title ?? ''));
+        }
         break;
       case 'kids_hide':
         await KidsLibrary.instance.hide(mediaItem);

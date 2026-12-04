@@ -909,6 +909,13 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Fork: shows left out of Upcoming episodes (`serverId:id`).
   static const upcomingHiddenShows = StringListPref('retrowave_upcoming_hidden_shows');
 
+  /// Fork: days an aired episode stays in Upcoming (0: gone a few hours
+  /// after airing).
+  static const upcomingKeepAiredDays = IntPref('retrowave_upcoming_keep_aired_days', defaultValue: 3);
+
+  /// Fork: shows to be reminded of when a new episode airs (lowercase titles).
+  static const upcomingReminders = StringListPref('retrowave_upcoming_reminders');
+
   /// Fork: entries per statistics list (10, 20 or 50).
   static const statsListLength = IntPref('retrowave_stats_list_length', defaultValue: 10);
 
@@ -1640,6 +1647,8 @@ class SettingsService extends BaseSharedPreferencesService {
     homeRowCardStyles,
     upcomingServersOff,
     upcomingHiddenShows,
+    upcomingKeepAiredDays,
+    upcomingReminders,
     showFilmSeries,
     showHiddenLibrariesEntry,
     pinTopBar,

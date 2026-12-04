@@ -20,6 +20,7 @@ import '../i18n/strings.g.dart';
 import '../services/app_exit_service.dart';
 import '../services/tvos_system_navigation_service.dart';
 import '../utils/app_logger.dart';
+import '../utils/media_navigation_helper.dart';
 import '../widgets/auth_error_banner.dart';
 import '../widgets/app_icon.dart';
 import '../i18n/retro_strings.dart';
@@ -38,6 +39,7 @@ import '../navigation/navigation_tabs.dart';
 import '../widgets/shortcuts_overlay.dart';
 import '../widgets/retrowave_update_dialog.dart';
 import '../services/retrowave/retrowave_updater.dart';
+import '../services/retrowave/upcoming_episodes.dart';
 import '../main.dart' show rootNavigatorKey;
 import '../navigation/profile_navigation_scope.dart';
 import '../navigation/settings_shortcut.dart';
@@ -544,11 +546,33 @@ class _MainScreenState extends State<MainScreen>
   static const _backExitWindow = Duration(seconds: 3);
   DateTime? _lastBackPressAt;
 
+  /// Fork: a reminded show's new episode aired: a system notification on
+  /// Windows and a note in the app (with a way to open the show).
+  void _announceEpisode(UpcomingEpisode e) {
+    final show = e.show.title ?? '';
+    final body = [e.code, ?e.name].where((s) => s.isNotEmpty).join(' · ');
+    void open() {
+      if (mounted) unawaited(navigateToMediaItem(context, e.show));
+    }
+
+    if (Platform.isWindows) unawaited(UpcomingNotifier.show(RetroStrings.upcomingNowAiring(show), body, open));
+    rootScaffoldMessengerKey.currentState?.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 10),
+        content: Text(body.isEmpty ? RetroStrings.upcomingNowAiring(show) : '${RetroStrings.upcomingNowAiring(show)} · $body'),
+        action: SnackBarAction(label: RetroStrings.upcomingOpen, onPressed: open),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     ShortcutsOverlay.install(() => context);
     LibraryJump.openLibrary = _selectLibrary;
+    // Fork: reminders for new episodes of chosen shows (Upcoming).
+    UpcomingEpisodes.onReminder = _announceEpisode;
+    unawaited(UpcomingEpisodes.instance.startReminders());
     _isOffline = widget.isOfflineMode;
     _offlineUntilConnected = widget.isOfflineMode;
 

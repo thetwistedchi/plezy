@@ -20,6 +20,7 @@ import '../focus/card_focus_scope.dart';
 import '../focus/focus_theme.dart';
 import '../focus/input_mode_tracker.dart';
 import '../i18n/app_locale_utils.dart';
+import '../i18n/retro_strings.dart';
 import '../media/catalog_item_ref.dart';
 import '../media/media_item.dart';
 import '../media/media_item_types.dart';
@@ -698,6 +699,9 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
       // Fork: a show from the Trakt calendar (in no library) in Upcoming.
       if (item is MediaItem && item.isCatalogItem && UpcomingLabelScope.active(context))
         const _TraktUpcomingBadge(),
+      // Fork: Today / Tomorrow / Aired on Upcoming cards.
+      if (item is MediaItem && badgeLabels.isEmpty && UpcomingLabelScope.active(context))
+        if (UpcomingEpisodes.instance.airsFor(item) case final airs?) _UpcomingDayBadge(airs: airs),
       if (badgeLabels.isEmpty && item is MediaItem && _showsRatingMedian(item))
         _RatingMedianOverlay(item: item, isOffline: widget.isOffline),
     ];
@@ -1528,6 +1532,46 @@ class _TraktUpcomingBadge extends StatelessWidget {
         child: IconTheme(
           data: IconThemeData(color: retro ? NeonCheckPainter.tube : Colors.white),
           child: CatalogSourceLogo(CatalogSourceId.trakt, size: diameter * 0.78),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fork: a small tag in the bottom-left corner of an Upcoming card: TODAY
+/// (pink), TOMORROW (cyan) or AIRED (muted). Other days have none.
+class _UpcomingDayBadge extends StatelessWidget {
+  const _UpcomingDayBadge({required this.airs});
+
+  final DateTime airs;
+
+  @override
+  Widget build(BuildContext context) {
+    final offset = UpcomingEpisodes.dayOffset(airs);
+    final aired = airs.isBefore(DateTime.now());
+    final (String label, Color color) = switch ((aired, offset)) {
+      (true, _) => (RetroStrings.aired, const Color(0xFFB8B3D9)),
+      (false, 0) => (RetroStrings.today, const Color(0xFFFF2BD0)),
+      (false, 1) => (RetroStrings.tomorrow, const Color(0xFF00E5FF)),
+      _ => ('', Colors.transparent),
+    };
+    if (label.isEmpty) return const SizedBox.shrink();
+    // Bottom-left: the rating badge has the top-left corner.
+    return Positioned(
+      bottom: 6,
+      left: 6,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.78),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: color, width: 1.2),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          child: Text(
+            label.toUpperCase(),
+            style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+          ),
         ),
       ),
     );

@@ -39,6 +39,7 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
     super.initState();
     _service.all.addListener(_changed);
     _service.allProgress.addListener(_changed);
+    _service.reminderChanges.addListener(_changed);
     _scan();
   }
 
@@ -59,8 +60,8 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
     };
     final svc = SettingsService.instance;
     final hidden = _service.hidden;
-    if (servers.length < 2 && hidden.isEmpty) return const SizedBox.shrink();
     final off = svc.read(SettingsService.upcomingServersOff).toSet();
+    final keepDays = svc.read(SettingsService.upcomingKeepAiredDays);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
       child: Wrap(
@@ -82,6 +83,27 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
                 }
               },
             ),
+          // Fork: how long aired episodes stay listed.
+          PopupMenuButton<int>(
+            tooltip: RetroStrings.aired,
+            initialValue: keepDays,
+            onSelected: (days) async {
+              await svc.write(SettingsService.upcomingKeepAiredDays, days);
+              _service.pruneAired();
+              if (mounted) setState(() {});
+            },
+            itemBuilder: (_) => [
+              for (final d in RetroStrings.upcomingKeepChoices)
+                CheckedPopupMenuItem(value: d, checked: d == keepDays, child: Text(RetroStrings.upcomingKeepAired(d))),
+            ],
+            child: IgnorePointer(
+              child: ActionChip(
+                avatar: const AppIcon.retro(Symbols.history_rounded, size: 18),
+                label: Text(RetroStrings.upcomingKeepAired(keepDays)),
+                onPressed: () {},
+              ),
+            ),
+          ),
           if (hidden.isNotEmpty)
             ActionChip(
               avatar: const AppIcon.retro(Symbols.visibility_off_rounded, size: 18),
@@ -145,6 +167,7 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
   void dispose() {
     _service.all.removeListener(_changed);
     _service.allProgress.removeListener(_changed);
+    _service.reminderChanges.removeListener(_changed);
     super.dispose();
   }
 
@@ -196,13 +219,25 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
                 final e = items[i];
                 final newDay = i == 0 || UpcomingEpisodes.dayLabel(items[i - 1].airs) != UpcomingEpisodes.dayLabel(e.airs);
                 final code = e.code;
+                final offset = UpcomingEpisodes.dayOffset(e.airs);
+                final reminds = _service.reminds(e.show);
+                // Fork: today in pink, tomorrow in cyan, aired days muted.
+                final dayColor = switch (offset) {
+                  0 => const Color(0xFFFF2BD0),
+                  1 => const Color(0xFF00E5FF),
+                  < 0 => mono.textMuted,
+                  _ => null,
+                };
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (newDay)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 20, 24, 6),
-                        child: Text(UpcomingEpisodes.dayLabel(e.airs), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                        child: Text(
+                          offset < 0 ? '${RetroStrings.aired} · ${UpcomingEpisodes.dayLabel(e.airs)}' : UpcomingEpisodes.dayLabel(e.airs),
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: dayColor),
+                        ),
                       ),
                     ListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 24),
@@ -214,9 +249,28 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
                             .where((s) => s.isNotEmpty)
                             .join(' · '),
                       ),
-                      trailing: Text(
-                        '${e.airs.hour.toString().padLeft(2, '0')}:${e.airs.minute.toString().padLeft(2, '0')}',
-                        style: TextStyle(color: mono.textMuted),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            e.hasAired
+                                ? RetroStrings.aired
+                                : '${e.airs.hour.toString().padLeft(2, '0')}:${e.airs.minute.toString().padLeft(2, '0')}',
+                            style: TextStyle(color: mono.textMuted),
+                          ),
+                          const SizedBox(width: 8),
+                          // Fork: be reminded when new episodes of the show air.
+                          IconButton(
+                            tooltip: reminds ? RetroStrings.upcomingRemindOff : RetroStrings.upcomingRemind,
+                            isSelected: reminds,
+                            icon: AppIcon.retro(
+                              reminds ? Symbols.notifications_active_rounded : Symbols.notifications_rounded,
+                              size: 20,
+                              fill: reminds ? 1 : 0,
+                            ),
+                            onPressed: () => unawaited(_service.setReminder(e.show, !reminds)),
+                          ),
+                        ],
                       ),
                     ),
                   ],

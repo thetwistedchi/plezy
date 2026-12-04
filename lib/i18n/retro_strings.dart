@@ -122,6 +122,18 @@ class RetroStrings {
     'Dieses Video kann der App-Player nicht abspielen. Starte es zuerst auf der Seite und versuche es dann erneut.',
   );
   static String get tomorrow => _t('Tomorrow', 'Morgen');
+  // Fork: Upcoming episodes, aired ones and reminders.
+  static String get yesterday => _t('Yesterday', 'Gestern');
+  static String get aired => _t('Aired', 'Gelaufen');
+  static String get upcomingRemind => _t('Remind me when new episodes air', 'Erinnern, wenn neue Folgen laufen');
+  static String get upcomingRemindOff => _t('Stop reminders', 'Nicht mehr erinnern');
+  static String upcomingReminding(String show) => _t('You will be reminded of $show', 'Erinnerung für $show ist an');
+  static String upcomingNowAiring(String show) => _t('New episode of $show', 'Neue Folge von $show');
+  static String get upcomingOpen => _t('Open', 'Öffnen');
+  static String upcomingKeepAired(int days) => days == 0
+      ? _t('Aired: hide', 'Gelaufene: ausblenden')
+      : _t('Aired: keep $days ${days == 1 ? 'day' : 'days'}', 'Gelaufene: $days ${days == 1 ? 'Tag' : 'Tage'} behalten');
+  static List<int> get upcomingKeepChoices => const [0, 1, 3, 7, 14];
   static String rowCardStyle(String style) => _t('Row design: switch to $style', 'Reihendesign: wechseln zu $style');
   static String get rowStyleStandard => _t('Standard', 'Standard');
   static String get rowStylePoster => _t('Posters', 'Poster');
