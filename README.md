@@ -48,6 +48,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - Quick filters (unwatched, 4K, HDR, audio language), saved filter sets, **Surprise me**, a search box per library, an A to Z bar and a startup library.
 - **Hide watched** per Home row, longer rows (40 titles) and **Show all** on Recently added rows.
 - **Row design** per Home row: standard, posters, wide backdrops or small posters.
+- **Rows per library type**: kinds of rows you don't want (like "More by …" or "Most played in …") can be switched off for music, podcasts, audiobooks, movies and so on, on Home and in the libraries.
 - **Keep top bar visible** while scrolling, app-wide or per library (also for the YouTube feed).
 - With several servers, Home and the library list show up as soon as the quick servers answer; slow servers are added when they respond.
 - **Upcoming episodes**, **Upcoming movies**, **Upcoming on disc**, **Kids** and **Free on plex.tv** are entries in the libraries list that can be moved or hidden; the Upcoming entries and Kids can also be Home rows, and TV libraries get an Upcoming tab.
@@ -56,7 +57,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - **Play from start** next to Resume, trailers in the player, audio, subtitles and zoom remembered per title, a 4K / HDR badge and a neon **Skip intro / credits** button.
 - **Fit height**: black bars baked into a video are found and cut off, so wide films fill ultrawide screens.
 - A **mini player** bar (Plex and YouTube) to keep watching while browsing; Back can minimize instead of closing.
-- **HDR brightness boost** and a brighter HDR tone curve (Windows), click to pause, and badges for the playing quality and audio format.
+- **HDR and SDR brightness boost** and a brighter HDR tone curve (Windows), click to pause, and badges for the playing quality and audio format.
 - Calm neon icons for all player controls, in the app's player and the YouTube player alike.
 - **Night mode** audio, skipping of Jellyfin recap, preview and ad segments, and subtitle search on Jellyfin and Emby.
 
@@ -75,7 +76,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - Volume levelling (ReplayGain or automatic), fading between albums, an equalizer, night mode, lyrics from LRCLIB when the server has none, scrobbling to ListenBrainz and Last.fm, music statistics, and Plex radio stations and "Sonically similar".
 
 **YouTube** (Windows only)
-- A tab with the newest videos of the channels you follow, channel groups, your own playlists, YouTube Watch later (adding and removing videos with a signed-in account) and bell subscriptions imported from your account, **Continue where you left off**, search, a minimum length filter, a word filter, NEW markers, a notification history, Play all in different orders, audio only, speed and captions per channel, channel playlists, played with the retrowave controls, SponsorBlock, DeArrow, chapters, captions, audio tracks, a watchlist, comments (liking them with a signed-in account) and Return YouTube Dislike counts. No account is needed; Google sign-in is optional, and YouTube Premium works through the player's own sign-in.
+- A tab with the newest videos of the channels you follow, channel groups, your own playlists, YouTube Watch later (adding and removing videos with a signed-in account) and bell subscriptions imported from your account, **Continue where you left off**, search, a minimum length filter, a word filter, NEW markers, a notification history, Play all in different orders, audio only, speed and captions per channel, channel playlists, played with the retrowave controls, SponsorBlock, DeArrow, chapters, captions, audio tracks, a watchlist, comments (liking them with a signed-in account), Play next / Play later, watch progress taken over from your YouTube history and Return YouTube Dislike counts. No account is needed; Google sign-in is optional, and YouTube Premium works through the player's own sign-in.
 
 **Android and Android TV**
 - Free on plex.tv is controlled with the remote.
@@ -94,6 +95,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - Press **?** for all keyboard shortcuts.
 - Game controller input can be turned off under **Settings > Controls** (desktop).
 - A lighter visual-effects tier for weak TV sticks, chosen automatically or by hand.
+- The log is kept in a file; after an unexpected close the app offers the previous session's log.
 
 **Updates**
 - The app checks this fork's releases and updates itself (Windows installer and Android in place, the portable build opens the download page). After an update it shows what is new.
@@ -104,6 +106,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - The YouTube tab is Windows only.
 - The browser on Android is a beta: file downloads can't be paused (video downloads can), websites get no camera, microphone or location access, and private tabs need a recent Android System WebView.
 - Free on plex.tv plays in Plex Web with Plex's ads, not in the app's own player.
+- Upcoming movies and Upcoming on disc use Trakt's dates, which are mostly the US release.
 - Letterboxd scores and parts of the YouTube player rely on unofficial interfaces and can stop working when those sites change.
 - The builds are not code-signed, so Windows and macOS warn on first launch (see Download).
 
