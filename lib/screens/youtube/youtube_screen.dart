@@ -81,6 +81,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
       Future.wait([_settings.load(), YouTubeChannels.instance.load()]).then((_) {
         _onSettingsChanged();
         unawaited(YouTubeWebView.backfillHistory());
+        unawaited(YouTubeWebView.syncAccountProgress());
       }),
     );
     unawaited(_watchlist.load());
@@ -698,6 +699,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
   Future<void> _syncHistoryNow() async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final started = await YouTubeWebView.backfillHistory(now: true);
+    unawaited(YouTubeWebView.syncAccountProgress(now: true));
     messenger?.showSnackBar(
       SnackBar(content: Text(started > 0 ? YtStrings.historySyncStarted(started) : YtStrings.historySyncNowSub(0))),
     );

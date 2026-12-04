@@ -632,7 +632,10 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                               value: _settings.syncHistory,
                               onChanged: (v) async {
                                 await _settings.setSyncHistory(v);
-                                if (v) unawaited(YouTubeWebView.backfillHistory());
+                                if (v) {
+                                  unawaited(YouTubeWebView.backfillHistory());
+                                  unawaited(YouTubeWebView.syncAccountProgress(now: true));
+                                }
                               },
                             ),
                             if (_settings.syncHistory)

@@ -648,6 +648,34 @@ class YouTubeSettings extends ChangeNotifier {
     }
   }
 
+  /// Fork: positions from the account's history ([items] newest first).
+  /// Taken over when the video has no position here or the account is
+  /// further along; returns how many were.
+  Future<int> mergeAccountProgress(List<({String id, double percent, int seconds})> items) async {
+    await load();
+    var changed = 0;
+    // Oldest first, so the newest ends up most recent.
+    for (final i in items.reversed) {
+      if (i.percent <= 0) continue;
+      final local = progressOf(i.id);
+      final duration = i.seconds > 0 ? i.seconds.toDouble() : local?.duration ?? 0;
+      if (duration <= 0) continue;
+      final position = i.percent >= 95 ? duration : duration * i.percent / 100;
+      if (local != null && local.position + 15 >= position) continue;
+      if (dismissedResumes.contains(i.id) && i.percent < 95) continue;
+      _progress.remove(i.id);
+      _progress[i.id] = [position, duration];
+      changed++;
+    }
+    if (changed == 0) return 0;
+    while (_progress.length > _maxProgress) {
+      _progress.remove(_progress.keys.first);
+    }
+    _progressDirty = true;
+    await flushProgress();
+    return changed;
+  }
+
   /// Fork: takes [videoId] out of Continue watching (its saved position
   /// goes; it stays marked as opened).
   Future<void> removeProgress(String videoId) async {

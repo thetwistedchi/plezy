@@ -632,8 +632,12 @@ class YouTubeWebView {
     };
     const out = [];
     const seen = new Set();
-    let data = await browse({ browseId: mode === 'wl' ? 'VLWL' : 'FEchannels' });
-    for (let page = 0; page < 60 && data; page++) {
+    const clock = (t) => {
+      const m = /^(?:(\d+):)?(\d+):(\d\d)$/.exec((t || '').trim());
+      return m ? (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) : 0;
+    };
+    let data = await browse({ browseId: mode === 'wl' ? 'VLWL' : mode === 'hist' ? 'FEhistory' : 'FEchannels' });
+    for (let page = 0; page < (mode === 'hist' ? 6 : 60) && data; page++) {
       let next = null;
       walk(data, (o) => {
         if (mode === 'wl' && o.playlistVideoRenderer) {
@@ -651,6 +655,26 @@ class YouTubeWebView {
           let title = '';
           walk(l, (x) => { if (!title && x.lockupMetadataViewModel) title = text(x.lockupMetadataViewModel.title); });
           out.push({ id: l.contentId, t: title, c: '', ci: '', s: 0 });
+        }
+        if (mode === 'hist' && o.videoRenderer && o.videoRenderer.videoId) {
+          const v = o.videoRenderer;
+          if (seen.has(v.videoId)) return;
+          seen.add(v.videoId);
+          let p = -1;
+          walk(v, (x) => { if (p < 0 && x.thumbnailOverlayResumePlaybackRenderer) p = Number(x.thumbnailOverlayResumePlaybackRenderer.percentDurationWatched || 0); });
+          if (p >= 0) out.push({ id: v.videoId, p, s: clock(text(v.lengthText)) });
+        }
+        if (mode === 'hist' && o.lockupViewModel && o.lockupViewModel.contentId) {
+          const l = o.lockupViewModel;
+          if (l.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO' || seen.has(l.contentId)) return;
+          seen.add(l.contentId);
+          let p = -1;
+          let len = 0;
+          walk(l, (x) => {
+            if (p < 0 && x.thumbnailOverlayProgressBarViewModel) p = Number(x.thumbnailOverlayProgressBarViewModel.startPercent || 0);
+            if (!len && x.thumbnailBadgeViewModel) len = clock(x.thumbnailBadgeViewModel.text);
+          });
+          if (p >= 0) out.push({ id: l.contentId, p, s: len });
         }
         if (mode === 'bells' && o.channelRenderer) {
           const c = o.channelRenderer;
@@ -737,6 +761,37 @@ class YouTubeWebView {
     final r = await _import('wl');
     if (r == null || r['r'] != 'ok') return null;
     return [for (final i in r['items'] as List) if (i is Map<String, dynamic>) i];
+  }
+
+  /// Fork: how far the account got in recently watched videos (its YouTube
+  /// history, newest first): id, percent watched, length in seconds (0 when
+  /// unknown).
+  static Future<List<({String id, double percent, int seconds})>?> accountProgress() async {
+    final r = await _import('hist');
+    if (r == null || r['r'] != 'ok') return null;
+    return [
+      for (final i in r['items'] as List)
+        if (i is Map<String, dynamic> && i['id'] is String)
+          (id: i['id'] as String, percent: (i['p'] as num?)?.toDouble() ?? 0, seconds: (i['s'] as num?)?.toInt() ?? 0),
+    ];
+  }
+
+  static bool _progressSynced = false;
+
+  /// Once per app run with history sync on: positions reached on other
+  /// devices (the account's history) come into Continue watching. A video
+  /// is only moved forward, never back.
+  static Future<int> syncAccountProgress({bool now = false}) async {
+    if (!isSupported || (_progressSynced && !now)) return 0;
+    final settings = YouTubeSettings.instance;
+    await settings.load();
+    if (!settings.syncHistory) return 0;
+    _progressSynced = true;
+    final list = await accountProgress();
+    if (list == null) return 0;
+    final changed = await settings.mergeAccountProgress(list);
+    appLogger.d('YouTube account progress: ${list.length} videos, $changed taken over');
+    return changed;
   }
 
   /// Fork: adds [videoId] to the signed-in account's Watch later on
