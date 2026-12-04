@@ -37,6 +37,7 @@ import '../widgets/backend_badge.dart';
 import '../i18n/retro_strings.dart';
 import '../i18n/strings.g.dart';
 import '../screens/retrowave/watch_stats_screen.dart';
+import '../screens/retrowave/upcoming_movies_screen.dart';
 import '../services/retrowave/virtual_libraries.dart';
 
 enum _LibraryNavSection { visible, hidden }
@@ -481,6 +482,8 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
   static const _kYouTube = 'youtube';
   static const _kBrowser = 'browser';
   static const _kStats = 'watch_stats';
+  static const _kUpcomingMovies = 'upcoming_movies';
+  static const _kUpcomingDiscs = 'upcoming_discs';
   static const _kSettings = 'settings';
   static const _kReconnect = 'reconnect';
   static const _kFullscreen = 'fullscreen';
@@ -697,6 +700,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
       _kSearch,
       _kYouTube,
       _kBrowser,
+      if (!widget.isOfflineMode) ...[_kUpcomingMovies, _kUpcomingDiscs],
       if (_showDownloads) _kDownloads,
       if (!widget.isOfflineMode) _kStats,
       _kSettings,
@@ -815,6 +819,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         if (YouTubeWebView.isSupported) _kYouTube,
         if (BrowserNative.isSupported) _kBrowser,
       ],
+      if (!widget.isOfflineMode) ...[_kUpcomingMovies, _kUpcomingDiscs],
       if (_showDownloads) _kDownloads,
       if (!widget.isOfflineMode) _kStats,
       _kSettings,
@@ -1143,6 +1148,29 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                         ),
                                         const SizedBox(height: _itemGap),
                                       ],
+                                    ],
+                                    // Fork: movies coming to cinemas, streaming and disc.
+                                    if (!widget.isOfflineMode) ...[
+                                      _buildNavItem(
+                                        icon: Symbols.theaters_rounded,
+                                        selectedIcon: Symbols.theaters_rounded,
+                                        label: RetroStrings.upcomingMovies,
+                                        isSelected: false,
+                                        onTap: () => unawaited(UpcomingMoviesScreen.open(context)),
+                                        focusNode: _focusTracker.get(_kUpcomingMovies),
+                                        isCollapsed: isCollapsed,
+                                      ),
+                                      const SizedBox(height: _itemGap),
+                                      _buildNavItem(
+                                        icon: Symbols.album_rounded,
+                                        selectedIcon: Symbols.album_rounded,
+                                        label: RetroStrings.upcomingDiscs,
+                                        isSelected: false,
+                                        onTap: () => unawaited(UpcomingMoviesScreen.open(context, physical: true)),
+                                        focusNode: _focusTracker.get(_kUpcomingDiscs),
+                                        isCollapsed: isCollapsed,
+                                      ),
+                                      const SizedBox(height: _itemGap),
                                     ],
                                     // Downloads (hidden on Apple TV — no user
                                     // file storage)

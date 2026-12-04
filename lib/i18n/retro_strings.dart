@@ -143,6 +143,19 @@ class RetroStrings {
   static String upcomingChecking(int done, int total) =>
       _t('Checking air dates: $done of $total shows', 'Prüfe Sendetermine: $done von $total Serien');
   static String get upcomingOnHome => _t('Show on Home', 'Auf der Startseite zeigen');
+  static String get upcomingMovies => _t('Upcoming movies', 'Kommende Filme');
+  static String get upcomingDiscs => _t('Upcoming on disc', 'Kommende Blu-rays & DVDs');
+  static String get moviesCinema => _t('Cinema', 'Kino');
+  static String get moviesStreaming => _t('Streaming', 'Streaming');
+  static String get moviesDisc => _t('Blu-ray & DVD', 'Blu-ray & DVD');
+  static String get moviesNotableOnly => _t('Well-known only', 'Nur bekanntere');
+  static String get moviesNotableOnlyHint =>
+      _t('Hides releases without a poster, ratings or trailer', 'Blendet Veröffentlichungen ohne Poster, Bewertungen oder Trailer aus');
+  static String get moviesNone => _t('Nothing found for the next three months', 'Nichts gefunden für die nächsten drei Monate');
+  static String get moviesSourceNote => _t(
+    'Next three months, from Trakt. Dates are mostly the US release.',
+    'Nächste drei Monate, von Trakt. Die Daten sind meist die US-Veröffentlichung.',
+  );
   static String get watchStats => _t('Watch statistics', 'Statistik');
   static String get watchStatsDescription =>
       _t('Hours watched, favourite genres, recent months', 'Gesehene Stunden, Lieblingsgenres, letzte Monate');
