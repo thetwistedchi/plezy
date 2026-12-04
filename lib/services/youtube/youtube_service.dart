@@ -162,7 +162,8 @@ class YouTubeService extends ChangeNotifier {
   /// Feed progress while loading, 0..1, or null when not loading.
   double? get progress => _loading && _totalChannels > 0 ? _channelsDone / _totalChannels : null;
   int get channelsDone => _channelsDone;
-  int get channelCount => _totalChannels;
+  int get channelCount => _allChannels;
+  int _allChannels = 0;
 
   /// Whether there is anything to load: a Google sign-in or channels added
   /// in the app.
@@ -211,8 +212,34 @@ class YouTubeService extends ChangeNotifier {
 
   /// Refreshes the feed. [reloadSubscriptions] also reloads the channel list,
   /// which otherwise happens once a day.
+  /// [reloadSubscriptions] (the refresh button): also every channel's feed,
+  /// not only the ones due (see [_feedDue]).
   Future<void> refresh({bool reloadSubscriptions = false}) =>
       _inFlight ??= _refresh(reloadSubscriptions).whenComplete(() => _inFlight = null);
+
+  /// Fork: when each channel's feed was last read (kept in the cache).
+  final Map<String, DateTime> _feedReadAt = {};
+
+  /// Fork: a channel's feed is read again only as often as the channel
+  /// posts: each refresh for channels with a video in the last 2 days,
+  /// every 2 hours within 2 weeks, every 6 hours within 2 months, else
+  /// once a day. Keeps the automatic refresh from asking YouTube for
+  /// hundreds of unchanged feeds every half hour.
+  bool _feedDue(String channelId, Map<String, DateTime> newest, DateTime now) {
+    final read = _feedReadAt[channelId];
+    if (read == null) return true;
+    final last = newest[channelId];
+    final quiet = last == null ? const Duration(days: 365) : now.difference(last);
+    final every = quiet < const Duration(days: 2)
+        ? Duration.zero
+        : quiet < const Duration(days: 14)
+        ? const Duration(hours: 2)
+        : quiet < const Duration(days: 60)
+        ? const Duration(hours: 6)
+        : const Duration(hours: 24);
+    // A few minutes' slack so a 2 h channel isn't skipped by one timer tick.
+    return now.difference(read) >= every - const Duration(minutes: 5);
+  }
 
   Future<void> _refresh(bool reloadSubscriptions) async {
     await _loadCache();
@@ -236,16 +263,30 @@ class YouTubeService extends ChangeNotifier {
       }
       final allChannels = {..._channelIds, ...YouTubeChannels.instance.ids};
       _byId.removeWhere((_, v) => !allChannels.contains(v.channelId));
-      _totalChannels = allChannels.length;
 
       final previousUpdate = _lastUpdated;
       final knownIds = _byId.keys.toSet();
-      final queue = [...allChannels];
+      final now = DateTime.now();
+      final newest = <String, DateTime>{};
+      for (final v in _byId.values) {
+        final n = newest[v.channelId];
+        if (n == null || v.publishedAt.isAfter(n)) newest[v.channelId] = v.publishedAt;
+      }
+      final queue = [
+        for (final id in allChannels)
+          if (reloadSubscriptions || _feedDue(id, newest, now)) id,
+      ];
+      _feedReadAt.removeWhere((id, _) => !allChannels.contains(id));
+      appLogger.d('YouTube refresh: ${queue.length} of ${allChannels.length} channel feeds due');
+      _totalChannels = queue.length;
+      _allChannels = allChannels.length;
       var lastPublish = DateTime.now();
       Future<void> worker() async {
         while (queue.isNotEmpty) {
           final channelId = queue.removeLast();
-          for (final video in await _feed(channelId)) {
+          final feed = await _feed(channelId);
+          if (feed != null) _feedReadAt[channelId] = DateTime.now();
+          for (final video in feed ?? const <YouTubeVideo>[]) {
             final known = _byId[video.id];
             if (known == null) {
               _byId[video.id] = video;
@@ -385,16 +426,17 @@ class YouTubeService extends ChangeNotifier {
 
   /// The latest uploads of [channelId] from its public feed. Errors are
   /// logged and skipped so one broken channel doesn't stop the refresh.
-  Future<List<YouTubeVideo>> _feed(String channelId) async {
+  /// Null when the feed couldn't be read (tried again next refresh).
+  Future<List<YouTubeVideo>?> _feed(String channelId) async {
     try {
       final response = await _client
           .get(Uri.https('www.youtube.com', '/feeds/videos.xml', {'channel_id': channelId}))
           .timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) return const [];
+      if (response.statusCode != 200) return null;
       return parseFeed(utf8.decode(response.bodyBytes), channelId);
     } catch (e) {
       appLogger.d('YouTube feed failed for $channelId: $e');
-      return const [];
+      return null;
     }
   }
 
@@ -433,7 +475,7 @@ class YouTubeService extends ChangeNotifier {
   /// The latest uploads of one channel from its feed (no quota), with the
   /// cached details where known.
   Future<List<YouTubeVideo>> channelFeed(String channelId) async {
-    final videos = await _feed(channelId);
+    final videos = await _feed(channelId) ?? <YouTubeVideo>[];
     for (final v in videos) {
       final known = _byId[v.id];
       if (known != null && known.hasDetails) {
@@ -1038,6 +1080,10 @@ class YouTubeService extends ChangeNotifier {
       final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       _channelIds = [for (final id in (json['channels'] as List? ?? const [])) id as String];
       _subscriptionsFetchedAt = DateTime.tryParse(json['subscriptionsFetchedAt'] as String? ?? '');
+      for (final e in ((json['feedsReadAt'] as Map?) ?? const {}).entries) {
+        final at = DateTime.tryParse('${e.value}');
+        if (at != null) _feedReadAt['${e.key}'] = at;
+      }
       _lastUpdated = DateTime.tryParse(json['updated'] as String? ?? '');
       for (final raw in (json['videos'] as List? ?? const [])) {
         final video = YouTubeVideo.fromJson(raw as Map<String, dynamic>);
@@ -1057,6 +1103,7 @@ class YouTubeService extends ChangeNotifier {
           'v': 1,
           'channels': _channelIds,
           'subscriptionsFetchedAt': _subscriptionsFetchedAt?.toIso8601String(),
+          'feedsReadAt': {for (final e in _feedReadAt.entries) e.key: e.value.toIso8601String()},
           'updated': _lastUpdated?.toIso8601String(),
           'videos': [for (final v in _videos) v.toJson()],
         }),
