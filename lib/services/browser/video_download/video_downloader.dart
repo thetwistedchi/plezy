@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../utils/app_logger.dart';
+import '../../retrowave/json_store.dart';
 import '../browser_controller.dart';
 import '../browser_native.dart';
 import '../browser_settings.dart';
@@ -101,7 +102,9 @@ class VideoDownloader {
 
   final Map<int, _Task> _tasks = {};
   int _nextId = -1;
-  bool _cleaned = false;
+  Future<void>? _restored;
+
+  static const _storeKey = 'video_downloads';
 
   static Map<String, String> headersFor(String? referer) {
     final ref = referer == null ? null : Uri.tryParse(referer);
@@ -272,7 +275,7 @@ class VideoDownloader {
 
   /// Starts downloading [choice] of [video]; it shows in the browser's list.
   Future<void> start(PreparedVideo video, VideoChoice choice) async {
-    await _cleanLeftovers();
+    await restore();
     final id = _nextId--;
     final name = _fileName(video.title, choice.label, video.extension);
     final dir = await _workDir();
@@ -287,19 +290,70 @@ class VideoDownloader {
     _tasks[id] = task;
     BrowserController.instance.addVideoDownload(download);
     unawaited(task.run());
+    _save();
   }
 
-  Future<void> pause(int id) async => _tasks[id]?.pause();
+  /// Brings back downloads the app was closed during: those that were
+  /// running continue, paused ones stay paused. Parts no download needs
+  /// any more are removed.
+  Future<void> restore() => _restored ??= _restore();
+
+  Future<void> _restore() async {
+    final keep = <String>{};
+    try {
+      final raw = await JsonStore.read(_storeKey);
+      final list = raw == null ? const [] : jsonDecode(raw) as List;
+      for (final m in list.whereType<Map<String, dynamic>>().toList().reversed) {
+        final task = _Task.fromJson(this, m);
+        if (task == null || !await task._part.exists()) continue;
+        keep.add(task._part.path);
+        _tasks[task.download.id] = task;
+        if (task.download.id <= _nextId) _nextId = task.download.id - 1;
+        BrowserController.instance.addVideoDownload(task.download);
+        if (m['running'] == true) unawaited(task.run());
+      }
+    } catch (e) {
+      appLogger.w('Restoring video downloads failed', error: e);
+    }
+    try {
+      final dir = await _workDir();
+      await for (final f in dir.list()) {
+        if (f is File && !keep.contains(f.path)) await f.delete().catchError((_) => f);
+      }
+    } catch (_) {}
+    _save();
+  }
+
+  Timer? _saveTimer;
+
+  /// Writes the unfinished downloads (soon; [now] at once).
+  void _save({bool now = false}) {
+    _saveTimer?.cancel();
+    if (!now) {
+      _saveTimer = Timer(const Duration(seconds: 2), () => _save(now: true));
+      return;
+    }
+    _saveTimer = null;
+    final list = [for (final t in _tasks.values) t.toJson()];
+    unawaited(JsonStore.write(_storeKey, jsonEncode(list)).catchError((Object _) {}));
+  }
+
+  Future<void> pause(int id) async {
+    _tasks[id]?.pause();
+    _save(now: true);
+  }
 
   Future<void> resume(int id) async {
     final task = _tasks[id];
     if (task == null || task.download.state != BrowserDownloadState.paused) return;
     unawaited(task.run());
+    _save(now: true);
   }
 
   Future<void> cancel(int id) async {
     final task = _tasks.remove(id);
     if (task == null) return;
+    _save(now: true);
     await task.cancel();
   }
 
@@ -307,22 +361,18 @@ class VideoDownloader {
   /// caller; Android hands it to the app chosen for videos.
   Future<bool> open(BrowserDownload d) => BrowserNative.instance.openVideo(d.path, d.mime ?? 'video/*');
 
+  /// Unfinished parts live with the app's data (kept across restarts).
   static Future<Directory> _workDir() async {
-    final dir = Directory('${(await getTemporaryDirectory()).path}${Platform.pathSeparator}plezy_video_downloads');
+    final dir = Directory('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}video_downloads');
     if (!await dir.exists()) await dir.create(recursive: true);
+    // Parts from versions that kept them in the temporary folder.
+    unawaited(() async {
+      try {
+        final old = Directory('${(await getTemporaryDirectory()).path}${Platform.pathSeparator}plezy_video_downloads');
+        if (await old.exists()) await old.delete(recursive: true);
+      } catch (_) {}
+    }());
     return dir;
-  }
-
-  /// Parts left by a download the app was closed during.
-  Future<void> _cleanLeftovers() async {
-    if (_cleaned) return;
-    _cleaned = true;
-    try {
-      final dir = await _workDir();
-      await for (final f in dir.list()) {
-        if (f is File) await f.delete().catchError((_) => f);
-      }
-    } catch (_) {}
   }
 
   static String _fileName(String title, String label, String ext) {
@@ -392,6 +442,53 @@ class _Task {
 
   File get _part => File(download.path);
 
+  /// Bytes of [_part] that hold the first [_written] HLS pieces.
+  int _partBytes = 0;
+
+  Map<String, dynamic> toJson() => {
+    'id': download.id,
+    'path': download.path,
+    'name': download.name,
+    'mime': download.mime,
+    'total': download.total,
+    'received': download.received,
+    'fraction': download.fraction,
+    'running': download.state == BrowserDownloadState.running,
+    'isHls': video.isHls,
+    'headers': video.headers,
+    'title': video.title,
+    'ext': video.extension,
+    'label': choice.label,
+    'url': choice.url.toString(),
+    'estimate': choice.estimatedBytes,
+    'written': _written,
+    'partBytes': _partBytes,
+  };
+
+  static _Task? fromJson(VideoDownloader owner, Map<String, dynamic> m) {
+    final id = m['id'];
+    final path = m['path'];
+    final url = Uri.tryParse(m['url'] as String? ?? '');
+    if (id is! int || id >= 0 || path is! String || url == null) return null;
+    final choice = VideoChoice(label: m['label'] as String? ?? '', url: url, estimatedBytes: m['estimate'] as int?);
+    final video = PreparedVideo(
+      isHls: m['isHls'] == true,
+      choices: [choice],
+      headers: {for (final e in ((m['headers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
+      title: m['title'] as String? ?? '',
+      extension: m['ext'] as String? ?? 'mp4',
+    );
+    final download =
+        BrowserDownload(id, url: url.toString(), path: path, name: m['name'] as String?, mime: m['mime'] as String?)
+          ..total = (m['total'] as int?) ?? 0
+          ..received = (m['received'] as int?) ?? 0
+          ..fraction = (m['fraction'] as num?)?.toDouble()
+          ..state = BrowserDownloadState.paused;
+    return _Task(owner, download, video, choice)
+      .._written = (m['written'] as int?) ?? 0
+      .._partBytes = (m['partBytes'] as int?) ?? 0;
+  }
+
   void _changed() {
     _notify ??= Timer(const Duration(milliseconds: 250), () {
       _notify = null;
@@ -420,12 +517,14 @@ class _Task {
         ..total = download.received
         ..state = BrowserDownloadState.completed;
       owner._tasks.remove(download.id);
+      owner._save(now: true);
       appLogger.d('Video download done: ${download.fileName}');
     } catch (e) {
       if (_stopped) return;
       appLogger.w('Video download failed: ${download.fileName}', error: e);
       download.state = BrowserDownloadState.failed;
       owner._tasks.remove(download.id);
+      owner._save(now: true);
       await _part.delete().catchError((_) => _part);
     } finally {
       _running = false;
@@ -474,6 +573,7 @@ class _Task {
         sink.add(chunk);
         download.received += chunk.length;
         _changed();
+        owner._save();
       }
     } finally {
       await sink.flush();
@@ -523,8 +623,26 @@ class _Task {
     }();
     final segments = media.segments;
     final part = _part;
-    // Continue after a pause: drop anything past the last whole piece.
-    if (_written == 0 && await part.exists()) await part.delete();
+    if (_written > segments.length) _written = 0;
+    // Continue after a pause or a restart: drop anything past the last
+    // whole piece.
+    if (await part.exists()) {
+      final length = await part.length();
+      if (_written == 0 || length < _partBytes) {
+        _written = 0;
+        _partBytes = 0;
+        await part.delete();
+      } else if (length > _partBytes) {
+        final f = await part.open(mode: FileMode.append);
+        await f.truncate(_partBytes);
+        await f.close();
+      }
+    } else {
+      _written = 0;
+      _partBytes = 0;
+    }
+    download.received = _written == 0 ? 0 : _partBytes;
+    _lastInit = _written > 0 ? segments[_written - 1].init : null;
     final sink = part.openWrite(mode: FileMode.append);
     final ready = <int, Uint8List>{};
     var next = _written;
@@ -538,14 +656,19 @@ class _Task {
           final bytes = _inits[init] ??= await _get(client, init.uri, range: init.range);
           sink.add(bytes);
           download.received += bytes.length;
+          _partBytes += bytes.length;
           _lastInit = init;
         }
         final data = ready.remove(_written)!;
         sink.add(data);
         download.received += data.length;
+        _partBytes += data.length;
         _written++;
+        // On disk before the progress is saved (see [toJson]).
+        await sink.flush();
         download.fraction = _written / segments.length;
         _changed();
+        owner._save();
       }
     }
 

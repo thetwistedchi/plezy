@@ -26,6 +26,7 @@ import '../widgets/app_icon.dart';
 import '../i18n/retro_strings.dart';
 import '../services/browser/browser_native.dart';
 import 'browser/browser_screen.dart';
+import '../services/browser/video_download/video_downloader.dart';
 import '../utils/iphone_duo.dart';
 import '../utils/platform_detector.dart';
 import '../utils/snackbar_helper.dart';
@@ -598,6 +599,10 @@ class _MainScreenState extends State<MainScreen>
     UpcomingEpisodes.onReminder = _announceEpisode;
     unawaited(UpcomingEpisodes.instance.startReminders());
     _offerCrashLog();
+    // Fork: video downloads the app was closed during carry on.
+    if (BrowserNative.isSupported) {
+      Future<void>.delayed(const Duration(seconds: 3), () => VideoDownloader.instance.restore());
+    }
     _isOffline = widget.isOfflineMode;
     _offlineUntilConnected = widget.isOfflineMode;
 
