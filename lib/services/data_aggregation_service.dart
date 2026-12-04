@@ -741,8 +741,13 @@ class DataAggregationService {
     Set<MediaKind> kinds = const {MediaKind.movie, MediaKind.show, MediaKind.clip, MediaKind.artist},
   }) async {
     final libs = libraries ?? await client.fetchLibraries();
+    // Fork: a Jellyfin/Emby library of mixed movies and shows has no
+    // collection type (kind unknown, browses as movies + shows). Its rows
+    // were left out of Home; it is a video library like the others.
+    bool mixed(MediaLibrary l) =>
+        l.kind == MediaKind.unknown && l.defaultBrowseKinds.isNotEmpty && kinds.contains(MediaKind.movie);
     final visible = libs.where((l) {
-      if (!kinds.contains(l.kind)) return false;
+      if (!kinds.contains(l.kind) && !mixed(l)) return false;
       if (l.hidden) return false;
       if (hiddenLibraryKeys != null && hiddenLibraryKeys.contains(l.globalKey)) return false;
       return true;
@@ -774,7 +779,7 @@ class DataAggregationService {
             libraryName: library.title,
             limit: limit,
             includePlaybackHubs: includePlaybackHubs,
-            libraryKind: library.kind,
+            libraryKind: library.kind == MediaKind.unknown ? null : library.kind,
             diagnostics: diagnostics,
           );
           results[index] = hubs;
