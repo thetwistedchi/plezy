@@ -130,6 +130,7 @@ import '../utils/error_message_utils.dart';
 import '../theme/retrowave_colors.dart';
 import '../services/retrowave/box_office.dart';
 import '../services/retrowave/film_series.dart';
+import '../services/plex_discover_client.dart';
 
 part 'media_detail/action_buttons.dart';
 part 'media_detail/playback_tracks_status.dart';
@@ -1046,6 +1047,37 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                   )
                   .then((items) => items?.firstOrNull, onError: (Object _) => null),
     ]);
+    // Fork: a part the server didn't find by its IMDb id (it can be matched
+    // by Plex's own agent, under a translated title): ask Plex online for
+    // its plex:// id and look that up.
+    if (client is PlexClient) {
+      final missing = [
+        for (var i = 0; i < parts.length; i++)
+          if (owned[i] == null && parts[i].imdb != null) i,
+      ];
+      if (missing.isNotEmpty && mounted) {
+        final session = await Provider.of<CatalogSourcesProvider?>(context, listen: false)?.resolvePlexSession();
+        if (session != null && session.isUsable) {
+          final discover = PlexDiscoverClient(session, requestTimeout: const Duration(seconds: 8));
+          await Future.wait([
+            for (final i in missing)
+              () async {
+                try {
+                  final match = await discover.match(ExternalIds(imdb: parts[i].imdb), kind: MediaKind.movie);
+                  final guid = match?['guid']?.toString();
+                  if (guid == null || !guid.startsWith('plex://')) return;
+                  final items = await client.findByExternalIds(
+                    ExternalIds(imdb: parts[i].imdb),
+                    kind: MediaKind.movie,
+                    plexGuid: guid,
+                  );
+                  owned[i] = items?.firstOrNull;
+                } catch (_) {}
+              }(),
+          ]);
+        }
+      }
+    }
     if (!mounted) return;
     final result = (
       name: series.name,

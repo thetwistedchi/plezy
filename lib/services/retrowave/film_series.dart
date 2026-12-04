@@ -9,6 +9,8 @@ import '../../utils/app_logger.dart';
 import 'json_store.dart';
 
 /// One film of a series, in the series' order.
+int? _earliest(int? a, int? b) => a == null ? b : (b == null || a < b ? a : b);
+
 class FilmSeriesPart {
   const FilmSeriesPart({required this.title, this.imdb, this.year, this.ordinal});
 
@@ -34,7 +36,7 @@ class FilmSeries {
   FilmSeries._();
   static final instance = FilmSeries._();
 
-  static const _cacheKey = 'retrowave_film_series_v1';
+  static const _cacheKey = 'retrowave_film_series_v2';
   static const _userAgent = 'PlezyRetrowave/1.0 (https://github.com/thetwistedchi/plezy)';
   final _inFlight = <String, Future<({String name, List<FilmSeriesPart> parts})?>>{};
 
@@ -97,7 +99,9 @@ class FilmSeries {
         parts[film] = FilmSeriesPart(
           title: value(row, 'mLabel') ?? '',
           imdb: value(row, 'imdb') ?? parts[film]?.imdb,
-          year: date != null && date.length >= 4 ? int.tryParse(date.substring(0, 4)) : parts[film]?.year,
+          // A film has a release date per country and festival: the earliest
+          // is its year (later ones gave e.g. 2016 for a 2009 film).
+          year: _earliest(date != null && date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null, parts[film]?.year),
           ordinal: double.tryParse(value(row, 'ord') ?? '') ?? parts[film]?.ordinal,
         );
       }
@@ -153,7 +157,7 @@ class FilmSeries {
     });
   }
 
-  static const _ownedKey = 'retrowave_film_series_owned_v1';
+  static const _ownedKey = 'retrowave_film_series_owned_v2';
   Future<Map<String, dynamic>>? _ownedLoading;
 
   Future<Map<String, dynamic>> _ownedCache() => _ownedLoading ??= _read(_ownedKey);
