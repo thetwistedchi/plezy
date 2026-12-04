@@ -5,6 +5,7 @@ import 'hover_preview.dart';
 import '../services/poster_info_cache.dart';
 import '../services/ratings/rating_median_cache.dart';
 import '../services/retrowave/upcoming_episodes.dart';
+import '../services/retrowave/upcoming_movies.dart';
 import '../theme/retrowave_colors.dart';
 import '../utils/rating_median.dart';
 import 'dart:ui';
@@ -422,6 +423,27 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
     if (!_showOverridingContextMenu()) super.showContextMenu();
   }
 
+  /// Fork: reminder and hide for a movie in an Upcoming movies / on disc row.
+  List<MediaMenuExtraEntry> _upcomingMovieEntries() {
+    final item = widget.item;
+    if (item is! MediaItem || !UpcomingLabelScope.moviesIn(context)) return const [];
+    final movie = UpcomingMovies.instance.movieFor(item);
+    if (movie == null) return const [];
+    final reminds = UpcomingMovies.instance.reminds(movie);
+    return [
+      MediaMenuExtraEntry(
+        icon: reminds ? Symbols.notifications_off_rounded : Symbols.notifications_rounded,
+        label: reminds ? RetroStrings.moviesRemindOff : RetroStrings.moviesRemind,
+        onSelected: () => unawaited(UpcomingMovies.instance.setReminder(movie, !reminds)),
+      ),
+      MediaMenuExtraEntry(
+        icon: Symbols.visibility_off_rounded,
+        label: RetroStrings.moviesHide,
+        onSelected: () => unawaited(UpcomingMovies.instance.hide(movie)),
+      ),
+    ];
+  }
+
   /// True when [MediaCard.onLongPress] or the catalog menu took the gesture.
   bool _showOverridingContextMenu({Offset? position}) {
     if (widget.onLongPress case final onLongPress?) {
@@ -430,7 +452,14 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
     }
     final catalogItem = _catalogItem;
     if (catalogItem != null) {
-      unawaited(showCatalogItemMenu(context, catalogItem, position: position));
+      unawaited(
+        showCatalogItemMenu(
+          context,
+          catalogItem,
+          position: position,
+          extraEntries: [..._upcomingMovieEntries(), ...widget.menuExtraEntries],
+        ),
+      );
       return true;
     }
     return false;

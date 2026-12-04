@@ -78,6 +78,11 @@ class UpcomingMovies {
 
   String? labelFor(MediaItem item) => _labels['${item.serverId}:${item.id}'];
 
+  final Map<String, UpcomingMovie> _movies = {};
+
+  /// The movie a card in an Upcoming movies / on disc row stands for.
+  UpcomingMovie? movieFor(MediaItem item) => _movies['${item.serverId}:${item.id}'];
+
   /// The release day as the end of that day, so the card's mark reads
   /// Today on the day itself.
   DateTime? dayFor(MediaItem item) => _days['${item.serverId}:${item.id}'];
@@ -87,11 +92,13 @@ class UpcomingMovies {
   void _index() {
     _labels.clear();
     _days.clear();
+    _movies.clear();
     // Discs first, so a movie in both reads with its cinema/streaming date.
     for (final r in const [UpcomingMovieRelease.disc, UpcomingMovieRelease.streaming, UpcomingMovieRelease.cinema]) {
       for (final m in (_lists[r]!.value ?? const <UpcomingMovie>[]).reversed) {
         final key = '${m.item.serverId}:${m.item.id}';
         _labels[key] = caption(m);
+        _movies[key] = m;
         _days[key] = m.date.add(const Duration(hours: 23, minutes: 59));
       }
     }

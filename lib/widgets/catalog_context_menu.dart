@@ -14,14 +14,18 @@ import '../utils/external_url.dart';
 import '../utils/snackbar_helper.dart';
 import '../utils/trailer_urls.dart';
 import 'app_menu.dart';
+import 'media_context_menu.dart' show MediaMenuExtraEntry;
 
-enum _CatalogMenuActionType { viewDetails, toggleWatchlist, openTrailer, openLink }
+enum _CatalogMenuActionType { viewDetails, toggleWatchlist, openTrailer, openLink, extra }
 
 class _CatalogMenuAction {
   final _CatalogMenuActionType type;
   final Uri? uri;
 
-  const _CatalogMenuAction(this.type, {this.uri});
+  const _CatalogMenuAction(this.type, {this.uri, this.extra});
+
+  /// Fork: index into the caller's extra entries.
+  final int? extra;
 
   static const viewDetails = _CatalogMenuAction(_CatalogMenuActionType.viewDetails);
   static const toggleWatchlist = _CatalogMenuAction(_CatalogMenuActionType.toggleWatchlist);
@@ -30,7 +34,13 @@ class _CatalogMenuAction {
 /// Context menu for catalog stand-in cards (Explore tab). Replaces
 /// [MediaContextMenu], whose entries are all server-backed and would break on
 /// items with no server id.
-Future<void> showCatalogItemMenu(BuildContext context, CatalogItem item, {Offset? position}) async {
+Future<void> showCatalogItemMenu(
+  BuildContext context,
+  CatalogItem item, {
+  Offset? position,
+  // Fork: the row's own entries (card design, Upcoming movie actions).
+  List<MediaMenuExtraEntry> extraEntries = const [],
+}) async {
   final source = Provider.of<CatalogSourcesProvider?>(context, listen: false)?.watchlistSourceFor(item);
   final onWatchlist = source?.isOnWatchlist(item.kind, item.ids);
   if (source != null && onWatchlist == null) {
@@ -78,11 +88,19 @@ Future<void> showCatalogItemMenu(BuildContext context, CatalogItem item, {Offset
           label: onWatchlist ? t.explore.removeFromWatchlist : t.explore.addToWatchlist,
           icon: onWatchlist ? Symbols.bookmark_remove_rounded : Symbols.bookmark_add_rounded,
         ),
+      for (var i = 0; i < extraEntries.length; i++)
+        AppMenuItem(
+          value: _CatalogMenuAction(_CatalogMenuActionType.extra, extra: i),
+          label: extraEntries[i].label,
+          icon: extraEntries[i].icon,
+        ),
     ],
   );
   if (action == null || !context.mounted) return;
 
   switch (action.type) {
+    case _CatalogMenuActionType.extra:
+      extraEntries[action.extra!].onSelected();
     case _CatalogMenuActionType.viewDetails:
       await navigateToCatalogItem(context, item);
     case _CatalogMenuActionType.toggleWatchlist:
