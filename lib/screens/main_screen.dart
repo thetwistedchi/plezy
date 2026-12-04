@@ -38,7 +38,6 @@ import '../mixins/refreshable.dart';
 import '../widgets/overlay_sheet.dart';
 import '../mixins/tab_visibility_aware.dart';
 import 'youtube/youtube_screen.dart';
-import 'retrowave/upcoming_movies_screen.dart';
 import '../services/retrowave/upcoming_movies.dart';
 import '../navigation/navigation_tabs.dart';
 import '../widgets/shortcuts_overlay.dart';
@@ -1342,8 +1341,6 @@ class _MainScreenState extends State<MainScreen>
       NavigationTabId.liveTv => LiveTvScreen(key: _screenKeys[tab]),
       NavigationTabId.search => SearchScreen(key: _screenKeys[tab]),
       NavigationTabId.youtube => YouTubeScreen(key: _screenKeys[tab]),
-      NavigationTabId.upcomingMovies => UpcomingMoviesScreen(key: _screenKeys[tab]),
-      NavigationTabId.upcomingDiscs => UpcomingMoviesScreen(key: _screenKeys[tab], physical: true),
       NavigationTabId.downloads => DownloadsScreen(key: _screenKeys[tab]),
       NavigationTabId.settings => SettingsScreen(key: _screenKeys[tab]),
     };

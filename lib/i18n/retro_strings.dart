@@ -155,8 +155,6 @@ class RetroStrings {
     'Trakt could not be reached. Showing the last saved list, if any; refresh to try again.',
     'Trakt war nicht erreichbar. Gezeigt wird die zuletzt gespeicherte Liste, falls vorhanden; Aktualisieren versucht es erneut.',
   );
-  static String get moviesHomeOn => _t('Show as a Home row', 'Als Zeile auf Home zeigen');
-  static String get moviesHomeOff => _t('Remove the Home row', 'Zeile von Home entfernen');
   static String get moviesRemind => _t('Remind me on the release day', 'Am Erscheinungstag erinnern');
   static String get moviesRemindOff => _t('Stop the reminder', 'Erinnerung beenden');
   static String get moviesHide => _t('Hide this movie', 'Diesen Film ausblenden');

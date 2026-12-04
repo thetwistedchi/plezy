@@ -24,6 +24,7 @@ import '../../services/retrowave/top_bar_pin.dart';
 import '../../services/retrowave/virtual_libraries.dart';
 import '../retrowave/kids_library_view.dart';
 import '../retrowave/upcoming_episodes_screen.dart';
+import '../retrowave/upcoming_movies_screen.dart';
 import '../../widgets/settings_builder.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/platform_detector.dart';
@@ -709,6 +710,8 @@ class _LibrariesScreenState extends State<LibrariesScreen>
     if (VirtualLibraries.inlineFor(_selectedLibraryGlobalKey) case final virtual?) {
       if (virtual.id == VirtualLibraries.kidsId) {
         unawaited(VirtualLibraries.refreshKids(context, force: true));
+      } else if (virtual.id == VirtualLibraries.moviesId || virtual.id == VirtualLibraries.discsId) {
+        UpcomingMoviesScreen.refreshAll(physical: virtual.id == VirtualLibraries.discsId);
       } else {
         _upcomingKey.currentState?.refresh();
       }
@@ -1109,9 +1112,12 @@ class _LibrariesScreenState extends State<LibrariesScreen>
             ],
           ),
           SliverFillRemaining(
-            child: inline.id == VirtualLibraries.kidsId
-                ? const KidsLibraryView()
-                : UpcomingEpisodesScreen(key: _upcomingKey, embedded: true),
+            child: switch (inline.id) {
+              VirtualLibraries.kidsId => const KidsLibraryView(),
+              VirtualLibraries.moviesId => const UpcomingMoviesScreen(key: ValueKey('movies')),
+              VirtualLibraries.discsId => const UpcomingMoviesScreen(key: ValueKey('discs'), physical: true),
+              _ => UpcomingEpisodesScreen(key: _upcomingKey, embedded: true),
+            },
           ),
         ],
       );

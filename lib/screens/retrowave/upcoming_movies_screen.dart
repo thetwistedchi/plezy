@@ -11,7 +11,6 @@ import '../../services/settings_service.dart';
 import '../../theme/mono_tokens.dart';
 import '../../utils/media_navigation_helper.dart';
 import '../../widgets/app_icon.dart';
-import '../../widgets/desktop_app_bar.dart';
 
 /// Fork: movies coming out over the next three months, by day, from Trakt's
 /// calendars. [physical]: DVD and Blu-ray; otherwise cinema and streaming.
@@ -19,6 +18,15 @@ class UpcomingMoviesScreen extends StatefulWidget {
   const UpcomingMoviesScreen({super.key, this.physical = false});
 
   final bool physical;
+
+  /// The libraries page's refresh button.
+  static void refreshAll({required bool physical}) {
+    for (final r in physical
+        ? const [UpcomingMovieRelease.disc]
+        : const [UpcomingMovieRelease.cinema, UpcomingMovieRelease.streaming]) {
+      unawaited(UpcomingMovies.instance.load(r, force: true));
+    }
+  }
 
   @override
   State<UpcomingMoviesScreen> createState() => _UpcomingMoviesScreenState();
@@ -32,9 +40,6 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
   static bool _streaming = true;
 
   bool get _notableOnly => SettingsService.instance.read(SettingsService.upcomingMoviesNotable);
-
-  Pref<bool> get _homePref =>
-      widget.physical ? SettingsService.upcomingDiscsOnHome : SettingsService.upcomingMoviesOnHome;
 
   List<UpcomingMovieRelease> get _releases => widget.physical
       ? const [UpcomingMovieRelease.disc]
@@ -62,11 +67,6 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
     if (mounted) setState(() {});
   }
 
-  void _refresh() {
-    for (final r in _all) {
-      unawaited(_service.load(r, force: true));
-    }
-  }
 
   static IconData _releaseIcon(UpcomingMovieRelease r) => switch (r) {
     UpcomingMovieRelease.cinema => Symbols.theaters_rounded,
@@ -155,29 +155,10 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
     final mono = tokens(context);
     final theme = Theme.of(context);
     final items = _service.visible(_releases);
-    final onHome = SettingsService.instance.read(_homePref);
-    return Scaffold(
-      body: CustomScrollView(
+    // Shown inside the libraries page (its app bar has refresh and Manage
+    // libraries, where the Home row is switched), like Upcoming episodes.
+    return CustomScrollView(
         slivers: [
-          CustomAppBar(
-            automaticallyImplyLeading: false,
-            title: Text(widget.physical ? RetroStrings.upcomingDiscs : RetroStrings.upcomingMovies),
-            actions: [
-              // Fork: as a Home row, like Upcoming episodes.
-              IconButton(
-                tooltip: onHome ? RetroStrings.moviesHomeOff : RetroStrings.moviesHomeOn,
-                isSelected: onHome,
-                icon: AppIcon.retro(Symbols.home_rounded, fill: onHome ? 1.0 : 0.0),
-                onPressed: () =>
-                    unawaited(SettingsService.instance.write(_homePref, !onHome).then((_) => _changed())),
-              ),
-              IconButton(
-                tooltip: RetroStrings.upcomingRefresh,
-                icon: const AppIcon.retro(Symbols.refresh_rounded),
-                onPressed: _refresh,
-              ),
-            ],
-          ),
           SliverToBoxAdapter(child: _filters()),
           SliverToBoxAdapter(
             child: Padding(
@@ -283,7 +264,6 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
             ),
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
-      ),
     );
   }
 }

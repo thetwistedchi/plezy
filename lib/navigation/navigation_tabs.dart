@@ -1,15 +1,13 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import '../i18n/retro_strings.dart';
 import '../i18n/strings.g.dart';
 import '../services/youtube/youtube_webview.dart';
 import '../utils/platform_detector.dart';
 
 /// Navigation tab identifiers
-enum NavigationTabId { discover, explore, libraries, liveTv, search, youtube, upcomingMovies, upcomingDiscs, downloads, settings }
+enum NavigationTabId { discover, explore, libraries, liveTv, search, youtube, downloads, settings }
 
 /// Represents a navigation tab with its configuration
 class NavigationTab {
@@ -55,11 +53,6 @@ class NavigationTab {
       if (tab.id == NavigationTabId.explore && !hasExplore) return false;
       if (tab.id == NavigationTabId.downloads && PlatformDetector.isAppleTV()) return false;
       if (tab.id == NavigationTabId.youtube && !YouTubeWebView.isSupported) return false;
-      // Fork: desktop only for now (the phone bar has no room for them).
-      if ((tab.id == NavigationTabId.upcomingMovies || tab.id == NavigationTabId.upcomingDiscs) &&
-          !(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
-        return false;
-      }
       return true;
     }).toList();
   }
@@ -107,8 +100,6 @@ String _getSearchLabel() => t.common.search;
 String _getDownloadsLabel() => t.navigation.downloads;
 String _getSettingsLabel() => t.common.settings;
 String _getYouTubeLabel() => 'YouTube';
-String _getUpcomingMoviesLabel() => RetroStrings.upcomingMovies;
-String _getUpcomingDiscsLabel() => RetroStrings.upcomingDiscs;
 
 /// All navigation tabs in display order
 const allNavigationTabs = [
@@ -132,18 +123,6 @@ const allNavigationTabs = [
     onlineOnly: true,
     icon: Symbols.smart_display_rounded,
     getLabel: _getYouTubeLabel,
-  ),
-  NavigationTab(
-    id: NavigationTabId.upcomingMovies,
-    onlineOnly: true,
-    icon: Symbols.upcoming_rounded,
-    getLabel: _getUpcomingMoviesLabel,
-  ),
-  NavigationTab(
-    id: NavigationTabId.upcomingDiscs,
-    onlineOnly: true,
-    icon: Symbols.album_rounded,
-    getLabel: _getUpcomingDiscsLabel,
   ),
   NavigationTab(
     id: NavigationTabId.downloads,

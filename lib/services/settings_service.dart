@@ -920,8 +920,8 @@ class SettingsService extends BaseSharedPreferencesService {
 
   /// Fork: Upcoming movies / on disc: Home rows, "well-known only", hidden
   /// movies and release-day reminders (Trakt ids).
-  static const upcomingMoviesOnHome = BoolPref('retrowave_upcoming_movies_on_home', defaultValue: false);
-  static const upcomingDiscsOnHome = BoolPref('retrowave_upcoming_discs_on_home', defaultValue: false);
+  static const upcomingMoviesOnHome = BoolPref('retrowave_upcoming_movies_on_home', defaultValue: true);
+  static const upcomingDiscsOnHome = BoolPref('retrowave_upcoming_discs_on_home', defaultValue: true);
   static const upcomingMoviesNotable = BoolPref('retrowave_upcoming_movies_notable', defaultValue: true);
   static const upcomingMoviesHidden = StringListPref('retrowave_upcoming_movies_hidden');
   static const upcomingMovieReminders = StringListPref('retrowave_upcoming_movie_reminders');

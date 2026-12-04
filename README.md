@@ -50,7 +50,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - **Row design** per Home row: standard, posters, wide backdrops or small posters.
 - **Keep top bar visible** while scrolling, app-wide or per library (also for the YouTube feed).
 - With several servers, Home and the library list show up as soon as the quick servers answer; slow servers are added when they respond.
-- **Upcoming episodes** and **Free on plex.tv** are entries in the libraries list that can be moved or hidden; Upcoming can also be a Home row, and TV libraries get an Upcoming tab.
+- **Upcoming episodes**, **Upcoming movies**, **Upcoming on disc**, **Kids** and **Free on plex.tv** are entries in the libraries list that can be moved or hidden; the Upcoming entries and Kids can also be Home rows, and TV libraries get an Upcoming tab.
 
 **Player**
 - **Play from start** next to Resume, trailers in the player, audio, subtitles and zoom remembered per title, a 4K / HDR badge and a neon **Skip intro / credits** button.
@@ -86,7 +86,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 **Your viewing**
 - **Kids library**: the kids, family and animation movies and shows of all servers up to an age limit you choose, with filters, as an entry in the libraries list and a Home row, with a "New in Kids" row for titles added lately.
 - **Upcoming episodes**: next air dates of every show in your TV libraries (from TVmaze), plus the shows you follow on Trakt when signed in to Trakt. Aired episodes stay listed for a chosen number of days, and reminders announce new episodes of chosen shows when they air.
-- **Upcoming movies** and **Upcoming on disc**: own sections in the sidebar with the movies coming to cinemas, streaming and Blu-ray/DVD over the next three months, by day (from Trakt, no sign-in needed). Optional Home rows with Today/Tomorrow marks, release-day reminders and hiding single movies, like Upcoming episodes.
+- **Upcoming movies** and **Upcoming on disc**: entries in the libraries list (like Upcoming episodes) with the movies coming to cinemas, streaming and Blu-ray/DVD over the next three months, by day (from Trakt, no sign-in needed). Home rows with Today/Tomorrow marks, release-day reminders and hiding single movies.
 - **Watch statistics** (sidebar, above Settings): hours, films, episodes, streaks, most watched shows, rewatches, directors and actors with pictures, genres, decades and a year in review. Every number opens the titles behind it.
 - **Trakt history import** (Settings).
 

@@ -412,6 +412,8 @@ class _LibraryManagementSheetState extends State<_LibraryManagementSheet>
   static BoolPref? _homePref(MediaLibrary library) => switch (library.id) {
     VirtualLibraries.upcomingId => SettingsService.upcomingOnHome,
     VirtualLibraries.kidsId => SettingsService.kidsOnHome,
+    VirtualLibraries.moviesId => SettingsService.upcomingMoviesOnHome,
+    VirtualLibraries.discsId => SettingsService.upcomingDiscsOnHome,
     _ => null,
   };
 

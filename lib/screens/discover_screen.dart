@@ -225,6 +225,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             items: [for (final e in results) e.show],
           ),
         ),
+      // Fork: Upcoming movies / on disc, placed like Upcoming episodes.
+      if (moviesOn)
+        if (_movieRow(UpcomingMovies.moviesHubIdentifier, RetroStrings.upcomingMovies, const [
+              UpcomingMovieRelease.cinema,
+              UpcomingMovieRelease.streaming,
+            ])
+            case final hub?)
+          (VirtualLibraries.moviesId, hub),
+      if (discsOn)
+        if (_movieRow(UpcomingMovies.discsHubIdentifier, RetroStrings.upcomingDiscs, const [UpcomingMovieRelease.disc])
+            case final hub?)
+          (VirtualLibraries.discsId, hub),
       if (kidsOn && kids != null && kids.isNotEmpty)
         (
           VirtualLibraries.kidsId,
@@ -238,10 +250,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           ),
         ),
     ];
-    if (rows.isEmpty) return _hubsCache = _withMovieRows(base, moviesOn: moviesOn, discsOn: discsOn);
+    if (rows.isEmpty) return _hubsCache = base;
     // Each row after the rows of the libraries placed before it in the list.
     final libraries = VirtualLibraries.merge(context.read<LibrariesProvider>().libraries);
-    final upcomingKey = libraries.where((l) => l.id == VirtualLibraries.upcomingId).firstOrNull?.globalKey;
+    // The app pages' rows count like their libraries when placing the next.
+    String? keyOf(String id) => libraries.where((l) => l.id == id).firstOrNull?.globalKey;
+    final rowLibrary = {for (final (libraryId, hub) in rows) hub.identifier: keyOf(libraryId)};
     final hubs = List<MediaHub>.of(base);
     for (final (libraryId, hub) in rows) {
       final at = libraries.indexWhere((l) => l.id == libraryId);
@@ -253,8 +267,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         final libraryId = h.libraryId ?? h.items.firstOrNull?.libraryId;
         final hubKey = h.serverId != null && libraryId != null ? '${h.serverId}:$libraryId' : null;
         if (hubKey != null && before.contains(hubKey)) insertAt = i + 1;
-        // A row placed earlier (Upcoming) counts like its library.
-        if (h.identifier == UpcomingEpisodes.hubIdentifier && before.contains(upcomingKey)) insertAt = i + 1;
+        // A row placed earlier (Upcoming, Kids, …) counts like its library.
+        if (rowLibrary[h.identifier] case final key? when before.contains(key)) insertAt = i + 1;
       }
       if (at < 0 || at >= libraries.length - 1) insertAt = hubs.length;
       hubs.insert(insertAt, hub);
@@ -275,32 +289,15 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         ),
       );
     }
-    return _hubsCache = _withMovieRows(hubs, moviesOn: moviesOn, discsOn: discsOn);
+    return _hubsCache = hubs;
   }
 
-  /// Fork: the Upcoming movies / on disc rows, right after Upcoming
-  /// episodes (or first when that row isn't shown).
-  List<MediaHub> _withMovieRows(List<MediaHub> base, {required bool moviesOn, required bool discsOn}) {
-    MediaHub? row(String id, String title, Iterable<UpcomingMovieRelease> releases) {
-      final list = UpcomingMovies.instance.visible(releases);
-      if (list == null || list.isEmpty) return null;
-      final items = [for (final m in list.take(40)) m.item];
-      return MediaHub(id: id, title: title, type: 'movie', identifier: id, size: items.length, items: items);
-    }
-
-    final extra = [
-      if (moviesOn)
-        ?row(UpcomingMovies.moviesHubIdentifier, RetroStrings.upcomingMovies, const [
-          UpcomingMovieRelease.cinema,
-          UpcomingMovieRelease.streaming,
-        ]),
-      if (discsOn) ?row(UpcomingMovies.discsHubIdentifier, RetroStrings.upcomingDiscs, const [UpcomingMovieRelease.disc]),
-    ];
-    if (extra.isEmpty) return base;
-    final hubs = List<MediaHub>.of(base);
-    final at = hubs.indexWhere((h) => h.identifier == UpcomingEpisodes.hubIdentifier);
-    hubs.insertAll(at < 0 ? 0 : at + 1, extra);
-    return hubs;
+  /// Fork: an Upcoming movies / on disc row, if its list has movies.
+  static MediaHub? _movieRow(String id, String title, Iterable<UpcomingMovieRelease> releases) {
+    final list = UpcomingMovies.instance.visible(releases);
+    if (list == null || list.isEmpty) return null;
+    final items = [for (final m in list.take(40)) m.item];
+    return MediaHub(id: id, title: title, type: 'movie', identifier: id, size: items.length, items: items);
   }
 
   /// Kids titles added in the last 30 days (the list is newest first).

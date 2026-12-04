@@ -27,6 +27,8 @@ class VirtualLibraries {
   static const upcomingId = 'retrowave-upcoming';
   static const freeOnPlexId = 'retrowave-freeonplex';
   static const kidsId = 'retrowave-kids';
+  static const moviesId = 'retrowave-upcoming-movies';
+  static const discsId = 'retrowave-upcoming-discs';
   static const _orderKey = 'retrowave_virtual_library_order';
 
   /// Bumped when the order changes, for the sidebar and Home.
@@ -42,18 +44,26 @@ class VirtualLibraries {
   static List<MediaLibrary> entries({required bool withPlex}) => [
     MediaLibrary(id: upcomingId, backend: MediaBackend.plex, title: RetroStrings.upcomingEpisodes, kind: MediaKind.show),
     MediaLibrary(id: kidsId, backend: MediaBackend.plex, title: RetroStrings.kidsLibrary, kind: MediaKind.movie),
+    MediaLibrary(id: moviesId, backend: MediaBackend.plex, title: RetroStrings.upcomingMovies, kind: MediaKind.movie),
+    MediaLibrary(id: discsId, backend: MediaBackend.plex, title: RetroStrings.upcomingDiscs, kind: MediaKind.movie),
     if (withPlex) MediaLibrary(id: freeOnPlexId, backend: MediaBackend.plex, title: RetroStrings.freeOnPlex),
   ];
 
   /// Where an app page's titles come from, shown under it in the sidebar.
   static String sourceLabel(MediaLibrary library) =>
-      library.id == freeOnPlexId ? 'plex.tv' : RetroStrings.allServers;
+      switch (library.id) {
+        freeOnPlexId => 'plex.tv',
+        moviesId || discsId => 'Trakt',
+        _ => RetroStrings.allServers,
+      };
 
   static bool isVirtual(MediaLibrary library) => library.serverId == null && library.id.startsWith('retrowave-');
 
   static IconData iconFor(MediaLibrary library) => switch (library.id) {
     upcomingId => Symbols.calendar_month_rounded,
     kidsId => Symbols.child_care_rounded,
+    moviesId => Symbols.upcoming_rounded,
+    discsId => Symbols.album_rounded,
     _ => Symbols.local_activity_rounded,
   };
 
@@ -116,7 +126,8 @@ class VirtualLibraries {
 
   /// App pages shown inside the libraries page (selected like a library)
   /// rather than as a page of their own.
-  static bool opensInline(MediaLibrary library) => library.id == upcomingId || library.id == kidsId;
+  static bool opensInline(MediaLibrary library) =>
+      library.id == upcomingId || library.id == kidsId || library.id == moviesId || library.id == discsId;
 
   /// The app page with [globalKey] that [opensInline], if it is one.
   static MediaLibrary? inlineFor(String? globalKey) {
