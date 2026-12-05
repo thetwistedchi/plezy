@@ -6,6 +6,9 @@ import 'frosted_bar.dart';
 /// Height of an [OptionsChipsBar] (padding + chip + padding).
 const double optionsChipsBarHeight = 32.0;
 
+/// Fork: space between the chips and the 1 px line under a pinned chips bar.
+const double optionsChipsBarLineGap = 10.0;
+
 /// Describes one chip in an [OptionsChipsBar].
 ///
 /// Pure data: the bar renders each descriptor as a [FocusableFilterChip] and
@@ -167,23 +170,26 @@ class OptionsChipsBarDelegate extends SliverPersistentHeaderDelegate {
   const OptionsChipsBarDelegate({required this.builder, this.height = optionsChipsBarHeight});
 
   @override
-  double get minExtent => height;
+  double get minExtent => height + optionsChipsBarLineGap;
 
   @override
-  double get maxExtent => height;
+  double get maxExtent => height + optionsChipsBarLineGap;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     // Fork: frosted like the top bar (pinned filter bars keep content under them).
     // with a 1 px line where the bars end and the posters begin.
     return SizedBox(
-      height: height,
+      height: height + optionsChipsBarLineGap,
       child: FrostedBar(
         child: DecoratedBox(
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: frostedBarEdge(context))),
           ),
-          child: builder(context),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: optionsChipsBarLineGap),
+            child: builder(context),
+          ),
         ),
       ),
     );
