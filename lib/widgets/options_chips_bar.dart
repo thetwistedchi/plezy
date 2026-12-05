@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/page_backdrop.dart';
 import 'focusable_filter_chip.dart';
 import 'frosted_bar.dart';
 
@@ -101,8 +100,8 @@ class OptionsChipsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Fork: no own background; the frosted bar behind it shows through.
     return Container(
-      color: Theme.of(context).pageColor,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       alignment: .centerLeft,
       // Scrolls sideways once quick filters and pills outgrow the width.
@@ -176,7 +175,18 @@ class OptionsChipsBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     // Fork: frosted like the top bar (pinned filter bars keep content under them).
-    return SizedBox(height: height, child: FrostedBar(child: builder(context)));
+    // with a 1 px line where the bars end and the posters begin.
+    return SizedBox(
+      height: height,
+      child: FrostedBar(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: frostedBarEdge(context))),
+          ),
+          child: builder(context),
+        ),
+      ),
+    );
   }
 
   @override
