@@ -14,10 +14,10 @@ Future<void> showSeriesSkipDialog(BuildContext context, String seriesKey, String
   };
 
   Widget group(StateSetter setDialog, {required bool credits}) {
-    final own = SeriesSkip.modeFor(seriesKey, credits: credits);
+    final own = SeriesSkip.storedMode(seriesKey, credits: credits);
     final app = SettingsService.instance.read(credits ? SettingsService.skipCreditsMode : SettingsService.skipIntroMode);
     Future<void> pick(SkipMarkerMode? mode) async {
-      await SeriesSkip.setMode(seriesKey, credits: credits, mode: mode);
+      await SeriesSkip.setMode(seriesKey, title, credits: credits, mode: mode);
       setDialog(() {});
     }
 

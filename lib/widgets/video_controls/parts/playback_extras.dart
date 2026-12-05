@@ -41,6 +41,15 @@ extension _PlexVideoControlsPlaybackExtrasMethods on _PlexVideoControlsState {
       _chaptersLoaded = true;
       _markersLoaded = true;
     });
+    // Fork: what the skip logic works with, for logs about skipping.
+    final intros = extras.markers.where((m) => !m.isCredits).length;
+    final credits = extras.markers.length - intros;
+    final meta = widget.metadata;
+    appLogger.d(
+      'Skip markers: $intros intro, $credits credits; series ${SeriesSkip.keyOf(meta) ?? '-'} '
+      '"${SeriesSkip.titleOf(meta) ?? ''}"; series setting intro=${SeriesSkip.modeFor(meta, credits: false)?.name ?? 'app'} '
+      'credits=${SeriesSkip.modeFor(meta, credits: true)?.name ?? 'app'}',
+    );
     _syncCurrentMarkerForCurrentPosition();
   }
 }

@@ -898,7 +898,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
   // Skip-marker state
   // Fork: a series' own setting (details page) wins over the app setting.
   SkipMarkerMode _skipModeFor(MediaMarker marker) =>
-      SeriesSkip.modeFor(SeriesSkip.keyOf(widget.metadata), credits: marker.isCredits) ??
+      SeriesSkip.modeFor(widget.metadata, credits: marker.isCredits) ??
       _settings.read(marker.isCredits ? SettingsService.skipCreditsMode : SettingsService.skipIntroMode);
   int get _autoSkipDelay => _settings.read(SettingsService.autoSkipDelay);
   Timer? _autoSkipTimer;

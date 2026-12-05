@@ -526,6 +526,29 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
             ),
           );
 
+    // Fork: Skip Intro / Skip Credits for this series, next to the ⋮ menu.
+    // Not in the compact tiers; there the ⋮ menu entry stays the way in.
+    final seriesSkipKey = widget.isOffline ? null : SeriesSkip.keyOf(metadata);
+    Future<void> openSeriesSkip() async {
+      if (seriesSkipKey == null) return;
+      await showSeriesSkipDialog(context, seriesSkipKey, SeriesSkip.titleOf(metadata) ?? RetroStrings.seriesSkip);
+      if (mounted) setState(() {});
+    }
+
+    final seriesSkipAction = seriesSkipKey == null
+        ? null
+        : FocusableAction(
+            debugLabel: 'detail_series_skip',
+            onPressed: () => unawaited(openSeriesSkip()),
+            builder: (context, state) => iconActionButton(
+              state,
+              onPressed: () => unawaited(openSeriesSkip()),
+              // Filled once the series has its own setting.
+              icon: AppIcon(Symbols.fast_forward_rounded, fill: SeriesSkip.hasOverride(seriesSkipKey) ? 1 : 0),
+              tooltip: RetroStrings.seriesSkip,
+            ),
+          );
+
     void showMoreActions() => _contextMenuKey.currentState?.showContextMenu(context);
 
     final moreActionsAction = widget.isOffline
@@ -554,6 +577,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       ?downloadAction,
       watchedAction,
       ?watchlistAction,
+      ?seriesSkipAction,
       ?moreActionsAction,
     ];
 
@@ -627,8 +651,13 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         final maxWidth = constraints.maxWidth;
         // TV screens are wide and D-pad focus should see every direct action.
         // On smaller online screens, hidden actions remain available from ⋮.
+        // Fork: on TV the series skip button gives way first when the row
+        // would reach past the hero column (the ⋮ menu still has it).
+        final tvActions = isTv && maxWidth.isFinite && estimatedRowWidth(allActions) > maxWidth
+            ? [for (final a in allActions) if (!identical(a, seriesSkipAction)) a]
+            : allActions;
         final actions = isTv || !maxWidth.isFinite || estimatedRowWidth(allActions) <= maxWidth
-            ? allActions
+            ? tvActions
             : compactActionsFor(maxWidth);
         final status = tracksStatusFor(actions, maxWidth);
         // Fork: on TV every action stays; when the hero column is too narrow
@@ -782,11 +811,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
           icon: Symbols.fast_forward_rounded,
           label: RetroStrings.seriesSkip,
           onSelected: () => unawaited(
-            showSeriesSkipDialog(
-              context,
-              seriesKey,
-              (metadata.isShow ? metadata.title : metadata.grandparentTitle ?? metadata.parentTitle) ?? RetroStrings.seriesSkip,
-            ),
+            showSeriesSkipDialog(context, seriesKey, SeriesSkip.titleOf(metadata) ?? RetroStrings.seriesSkip),
           ),
         ),
     ];
