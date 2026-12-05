@@ -50,6 +50,7 @@ import '../../services/keyboard_shortcuts_service.dart';
 import '../../services/live_seek_accumulator.dart';
 import '../../services/device_adjustment_service.dart';
 import '../../services/scrub_preview_source.dart';
+import '../../services/retrowave/series_skip.dart';
 import '../../services/player_sync_offsets.dart';
 import '../../services/scoped_player_prefs.dart';
 import '../../services/settings_service.dart';
@@ -895,7 +896,9 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
   // Position subscription for marker tracking
   StreamSubscription<Duration>? _positionSubscription;
   // Skip-marker state
+  // Fork: a series' own setting (details page) wins over the app setting.
   SkipMarkerMode _skipModeFor(MediaMarker marker) =>
+      SeriesSkip.modeFor(SeriesSkip.keyOf(widget.metadata), credits: marker.isCredits) ??
       _settings.read(marker.isCredits ? SettingsService.skipCreditsMode : SettingsService.skipIntroMode);
   int get _autoSkipDelay => _settings.read(SettingsService.autoSkipDelay);
   Timer? _autoSkipTimer;
@@ -990,6 +993,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
       SettingsService.rotationLocked,
       SettingsService.skipIntroMode,
       SettingsService.skipCreditsMode,
+      SettingsService.seriesSkipModes,
       SettingsService.autoSkipDelay,
       SettingsService.videoPlayerNavigationEnabled,
       SettingsService.showPerformanceOverlay,
@@ -1001,6 +1005,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
     // prompt now, not on the next position tick (paused playback never ticks).
     bindEffect(SettingsService.skipIntroMode, (_) => _syncCurrentMarkerForCurrentPosition(), fireImmediately: false);
     bindEffect(SettingsService.skipCreditsMode, (_) => _syncCurrentMarkerForCurrentPosition(), fireImmediately: false);
+    bindEffect(SettingsService.seriesSkipModes, (_) => _syncCurrentMarkerForCurrentPosition(), fireImmediately: false);
     _releaseChromeListener = bindListenable(widget.chromeController, _onChromeChanged);
     bindListenable(_chromeScopeNode, _onChromeScopeFocusChanged);
     _releaseSyncOffsetsListener = bindListenable(PlayerSyncOffsets.of(widget.player), _onSyncOffsetsChanged);

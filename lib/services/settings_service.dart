@@ -929,6 +929,9 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Fork: Recommended rows switched off per library type (LibraryRowFilter).
   static const libraryHiddenRows = StringListPref('retrowave_library_hidden_rows');
 
+  /// Fork: Skip Intro / Skip Credits set per series (SeriesSkip).
+  static const seriesSkipModes = StringListPref('retrowave_series_skip_modes');
+
   /// Fork: entries per statistics list (10, 20 or 50).
   static const statsListLength = IntPref('retrowave_stats_list_length', defaultValue: 10);
 
@@ -1672,6 +1675,7 @@ class SettingsService extends BaseSharedPreferencesService {
     upcomingMoviesHidden,
     upcomingMovieReminders,
     libraryHiddenRows,
+    seriesSkipModes,
     showFilmSeries,
     showHiddenLibrariesEntry,
     pinTopBar,

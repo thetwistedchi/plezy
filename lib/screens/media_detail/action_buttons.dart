@@ -776,6 +776,19 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
           label: RetroStrings.copyTmdbLink,
           onSelected: () => copy('https://www.themoviedb.org/$tmdbKind/$tmdb'),
         ),
+      // Fork: Skip Intro / Skip Credits for this series only.
+      if (SeriesSkip.keyOf(metadata) case final seriesKey?)
+        MediaMenuExtraEntry(
+          icon: Symbols.fast_forward_rounded,
+          label: RetroStrings.seriesSkip,
+          onSelected: () => unawaited(
+            showSeriesSkipDialog(
+              context,
+              seriesKey,
+              (metadata.isShow ? metadata.title : metadata.grandparentTitle ?? metadata.parentTitle) ?? RetroStrings.seriesSkip,
+            ),
+          ),
+        ),
     ];
   }
 
