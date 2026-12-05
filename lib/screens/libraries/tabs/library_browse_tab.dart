@@ -2069,11 +2069,20 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
             // Floating chips: scroll off with content but snap back into view
             // on upward direction reversal, matching the outer floating
             // SliverAppBar's behavior.
+            // Fork: kept visible all the time (like the tabs above), right
+            // under the top bar: floating, it came back over the tabs.
             if (!_usesMobileBrowseOptions)
               SliverPersistentHeader(
-                floating: true,
-                pinned: false,
-                delegate: OptionsChipsBarDelegate(height: _chipsHeaderHeight, builder: (_) => _buildChipsHeader()),
+                floating: false,
+                pinned: true,
+                delegate: OptionsChipsBarDelegate(
+                  height: _chipsHeaderHeight,
+                  // Opaque like the top bar, so the posters scroll under it.
+                  builder: (context) => ColoredBox(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: _buildChipsHeader(),
+                  ),
+                ),
               ),
             ..._buildContentSlivers(),
           ],
