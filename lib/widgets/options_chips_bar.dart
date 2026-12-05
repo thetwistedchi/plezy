@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/page_backdrop.dart';
 import 'focusable_filter_chip.dart';
+import 'frosted_bar.dart';
 
 /// Height of an [OptionsChipsBar] (padding + chip + padding).
 const double optionsChipsBarHeight = 32.0;
@@ -174,7 +175,8 @@ class OptionsChipsBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return SizedBox(height: height, child: builder(context));
+    // Fork: frosted like the top bar (pinned filter bars keep content under them).
+    return SizedBox(height: height, child: FrostedBar(child: builder(context)));
   }
 
   @override

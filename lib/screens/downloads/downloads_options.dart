@@ -558,9 +558,10 @@ mixin DownloadsTabOptionsMixin<T extends StatefulWidget> on State<T> implements 
   /// returns nothing on mobile.
   Widget optionsChipsBarSliver() {
     if (!_usesChipsBar) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    // Fork: kept visible under the top bar, like the libraries' filter bar.
     return SliverPersistentHeader(
-      floating: true,
-      pinned: false,
+      floating: false,
+      pinned: true,
       delegate: OptionsChipsBarDelegate(builder: (_) => buildOptionsChipsBar()),
     );
   }

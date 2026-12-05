@@ -2077,11 +2077,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
                 pinned: true,
                 delegate: OptionsChipsBarDelegate(
                   height: _chipsHeaderHeight,
-                  // Opaque like the top bar, so the posters scroll under it.
-                  builder: (context) => ColoredBox(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    child: _buildChipsHeader(),
-                  ),
+                  builder: (context) => _buildChipsHeader(),
                 ),
               ),
             ..._buildContentSlivers(),

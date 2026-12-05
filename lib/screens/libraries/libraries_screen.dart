@@ -25,6 +25,7 @@ import '../../services/retrowave/virtual_libraries.dart';
 import '../retrowave/kids_library_view.dart';
 import '../retrowave/upcoming_episodes_screen.dart';
 import '../retrowave/upcoming_movies_screen.dart';
+import '../../widgets/frosted_bar.dart';
 import '../../widgets/settings_builder.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/platform_detector.dart';
@@ -1032,7 +1033,9 @@ class _LibrariesScreenState extends State<LibrariesScreen>
       pinned: !floating,
       floating: floating,
       snap: floating,
-      backgroundColor: useTvRecommendedBackdrop ? Colors.transparent : Theme.of(context).scaffoldBackgroundColor,
+      // Fork: frosted like the filter bar under it (content scrolls under both).
+      backgroundColor: Colors.transparent,
+      flexibleSpace: useTvRecommendedBackdrop ? null : const FrostedBar(),
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
       scrolledUnderElevation: 0,
