@@ -31,6 +31,7 @@ Branch `retrowave`, repo thetwistedchi/plezy. Fork code is marked with `// Fork:
 - **Doc comments**: no `<...>` in `///` comments (read as HTML).
 - **New settings**: add the pref to the backup list in `settings_service.dart`.
 - **Context**: no `BuildContext` use after an `await` without a `mounted` check.
+- **Extensions on State** (e.g. `media_detail/*.dart` parts): no `setState`; use the class's wrapper (`_setDetailState`).
 
 ## Releases
 

@@ -532,7 +532,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     Future<void> openSeriesSkip() async {
       if (seriesSkipKey == null) return;
       await showSeriesSkipDialog(context, seriesSkipKey, SeriesSkip.titleOf(metadata) ?? RetroStrings.seriesSkip);
-      if (mounted) setState(() {});
+      if (mounted) _setDetailState(() {});
     }
 
     final seriesSkipAction = seriesSkipKey == null
