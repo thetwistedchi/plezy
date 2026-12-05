@@ -2062,6 +2062,10 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
                 },
               ),
             ),
+            // Fork: room for the top bar where it overlaps this tab (kept
+            // visible, or floated back in); without it the filter chips slid
+            // under the tabs. Like the other tabs.
+            SliverOverlapInjector(handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context)),
             // Floating chips: scroll off with content but snap back into view
             // on upward direction reversal, matching the outer floating
             // SliverAppBar's behavior.
