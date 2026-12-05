@@ -21,31 +21,40 @@ Future<void> showSeriesSkipDialog(BuildContext context, String seriesKey, String
       setDialog(() {});
     }
 
+    // One line per kind: the app setting sits in the heading so the chips
+    // stay short; scaled down only if a large text size still overflows.
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(top: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(credits ? t.settings.skipCreditsMode : t.settings.skipIntroMode),
+          Text(
+            '${credits ? t.settings.skipCreditsMode : t.settings.skipIntroMode}  ·  ${RetroStrings.seriesSkipAppIs(label(app))}',
+          ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(
-                showCheckmark: false,
-                label: Text(RetroStrings.seriesSkipAppSetting(label(app))),
-                selected: own == null,
-                onSelected: (_) => pick(null),
-              ),
-              for (final m in SkipMarkerMode.values)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 ChoiceChip(
                   showCheckmark: false,
-                  label: Text(label(m)),
-                  selected: own == m,
-                  onSelected: (_) => pick(m),
+                  label: Text(RetroStrings.seriesSkipDefault),
+                  selected: own == null,
+                  onSelected: (_) => pick(null),
                 ),
-            ],
+                for (final m in SkipMarkerMode.values) ...[
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    showCheckmark: false,
+                    label: Text(label(m)),
+                    selected: own == m,
+                    onSelected: (_) => pick(m),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ),
@@ -58,7 +67,7 @@ Future<void> showSeriesSkipDialog(BuildContext context, String seriesKey, String
       builder: (dialogContext, setDialog) => AlertDialog(
         title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
         content: SizedBox(
-          width: 460,
+          width: 500,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

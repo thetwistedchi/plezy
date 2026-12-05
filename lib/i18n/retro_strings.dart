@@ -881,5 +881,6 @@ class RetroStrings {
     'Applies to this series only. Other series keep the app setting.',
     'Gilt nur für diese Serie. Andere Serien behalten die App-Einstellung.',
   );
-  static String seriesSkipAppSetting(String mode) => _t('App setting ($mode)', 'App-Einstellung ($mode)');
+  static String get seriesSkipDefault => _t('Default', 'Standard');
+  static String seriesSkipAppIs(String mode) => _t('Default: $mode', 'Standard: $mode');
 }
