@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../../media/library_first_character.dart';
 import '../../../media/library_genre.dart';
 import '../../../media/library_query.dart';
+import '../../../media/media_backend.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_kind.dart';
 import '../../../media/media_library.dart';
@@ -19,6 +20,7 @@ import '../../../focus/input_mode_tracker.dart';
 import '../../../media/media_filter.dart';
 import '../../../media/media_sort.dart';
 import '../../../widgets/settings_builder.dart';
+import '../../../services/retrowave/original_title_search.dart';
 import '../../../services/library_query_translator.dart';
 import '../../../services/plex_constants.dart';
 import '../../../utils/error_message_utils.dart';
@@ -1054,12 +1056,44 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
   @override
   Future<LibraryPage<MediaItem>> fetchPage(int start, int size, AbortController? abort) async {
     final client = context.getMediaClientForLibrary(widget.library);
-    return client.fetchLibraryPagedContent(
+    final page = await client.fetchLibraryPagedContent(
       widget.library.id,
       query: _buildQuery(clauses: _selectedFilters, offset: start, limit: size),
       libraryKind: widget.library.kind,
       abort: abort,
     );
+    // Fork: Plex's search only looks at the title (the library's language);
+    // items whose original title matches are added, when the title search
+    // fits in one page. Jellyfin and Emby already search original titles.
+    final search = widget.searchText.trim();
+    if (start != 0 ||
+        search.isEmpty ||
+        _selectedGrouping == 'folders' ||
+        widget.library.backend != MediaBackend.plex ||
+        page.totalCount > page.items.length) {
+      return page;
+    }
+    try {
+      final extra = await OriginalTitleSearch.matches(
+        key: '${widget.library.globalKey}|$_selectedGrouping|${_selectedFilters.map((f) => f.toString()).join(',')}',
+        search: search,
+        exclude: {for (final i in page.items) i.id},
+        loadAll: () async {
+          final all = await client.fetchLibraryPagedContent(
+            widget.library.id,
+            query: _buildQuery(clauses: _selectedFilters, offset: 0, limit: OriginalTitleSearch.maxItems),
+            libraryKind: widget.library.kind,
+            abort: abort,
+          );
+          return all.items;
+        },
+      );
+      if (extra.isEmpty) return page;
+      final items = [...page.items, ...extra];
+      return LibraryPage(items: items, totalCount: items.length, offset: page.offset);
+    } catch (_) {
+      return page;
+    }
   }
 
   @override
