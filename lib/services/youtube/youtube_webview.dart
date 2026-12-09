@@ -177,6 +177,8 @@ class YouTubeWebView {
     if (sent != null && position < sent + 60) return;
     _historyDone[videoId] = position;
     _historyQueued++;
+    _roundTotal++;
+    _publishProgress();
     _historyChain = _historyChain.then((_) async {
       // Likes go first: the history can wait, a click should not.
       while (_likesWaiting > 0) {
@@ -261,9 +263,31 @@ class YouTubeWebView {
       });
     }).whenComplete(() {
       _historyQueued--;
+      _roundDone++;
       // The round is done: check what YouTube stored.
-      if (_historyQueued == 0 && _historyToVerify.isNotEmpty) _scheduleHistoryCheck();
+      if (_historyQueued == 0 && _historyToVerify.isNotEmpty) {
+        _checking = true;
+        _scheduleHistoryCheck();
+      }
+      _publishProgress();
     });
+  }
+
+  /// Fork: progress of the running history sync for the settings page;
+  /// null while none runs.
+  static final ValueNotifier<({int done, int total, bool checking})?> historySyncProgress = ValueNotifier(null);
+  static int _roundTotal = 0;
+  static int _roundDone = 0;
+  static bool _checking = false;
+
+  static void _publishProgress() {
+    if (_historyQueued == 0 && !_checking) {
+      _roundTotal = 0;
+      _roundDone = 0;
+      historySyncProgress.value = null;
+      return;
+    }
+    historySyncProgress.value = (done: _roundDone, total: _roundTotal, checking: _checking);
   }
 
   /// Visits queued or running.
@@ -277,9 +301,15 @@ class YouTubeWebView {
   static final Set<String> _historyRetried = {};
 
   static void _scheduleHistoryCheck() {
-    _historyChain = _historyChain.then((_) => _verifyHistory()).catchError((Object e) {
-      appLogger.d('YouTube history check failed', error: e);
-    });
+    _historyChain = _historyChain
+        .then((_) => _verifyHistory())
+        .catchError((Object e) {
+          appLogger.d('YouTube history check failed', error: e);
+        })
+        .whenComplete(() {
+          _checking = false;
+          _publishProgress();
+        });
   }
 
   /// Fork: reads the account's YouTube history and compares each video

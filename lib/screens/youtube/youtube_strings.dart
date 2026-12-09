@@ -303,6 +303,10 @@ class YtStrings {
     'All $n watched videos are opened once more in the background, about 15 seconds each. This can take a while. Continue?',
     'Alle $n geschauten Videos werden im Hintergrund noch einmal geöffnet, jeweils etwa 15 Sekunden. Das kann eine Weile dauern. Fortfahren?',
   );
+  static String historySyncProgress(int done, int total) =>
+      _t('Syncing watched videos: $done of $total', 'Geschaute Videos werden abgeglichen: $done von $total');
+  static String get historySyncChecking =>
+      _t('Checking the YouTube history…', 'YouTube-Verlauf wird geprüft…');
   static String get historyResyncStart => _t('Sync again', 'Neu abgleichen');
   static String get historySyncNow => _t('Sync watched videos now', 'Geschaute Videos jetzt abgleichen');
   static String historySyncNowSub(int n) => n == 0

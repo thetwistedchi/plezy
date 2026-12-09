@@ -678,6 +678,38 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                                   );
                                 },
                               ),
+                            // Fork: a running sync, with how far it got.
+                            ValueListenableBuilder(
+                              valueListenable: YouTubeWebView.historySyncProgress,
+                              builder: (context, progress, _) {
+                                if (progress == null) return const SizedBox.shrink();
+                                final total = progress.total;
+                                final done = progress.done.clamp(0, total);
+                                return Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        progress.checking
+                                            ? YtStrings.historySyncChecking
+                                            : YtStrings.historySyncProgress(done, total),
+                                        style: Theme.of(context).textTheme.bodyMedium,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(3),
+                                        child: LinearProgressIndicator(
+                                          // Indeterminate while YouTube's history is read back.
+                                          value: progress.checking || total == 0 ? null : done / total,
+                                          minHeight: 5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
                             if (_settings.syncHistory)
                               ListTile(
                                 leading: AppIcon(Symbols.restart_alt_rounded, color: mono.textMuted),
