@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
+
+import '../widgets/app_icon.dart';
 import 'gapped_track_shape.dart';
 import 'mono_tokens.dart';
 import 'page_backdrop.dart';
@@ -393,6 +396,13 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform}) {
     // avoid jarring brightness on HDR playback / dark mode.
     // Fork: hover bubbles in the app's colours (Material's default is a
     // light grey box) - night with a violet neon edge in retrowave.
+    // Fork: the app bars' back arrow as the neon glyph on retrowave (pages
+    // that use Flutter's own back button, like the YouTube sub-pages).
+    actionIconTheme: c == MonoPalette.retrowave
+        ? ActionIconThemeData(
+            backButtonIconBuilder: (context) => const AppIcon(Symbols.arrow_back_rounded, retro: true),
+          )
+        : null,
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
         color: c == MonoPalette.retrowave ? RetroColors.night90 : c.surface,

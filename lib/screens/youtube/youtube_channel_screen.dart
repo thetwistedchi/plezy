@@ -158,11 +158,10 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
               );
               if (mounted) setState(() {});
             },
-            icon: AppIcon(
-              Symbols.star_rounded,
-              fill: _settings.isFavorite(widget.channelId) ? 1 : 0,
-              color: _settings.isFavorite(widget.channelId) ? accent : null,
-            ),
+            // Fork: the neon star; a favourite keeps the filled accent star.
+            icon: _settings.isFavorite(widget.channelId)
+                ? AppIcon(Symbols.star_rounded, fill: 1, color: accent)
+                : const AppIcon.retro(Symbols.star_rounded, fill: 0),
           ),
           IconButton(
             tooltip: YtStrings.openOnYouTube,
@@ -172,7 +171,7 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
                 mode: LaunchMode.externalApplication,
               ),
             ),
-            icon: const AppIcon(Symbols.open_in_new_rounded),
+            icon: const AppIcon.retro(Symbols.open_in_new_rounded),
           ),
         ],
       ),

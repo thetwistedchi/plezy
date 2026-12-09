@@ -38,7 +38,7 @@ class YouTubeHomeButton extends StatelessWidget {
     return IconButton(
       tooltip: YtStrings.youtubeHome,
       onPressed: () => goHome(context),
-      icon: const AppIcon(Symbols.home_rounded),
+      icon: const AppIcon.retro(Symbols.home_rounded),
     );
   }
 }

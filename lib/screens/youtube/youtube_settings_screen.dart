@@ -249,13 +249,13 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
             tooltip: YtStrings.channels,
             onPressed: () =>
                 Navigator.of(context).push(ytRoute<void>('channels', (_) => const YouTubeChannelsScreen())),
-            icon: const AppIcon(Symbols.subscriptions_rounded),
+            icon: const AppIcon.retro(Symbols.subscriptions_rounded),
           ),
           IconButton(
             tooltip: YtStrings.guide,
             onPressed: () =>
                 Navigator.of(context).push(ytRoute<void>('guide', (_) => const YouTubeGuideScreen())),
-            icon: const AppIcon(Symbols.help_rounded),
+            icon: const AppIcon.retro(Symbols.help_rounded),
           ),
         ],
       ),

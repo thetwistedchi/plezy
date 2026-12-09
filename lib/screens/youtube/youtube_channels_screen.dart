@@ -102,7 +102,7 @@ class _YouTubeChannelsScreenState extends State<YouTubeChannelsScreen> {
             tooltip: YtStrings.guide,
             onPressed: () =>
                 Navigator.of(context).push(ytRoute<void>('guide', (_) => const YouTubeGuideScreen())),
-            icon: const AppIcon(Symbols.help_rounded),
+            icon: const AppIcon.retro(Symbols.help_rounded),
           ),
         ],
       ),
