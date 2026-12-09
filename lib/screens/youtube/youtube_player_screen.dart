@@ -1714,16 +1714,38 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                 ),
-                Text(
-                  [
-                    _video.channelTitle,
-                    if (_published != null) YtStrings.age(_published!),
-                    if (_views != null) YtStrings.views(_views!),
-                    if (_queue.length > 1) YtStrings.queuePosition(_index + 1, _queue.length),
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+                // Fork: the channel name opens the channel page.
+                Row(
+                  children: [
+                    Flexible(
+                      child: MouseRegion(
+                        cursor: _video.channelId.isEmpty ? MouseCursor.defer : SystemMouseCursors.click,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _video.channelId.isEmpty ? null : () => unawaited(_openChannel()),
+                          child: Text(
+                            _video.channelTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(
+                        [
+                          '',
+                          if (_published != null) YtStrings.age(_published!),
+                          if (_views != null) YtStrings.views(_views!),
+                          if (_queue.length > 1) YtStrings.queuePosition(_index + 1, _queue.length),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
