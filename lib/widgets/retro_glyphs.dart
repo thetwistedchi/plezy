@@ -196,7 +196,154 @@ abstract final class RetroGlyphs {
   static const _upload = '<path d="M12 15V4.5M7.5 9 12 4.5 16.5 9"/>|<path d="M4.5 19.5h15"/>';
   static const _keyboard = '<rect x="3" y="6" width="18" height="12" rx="2"/>|<path d="M7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M8 14.5h8"/>';
 
+  // Fork: glyphs for the settings pages.
+  static const _addLink = '<path d="M10 15.5H7a3.5 3.5 0 0 1 0-7h3M14 8.5h3a3.5 3.5 0 0 1 3.3 2.3M8.5 12h7"/>|<path d="M18 14v6M15 17h6"/>';
+  static const _animation = '<circle cx="14.5" cy="9.5" r="5"/>|<path d="M9.5 6.8a5 5 0 0 0 0 8.4M6.2 9a5 5 0 0 0 1.6 7.4"/>';
+  static const _article = '<rect x="4.5" y="3.5" width="15" height="17" rx="2"/>|<path d="M8 8.5h8M8 12h8M8 15.5h5"/>';
+  static const _autoTimer = '<circle cx="12" cy="13" r="7.5"/><path d="M10 3h4"/>|<path d="M12 9v4l2.5 2"/>';
+  static const _backspace = '<path d="M8 5.5h11a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H8L3 12Z"/>|<path d="M11 9.5l5 5M16 9.5l-5 5"/>';
+  static const _battery = '<rect x="7" y="4.5" width="10" height="16" rx="2"/><path d="M10 2.5h4"/>|<path d="M12 8.5v5M12 16.5v.01"/>';
+  static const _blur = '<path d="M4 6h16M4 18h16"/>|<path d="M7 10h.01M12 10h.01M17 10h.01M7 14h.01M12 14h.01M17 14h.01"/>';
+  static const _borderColor = '<path d="M14.5 4.5l3 3L9 16H6v-3Z"/>|<path d="M4 20h16"/>';
+  static const _borderStyle = '<path d="M4 20V6a2 2 0 0 1 2-2h14"/>|<path d="M9 20h.01M13 20h.01M17 20h.01M20 9v.01M20 13v.01M20 17v.01"/>';
+  static const _bug = '<rect x="7.5" y="7.5" width="9" height="12" rx="4.5"/><path d="M9.5 7.5a2.5 2.5 0 0 1 5 0"/>|<path d="M4 11h3.5M16.5 11H20M4 16h3.5M16.5 16H20M12 11v8"/>';
+  static const _chat = '<path d="M4.5 5.5h15a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H9l-4.5 3.5Z"/>|<path d="M8 10h8M8 13.5h5"/>';
+  static const _cloudDone = '<path d="M7 18.5a4.5 4.5 0 0 1-.7-8.9 6 6 0 0 1 11.5 1.4 3.8 3.8 0 0 1-.3 7.5Z"/>|<path d="M9.5 13.5l2 2 3.5-3.5"/>';
+  static const _cloudOff = '<path d="M7 18.5a4.5 4.5 0 0 1-.7-8.9 6 6 0 0 1 11.5 1.4 3.8 3.8 0 0 1-.3 7.5Z"/>|<path d="M4 4l16 16"/>';
+  static const _counter1 = '<circle cx="12" cy="12" r="8.5"/>|<path d="M10.5 9.5l2-1.5v8"/>';
+  static const _cropLandscape = '<rect x="3.5" y="6.5" width="17" height="11" rx="2"/>|<path d="M7 10v-.5h2M17 14v.5h-2"/>';
+  static const _deblur = '<path d="M12 3.5a8.5 8.5 0 0 1 0 17Z"/>|<path d="M9 6h.01M8 9.5h.01M8 13.5h.01M9 17h.01M5 11.5h.01"/>';
+  static const _deleteSweep = '<path d="M4 7h9M7 7V5h3v2M5 7l.8 11.5h5.4L12 7"/>|<path d="M15 9h5M15 13h4M15 17h3"/>';
+  static const _displaySettings = '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7"/>|<circle cx="12" cy="10.5" r="2.2"/>';
+  static const _dockLeft = '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/>|<path d="M9 4.5v15"/>';
+  static const _dvr = '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7"/>|<path d="M7 9h2M7 12h2M11 9h6M11 12h6"/>';
+  static const _featuredList = '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/>|<path d="M7 9h5M7 12.5h5M7 16h3"/>';
+  static const _filterList = '<path d="M4 7h16"/>|<path d="M7 12h10M10 17h4"/>';
+  static const _flag = '<path d="M5.5 21V4"/>|<path d="M5.5 4.5h12l-2.5 4 2.5 4h-12"/>';
+  static const _bold = '<path d="M7 4.5h6a3.5 3.5 0 0 1 0 7H7Z"/>|<path d="M7 11.5h7a3.8 3.8 0 0 1 0 7.5H7Z"/>';
+  static const _colorFill = '<path d="M5 12l6.5-6.5 6.5 6.5-6.5 6.5Z"/>|<path d="M3.5 21h17M19.5 14.5s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3Z"/>';
+  static const _colorText = '<path d="M7 16L12 4l5 12M9 11.5h6"/>|<path d="M4 20.5h16"/>';
+  static const _italic = '<path d="M10 4.5h8M6 19.5h8"/>|<path d="M14.5 4.5l-5 15"/>';
+  static const _formatSize = '<path d="M9 19V5M4 5h10"/>|<path d="M17 19v-8M13.5 11h7"/>';
+  static const _gamepad = '<path d="M9.5 3.5h5v5l-2.5 2.5-2.5-2.5ZM9.5 20.5h5v-5L12 13l-2.5 2.5Z"/>|<path d="M3.5 9.5v5h5L11 12 8.5 9.5ZM20.5 9.5v5h-5L13 12l2.5-2.5Z"/>';
+  static const _gridView = '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>|<rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/>';
+  static const _hardware = '<path d="M5 10.5V6a2 2 0 0 1 2-2h7l4 4v2.5"/>|<path d="M4 10.5h16M12 10.5v9M9 19.5h6"/>';
+  static const _hd = '<rect x="3" y="5" width="18" height="14" rx="2.5"/>|<path d="M7 9v6M10 9v6M7 12h3M13 9h2a3 3 0 0 1 0 6h-2Z"/>';
+  static const _hdr = '<path d="M3.5 9v6M7 9v6M3.5 12H7M10 9h1.5a3 3 0 0 1 0 6H10Z"/>|<path d="M16.5 15V9h2a1.8 1.8 0 0 1 0 3.6h-2M18.6 12.6 20.5 15"/>';
+  static const _hdrOff = '<path d="M3.5 9v6M7 9v6M3.5 12H7M10 9h1.5a3 3 0 0 1 0 6H10Z"/>|<path d="M3 3.5l18 17"/>';
+  static const _hearing = '<path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.6"/>|<path d="M10 9.5a2 2 0 0 1 4 0"/>';
+  static const _highQuality = '<rect x="3" y="5" width="18" height="14" rx="2.5"/>|<path d="M7 9v6M10 9v6M7 12h3M15 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM16 14l1.5 1.5"/>';
+  static const _info = '<circle cx="12" cy="12" r="8.5"/>|<path d="M12 11v5.5M12 7.8v.01"/>';
+  static const _key = '<circle cx="7.5" cy="12" r="3.5"/>|<path d="M11 12h9.5M17 12v3M20 12v2"/>';
+  static const _keyOff = '<circle cx="7.5" cy="12" r="3.5"/><path d="M11 12h9.5M17 12v3"/>|<path d="M4 4l16 16"/>';
+  static const _lightbulb = '<path d="M9 17.5v-1.5c0-1.2-.8-2-1.6-3A5.5 5.5 0 1 1 16.6 13c-.8 1-1.6 1.8-1.6 3v1.5Z"/>|<path d="M9.5 20.5h5"/>';
+  static const _lowPriority = '<path d="M13.5 6h7M13.5 12h7M13.5 18h7"/>|<path d="M4 6h2.5a3.5 3.5 0 0 1 0 7H4.5M7 10.5 4.5 13 7 15.5"/>';
+  static const _mail = '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/>|<path d="M4 7l8 6 8-6"/>';
+  static const _manageAccounts = '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 19.5c.6-3.4 3.2-5.2 6.5-5.2 1 0 1.9.1 2.7.4"/>|<circle cx="17.5" cy="17" r="2"/><path d="M17.5 13.5v1.5M17.5 19v1.5M14 17h1.5M19.5 17H21"/>';
+  static const _matchCase = '<path d="M3 17l4-10 4 10M4.5 13.5h5"/>|<path d="M14 11.5a2.8 2.8 0 0 1 5.5.5v5M19.5 14h-2.8a2 2 0 0 0 0 3.5c1.5 0 2.8-1 2.8-2.5"/>';
+  static const _monitoring = '<path d="M4 20.5h16"/>|<path d="M4 16l5-5 3.5 3.5L20 7"/>';
+  static const _musicHistory = '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4"/>|<path d="M12 8v4.5l3 2"/>';
+  static const _opacity = '<path d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.3 6-10.5 6-10.5Z"/>|<path d="M6.3 14h11.4M12 14v6"/>';
+  static const _padding = '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/>|<rect x="8" y="8" width="8" height="8" rx="1"/>';
+  static const _pinch = '<path d="M8 12V7a1.5 1.5 0 0 1 3 0v5M11 11V5.5a1.5 1.5 0 0 1 3 0V11M14 11V8a1.5 1.5 0 0 1 3 0v6a6 6 0 0 1-6 6h-.5a5 5 0 0 1-4-2l-2.5-3.5a1.5 1.5 0 0 1 2.3-1.9L8 14"/>|<path d="M3 4l3 3M21 4l-3 3"/>';
+  static const _playPause = '<path d="M4 6.5v11l7-5.5Z"/>|<path d="M15 7v10M19 7v10"/>';
+  static const _podcasts = '<circle cx="12" cy="11" r="2"/><path d="M12 13v7.5"/>|<path d="M8.2 14.8a5.5 5.5 0 1 1 7.6 0M5.3 17.6a9.5 9.5 0 1 1 13.4 0"/>';
+  static const _qr = '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/>|<path d="M14 14h2v2h-2ZM18 18h2v2h-2ZM18 14h2M14 18v2"/>';
+  static const _radio = '<rect x="3.5" y="8" width="17" height="12" rx="2"/><path d="M6 8l11-4.5"/>|<circle cx="15.5" cy="14" r="2.5"/><path d="M6.5 12h3M6.5 15h3"/>';
+  static const _reviews = '<path d="M4.5 4.5h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4.5 3.5Z"/>|<path d="M12 7.5l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3Z"/>';
+  static const _settingsBrightness = '<rect x="3" y="5" width="18" height="14" rx="2.5"/>|<circle cx="12" cy="12" r="3.5"/><path d="M12 8.5v7"/>';
+  static const _remote = '<rect x="8" y="3" width="8" height="18" rx="2.5"/>|<circle cx="12" cy="8" r="1.8"/><path d="M10.5 13h.01M13.5 13h.01M10.5 16h.01M13.5 16h.01"/>';
+  static const _signal = '<path d="M6 19v-4M12 19V10"/>|<path d="M18 19V5"/>';
+  static const _speakerGroup = '<rect x="9" y="3" width="11" height="15" rx="2"/><circle cx="14.5" cy="12" r="2.5"/>|<path d="M6 6.5V19a2 2 0 0 0 2 2h8M14.5 7h.01"/>';
+  static const _sportsEsports = '<path d="M7 7.5h10a4 4 0 0 1 3.9 4.8l-.8 4a2.5 2.5 0 0 1-4.3 1.1L14 15.5h-4l-1.8 1.9a2.5 2.5 0 0 1-4.3-1.1l-.8-4A4 4 0 0 1 7 7.5Z"/>|<path d="M8 10.5v3M6.5 12h3M15.5 11h.01M17.5 13h.01"/>';
+  static const _start = '<path d="M4 7v10"/>|<path d="M8 12h12M16 8l4 4-4 4"/>';
+  static const _surround = '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="12" cy="12" r="1.5"/>|<path d="M9 9a4.2 4.2 0 0 0 0 6M15 9a4.2 4.2 0 0 1 0 6M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10"/>';
+  static const _syncProblem = '<path d="M4.5 12a7.5 7.5 0 0 1 13-5.1M19.5 12a7.5 7.5 0 0 1-13 5.1"/>|<path d="M12 8.5v4M12 15.5v.01"/>';
+  static const _systemUpdate = '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/>|<path d="M12 7.5v7M9 11.5l3 3 3-3"/>';
+  static const _tapAndPlay = '<rect x="9" y="2.5" width="11" height="19" rx="2.5"/>|<path d="M3 13.5a7.5 7.5 0 0 1 7.5 7.5M3 17.5a3.5 3.5 0 0 1 3.5 3.5M3 21h.01"/>';
+  static const _tonality = '<circle cx="12" cy="12" r="8.5"/>|<path d="M12 3.5v17M12 7h6.5M12 11h8.4M12 15h7.5"/>';
+  static const _inputSettings = '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7"/>|<path d="M7 10.5h10M10 8v5"/>';
+  static const _alignBottom = '<path d="M4 20h16"/>|<path d="M12 4v11M8.5 11.5 12 15l3.5-3.5"/>';
+  static const _alignTop = '<path d="M4 4h16"/>|<path d="M12 20V9M8.5 12.5 12 9l3.5 3.5"/>';
+  static const _videoSettings = '<path d="M20.5 11V6.5a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2H12"/>|<path d="M10 8v5l4-2.5ZM18 15v1.2M18 20v1.2M15 18h1.2M19.8 18H21"/><circle cx="18" cy="18" r="1.6"/>';
+  static const _viewList = '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/>|<path d="M3.5 9.5h17M3.5 14.5h17M8.5 4.5v15"/>';
+  static const _premium = '<circle cx="12" cy="9.5" r="5.5"/>|<path d="M9 14.2 8 21l4-2 4 2-1-6.8M12 7.2l.8 1.5 1.6.2-1.2 1.1.3 1.6-1.5-.8-1.5.8.3-1.6-1.2-1.1 1.6-.2Z"/>';
+
   static final Map<IconData, String> _byIcon = {
+    Symbols.add_link_rounded: _addLink,
+    Symbols.animation_rounded: _animation,
+    Symbols.article_rounded: _article,
+    Symbols.auto_timer_rounded: _autoTimer,
+    Symbols.backspace_rounded: _backspace,
+    Symbols.battery_alert_rounded: _battery,
+    Symbols.blur_linear_rounded: _blur,
+    Symbols.border_color_rounded: _borderColor,
+    Symbols.border_style_rounded: _borderStyle,
+    Symbols.bug_report_rounded: _bug,
+    Symbols.chat_rounded: _chat,
+    Symbols.cloud_done_rounded: _cloudDone,
+    Symbols.cloud_off_rounded: _cloudOff,
+    Symbols.counter_1_rounded: _counter1,
+    Symbols.crop_landscape_rounded: _cropLandscape,
+    Symbols.deblur_rounded: _deblur,
+    Symbols.delete_sweep_rounded: _deleteSweep,
+    Symbols.display_settings_rounded: _displaySettings,
+    Symbols.dock_to_left_rounded: _dockLeft,
+    Symbols.dvr_rounded: _dvr,
+    Symbols.featured_play_list_rounded: _featuredList,
+    Symbols.filter_list_rounded: _filterList,
+    Symbols.flag_rounded: _flag,
+    Symbols.format_bold_rounded: _bold,
+    Symbols.format_color_fill_rounded: _colorFill,
+    Symbols.format_color_text_rounded: _colorText,
+    Symbols.format_italic_rounded: _italic,
+    Symbols.format_size_rounded: _formatSize,
+    Symbols.gamepad_rounded: _gamepad,
+    Symbols.grid_view_rounded: _gridView,
+    Symbols.hardware_rounded: _hardware,
+    Symbols.hd_rounded: _hd,
+    Symbols.hdr_on_rounded: _hdr,
+    Symbols.hdr_strong_rounded: _hdr,
+    Symbols.hdr_off_rounded: _hdrOff,
+    Symbols.hearing_rounded: _hearing,
+    Symbols.high_quality_rounded: _highQuality,
+    Symbols.hourglass_empty_rounded: _hourglass,
+    Symbols.hourglass_top_rounded: _hourglass,
+    Symbols.info_rounded: _info,
+    Symbols.key_rounded: _key,
+    Symbols.key_off_rounded: _keyOff,
+    Symbols.lightbulb_rounded: _lightbulb,
+    Symbols.low_priority_rounded: _lowPriority,
+    Symbols.mail_rounded: _mail,
+    Symbols.manage_accounts_rounded: _manageAccounts,
+    Symbols.match_case_rounded: _matchCase,
+    Symbols.monitoring_rounded: _monitoring,
+    Symbols.music_history_rounded: _musicHistory,
+    Symbols.opacity_rounded: _opacity,
+    Symbols.padding_rounded: _padding,
+    Symbols.pinch_rounded: _pinch,
+    Symbols.play_pause_rounded: _playPause,
+    Symbols.podcasts_rounded: _podcasts,
+    Symbols.qr_code_rounded: _qr,
+    Symbols.radio_rounded: _radio,
+    Symbols.reviews_rounded: _reviews,
+    Symbols.settings_brightness_rounded: _settingsBrightness,
+    Symbols.settings_remote_rounded: _remote,
+    Symbols.signal_cellular_alt_rounded: _signal,
+    Symbols.speaker_group_rounded: _speakerGroup,
+    Symbols.sports_esports_rounded: _sportsEsports,
+    Symbols.start_rounded: _start,
+    Symbols.surround_sound_rounded: _surround,
+    Symbols.sync_problem_rounded: _syncProblem,
+    Symbols.system_update_rounded: _systemUpdate,
+    Symbols.tap_and_play_rounded: _tapAndPlay,
+    Symbols.tonality_rounded: _tonality,
+    Symbols.tv_options_input_settings_rounded: _inputSettings,
+    Symbols.vertical_align_bottom_rounded: _alignBottom,
+    Symbols.vertical_align_top_rounded: _alignTop,
+    Symbols.video_settings_rounded: _videoSettings,
+    Symbols.view_list_rounded: _viewList,
+    Symbols.workspace_premium_rounded: _premium,
     Symbols.cleaning_services_rounded: _broom,
     Symbols.delete_rounded: _delete,
     Symbols.link_rounded: _link,
