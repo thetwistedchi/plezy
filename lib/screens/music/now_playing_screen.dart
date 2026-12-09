@@ -732,11 +732,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                     Expanded(
                       child: sourceTitle == null
                           ? const SizedBox.shrink()
-                          : Text(
-                              t.music.playingFrom(title: sourceTitle),
-                              maxLines: 1,
-                              overflow: .ellipsis,
-                              style: TextStyle(fontSize: 14, color: tk.textMuted),
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  t.music.playingFrom(title: sourceTitle),
+                                  maxLines: 1,
+                                  overflow: .ellipsis,
+                                  style: TextStyle(fontSize: 14, color: tk.textMuted),
+                                ),
+                                _AlbumShare(track: track),
+                              ],
                             ),
                     ),
                     _buildOverflowButton(track, focusable: true),
@@ -808,12 +815,19 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
             Expanded(
               child: sourceTitle == null
                   ? const SizedBox.shrink()
-                  : Text(
-                      t.music.playingFrom(title: sourceTitle),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: .ellipsis,
-                      style: TextStyle(fontSize: 13, color: tk.textMuted),
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          t.music.playingFrom(title: sourceTitle),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: .ellipsis,
+                          style: TextStyle(fontSize: 13, color: tk.textMuted),
+                        ),
+                        // Fork: how far into the album, under its name.
+                        _AlbumShare(track: track, center: true),
+                      ],
                     ),
             ),
             _buildOverflowButton(track),
@@ -1068,20 +1082,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
   }
 
   Widget _buildSeekBar(MediaItem track) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _NowPlayingSeekBar(
-          trackKey: track.globalKey,
-          focusNode: _seekFocusNode,
-          onNavigateUp: PlatformDetector.isTV() ? _overflowFocusNode.requestFocus : null,
-          onNavigateDown: _focusTransport,
-          onBack: _pop,
-        ),
-        // Fork: how far into the album, when the queue holds it.
-        _AlbumShare(track: track),
-      ],
+    return _NowPlayingSeekBar(
+      trackKey: track.globalKey,
+      focusNode: _seekFocusNode,
+      onNavigateUp: PlatformDetector.isTV() ? _overflowFocusNode.requestFocus : null,
+      onNavigateDown: _focusTransport,
+      onBack: _pop,
     );
   }
 
@@ -1584,9 +1590,12 @@ class _PlayPauseButton extends StatelessWidget {
 /// least two tracks of the current track's album are in the queue. Works the
 /// same with shuffle, as the album's own order is used.
 class _AlbumShare extends StatelessWidget {
-  const _AlbumShare({required this.track});
+  const _AlbumShare({required this.track, this.center = false});
 
   final MediaItem track;
+
+  /// Centred under the album name (the top bar) instead of left-aligned.
+  final bool center;
 
   static int _order(MediaItem t) => (t.parentIndex ?? 1) * 10000 + (t.index ?? 0);
 
@@ -1613,11 +1622,15 @@ class _AlbumShare extends StatelessWidget {
       builder: (context, snapshot) {
         final inTrack = (snapshot.data ?? Duration.zero).inMilliseconds.clamp(0, trackMs > 0 ? trackMs : 1 << 31);
         final fraction = ((before + inTrack) / total).clamp(0.0, 1.0);
+        // Small: a short bar and the percentage, under the album name.
         return Padding(
-          padding: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.only(top: 4),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: center ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
-              Expanded(
+              SizedBox(
+                width: 72,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(2),
                   child: LinearProgressIndicator(
@@ -1628,10 +1641,10 @@ class _AlbumShare extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Text(
                 RetroStrings.albumPlayed((fraction * 100).floor()),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tk.textMuted),
+                style: TextStyle(fontSize: 11, color: tk.textMuted),
               ),
             ],
           ),
