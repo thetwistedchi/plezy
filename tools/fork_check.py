@@ -4,7 +4,7 @@ analyze` in this fork, without needing Flutter. Run from the repo root:
 
     python3 tools/fork_check.py
 
-Checks (each one has broken a release before):
+Checks (each one has broken a release before; 4 also catches a field defined twice):
   1. package imports that pubspec.yaml doesn't declare (e.g. the plain
      `cached_network_image` when the project uses `cached_network_image_ce`)
   2. a string getter defined twice in the fork's string classes
@@ -140,6 +140,14 @@ def check_classes() -> None:
                     other = instance if m.group(1) else statics
                     if name in other and name not in ("Function", "async"):
                         report(path, i, f"'{name}' is both static and instance (line {other[name]})")
+                    elif (
+                        name in target
+                        and not is_getter
+                        and re.search(r"\b(const|final)\s", line)
+                        and re.search(rf"\b{re.escape(name)}\s*=", line)
+                    ):
+                        # A field (const/final) declared twice in one class.
+                        report(path, i, f"'{name}' is defined twice (line {target[name]})")
                     else:
                         target.setdefault(name, i)
             # Brace depth, ignoring strings and comments roughly.

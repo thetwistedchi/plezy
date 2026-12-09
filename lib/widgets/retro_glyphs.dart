@@ -183,7 +183,6 @@ abstract final class RetroGlyphs {
   static const _chevronLeft = '|<path d="M15 6l-6 6 6 6"/>';
   static const _brightness = '<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>|<circle cx="12" cy="12" r="4"/>';
   static const _block = '<circle cx="12" cy="12" r="8.5"/>|<path d="M6 6l12 12"/>';
-  static const _globe = '<circle cx="12" cy="12" r="8.5"/>|<path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5Z"/>';
   static const _mic = '<rect x="9" y="3.5" width="6" height="11" rx="3"/>|<path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>';
   static const _logout = '<path d="M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4"/>|<path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5"/>';
   static const _login = '<path d="M14 4.5h4A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5h-4"/>|<path d="M4 12h10M10.5 8.5 14 12l-3.5 3.5"/>';
