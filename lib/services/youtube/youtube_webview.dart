@@ -890,16 +890,27 @@ class YouTubeWebView {
       const mult = unit.startsWith('k') || unit.startsWith('tsd') ? 1e3 : unit.startsWith('m') && !unit.startsWith('mrd') ? 1e6 : unit.startsWith('b') || unit.startsWith('mrd') ? 1e9 : 1;
       return mult === 1 ? Number(m[1].replace(/[.,]/g, '')) || 0 : Math.round(parseFloat(m[1].replace(',', '.')) * mult) || 0;
     };
+    // Seconds since posting, -1 when no age is found. Units by word start,
+    // so 'mo'/'Monat' (months) never read as minutes.
     const age = (t) => {
-      const m = /(\d+)\s*(sec|sek|min|hour|stund|day|tag|week|woche|month|monat|year|jahr)/i.exec(t || '');
-      if (!m) return 0;
-      const u = m[2].toLowerCase();
-      const sec = { sec: 1, sek: 1, min: 60, hour: 3600, stund: 3600, day: 86400, tag: 86400, week: 604800, woche: 604800, month: 2592000, monat: 2592000, year: 31536000, jahr: 31536000 }[u] || 0;
-      return Number(m[1]) * sec;
+      const re = /(\d+)\s*([a-zA-ZäöüÄÖÜ]+)/g;
+      let m;
+      while ((m = re.exec(t || ''))) {
+        const u = m[2].toLowerCase();
+        const n = Number(m[1]);
+        if (u.startsWith('mo')) return n * 2592000;
+        if (u.startsWith('min')) return n * 60;
+        if (u.startsWith('sec') || u.startsWith('sek')) return n;
+        if (u.startsWith('hour') || u === 'h' || u.startsWith('std') || u.startsWith('stund')) return n * 3600;
+        if (u.startsWith('day') || u === 'd' || u.startsWith('tag')) return n * 86400;
+        if (u.startsWith('week') || u === 'w' || u.startsWith('woche')) return n * 604800;
+        if (u.startsWith('year') || u === 'y' || u.startsWith('jahr')) return n * 31536000;
+      }
+      return -1;
     };
     const browseIdFor = (m) => m === 'wl' ? 'VLWL' : m === 'hist' ? 'FEhistory' : m === 'rec' ? 'FEwhat_to_watch' : 'FEchannels';
     let data = await browse({ browseId: browseIdFor(mode) });
-    for (let page = 0; page < (mode === 'hist' ? 6 : mode === 'rec' ? 3 : 60) && data; page++) {
+    for (let page = 0; page < (mode === 'hist' ? 6 : mode === 'rec' ? 6 : 60) && data; page++) {
       let next = null;
       walk(data, (o) => {
         if (mode === 'wl' && o.playlistVideoRenderer) {

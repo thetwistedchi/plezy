@@ -455,9 +455,16 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
                           const SizedBox(width: 8),
                           Tooltip(
                             message: session.isPlaying ? YtStrings.pause : YtStrings.play,
+                            // Fork: like the full player's play button: on
+                            // retrowave the neon glyph on a dark disc with a
+                            // rim in the play colour.
                             child: Material(
-                              color: style.playButtonFill ?? scheme.primary,
-                              shape: const CircleBorder(),
+                              color: retro ? const Color(0xE6140327) : (style.playButtonFill ?? scheme.primary),
+                              shape: CircleBorder(
+                                side: retro
+                                    ? BorderSide(color: style.playButtonFill ?? accent, width: 1.5)
+                                    : BorderSide.none,
+                              ),
                               child: InkWell(
                                 customBorder: const CircleBorder(),
                                 onTap: () {
@@ -465,14 +472,14 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
                                   setState(() {});
                                 },
                                 child: SizedBox(
-                                  width: 36,
-                                  height: 36,
+                                  width: 40,
+                                  height: 40,
                                   child: Center(
                                     child: AppIcon(
                                       session.isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
                                       fill: 1,
-                                      size: 20,
-                                      color: style.playButtonIcon ?? scheme.onPrimary,
+                                      size: retro ? 22 : 20,
+                                      color: retro ? Colors.white : (style.playButtonIcon ?? scheme.onPrimary),
                                     ),
                                   ),
                                 ),

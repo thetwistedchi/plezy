@@ -1101,7 +1101,7 @@ class _RecommendedRowState extends State<_RecommendedRow> {
     final mono = tokens(context);
     final recommended = YouTubeRecommended.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([recommended, YouTubeSettings.instance]),
+      listenable: Listenable.merge([recommended, YouTubeSettings.instance, YouTubeService.instance]),
       builder: (context, _) {
         final videos = recommended.items;
         final textScale = MediaQuery.textScalerOf(context).scale(1);

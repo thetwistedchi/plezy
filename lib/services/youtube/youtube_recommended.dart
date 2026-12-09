@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../utils/app_logger.dart';
+import 'youtube_channels.dart';
 import 'youtube_service.dart';
 import 'youtube_settings.dart';
 import 'youtube_webview.dart';
@@ -17,8 +18,8 @@ class YouTubeRecommended extends ChangeNotifier {
 
   static final YouTubeRecommended instance = YouTubeRecommended._();
 
-  static const _kKey = 'youtube_recommended';
-  static const _kAtKey = 'youtube_recommended_at';
+  static const _kKey = 'youtube_recommended_v2';
+  static const _kAtKey = 'youtube_recommended_v2_at';
   static const maxAge = Duration(hours: 1);
 
   SharedPreferences? _prefs;
@@ -27,14 +28,40 @@ class YouTubeRecommended extends ChangeNotifier {
   bool loading = false;
   Future<bool>? _running;
 
-  /// The kept list without hidden videos, muted channels and (with the
-  /// setting off) Shorts.
+  /// Recommendations older than this are left out.
+  static const recentWindow = Duration(days: 7);
+
+  /// At most this many from channels you don't follow.
+  static const maxOthers = 4;
+
+  /// The kept list: only videos from the last week, mostly from subscribed
+  /// channels, with a few others mixed in (one after every three); without
+  /// hidden videos, muted channels and (with the setting off) Shorts.
   List<YouTubeVideo> get items {
     final settings = YouTubeSettings.instance;
-    return [
-      for (final v in _items)
-        if (!settings.isHidden(v.id) && !settings.isMuted(v.channelId) && (settings.showShorts || !v.isShort)) v,
-    ];
+    final since = DateTime.now().subtract(recentWindow);
+    final subscribed = <String>{
+      ...YouTubeChannels.instance.ids,
+      for (final v in YouTubeService.instance.videos) v.channelId,
+    };
+    final fromSubscribed = <YouTubeVideo>[];
+    final others = <YouTubeVideo>[];
+    for (final v in _items) {
+      if (settings.isHidden(v.id) || settings.isMuted(v.channelId)) continue;
+      if (!settings.showShorts && v.isShort) continue;
+      if (v.publishedAt.isBefore(since)) continue;
+      (subscribed.contains(v.channelId) ? fromSubscribed : others).add(v);
+    }
+    final mixed = <YouTubeVideo>[];
+    var otherIndex = 0;
+    for (var i = 0; i < fromSubscribed.length; i++) {
+      mixed.add(fromSubscribed[i]);
+      if ((i + 1) % 3 == 0 && otherIndex < others.length && otherIndex < maxOthers) mixed.add(others[otherIndex++]);
+    }
+    while (otherIndex < others.length && otherIndex < maxOthers) {
+      mixed.add(others[otherIndex++]);
+    }
+    return mixed;
   }
 
   Future<void> load() async {
@@ -80,7 +107,10 @@ class YouTubeRecommended extends ChangeNotifier {
               channelId: i['ci'] as String? ?? '',
               channelTitle: i['c'] as String? ?? '',
               thumbnailUrl: 'https://i.ytimg.com/vi/${i['id']}/hqdefault.jpg',
-              publishedAt: now.subtract(Duration(seconds: (i['a'] as num?)?.toInt() ?? 0)),
+              // No age found: treated as old, so it is left out.
+              publishedAt: ((i['a'] as num?)?.toInt() ?? -1) < 0
+                  ? DateTime.fromMillisecondsSinceEpoch(0)
+                  : now.subtract(Duration(seconds: (i['a'] as num).toInt())),
               viewCount: (i['v'] as num?)?.toInt() ?? 0,
               isShort: false,
               duration: Duration(seconds: (i['s'] as num?)?.toInt() ?? 0),

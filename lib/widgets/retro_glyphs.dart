@@ -113,6 +113,9 @@ abstract final class RetroGlyphs {
   static const _fastRewind = '<path d="M20.5 6.5v11L12.5 12Z"/>|<path d="M11.5 6.5v11L3.5 12Z"/>';
   static const _replay10 = '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4.3v4.2h4.2"/>|<path d="M9.3 9.6l1.3-.9v6.6"/><rect x="12.6" y="8.7" width="3.4" height="6.6" rx="1.7"/>';
   static const _forward10 = '<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 4.3v4.2h-4.2"/>|<path d="M8.3 9.6l1.3-.9v6.6"/><rect x="11.6" y="8.7" width="3.4" height="6.6" rx="1.7"/>';
+  // Fork: 30 s skips in the size of the 10 s ones, with the number.
+  static const _replay30 = '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4.3v4.2h4.2"/>|<path d="M8.4 9h2.5l-1.5 2.1h.3a1.6 1.6 0 1 1-1.5 2.5"/><rect x="12.6" y="8.7" width="3.4" height="6.6" rx="1.7"/>';
+  static const _forward30 = '<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 4.3v4.2h-4.2"/>|<path d="M7.4 9h2.5l-1.5 2.1h.3a1.6 1.6 0 1 1-1.5 2.5"/><rect x="11.6" y="8.7" width="3.4" height="6.6" rx="1.7"/>';
   static const _replay = '<path d="M5 12a7 7 0 1 0 2.1-5L5 9M5 4.8V9h4.2"/>|<path d="M13.5 9.5 11 12l2.5 2.5"/>';
   static const _forward = '<path d="M19 12a7 7 0 1 1-2.1-5L19 9M19 4.8V9h-4.2"/>|<path d="M10.5 9.5 13 12l-2.5 2.5"/>';
   static const _subtitles = '<rect x="3" y="5" width="18" height="14" rx="2.5"/>|<path d="M7 11.5h4M13 11.5h4M7 15h6M15.5 15h1.5"/>';
@@ -399,10 +402,10 @@ abstract final class RetroGlyphs {
     Symbols.replay_10_rounded: _replay10,
     Symbols.forward_10_rounded: _forward10,
     Symbols.replay_5_rounded: _replay,
-    Symbols.replay_30_rounded: _replay,
+    Symbols.replay_30_rounded: _replay30,
     Symbols.replay_rounded: _replay,
     Symbols.forward_5_rounded: _forward,
-    Symbols.forward_30_rounded: _forward,
+    Symbols.forward_30_rounded: _forward30,
     Symbols.forward_media_rounded: _forward,
     Symbols.subtitles_rounded: _subtitles,
     Symbols.closed_caption_rounded: _subtitles,
