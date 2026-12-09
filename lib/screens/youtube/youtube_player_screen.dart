@@ -1024,9 +1024,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   Future<void> _openChannel() async {
-    _send({'cmd': 'pause'});
+    // Fork: the video keeps playing (sound) while the channel page is open.
     // The native WebView sits beneath Flutter, but hide it while another
-    // page covers the player so it doesn't keep rendering.
+    // page covers the player so it doesn't keep rendering the picture.
     unawaited(_host.setVisible(false));
     final picked = await Navigator.of(context).push<YouTubeVideo>(
       ytRoute('channel', (_) => YouTubeChannelScreen(
@@ -1039,11 +1039,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (!mounted) return;
     unawaited(_host.setVisible(true));
     _focusNode.requestFocus();
-    if (picked != null) {
-      _playNow(picked);
-    } else {
-      _send({'cmd': 'play'});
-    }
+    if (picked != null) _playNow(picked);
   }
 
   /// With the setting on, the video goes into the account's YouTube history
