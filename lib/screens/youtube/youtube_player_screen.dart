@@ -1024,10 +1024,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   Future<void> _openChannel() async {
-    // Fork: the video keeps playing (sound) while the channel page is open.
-    // The native WebView sits beneath Flutter, but hide it while another
-    // page covers the player so it doesn't keep rendering the picture.
-    unawaited(_host.setVisible(false));
+    // Fork: the video keeps playing in the mini player while the channel
+    // page is open, and comes back full size when you return. Without a
+    // minimizable route the native view is only hidden.
+    final canMinimize = ModalRoute.of(context) is MinimizableRoute && !_minimized;
+    if (canMinimize) {
+      _minimize();
+    } else {
+      unawaited(_host.setVisible(false));
+    }
     final picked = await Navigator.of(context).push<YouTubeVideo>(
       ytRoute('channel', (_) => YouTubeChannelScreen(
           channelId: _video.channelId,
@@ -1037,8 +1042,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       ),
     );
     if (!mounted) return;
-    unawaited(_host.setVisible(true));
-    _focusNode.requestFocus();
+    if (canMinimize) {
+      // Still minimized unless the mini player's expand already brought it back.
+      if (_minimized) _expand();
+    } else {
+      unawaited(_host.setVisible(true));
+      _focusNode.requestFocus();
+    }
     if (picked != null) _playNow(picked);
   }
 
