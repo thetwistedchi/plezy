@@ -1784,6 +1784,12 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       if (metadata case PlexMediaItem(:final editionTitle?)) addTextChip(editionTitle, 3);
       if (metadata.contentRating != null) addTextChip(formatContentRating(metadata.contentRating!), 2);
       if (metadata.durationMs != null) addTextChip(formatDurationTextual(metadata.durationMs!), 1);
+      // Fork: the original title (and the English one, for titles not
+      // originally in English) as pills after the running time.
+      if (metadata.id == _metadata.id) {
+        if (_originalTitleRow case final original?) addTextChip(original, 3);
+        if (_englishTitleRow case final english?) addTextChip(english, 3);
+      }
       for (final label in buildMediaQualityLabels(metadata)) {
         addTextChip(label, 4, tone: _ChipTone.tech);
       }
@@ -2883,7 +2889,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   bool get _hasInfoRows {
     final metadata = _metadata;
-    return metadata.contentRating != null || _originalTitleRow != null || _englishTitleRow != null;
+    return metadata.contentRating != null;
   }
 
   static String _titleKey(String s) => s.trim().toLowerCase();
@@ -4243,14 +4249,6 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                                     key: _infoRowsSectionKey,
                                     crossAxisAlignment: .start,
                                     children: [
-                                      if (_originalTitleRow case final original?) ...[
-                                        _buildInfoRow(t.explore.detail.originalTitle, original),
-                                        const SizedBox(height: 12),
-                                      ],
-                                      if (_englishTitleRow case final english?) ...[
-                                        _buildInfoRow(RetroStrings.englishTitle, english),
-                                        const SizedBox(height: 12),
-                                      ],
                                       if (metadata.contentRating != null) ...[
                                         _buildInfoRow(t.discover.rating, formatContentRating(metadata.contentRating!)),
                                         const SizedBox(height: 12),
@@ -4728,6 +4726,11 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     }
     if (lineMetadata.durationMs != null) {
       parts.add(MetadataLineText(formatDurationTextual(lineMetadata.durationMs!), dropPriority: 1));
+    }
+    // Fork: original / English title after the running time (TV line).
+    if (lineMetadata.id == _metadata.id) {
+      if (_originalTitleRow case final original?) parts.add(MetadataLineText(original, dropPriority: 3));
+      if (_englishTitleRow case final english?) parts.add(MetadataLineText(english, dropPriority: 3));
     }
     // Fork: the title's genres on the line too (up to three), before the
     // ratings give way.
