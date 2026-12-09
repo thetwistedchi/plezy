@@ -193,34 +193,63 @@ class YouTubeWebView {
             if (position >= 1) 't': '${position.floor()}s',
           });
           await _channel.invokeMethod<void>('authVisit', {...await _profileArgs(), 'url': url.toString()});
-          // Fork: the watch page does not always start at `t` (and may not
-          // play at all), so YouTube kept an early resume point. Seek and
-          // play muted until it runs at the position, then let it report.
-          var playingSince = -1;
-          for (var i = 0; i < 60; i++) {
+          // Fork: the watch page does not always start at `t`, may play an
+          // ad first, and YouTube only stores the position with its next
+          // watch-time report. So: skip or sit out ads, seek through the
+          // page's player API, play muted, then let it end (finished videos)
+          // or pause after 15 s (which sends a report) before closing.
+          Future<String?> run(String script) async {
+            final raw = await _channel.invokeMethod<String>('authScript', {'script': script}).catchError((_) => null);
+            final value = raw == null ? null : jsonDecode(raw);
+            return value is String ? value : null;
+          }
+
+          var playing = false;
+          var nearEnd = false;
+          var playingTicks = 0;
+          var reported = false;
+          String? last;
+          for (var i = 0; i < 150; i++) {
             if (_likesWaiting > 0 || hiddenVisitBlockers.value > 0) {
               interrupted = true;
               break;
             }
             await Future<void>.delayed(const Duration(milliseconds: 500));
-            if (playingSince < 0) {
-              final raw = await _channel
-                  .invokeMethod<String>('authScript', {'script': _historySeekScript(position)})
-                  .catchError((_) => null);
-              final value = raw == null ? null : jsonDecode(raw);
-              if (value == 'playing') playingSince = i;
-            } else if (i - playingSince >= 24) {
+            if (!playing) {
+              last = await run(_historySeekScript(position));
+              if (last == 'playing' || last == 'playing-end') {
+                playing = true;
+                nearEnd = last == 'playing-end';
+              }
+              continue;
+            }
+            playingTicks++;
+            final state = await run(_historyStateScript);
+            if (state == 'ended') {
+              await Future<void>.delayed(const Duration(seconds: 3));
+              reported = true;
+              break;
+            }
+            if (playingTicks >= 30) {
+              if (!nearEnd) {
+                await run(_historyPauseScript);
+                await Future<void>.delayed(const Duration(seconds: 3));
+              }
+              reported = true;
               break;
             }
           }
-          if (!interrupted && playingSince < 0) appLogger.d('YouTube history: page player did not start');
-          if (interrupted) {
+          if (interrupted || !reported) {
             // Tried again on the next backfill.
             _historyDone.remove(videoId);
-            appLogger.d('YouTube history: visit cut short');
+            appLogger.d(
+              interrupted
+                  ? 'YouTube history: visit cut short'
+                  : 'YouTube history: page player did not get there (last state: ${last ?? 'none'})',
+            );
           } else {
             await YouTubeSettings.instance.markHistorySynced(videoId, position);
-            appLogger.d('YouTube history: watch page visited');
+            appLogger.d('YouTube history: watch page played at ${position.floor()} s');
           }
         } catch (e) {
           appLogger.d('YouTube history visit failed', error: e);
@@ -231,16 +260,37 @@ class YouTubeWebView {
     });
   }
 
-  /// Fork: seeks the watch page's player to [position] (just before the
-  /// end at most) and plays it muted. 'playing' once it runs there.
+  /// Fork: on the watch page, skips or waits out an ad, then seeks the
+  /// page's player to [position] (3 s before the end at most) and plays it
+  /// muted. 'playing', or 'playing-end' when that is the last few seconds.
   static String _historySeekScript(double position) => '''(function(){
-  var v=document.querySelector('video.html5-main-video')||document.querySelector('video');
-  if(!v||!(v.duration>0))return 'wait';
-  v.muted=true;
-  var target=Math.max(0,Math.min(${position.toStringAsFixed(1)},v.duration-2));
-  if(Math.abs(v.currentTime-target)>4){v.currentTime=target;return 'seek';}
-  if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});return 'start';}
-  return 'playing';
+  var p=document.getElementById('movie_player');
+  if(!p||!p.getDuration||!p.getPlayerState)return 'wait';
+  if(p.classList.contains('ad-showing')||p.classList.contains('ad-interrupting')){
+    var b=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern');
+    if(b)b.click();
+    return 'ad';
+  }
+  var d=p.getDuration();
+  if(!(d>0))return 'wait';
+  if(p.mute)p.mute();
+  var target=Math.max(0,Math.min(${position.toStringAsFixed(1)},d-3));
+  if(Math.abs(p.getCurrentTime()-target)>4){p.seekTo(target,true);return 'seek';}
+  if(p.getPlayerState()!==1){p.playVideo();return 'start';}
+  return target>=d-10?'playing-end':'playing';
+})()''';
+
+  static const String _historyStateScript = '''(function(){
+  var p=document.getElementById('movie_player');
+  if(!p||!p.getPlayerState)return 'gone';
+  var s=p.getPlayerState();
+  return s===0?'ended':(s===1?'playing':'other');
+})()''';
+
+  static const String _historyPauseScript = '''(function(){
+  var p=document.getElementById('movie_player');
+  if(p&&p.pauseVideo)p.pauseVideo();
+  return 'paused';
 })()''';
 
   /// Fork: screens that show a native view where the hidden history view
