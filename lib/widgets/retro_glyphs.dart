@@ -269,7 +269,10 @@ abstract final class RetroGlyphs {
   static const _viewList = '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/>|<path d="M3.5 9.5h17M3.5 14.5h17M8.5 4.5v15"/>';
   static const _premium = '<circle cx="12" cy="9.5" r="5.5"/>|<path d="M9 14.2 8 21l4-2 4 2-1-6.8M12 7.2l.8 1.5 1.6.2-1.2 1.1.3 1.6-1.5-.8-1.5.8.3-1.6-1.2-1.1 1.6-.2Z"/>';
 
+  static const _openFull = '<path d="M14 4h6v6M20 4l-6.5 6.5"/>|<path d="M10 20H4v-6M4 20l6.5-6.5"/>';
+
   static final Map<IconData, String> _byIcon = {
+    Symbols.open_in_full_rounded: _openFull,
     Symbols.add_link_rounded: _addLink,
     Symbols.animation_rounded: _animation,
     Symbols.article_rounded: _article,

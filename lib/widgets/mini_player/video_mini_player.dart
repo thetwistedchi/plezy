@@ -243,6 +243,29 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
   List<int>? _sent;
   bool _stopping = false;
 
+  // Fork: volume before muting from the bar, and hover on the seek line.
+  double _volumeBeforeMute = 1;
+  bool _seekHover = false;
+
+  void _toggleMute(VideoMiniSession session) {
+    if (session.volume > 0) {
+      _volumeBeforeMute = session.volume;
+      session.setVolume(0);
+    } else {
+      session.setVolume(_volumeBeforeMute > 0 ? _volumeBeforeMute : 1);
+    }
+    setState(() {});
+  }
+
+  /// Seeks to the share [dx] of [width] along the line at the top.
+  void _seekTo(VideoMiniSession session, double dx, double width) {
+    final duration = session.duration;
+    if (duration <= Duration.zero || width <= 0) return;
+    final target = duration * (dx / width).clamp(0.0, 1.0);
+    session.seekBy(target - session.position);
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -311,9 +334,15 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
         ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
     final theme = Theme.of(context);
-    const muted = Color(0xB3F2EEFF);
+    final muted = retro ? const Color(0xB3F2EEFF) : mono.textMuted;
 
-    return SizedBox(
+    // Fork: calm neon glyphs like the full player; time and volume slider
+    // give way in narrow windows so nothing overflows.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 1000;
+        return RetroIconScope(
+          child: SizedBox(
       height: VideoMiniPlayer.barHeight,
       child: Material(
         type: MaterialType.transparency,
@@ -326,23 +355,43 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
         ),
         child: Stack(
           children: [
+            // Fork: the line at the top seeks (click or drag); it grows a
+            // little under the mouse.
             Positioned(
               left: 0,
               right: 0,
               top: 0,
-              height: 3,
-              child: Stack(
-                children: [
-                  ColoredBox(color: lineColor, child: const SizedBox.expand()),
-                  FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: progress,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(gradient: LinearGradient(colors: gradient)),
-                      child: const SizedBox.expand(),
+              height: 12,
+              child: LayoutBuilder(
+                builder: (context, box) => MouseRegion(
+                  cursor: duration > Duration.zero ? SystemMouseCursors.click : MouseCursor.defer,
+                  onEnter: (_) => setState(() => _seekHover = true),
+                  onExit: (_) => setState(() => _seekHover = false),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: (d) => _seekTo(session, d.localPosition.dx, box.maxWidth),
+                    onHorizontalDragUpdate: (d) => _seekTo(session, d.localPosition.dx, box.maxWidth),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: SizedBox(
+                        height: _seekHover ? 6 : 3,
+                        child: Stack(
+                          children: [
+                            ColoredBox(color: lineColor, child: const SizedBox.expand()),
+                            FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: progress,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(gradient: LinearGradient(colors: gradient)),
+                                child: const SizedBox.expand(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
             Positioned.fill(
@@ -363,7 +412,7 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
                     ),
                     const SizedBox(width: 16),
                     SizedBox(
-                      width: 260,
+                      width: wide ? 260 : 170,
                       child: MouseRegion(
                         cursor: SystemMouseCursors.click,
                         child: GestureDetector(
@@ -444,6 +493,7 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
                         ],
                       ),
                     ),
+                    if (wide)
                     Text(
                       duration > Duration.zero ? '${_time(position)} / ${_time(duration)}' : _time(position),
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -452,11 +502,13 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    AppIcon(
-                      session.volume <= 0 ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
-                      size: 20,
+                    _BarButton(
                       color: textColor,
+                      icon: session.volume <= 0 ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
+                      tooltip: session.volume <= 0 ? YtStrings.unmute : YtStrings.mute,
+                      onPressed: () => _toggleMute(session),
                     ),
+                    if (wide)
                     SizedBox(
                       width: 96,
                       child: SliderTheme(
@@ -511,6 +563,9 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
         ),
       ),
       ),
+          ),
+        );
+      },
     );
   }
 }
