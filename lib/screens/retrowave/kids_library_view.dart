@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import '../../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/retro_strings.dart';
@@ -102,7 +104,7 @@ class _KidsLibraryViewState extends State<KidsLibraryView> {
       onSelected: onSelected,
       itemBuilder: (_) => [for (final (value, text) in options) PopupMenuItem(value: value, child: Text(text))],
       child: IgnorePointer(
-        child: Chip(label: Text(label), avatar: const Icon(Icons.arrow_drop_down, size: 18)),
+        child: Chip(label: Text(label), avatar: const AppIcon(Symbols.arrow_drop_down_rounded, size: 18)),
       ),
     );
   }

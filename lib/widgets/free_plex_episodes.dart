@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'app_icon.dart';
 import 'package:flutter/services.dart';
 
 import '../i18n/retro_strings.dart';
@@ -262,7 +264,7 @@ class FreePlexEpisodesState extends State<FreePlexEpisodes> {
                       Text('${episode.minutes} min', style: theme.textTheme.bodySmall),
                     ],
                     const SizedBox(width: 8),
-                    const Icon(Icons.play_arrow_rounded, size: 20),
+                    const AppIcon(Symbols.play_arrow_rounded, size: 20),
                   ],
                 ),
               ),

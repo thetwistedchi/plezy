@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import '../widgets/app_icon.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
@@ -279,7 +281,7 @@ class _FreePlexWindowsState extends State<_FreePlexWindowsPage> {
                   children: [
                     IconButton(
                       tooltip: RetroStrings.close,
-                      icon: const Icon(Icons.close, color: Colors.white70, size: 20),
+                      icon: const AppIcon(Symbols.close_rounded, color: Colors.white70, size: 20),
                       onPressed: () => unawaited(_close()),
                     ),
                     Expanded(
@@ -291,7 +293,7 @@ class _FreePlexWindowsState extends State<_FreePlexWindowsPage> {
                     ),
                     TextButton.icon(
                       onPressed: () => unawaited(_openExternal()),
-                      icon: const Icon(Icons.open_in_new, size: 18, color: Colors.white70),
+                      icon: const AppIcon(Symbols.open_in_new_rounded, size: 18, color: Colors.white70),
                       label: Text(RetroStrings.freeOnPlexOpenInBrowser, style: const TextStyle(color: Colors.white70)),
                     ),
                     const SizedBox(width: 8),

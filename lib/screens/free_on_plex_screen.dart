@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
@@ -535,7 +536,7 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
             decoration: pillInputDecoration(
               context,
               hintText: RetroStrings.freeOnPlexSearch,
-              prefixIcon: const Icon(Symbols.search_rounded),
+              prefixIcon: const AppIcon(Symbols.search_rounded),
               suffixIcon: _searching
                   ? const Padding(
                       padding: EdgeInsets.all(12),

@@ -57,7 +57,6 @@ abstract final class RetroGlyphs {
   static const _textLarger = '<path d="M3 19 8 6l5 13M4.8 14.5h6.4"/>|<path d="M15.5 12h6M18.5 9v6"/>';
   static const _remove = '|<path d="M6 12h12"/>';
   static const _countOnce = '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/>|<path d="M10 9l2.5-1.5V16.5"/>';
-  static const _checkCircle = '<circle cx="12" cy="12" r="8.5"/>|<path d="M8 12.3l2.7 2.7L16.2 9.5"/>';
   static const _pauseCircle = '<circle cx="12" cy="12" r="8.5"/>|<path d="M10 9v6M14 9v6"/>';
   static const _clapper = '<rect x="3.5" y="9" width="17" height="11" rx="2"/>|<path d="M3.5 9 4.6 4.5h14.8L20.5 9M8.5 4.5 10 9M13.5 4.5 15 9"/>';
   static const _hourglass = '<path d="M7 3.5h10M7 20.5h10"/>|<path d="M8 3.5c0 4 8 4.5 8 8.5s-8 4.5-8 8.5M16 3.5c0 4-8 4.5-8 8.5s8 4.5 8 8.5"/>';
@@ -91,7 +90,6 @@ abstract final class RetroGlyphs {
 
   // In-app browser (AI-generated like the rest).
   static const _globe = '<circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6"/>|<path d="M12 3.2c2.4 2.5 3.6 5.5 3.6 8.8s-1.2 6.3-3.6 8.8c-2.4-2.5-3.6-5.5-3.6-8.8S9.6 5.7 12 3.2Z"/>';
-  static const _lock = '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/>|<path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>';
   static const _lockOpen = '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/>|<path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/>';
   static const _bookmark = '|<path d="M6.5 4.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16l-5.5-4-5.5 4Z"/>';
   static const _bookmarkAdd = '<g transform="translate(-1.75 0.5)"><path d="M13 3.5H7.5a1 1 0 0 0-1 1v16l5.5-4 5.5 4V11"/></g>|<g transform="translate(-1.75 0.5)"><path d="M18 2.5v6M15 5.5h6"/></g>';
@@ -161,7 +159,86 @@ abstract final class RetroGlyphs {
   static const jellyfinServer = '<path d="M12 3.5 21 19.5H3Z"/>|<path d="M12 10.2 15.6 16.5H8.4Z"/>';
   static const embyServer = '<path d="M12 2.8 21.2 12 12 21.2 2.8 12Z"/>|<path d="M10.2 8.8v6.4l5.2-3.2Z"/>';
 
+  // Fork: glyphs for the remaining app-bar and menu icons.
+  static const _delete = '<path d="M5 7h14M9.5 7V4.5h5V7"/>|<path d="M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>';
+  static const _link = '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/>|<path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>';
+  static const _linkOff = '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>|<path d="M4 4l16 16"/>';
+  static const _sort = '<path d="M4 7h16M4 12h10"/>|<path d="M4 17h5"/>';
+  static const _palette = '<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2.2-.6-1.3.3-2.8 1.8-2.8H17a3.5 3.5 0 0 0 3.5-3.5c0-4.7-3.8-8.5-8.5-8.5Z"/>|<circle cx="7.8" cy="11" r="1.2"/><circle cx="10.5" cy="7.5" r="1.2"/><circle cx="15" cy="8" r="1.2"/>';
+  static const _filter = '<path d="M4 5h16l-6 7.5V19l-4-2v-4.5Z"/>|<path d="M8 8h8"/>';
+  static const _filterOff = '<path d="M4 5h16l-6 7.5V19l-4-2v-4.5Z"/>|<path d="M3.5 3.5l17 17"/>';
+  static const _cancel = '<circle cx="12" cy="12" r="8.5"/>|<path d="M9 9l6 6M15 9l-6 6"/>';
+  static const _restart = '<path d="M5 13a7 7 0 1 0 2.1-5"/>|<path d="M6.5 3.5V8H11"/>';
+  static const _graphicEq = '<path d="M7 9v6M12 5v14M17 8v8"/>|<path d="M4.5 11v2M9.5 7v10M14.5 10v4M19.5 11v2"/>';
+  static const _speed = '<path d="M4.5 17a8 8 0 1 1 15 0"/>|<path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.3"/>';
+  static const _drag = '<circle cx="9" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/>|<circle cx="15" cy="6" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="15" cy="18" r="1.2"/>';
+  static const _copy = '<rect x="8.5" y="8.5" width="11" height="12" rx="2"/>|<path d="M15.5 5.5V5A1.5 1.5 0 0 0 14 3.5H6A1.5 1.5 0 0 0 4.5 5v10A1.5 1.5 0 0 0 6 16.5h.5"/>';
+  static const _collections = '<rect x="7.5" y="3.5" width="13" height="13" rx="2"/>|<path d="M4 7.5v11a2 2 0 0 0 2 2h11"/>';
+  static const _zoomIn = '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.6 15.6 20.5 20.5"/>|<path d="M10.5 8v5M8 10.5h5"/>';
+  static const _swap = '<path d="M4 8.5h14M14.5 5 18 8.5 14.5 12"/>|<path d="M20 15.5H6M9.5 12 6 15.5 9.5 19"/>';
+  static const _stop = '<rect x="6" y="6" width="12" height="12" rx="2"/>|';
+  static const _save = '<path d="M5 4.5h11l3.5 3.5V19a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5Z"/>|<path d="M8 4.5V9h7V4.5M8 19.5v-5h8v5"/>';
+  static const _label = '<path d="M4 7a2 2 0 0 1 2-2h9.5l4.5 7-4.5 7H6a2 2 0 0 1-2-2Z"/>|<circle cx="14" cy="12" r="1.3"/>';
+  static const _tag = '<path d="M9.5 4 7.5 20M16.5 4l-2 16"/>|<path d="M4.5 9h15M4 15h15"/>';
+  static const _chevronLeft = '|<path d="M15 6l-6 6 6 6"/>';
+  static const _brightness = '<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>|<circle cx="12" cy="12" r="4"/>';
+  static const _block = '<circle cx="12" cy="12" r="8.5"/>|<path d="M6 6l12 12"/>';
+  static const _globe = '<circle cx="12" cy="12" r="8.5"/>|<path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5Z"/>';
+  static const _mic = '<rect x="9" y="3.5" width="6" height="11" rx="3"/>|<path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>';
+  static const _logout = '<path d="M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4"/>|<path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5"/>';
+  static const _login = '<path d="M14 4.5h4A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5h-4"/>|<path d="M4 12h10M10.5 8.5 14 12l-3.5 3.5"/>';
+  static const _lock = '<rect x="5" y="10.5" width="14" height="10" rx="2"/>|<path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>';
+  static const _cut = '<circle cx="6.5" cy="17.5" r="2.5"/><circle cx="6.5" cy="6.5" r="2.5"/>|<path d="M8.6 8 19.5 18.5M8.6 16 19.5 5.5"/>';
+  static const _computer = '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/>|<path d="M2.5 19.5h19"/>';
+  static const _checkCircle = '<circle cx="12" cy="12" r="8.5"/>|<path d="M8 12.3l2.7 2.7L16.5 9"/>';
+  static const _apps = '<rect x="4" y="4" width="4" height="4" rx="1"/><rect x="16" y="4" width="4" height="4" rx="1"/><rect x="4" y="16" width="4" height="4" rx="1"/><rect x="16" y="16" width="4" height="4" rx="1"/>|<rect x="10" y="4" width="4" height="4" rx="1"/><rect x="4" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16" y="10" width="4" height="4" rx="1"/><rect x="10" y="16" width="4" height="4" rx="1"/>';
+  static const _send = '<path d="M4 4.5 20.5 12 4 19.5l2.5-7.5Z"/>|<path d="M6.5 12h6"/>';
+  static const _upload = '<path d="M12 15V4.5M7.5 9 12 4.5 16.5 9"/>|<path d="M4.5 19.5h15"/>';
+  static const _keyboard = '<rect x="3" y="6" width="18" height="12" rx="2"/>|<path d="M7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M8 14.5h8"/>';
+
   static final Map<IconData, String> _byIcon = {
+    Symbols.delete_rounded: _delete,
+    Symbols.link_rounded: _link,
+    Symbols.link_off_rounded: _linkOff,
+    Symbols.sort_rounded: _sort,
+    Symbols.palette_rounded: _palette,
+    Symbols.image_rounded: _photo,
+    Symbols.filter_alt_rounded: _filter,
+    Symbols.filter_alt_off_rounded: _filterOff,
+    Symbols.cancel_rounded: _cancel,
+    Symbols.restart_alt_rounded: _restart,
+    Symbols.graphic_eq_rounded: _graphicEq,
+    Symbols.speed_rounded: _speed,
+    Symbols.notifications_active_rounded: _bell,
+    Symbols.drag_indicator_rounded: _drag,
+    Symbols.content_copy_rounded: _copy,
+    Symbols.collections_rounded: _collections,
+    Symbols.artist_rounded: _person,
+    Symbols.zoom_in_rounded: _zoomIn,
+    Symbols.swap_horiz_rounded: _swap,
+    Symbols.stop_rounded: _stop,
+    Symbols.save_rounded: _save,
+    Symbols.label_rounded: _label,
+    Symbols.tag_rounded: _tag,
+    Symbols.downloading_rounded: _downloads,
+    Symbols.chevron_left_rounded: _chevronLeft,
+    Symbols.keyboard_arrow_right_rounded: _chevronRight,
+    Symbols.brightness_6_rounded: _brightness,
+    Symbols.block_rounded: _block,
+    Symbols.translate_rounded: _globe,
+    Symbols.language_rounded: _globe,
+    Symbols.mic_rounded: _mic,
+    Symbols.logout_rounded: _logout,
+    Symbols.login_rounded: _login,
+    Symbols.folder_open_rounded: _folder,
+    Symbols.content_cut_rounded: _cut,
+    Symbols.computer_rounded: _computer,
+    Symbols.apps_rounded: _apps,
+    Symbols.storage_rounded: _dns,
+    Symbols.send_rounded: _send,
+    Symbols.upload_rounded: _upload,
+    Symbols.keyboard_rounded: _keyboard,
+    Symbols.travel_explore_rounded: _explore,
     Symbols.upcoming_rounded: _upcomingMovies,
     Symbols.album_rounded: _disc,
     Symbols.skip_next_rounded: _skipNext,

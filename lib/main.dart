@@ -2086,7 +2086,13 @@ Widget rootShell(Widget? child) {
       child: FormFactorScale(
         child: ScaffoldMessenger(
           key: rootScaffoldMessengerKey,
-          child: Scaffold(backgroundColor: Colors.transparent, body: child),
+          // Fork: on retrowave every light, neutral icon with a neon glyph
+          // shows the glyph, on every page, dialog and menu. Coloured status
+          // icons keep their colour; other themes are unaffected.
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: RetroIconScope(soft: false, child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     ),

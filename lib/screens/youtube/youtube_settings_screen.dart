@@ -401,7 +401,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            trailing: const Icon(Icons.edit_outlined),
+                            trailing: const AppIcon(Symbols.edit_rounded, fill: 0),
                             onTap: () => unawaited(_editTitleFilters()),
                           ),
                           ListTile(
