@@ -251,6 +251,17 @@ class YouTubeSettings extends ChangeNotifier {
     await _prefs!.setStringList(_kHistorySynced, list.length > 3000 ? list.sublist(list.length - 3000) : list);
   }
 
+  /// Fork: forgets which videos reached the YouTube history, so every
+  /// watched video is sent again (fallback for a sync that went wrong).
+  Future<void> resetHistorySynced() async {
+    await load();
+    await _prefs!.remove(_kHistorySynced);
+    notifyListeners();
+  }
+
+  /// Videos watched in the app for at least 30 seconds.
+  int get watchedForHistoryCount => _progress.values.where((v) => v[0] >= 30).length;
+
   /// Fork: whether the YouTube history should hear about [position] of
   /// [videoId]: never sent, or at least a minute further than last time
   /// (a video left at a third and finished later gets its end too).

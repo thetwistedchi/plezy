@@ -139,6 +139,27 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
   void _say(String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
 
   /// Fork: Watch later on youtube.com, shown as its own list in the feed.
+  /// Fork: sends every watched video to the YouTube history again.
+  Future<void> _resyncAllHistory() async {
+    final n = _settings.watchedForHistoryCount;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(YtStrings.historyResyncAll),
+        content: Text(YtStrings.historyResyncAllConfirm(n)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(YtStrings.cancel)),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: Text(YtStrings.historyResyncStart)),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _settings.resetHistorySynced();
+    final started = await YouTubeWebView.backfillHistory(now: true);
+    if (!mounted || started == 0) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(YtStrings.historySyncStarted(started))));
+  }
+
   Future<void> _importWatchLater() async {
     if (_importing) return;
     _importing = true;
@@ -656,6 +677,14 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                                     },
                                   );
                                 },
+                              ),
+                            if (_settings.syncHistory)
+                              ListTile(
+                                leading: AppIcon(Symbols.restart_alt_rounded, color: mono.textMuted),
+                                title: Text(YtStrings.historyResyncAll),
+                                subtitle: Text(YtStrings.historyResyncAllSub(_settings.watchedForHistoryCount)),
+                                enabled: _settings.watchedForHistoryCount > 0,
+                                onTap: () => unawaited(_resyncAllHistory()),
                               ),
                             // Fork: imports from the signed-in YouTube account.
                             ListTile(
