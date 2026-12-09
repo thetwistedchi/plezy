@@ -251,6 +251,17 @@ class YouTubeSettings extends ChangeNotifier {
     await _prefs!.setStringList(_kHistorySynced, list.length > 3000 ? list.sublist(list.length - 3000) : list);
   }
 
+  /// Fork: [videoId] did not reach the YouTube history after all (the
+  /// check after a sync round found less there); the next sync sends it.
+  Future<void> unmarkHistorySynced(String videoId) async {
+    await load();
+    final list = _prefs!.getStringList(_kHistorySynced) ?? const <String>[];
+    await _prefs!.setStringList(_kHistorySynced, [
+      for (final e in list)
+        if (e != videoId && !e.startsWith('$videoId@')) e,
+    ]);
+  }
+
   /// Fork: forgets which videos reached the YouTube history, so every
   /// watched video is sent again (fallback for a sync that went wrong).
   Future<void> resetHistorySynced() async {

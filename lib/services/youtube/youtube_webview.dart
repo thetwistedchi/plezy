@@ -176,6 +176,7 @@ class YouTubeWebView {
     final sent = _historyDone[videoId];
     if (sent != null && position < sent + 60) return;
     _historyDone[videoId] = position;
+    _historyQueued++;
     _historyChain = _historyChain.then((_) async {
       // Likes go first: the history can wait, a click should not.
       while (_likesWaiting > 0) {
@@ -249,6 +250,7 @@ class YouTubeWebView {
             );
           } else {
             await YouTubeSettings.instance.markHistorySynced(videoId, position);
+            _historyToVerify[videoId] = position;
             appLogger.d('YouTube history: watch page played at ${position.floor()} s');
           }
         } catch (e) {
@@ -257,7 +259,79 @@ class YouTubeWebView {
           if (!_signInOpen) await closeSignIn().catchError((_) {});
         }
       });
+    }).whenComplete(() {
+      _historyQueued--;
+      // The round is done: check what YouTube stored.
+      if (_historyQueued == 0 && _historyToVerify.isNotEmpty) _scheduleHistoryCheck();
     });
+  }
+
+  /// Visits queued or running.
+  static int _historyQueued = 0;
+
+  /// Fork: videos visited this round, with the position sent, until the
+  /// YouTube history has been read back.
+  static final Map<String, double> _historyToVerify = {};
+
+  /// Videos already sent a second time after a mismatch.
+  static final Set<String> _historyRetried = {};
+
+  static void _scheduleHistoryCheck() {
+    _historyChain = _historyChain.then((_) => _verifyHistory()).catchError((Object e) {
+      appLogger.d('YouTube history check failed', error: e);
+    });
+  }
+
+  /// Fork: reads the account's YouTube history and compares each video
+  /// visited this round with how far it was watched in the app (10 points of
+  /// difference allowed). A video YouTube shows less of is marked as not
+  /// synced and sent once more; after that it waits for the next sync.
+  /// Videos not on the history page (too far down) are accepted unchecked.
+  static Future<void> _verifyHistory() async {
+    if (_historyToVerify.isEmpty || _signInOpen) return;
+    final sent = Map<String, double>.of(_historyToVerify);
+    _historyToVerify.clear();
+    final list = await accountProgress();
+    if (list == null) {
+      appLogger.d('YouTube history check: history could not be read, ${sent.length} videos left unchecked');
+      return;
+    }
+    final onYouTube = {for (final i in list) i.id: i};
+    final settings = YouTubeSettings.instance;
+    var ok = 0;
+    var unchecked = 0;
+    final retry = <String, double>{};
+    for (final MapEntry(key: id, value: position) in sent.entries) {
+      final yt = onYouTube[id];
+      if (yt == null) {
+        unchecked++;
+        continue;
+      }
+      final double duration = settings.progressOf(id)?.duration ?? yt.seconds.toDouble();
+      if (duration <= 0) {
+        unchecked++;
+        continue;
+      }
+      final expected = (position / duration * 100).clamp(0.0, 100.0);
+      // A video played to its end may show as a full bar or as 95+ %.
+      if (yt.percent >= expected - 10 || yt.percent >= 95) {
+        ok++;
+        continue;
+      }
+      appLogger.d(
+        'YouTube history check: $id shows ${yt.percent.round()} % on YouTube, ${expected.round()} % in the app',
+      );
+      await settings.unmarkHistorySynced(id);
+      _historyDone.remove(id);
+      if (_historyRetried.add(id)) retry[id] = position;
+    }
+    appLogger.i(
+      'YouTube history check: $ok match, ${sent.length - ok - unchecked} behind'
+      '${retry.isEmpty ? '' : ' (${retry.length} sent again)'}, $unchecked not checked',
+    );
+    for (final MapEntry(key: id, value: position) in retry.entries) {
+      addToHistory(id, position);
+    }
   }
 
   /// Fork: on the watch page, skips or waits out an ad, then seeks the
