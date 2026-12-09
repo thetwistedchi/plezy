@@ -884,4 +884,5 @@ class RetroStrings {
   static String get seriesSkipDefault => _t('Default', 'Standard');
   static String seriesSkipAppIs(String mode) => _t('Default: $mode', 'Standard: $mode');
   static String albumPlayed(int percent) => _t('$percent % of the album played', '$percent % des Albums gehört');
+  static String get englishTitle => _t('English title', 'Englischer Titel');
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:url_launcher/url_launcher.dart' show launchUrl, LaunchMode;
+import '../services/retrowave/english_title.dart';
 import '../services/ratings/rating_median_cache.dart';
 import '../utils/rating_median.dart';
 import '../theme/page_backdrop.dart';
@@ -491,6 +492,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   // Letterboxd/Trakt scores fetched directly for sites no connected tracker
   // scored (see [_initTitleLinks]).
   ExternalIds? _externalIds;
+
+  // Fork: English title and original language (Trakt), for the info rows.
+  ({String title, String? language})? _englishTitle;
 
   /// Fork: German voice actors from the Synchronkartei, when enabled.
   DubCast? _dubCast;
@@ -1007,6 +1011,11 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     }
     if (!_canUseDetail || !ids.hasCatalogIds) return;
     setState(() => _externalIds = ids);
+    unawaited(
+      EnglishTitle.of(_metadata.kind, ids).then((english) {
+        if (english != null && _canUseDetail) setState(() => _englishTitle = english);
+      }),
+    );
     if (_metadata.isMovie && ids.imdb != null) unawaited(_loadFilmSeries(client, ids.imdb!));
     if (_metadata.isMovie) unawaited(_loadBoxOffice(ids));
     final fetched = await TitleLinksService.instance.withFetchedScores(
@@ -2874,7 +2883,30 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   bool get _hasInfoRows {
     final metadata = _metadata;
-    return metadata.contentRating != null;
+    return metadata.contentRating != null || _originalTitleRow != null || _englishTitleRow != null;
+  }
+
+  static String _titleKey(String s) => s.trim().toLowerCase();
+
+  /// Fork: the original title, when it differs from the shown title.
+  String? get _originalTitleRow {
+    final metadata = _metadata;
+    if (!metadata.isMovie && !metadata.isShow) return null;
+    final original = metadata.originalTitle?.trim();
+    if (original == null || original.isEmpty || _titleKey(original) == _titleKey(metadata.title)) return null;
+    return original;
+  }
+
+  /// Fork: the English title, when the original language isn't English and
+  /// it differs from both the shown and the original title.
+  String? get _englishTitleRow {
+    final english = _englishTitle;
+    if (english == null || english.language == 'en') return null;
+    final metadata = _metadata;
+    final key = _titleKey(english.title);
+    if (key.isEmpty || key == _titleKey(metadata.title)) return null;
+    if (metadata.originalTitle != null && key == _titleKey(metadata.originalTitle!)) return null;
+    return english.title;
   }
 
   /// Focus the trailing info rows (studio / directors / contentRating) and scroll them into view.
@@ -4211,6 +4243,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                                     key: _infoRowsSectionKey,
                                     crossAxisAlignment: .start,
                                     children: [
+                                      if (_originalTitleRow case final original?) ...[
+                                        _buildInfoRow(t.explore.detail.originalTitle, original),
+                                        const SizedBox(height: 12),
+                                      ],
+                                      if (_englishTitleRow case final english?) ...[
+                                        _buildInfoRow(RetroStrings.englishTitle, english),
+                                        const SizedBox(height: 12),
+                                      ],
                                       if (metadata.contentRating != null) ...[
                                         _buildInfoRow(t.discover.rating, formatContentRating(metadata.contentRating!)),
                                         const SizedBox(height: 12),
