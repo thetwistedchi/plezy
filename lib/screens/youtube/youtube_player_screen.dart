@@ -269,13 +269,22 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       // releases.
       if (!mounted) return;
       _messages = _host.messages.listen(_onMessage);
-      await _host.open(
-        YouTubeWebView.playerUrl(
-          _video.id,
-          start: _settings.resumePosition(_video.id) ?? 0,
-          language: LocaleSettings.currentLocale.languageCode,
-        ),
+      final url = YouTubeWebView.playerUrl(
+        _video.id,
+        start: _settings.resumePosition(_video.id) ?? 0,
+        language: LocaleSettings.currentLocale.languageCode,
       );
+      try {
+        await _host.open(url);
+      } catch (e) {
+        // Fork: after sleep or hibernation the kept WebView (or its browser
+        // process) can be gone; one fresh start before giving up.
+        appLogger.i('YouTube player did not start, trying a fresh WebView', error: e);
+        if (!mounted) return;
+        await _host.reset();
+        if (!mounted) return;
+        await _host.open(url);
+      }
       if (mounted) setState(() => _webReady = true);
       _scheduleHide();
     } catch (e, st) {
@@ -1994,7 +2003,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   child: const SizedBox(
                     width: 48,
                     height: 48,
-                    child: Center(child: AppIcon(Symbols.record_voice_over_rounded, fill: 1, color: Colors.white)),
+                    child: Center(
+                      child: AppIcon(
+                        Symbols.record_voice_over_rounded,
+                        fill: 1,
+                        color: Colors.white,
+                        retro: true,
+                        retroSoft: true,
+                        retroGlow: false,
+                      ),
+                    ),
                   ),
                 ),
               if (_show('audioOnly'))

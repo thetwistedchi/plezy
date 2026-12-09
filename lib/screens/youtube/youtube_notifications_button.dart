@@ -34,6 +34,19 @@ class _YouTubeNotificationsButtonState extends State<YouTubeNotificationsButton>
     unawaited(_history.load());
   }
 
+  /// Fork: the main screen keeps the YouTube page alive with tickers off
+  /// while another page shows; the panel closes then instead of staying over
+  /// that page.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled && _menu.isOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_menu.isOpen) _menu.close();
+      });
+    }
+  }
+
   Future<void> _play(YouTubeNotificationEntry entry) async {
     _menu.close();
     unawaited(_history.markRead(entry.video.id));

@@ -133,6 +133,7 @@ abstract final class RetroGlyphs {
   static const _overscan = '<rect x="3" y="5" width="18" height="14" rx="2.5"/>|<path d="M6.5 12h11M8.5 10l-2 2 2 2M15.5 10l2 2-2 2"/>';
   static const _theaters = '<rect x="5" y="3.5" width="14" height="17" rx="2"/>|<path d="M9 3.5v17M15 3.5v17"/>';
   static const _check = '|<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+  static const _voiceTrack = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.6 3.3-5.5 6.5-5.5s5.8 1.9 6.5 5.5"/>|<path d="M15.8 5.8a3.8 3.8 0 0 1 0 4.4M18.4 3.4a7.3 7.3 0 0 1 0 9.2"/>';
   static const _headphones = '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/>|<rect x="3.5" y="14" width="4.5" height="6.5" rx="1.5"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.5"/>';
   static const _repeat = '<path d="M7 7h10a3 3 0 0 1 3 3v1M17 17H7a3 3 0 0 1-3-3v-1"/>|<path d="M15 4.5 17.5 7 15 9.5M9 14.5 6.5 17 9 19.5"/>';
   static const _repeatOne =
@@ -203,6 +204,7 @@ abstract final class RetroGlyphs {
     Symbols.equalizer_rounded: _equalizer,
     Symbols.filter_1_rounded: _single,
     Symbols.headphones_rounded: _headphones,
+    Symbols.record_voice_over_rounded: _voiceTrack,
     Symbols.done_all_rounded: _doneAll,
     Symbols.clear_all_rounded: _clearAll,
     Symbols.remove_done_rounded: _removeDone,

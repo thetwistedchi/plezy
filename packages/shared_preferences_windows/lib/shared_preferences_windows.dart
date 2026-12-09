@@ -34,8 +34,6 @@ class SharedPreferencesWindows extends SharedPreferencesStorePlatform {
     SharedPreferencesAsyncWindows.registerWith();
   }
 
-  /// Local copy of preferences
-  Map<String, Object>? _cachedPreferences;
 
   /// File system used to store to disk. Exposed for testing only.
   @visibleForTesting
@@ -47,14 +45,8 @@ class SharedPreferencesWindows extends SharedPreferencesStorePlatform {
 
   /// Checks for cached preferences and returns them or loads preferences from
   /// file and returns and caches them.
-  Future<Map<String, Object>> _readPreferences() async {
-    _cachedPreferences ??= await _readFromFile(
-      _defaultFileName,
-      fs: fs,
-      pathProvider: pathProvider,
-    );
-    return _cachedPreferences!;
-  }
+  Future<Map<String, Object>> _readPreferences() =>
+      _sharedPreferencesFor(_defaultFileName, fs: fs, pathProvider: pathProvider);
 
   @override
   Future<bool> clear() async {
@@ -142,8 +134,6 @@ base class SharedPreferencesAsyncWindows extends SharedPreferencesAsyncPlatform 
     SharedPreferencesAsyncPlatform.instance = SharedPreferencesAsyncWindows();
   }
 
-  /// Local copy of preferences
-  Map<String, Object>? _cachedPreferences;
 
   /// File system used to store to disk. Exposed for testing only.
   @visibleForTesting
@@ -274,7 +264,8 @@ base class SharedPreferencesAsyncWindows extends SharedPreferencesAsyncPlatform 
   Future<void> reload(
     SharedPreferencesWindowsOptions options,
   ) async {
-    _cachedPreferences = await _readFromFile(options.fileName);
+    final Map<String, Object> fresh = await _readFromFile(options.fileName);
+    _sharedCaches[options.fileName] = Future<Map<String, Object>>.value(fresh);
   }
 
   Future<Map<String, Object>> _readAll(
@@ -309,14 +300,33 @@ base class SharedPreferencesAsyncWindows extends SharedPreferencesAsyncPlatform 
 
   /// Checks for cached preferences and returns them or loads preferences from
   /// file and returns and caches them.
-  Future<Map<String, Object>> _readPreferences(String fileName) async {
-    _cachedPreferences ??= await _readFromFile(
-      fileName,
-      fs: fs,
-      pathProvider: pathProvider,
-    );
-    return _cachedPreferences!;
+  Future<Map<String, Object>> _readPreferences(String fileName) =>
+      _sharedPreferencesFor(fileName, fs: fs, pathProvider: pathProvider);
+}
+
+/// Plezy Retrowave: one in-memory copy per file, shared by the legacy and the
+/// async API. Each used to keep its own copy and write it whole, so a write
+/// through one API dropped every change the other had made since launch.
+final Map<String, Future<Map<String, Object>>> _sharedCaches = <String, Future<Map<String, Object>>>{};
+
+Future<Map<String, Object>> _sharedPreferencesFor(
+  String fileName, {
+  required FileSystem fs,
+  required PathProviderWindows pathProvider,
+}) {
+  final Future<Map<String, Object>>? existing = _sharedCaches[fileName];
+  if (existing != null) {
+    return existing;
   }
+  final Future<Map<String, Object>> loading = _readFromFile(fileName, fs: fs, pathProvider: pathProvider);
+  _sharedCaches[fileName] = loading;
+  // A failed read is tried again next time instead of being kept.
+  loading.then<void>((_) {}, onError: (Object _) {
+    if (identical(_sharedCaches[fileName], loading)) {
+      _sharedCaches.remove(fileName);
+    }
+  });
+  return loading;
 }
 
 /// Gets the file where the preferences are stored.

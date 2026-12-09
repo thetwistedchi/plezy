@@ -129,6 +129,28 @@ void MpvPlayerPlugin::HandleMethodCall(
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
   const auto& method = method_call.method_name();
 
+  // Fork: window-manager (USER) and GDI objects the app holds, for the log.
+  // Windows allows 10,000 USER objects per process; running out makes every
+  // new window fail (error 1158), the player's video window included.
+  if (method == "guiResources") {
+    HANDLE process = ::GetCurrentProcess();
+    flutter::EncodableMap counts;
+    counts[flutter::EncodableValue("user")] = flutter::EncodableValue(static_cast<int>(::GetGuiResources(process, 1)));
+    counts[flutter::EncodableValue("userPeak")] = flutter::EncodableValue(static_cast<int>(::GetGuiResources(process, 4)));
+    counts[flutter::EncodableValue("gdi")] = flutter::EncodableValue(static_cast<int>(::GetGuiResources(process, 0)));
+    counts[flutter::EncodableValue("gdiPeak")] = flutter::EncodableValue(static_cast<int>(::GetGuiResources(process, 2)));
+    // CPU time of this process (not the WebView or mpv helper processes).
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (::GetProcessTimes(process, &created, &exited, &kernel, &user)) {
+      const auto to_ms = [](const FILETIME& t) {
+        return static_cast<int64_t>((static_cast<uint64_t>(t.dwHighDateTime) << 32 | t.dwLowDateTime) / 10000);
+      };
+      counts[flutter::EncodableValue("cpuMs")] = flutter::EncodableValue(to_ms(kernel) + to_ms(user));
+    }
+    result->Success(flutter::EncodableValue(counts));
+    return;
+  }
+
   if (method == "initialize") {
     // Method-channel calls are serialized on the platform thread. Keep an
     // already-live core instead of replacing it (which would synchronously

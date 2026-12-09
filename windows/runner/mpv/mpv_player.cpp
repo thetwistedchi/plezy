@@ -609,7 +609,11 @@ bool MpvPlayer::Initialize(HWND view) {
         WS_EX_NOPARENTNOTIFY, L"STATIC", L"", kVideoHostWindowStyle, 0, 0, 100, 100, view, nullptr,
         GetModuleHandle(nullptr), nullptr);
     if (!hwnd_) {
-      last_init_error_ = "video window not created (error " + std::to_string(::GetLastError()) + ")";
+      const DWORD error = ::GetLastError();
+      // Fork: with the USER object count the log shows whether the app ran
+      // out of window handles (1158) or something else failed.
+      last_init_error_ = "video window not created (error " + std::to_string(error) + ", " +
+                         std::to_string(::GetGuiResources(::GetCurrentProcess(), 1)) + " window objects in use)";
       mpv_destroy(mpv_);
       mpv_ = nullptr;
       return false;

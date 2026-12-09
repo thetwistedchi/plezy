@@ -447,15 +447,21 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
           Text(toBulletedString(metaParts), style: textTheme.bodyMedium?.copyWith(color: tk.textMuted)),
         ],
         if (_mode.isBookLike) _bookProgress(),
+        // Fork: how much of the album has played while one of its tracks runs.
+        if (!_mode.isBookLike && items.isNotEmpty)
+          _AlbumPlayProgress(tracks: _serverOrder.isEmpty ? items : _serverOrder),
       ],
     );
 
-    final actionRow = FocusableActionBar(
-      key: actionBarKey,
-      spacing: 4,
-      actions: getAppBarActions(),
-      onNavigateDown: navigateToGrid,
-      onBack: () => Navigator.pop(context),
+    // Fork: neon glyphs on retrowave, like the video details page.
+    final Widget actionRow = RetroIconScope(
+      child: FocusableActionBar(
+        key: actionBarKey,
+        spacing: 4,
+        actions: getAppBarActions(),
+        onNavigateDown: navigateToGrid,
+        onBack: () => Navigator.pop(context),
+      ),
     );
 
     return MusicDetailHeader(
@@ -554,6 +560,60 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
         // Keep the last rows reachable above the floating mini-player.
         SliverToBoxAdapter(child: SizedBox(height: context.watch<MiniPlayerInsetController?>()?.overlayHeight ?? 0)),
       ],
+    );
+  }
+}
+
+/// Fork: share of the album's total play time that has played, while one of
+/// its tracks is the current one (tracks before it, plus the position in it).
+class _AlbumPlayProgress extends StatelessWidget {
+  final List<MediaItem> tracks;
+
+  const _AlbumPlayProgress({required this.tracks});
+
+  @override
+  Widget build(BuildContext context) {
+    final service = context.watch<MusicPlaybackService>();
+    final current = service.currentTrack;
+    if (current == null) return const SizedBox.shrink();
+    final index = tracks.indexWhere((t) => t.id == current.id && t.serverId == current.serverId);
+    if (index < 0) return const SizedBox.shrink();
+    final total = tracks.fold<int>(0, (sum, t) => sum + (t.durationMs ?? 0));
+    if (total <= 0) return const SizedBox.shrink();
+    var before = 0;
+    for (var i = 0; i < index; i++) {
+      before += tracks[i].durationMs ?? 0;
+    }
+    final trackMs = tracks[index].durationMs ?? 0;
+    final tk = tokens(context);
+    return StreamBuilder<Duration>(
+      stream: service.positionStream,
+      initialData: service.position,
+      builder: (context, snapshot) {
+        final inTrack = (snapshot.data ?? Duration.zero).inMilliseconds.clamp(0, trackMs > 0 ? trackMs : 1 << 31);
+        final fraction = ((before + inTrack) / total).clamp(0.0, 1.0);
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 260,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(value: fraction, minHeight: 5),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                RetroStrings.albumPlayed((fraction * 100).floor()),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tk.textMuted),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

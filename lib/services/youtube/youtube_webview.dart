@@ -193,13 +193,27 @@ class YouTubeWebView {
             if (position >= 1) 't': '${position.floor()}s',
           });
           await _channel.invokeMethod<void>('authVisit', {...await _profileArgs(), 'url': url.toString()});
-          for (var i = 0; i < 30; i++) {
+          // Fork: the watch page does not always start at `t` (and may not
+          // play at all), so YouTube kept an early resume point. Seek and
+          // play muted until it runs at the position, then let it report.
+          var playingSince = -1;
+          for (var i = 0; i < 60; i++) {
             if (_likesWaiting > 0 || hiddenVisitBlockers.value > 0) {
               interrupted = true;
               break;
             }
             await Future<void>.delayed(const Duration(milliseconds: 500));
+            if (playingSince < 0) {
+              final raw = await _channel
+                  .invokeMethod<String>('authScript', {'script': _historySeekScript(position)})
+                  .catchError((_) => null);
+              final value = raw == null ? null : jsonDecode(raw);
+              if (value == 'playing') playingSince = i;
+            } else if (i - playingSince >= 24) {
+              break;
+            }
           }
+          if (!interrupted && playingSince < 0) appLogger.d('YouTube history: page player did not start');
           if (interrupted) {
             // Tried again on the next backfill.
             _historyDone.remove(videoId);
@@ -216,6 +230,18 @@ class YouTubeWebView {
       });
     });
   }
+
+  /// Fork: seeks the watch page's player to [position] (just before the
+  /// end at most) and plays it muted. 'playing' once it runs there.
+  static String _historySeekScript(double position) => '''(function(){
+  var v=document.querySelector('video.html5-main-video')||document.querySelector('video');
+  if(!v||!(v.duration>0))return 'wait';
+  v.muted=true;
+  var target=Math.max(0,Math.min(${position.toStringAsFixed(1)},v.duration-2));
+  if(Math.abs(v.currentTime-target)>4){v.currentTime=target;return 'seek';}
+  if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});return 'start';}
+  return 'playing';
+})()''';
 
   /// Fork: screens that show a native view where the hidden history view
   /// would show through (the in-app browser, the browser's video player).

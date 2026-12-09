@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../mpv/player/video_rect_support.dart';
 import '../widgets/mini_player/video_mini_player.dart';
+import '../services/retrowave/gui_resources.dart';
 import '../services/playback_launch_observer.dart';
 import '../media/ids.dart';
 import 'dart:io';
@@ -2355,6 +2356,8 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
         widget.launchObserver?.mark('failed', failure: 'playbackFailed');
       }
       appLogger.e('Failed to initialize player during $initPhase', error: e, stackTrace: st);
+      // Fork: whether the app ran out of window handles (Windows).
+      unawaited(GuiResources.logNow(reason: ' at the player error'));
     } finally {
       final failedAttempt = attemptPlayer;
       if (!committed && failedAttempt != null) {

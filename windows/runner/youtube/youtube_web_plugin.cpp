@@ -161,11 +161,14 @@ void YouTubeWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
   if (method == "authVisit") {
     // YouTube history: the watch page in a hidden, muted view that takes
     // no input, beneath the Flutter UI. Dart closes it (authClose) later.
+    const std::string url = GetString(args, "url").value_or("");
+    // Fork: a view still open from the last visit goes to the new page
+    // instead of silently staying on the old one.
     if (auth_webview_) {
+      if (!url.empty()) auth_webview_->Navigate(ToWide(url).c_str());
       result->Success();
       return;
     }
-    const std::string url = GetString(args, "url").value_or("");
     auto shared = std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>>(std::move(result));
     flutter::EncodableMap visit = args;
     visit[flutter::EncodableValue("interactive")] = flutter::EncodableValue(false);

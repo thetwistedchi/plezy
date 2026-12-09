@@ -19,6 +19,7 @@ import '../../utils/music_navigation.dart';
 import '../../utils/platform_detector.dart';
 import '../../utils/provider_extensions.dart';
 import '../../utils/snackbar_helper.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/collapsible_text.dart';
 import '../../widgets/desktop_app_bar.dart';
 import '../../widgets/music/mini_player.dart';
@@ -224,12 +225,15 @@ class _ArtistDetailScreenState extends BaseMediaListDetailScreen<ArtistDetailScr
       ],
     );
 
-    final actionRow = FocusableActionBar(
-      key: actionBarKey,
-      spacing: 4,
-      actions: getAppBarActions(),
-      onNavigateDown: navigateToGrid,
-      onBack: () => Navigator.pop(context),
+    // Fork: neon glyphs on retrowave, like the video details page.
+    final Widget actionRow = RetroIconScope(
+      child: FocusableActionBar(
+        key: actionBarKey,
+        spacing: 4,
+        actions: getAppBarActions(),
+        onNavigateDown: navigateToGrid,
+        onBack: () => Navigator.pop(context),
+      ),
     );
 
     return MusicDetailHeader(
