@@ -62,7 +62,11 @@ final class PlezyPlayerAdapter extends owp.PlayerAdapter {
   void hold(Future<void> until) {
     final held = until.catchError((Object _) {});
     _holds.add(held);
-    unawaited(held.whenComplete(() => _holds.remove(held)));
+    unawaited(
+      held.whenComplete(() {
+        _holds.remove(held);
+      }),
+    );
   }
 
   /// Whether a [hold] is pending.

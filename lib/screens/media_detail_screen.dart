@@ -2893,7 +2893,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final metadata = _metadata;
     if (!metadata.isMovie && !metadata.isShow) return null;
     final original = metadata.originalTitle?.trim();
-    if (original == null || original.isEmpty || _titleKey(original) == _titleKey(metadata.title)) return null;
+    if (original == null || original.isEmpty || _titleKey(original) == _titleKey(metadata.title ?? '')) return null;
     return original;
   }
 
@@ -2904,7 +2904,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (english == null || english.language == 'en') return null;
     final metadata = _metadata;
     final key = _titleKey(english.title);
-    if (key.isEmpty || key == _titleKey(metadata.title)) return null;
+    if (key.isEmpty || key == _titleKey(metadata.title ?? '')) return null;
     if (metadata.originalTitle != null && key == _titleKey(metadata.originalTitle!)) return null;
     return english.title;
   }

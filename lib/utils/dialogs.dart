@@ -42,7 +42,9 @@ Future<T?> showScopedDialog<T>({
     // completes first and its registration is removed.
     _dialogOwners[route] = {owner, ...?_dialogOwners[owner]};
   }
-  return navigator.push(route).whenComplete(() => _dialogOwners.remove(route));
+  return navigator.push(route).whenComplete(() {
+    _dialogOwners.remove(route);
+  });
 }
 
 /// Cancels only scoped dialogs opened by [owner], including nested dialogs.

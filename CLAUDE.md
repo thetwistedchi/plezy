@@ -21,8 +21,10 @@ Branch `retrowave`, repo thetwistedchi/plezy. Fork code is marked with `// Fork:
 - **Names**: no static and instance member with the same name in a class, and no member name that a
   mixin/part of the same class already uses (`_visibleItems` clash in DiscoverProvider).
 - **Types from prefs**: write the type when combining a pref read with `??` (`final bool x = a ?? read(...)`).
-- **Futures**: `return await` inside `try` blocks; `unawaited(...)` for fire-and-forget; never let a
-  future's `whenComplete` wait on itself.
+- **Futures**: `return await` inside `try` blocks; `unawaited(...)` for fire-and-forget (also a
+  `Map.remove` that returns a future: `?.ignore()`); never let a future's `whenComplete` wait on
+  itself (block body, not `() => map.remove(key)`; the fork check flags it).
+- **Nullable fields**: `MediaItem.title` is `String?`; check the type before passing a field on.
 - **Imports**: don't import a file that another import already re-exports (`unnecessary_import`); remove
   imports a change made unused.
 - **Classes**: a `const` constructor can't have `late` fields; keep `@override` on overrides only.

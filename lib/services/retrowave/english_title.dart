@@ -49,7 +49,9 @@ class EnglishTitle {
       final title = hit['t'] as String?;
       return title == null ? null : (title: title, language: hit['l'] as String?);
     }
-    return _running[key] ??= _fetch(type, idType, id, key).whenComplete(() => _running.remove(key));
+    return _running[key] ??= _fetch(type, idType, id, key).whenComplete(() {
+      _running.remove(key);
+    });
   }
 
   static Future<({String title, String? language})?> _fetch(String type, String idType, String id, String key) async {

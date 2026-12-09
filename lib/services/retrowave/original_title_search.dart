@@ -43,7 +43,7 @@ class OriginalTitleSearch {
       try {
         all = await loading;
       } finally {
-        _loading.remove(key);
+        _loading.remove(key)?.ignore();
       }
       _cache[key] = (at: DateTime.now(), items: all);
     }

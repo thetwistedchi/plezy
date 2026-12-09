@@ -326,7 +326,11 @@ class TitleLinksService {
   Future<T> _shared<T extends Object>(String key, Future<T> Function() run) {
     final running = _running[key];
     if (running != null) return running.then((v) => v as T);
-    final future = run().whenComplete(() => _running.remove(key));
+    final future = run().whenComplete(() {
+      // A block body: the removed future is this one, and returning it
+      // would make it wait on itself.
+      _running.remove(key);
+    });
     _running[key] = future;
     return future;
   }

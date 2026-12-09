@@ -159,6 +159,17 @@ def check_classes() -> None:
 
 
 # 5. Release notes for the version -------------------------------------------
+def check_when_complete() -> None:
+    """`whenComplete(() => map.remove(key))` returns the removed value; when
+    that is the future itself (an in-flight map), the future waits on itself
+    and never completes. Write such callbacks with a block body."""
+    pattern = re.compile(r"whenComplete\(\s*\(\)\s*=>\s*[\w.]+\.remove\(")
+    for path in dart_files("lib"):
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if pattern.search(line):
+                report(path, i, "whenComplete(() => x.remove(...)) can wait on itself; use a block body")
+
+
 def check_release_notes() -> None:
     version_file = LIB / "retrowave_version.dart"
     if not version_file.exists():
@@ -173,6 +184,7 @@ def main() -> int:
     check_strings()
     check_glyphs()
     check_classes()
+    check_when_complete()
     check_release_notes()
     if problems:
         print("Fork check found problems:")
