@@ -274,7 +274,10 @@ abstract final class RetroGlyphs {
 
   static const _openFull = '<path d="M14 4h6v6M20 4l-6.5 6.5"/>|<path d="M10 20H4v-6M4 20l6.5-6.5"/>';
 
+  static const _wandStars = '<path d="M4 20 14.5 9.5M13 8l3 3"/>|<path d="M18 3v3.5M16.25 4.75h3.5M20.5 10v2.5M19.25 11.25h2.5M10 3v2.5M8.75 4.25h2.5"/>';
+
   static final Map<IconData, String> _byIcon = {
+    Symbols.wand_stars_rounded: _wandStars,
     Symbols.open_in_full_rounded: _openFull,
     Symbols.add_link_rounded: _addLink,
     Symbols.animation_rounded: _animation,

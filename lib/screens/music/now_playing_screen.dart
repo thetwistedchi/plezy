@@ -49,6 +49,7 @@ import '../../services/settings_service.dart';
 import '../../theme/gapped_track_shape.dart';
 import '../../theme/page_backdrop.dart';
 import '../../theme/player_style.dart';
+import '../../theme/retrowave_colors.dart';
 
 /// Full-screen music player. Pushed via [openNowPlaying]; popping never
 /// touches playback — audio continues under the mini-player.
@@ -1144,10 +1145,27 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
         ),
         child: TextButton(
           onPressed: () => unawaited(_showSpeedSheet()),
-          child: Text(
-            _speedLabel(extras.speed),
-            style: TextStyle(color: extras.speed == 1 ? tk.textMuted : tk.text, fontWeight: FontWeight.w700),
-          ),
+          // Fork: on retrowave the neon speed glyph before the value, and the
+          // value in magenta while it isn't 1×.
+          child: RetroColors.isActive(context)
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const AppIcon(Symbols.speed_rounded, size: 20, retro: true, retroSoft: true, retroGlow: false),
+                    const SizedBox(width: 6),
+                    Text(
+                      _speedLabel(extras.speed),
+                      style: TextStyle(
+                        color: extras.speed == 1 ? tk.textMuted : const Color(0xFFFF2BD0),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                )
+              : Text(
+                  _speedLabel(extras.speed),
+                  style: TextStyle(color: extras.speed == 1 ? tk.textMuted : tk.text, fontWeight: FontWeight.w700),
+                ),
         ),
       ),
     );
