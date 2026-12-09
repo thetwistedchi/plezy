@@ -20,6 +20,8 @@ import '../../../focus/input_mode_tracker.dart';
 import '../../../media/media_filter.dart';
 import '../../../media/media_sort.dart';
 import '../../../widgets/settings_builder.dart';
+import '../../../providers/catalog_sources_provider.dart';
+import '../../../services/plex_discover_client.dart';
 import '../../../services/retrowave/original_title_search.dart';
 import '../../../services/library_query_translator.dart';
 import '../../../services/plex_constants.dart';
@@ -1056,6 +1058,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
   @override
   Future<LibraryPage<MediaItem>> fetchPage(int start, int size, AbortController? abort) async {
     final client = context.getMediaClientForLibrary(widget.library);
+    final catalogSources = Provider.of<CatalogSourcesProvider?>(context, listen: false);
     final page = await client.fetchLibraryPagedContent(
       widget.library.id,
       query: _buildQuery(clauses: _selectedFilters, offset: start, limit: size),
@@ -1087,6 +1090,20 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
           );
           return all.items;
         },
+        onlineGuids: catalogSources == null
+            ? null
+            : () async {
+                final session = await catalogSources.resolvePlexSession();
+                if (session == null || !session.isUsable) return const <String>{};
+                final results = await PlexDiscoverClient(
+                  session,
+                  requestTimeout: const Duration(seconds: 6),
+                ).search(search, limit: 10);
+                return {
+                  for (final r in results)
+                    if (r.metadata['guid'] case final String guid) guid,
+                };
+              },
       );
       if (extra.isEmpty) return page;
       final items = [...page.items, ...extra];

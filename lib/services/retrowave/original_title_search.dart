@@ -13,6 +13,7 @@ class OriginalTitleSearch {
 
   static final Map<String, ({DateTime at, List<MediaItem> items})> _cache = {};
   static final Map<String, Future<List<MediaItem>>> _loading = {};
+  static final Map<String, ({DateTime at, Set<String> guids})> _onlineCache = {};
 
   static String _norm(String s) => s
       .toLowerCase()
@@ -31,6 +32,7 @@ class OriginalTitleSearch {
     required String search,
     required Set<String> exclude,
     required Future<List<MediaItem>> Function() loadAll,
+    Future<Set<String>> Function()? onlineGuids,
   }) async {
     final needle = _norm(search);
     if (needle.length < 2) return const [];
@@ -47,12 +49,27 @@ class OriginalTitleSearch {
       }
       _cache[key] = (at: DateTime.now(), items: all);
     }
+    // Titles in any language (the English one of a Japanese film, say):
+    // Plex's online search answers plex:// ids, matched to the library's.
+    var guids = const <String>{};
+    if (onlineGuids != null) {
+      final hit = _onlineCache[needle];
+      if (hit != null && DateTime.now().difference(hit.at) < _keep) {
+        guids = hit.guids;
+      } else {
+        try {
+          guids = await onlineGuids();
+          _onlineCache[needle] = (at: DateTime.now(), guids: guids);
+        } catch (_) {}
+      }
+    }
     return [
       for (final item in all)
         if (!exclude.contains(item.id) &&
-            item.originalTitle != null &&
-            item.originalTitle != item.title &&
-            _norm(item.originalTitle!).contains(needle))
+            ((item.originalTitle != null &&
+                    item.originalTitle != item.title &&
+                    _norm(item.originalTitle!).contains(needle)) ||
+                (item.guid != null && guids.contains(item.guid))))
           item,
     ];
   }
