@@ -160,6 +160,7 @@ abstract final class RetroGlyphs {
   static const embyServer = '<path d="M12 2.8 21.2 12 12 21.2 2.8 12Z"/>|<path d="M10.2 8.8v6.4l5.2-3.2Z"/>';
 
   // Fork: glyphs for the remaining app-bar and menu icons.
+  static const _broom = '<path d="M10 3.5h4v7h-4Z"/><path d="M6.5 10.5h11l1.5 10H5Z"/>|<path d="M9.5 20.5v-4M12 20.5v-5M14.5 20.5v-4"/>';
   static const _delete = '<path d="M5 7h14M9.5 7V4.5h5V7"/>|<path d="M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>';
   static const _link = '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/>|<path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>';
   static const _linkOff = '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>|<path d="M4 4l16 16"/>';
@@ -196,6 +197,7 @@ abstract final class RetroGlyphs {
   static const _keyboard = '<rect x="3" y="6" width="18" height="12" rx="2"/>|<path d="M7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M8 14.5h8"/>';
 
   static final Map<IconData, String> _byIcon = {
+    Symbols.cleaning_services_rounded: _broom,
     Symbols.delete_rounded: _delete,
     Symbols.link_rounded: _link,
     Symbols.link_off_rounded: _linkOff,
