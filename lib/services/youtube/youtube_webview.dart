@@ -196,50 +196,76 @@ class YouTubeWebView {
             if (position >= 1) 't': '${position.floor()}s',
           });
           await _channel.invokeMethod<void>('authVisit', {...await _profileArgs(), 'url': url.toString()});
-          // Fork: the watch page does not always start at `t`, may play an
-          // ad first, and YouTube only stores the position with its next
-          // watch-time report. So: skip or sit out ads, seek through the
-          // page's player API, play muted, then let it end (finished videos)
-          // or pause after 15 s (which sends a report) before closing.
           Future<String?> run(String script) async {
             final raw = await _channel.invokeMethod<String>('authScript', {'script': script}).catchError((_) => null);
             final value = raw == null ? null : jsonDecode(raw);
             return value is String ? value : null;
           }
 
-          var playing = false;
-          var nearEnd = false;
-          var playingTicks = 0;
           var reported = false;
           String? last;
-          for (var i = 0; i < 150; i++) {
+          // Fork: first the way yt-dlp marks videos watched: the page's own
+          // tracking links (from the player response) are called with the
+          // position, signed in, without playing anything. The page player
+          // is moved to the same position and paused first, so its own
+          // reports (also the one when the page closes) can't send an early
+          // position after ours.
+          var trackingMissing = false;
+          for (var i = 0; i < 40; i++) {
             if (_likesWaiting > 0 || hiddenVisitBlockers.value > 0) {
               interrupted = true;
               break;
             }
             await Future<void>.delayed(const Duration(milliseconds: 500));
-            if (!playing) {
-              last = await run(_historySeekScript(position));
-              if (last == 'playing' || last == 'playing-end') {
-                playing = true;
-                nearEnd = last == 'playing-end';
-              }
-              continue;
-            }
-            playingTicks++;
-            final state = await run(_historyStateScript);
-            if (state == 'ended') {
-              await Future<void>.delayed(const Duration(seconds: 3));
+            last = await run(_historyTrackingScript(videoId, position));
+            if (last == 'sent') {
+              // Give the requests a moment before the page closes.
+              await Future<void>.delayed(const Duration(seconds: 2));
               reported = true;
               break;
             }
-            if (playingTicks >= 30) {
-              if (!nearEnd) {
-                await run(_historyPauseScript);
+            if (last == 'none' || last == 'error') {
+              trackingMissing = true;
+              break;
+            }
+          }
+          // Fallback: play the page player at the position and let it report.
+          if (!interrupted && !reported) {
+            appLogger.d(
+              'YouTube history: tracking links ${trackingMissing ? last : 'timed out'}, playing the page instead',
+            );
+            var playing = false;
+            var nearEnd = false;
+            var playingTicks = 0;
+            for (var i = 0; i < 150; i++) {
+              if (_likesWaiting > 0 || hiddenVisitBlockers.value > 0) {
+                interrupted = true;
+                break;
+              }
+              await Future<void>.delayed(const Duration(milliseconds: 500));
+              if (!playing) {
+                last = await run(_historySeekScript(position));
+                if (last == 'playing' || last == 'playing-end') {
+                  playing = true;
+                  nearEnd = last == 'playing-end';
+                }
+                continue;
+              }
+              playingTicks++;
+              final state = await run(_historyStateScript);
+              if (state == 'ended') {
                 await Future<void>.delayed(const Duration(seconds: 3));
+                reported = true;
+                break;
               }
-              reported = true;
-              break;
+              if (playingTicks >= 30) {
+                if (!nearEnd) {
+                  await run(_historyPauseScript);
+                  await Future<void>.delayed(const Duration(seconds: 3));
+                }
+                reported = true;
+                break;
+              }
             }
           }
           if (interrupted || !reported) {
@@ -253,7 +279,7 @@ class YouTubeWebView {
           } else {
             await YouTubeSettings.instance.markHistorySynced(videoId, position);
             _historyToVerify[videoId] = position;
-            appLogger.d('YouTube history: watch page played at ${position.floor()} s');
+            appLogger.d('YouTube history: position ${position.floor()} s sent');
           }
         } catch (e) {
           appLogger.d('YouTube history visit failed', error: e);
@@ -363,6 +389,45 @@ class YouTubeWebView {
       addToHistory(id, position);
     }
   }
+
+  /// Fork: on the watch page of [videoId], calls the player response's
+  /// playback and watch-time tracking links with [position] (as yt-dlp's
+  /// --mark-watched does), signed in through the page's cookies. Before that
+  /// the page player is moved to the position and paused. Returns 'wait',
+  /// 'sending', 'sent', 'none' (no tracking links) or 'error'.
+  static String _historyTrackingScript(String videoId, double position) => '''(function(){
+  var w=window,k='__plezyHist_${videoId.replaceAll("'", '')}';
+  if(w[k])return w[k];
+  var p=document.getElementById('movie_player');
+  var r=(p&&p.getPlayerResponse&&p.getPlayerResponse())||w.ytInitialPlayerResponse;
+  if(!r||!r.videoDetails||r.videoDetails.videoId!=='${videoId.replaceAll("'", '')}')return 'wait';
+  var t=r.playbackTracking;
+  if(!t||!t.videostatsWatchtimeUrl||!t.videostatsPlaybackUrl)return 'none';
+  var len=parseFloat(r.videoDetails.lengthSeconds)||0;
+  var pos=Math.max(0,${position.toStringAsFixed(1)});
+  if(len>2)pos=Math.min(pos,len-1);
+  try{if(p.mute)p.mute();if(p.seekTo)p.seekTo(pos,true);if(p.pauseVideo)p.pauseVideo();}catch(e){}
+  w[k]='sending';
+  var a='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_',cpn='';
+  for(var i=0;i<16;i++)cpn+=a.charAt(Math.floor(Math.random()*64));
+  function link(base,full){
+    var x=new URL(base,location.href);
+    x.searchParams.set('ver','2');
+    x.searchParams.set('cpn',cpn);
+    x.searchParams.set('cmt',pos.toFixed(3));
+    x.searchParams.set('el','detailpage');
+    if(len>0&&!x.searchParams.get('len'))x.searchParams.set('len',String(len));
+    if(full){x.searchParams.set('st','0');x.searchParams.set('et',pos.toFixed(3));}
+    return x.toString();
+  }
+  setTimeout(function(){
+    try{if(p&&p.pauseVideo)p.pauseVideo();}catch(e){}
+    fetch(link(t.videostatsPlaybackUrl.baseUrl,false),{credentials:'include',mode:'no-cors'})
+      .then(function(){return fetch(link(t.videostatsWatchtimeUrl.baseUrl,true),{credentials:'include',mode:'no-cors'});})
+      .then(function(){w[k]='sent';},function(){w[k]='error';});
+  },1500);
+  return 'sending';
+})()''';
 
   /// Fork: on the watch page, skips or waits out an ad, then seeks the
   /// page's player to [position] (3 s before the end at most) and plays it
