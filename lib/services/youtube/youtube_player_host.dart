@@ -24,6 +24,9 @@ class YouTubePlayerHost {
 
   final StreamController<dynamic> _messages = StreamController<dynamic>.broadcast();
   Future<void>? _ready;
+
+  /// Fork: for the resource log: 'none', 'suspended' or 'active'.
+  String get stateLabel => _ready == null ? 'none' : (_suspended ? 'suspended' : 'active');
   Future<void> _queue = Future<void>.value();
   bool _suspended = false;
 

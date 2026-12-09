@@ -636,7 +636,13 @@ class RetroGlyph extends StatelessWidget {
     );
     glyph = Semantics(label: semanticLabel, image: semanticLabel != null, child: glyph);
     if (opacity < 1) glyph = Opacity(opacity: opacity, child: glyph);
-    return SizedBox(width: s, height: s, child: glyph);
+    // Centred like Material's Icon: a parent that forces a bigger box (a
+    // 40 px circle button) used to get the glyph in its top-left corner.
+    return SizedBox(
+      width: s,
+      height: s,
+      child: Center(child: SizedBox(width: s, height: s, child: glyph)),
+    );
   }
 
   /// The glyph for [icon] when the retrowave theme is active, else null.

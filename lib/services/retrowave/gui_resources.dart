@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+
+import '../youtube/youtube_player_host.dart';
 
 import '../../utils/app_logger.dart';
 
 /// Fork (Windows): logs the app's CPU use and how many window-manager (USER) and GDI objects the
-/// app holds, at start and every 15 minutes. Windows allows 10,000 USER
+/// app holds, at start and every 5 minutes. Windows allows 10,000 USER
 /// objects per process; when they run out, new windows (the player's video
 /// window, a WebView) can't be created. A count that keeps growing in the log
 /// shows a leak long before that.
@@ -19,10 +22,15 @@ class GuiResources {
   static int? _lastCpuMs;
   static final Stopwatch _clock = Stopwatch();
 
+  /// Frames drawn since the last line. An idle app draws none; a steady
+  /// count points at an animation that keeps running (and costs CPU).
+  static int _frames = 0;
+
   static void start() {
     if (!Platform.isWindows || _timer != null) return;
+    SchedulerBinding.instance.addTimingsCallback((timings) => _frames += timings.length);
     unawaited(logNow());
-    _timer = Timer.periodic(const Duration(minutes: 15), (_) => unawaited(logNow()));
+    _timer = Timer.periodic(const Duration(minutes: 5), (_) => unawaited(logNow()));
   }
 
   static Future<void> logNow({String reason = ''}) async {
@@ -40,9 +48,14 @@ class GuiResources {
         final wallMs = _clock.elapsedMilliseconds;
         if (last != null && wallMs > 0) {
           final percent = (cpuMs - last) / wallMs / Platform.numberOfProcessors * 100;
-          cpu = '; CPU ${percent.toStringAsFixed(1)} % over ${(wallMs / 60000).round()} min';
+          final perSecond = _frames / (wallMs / 1000);
+          cpu =
+              '; CPU ${percent.toStringAsFixed(1)} % over ${(wallMs / 60000).round()} min'
+              ', ${perSecond.toStringAsFixed(1)} frames/s'
+              '; YouTube player ${YouTubePlayerHost.instance.stateLabel}';
         }
         _lastCpuMs = cpuMs.toInt();
+        _frames = 0;
         _clock
           ..reset()
           ..start();
