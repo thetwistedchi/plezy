@@ -881,8 +881,25 @@ class YouTubeWebView {
       const m = /^(?:(\d+):)?(\d+):(\d\d)$/.exec((t || '').trim());
       return m ? (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) : 0;
     };
-    let data = await browse({ browseId: mode === 'wl' ? 'VLWL' : mode === 'hist' ? 'FEhistory' : 'FEchannels' });
-    for (let page = 0; page < (mode === 'hist' ? 6 : 60) && data; page++) {
+    // Fork: recommendations: view counts and ages from the shown texts
+    // (English or German), shorts and ads left out.
+    const views = (t) => {
+      const m = /([\d.,]+)\s*(K|M|B|Mio\.?|Mrd\.?|Tsd\.?)?/i.exec(t || '');
+      if (!m) return 0;
+      const unit = (m[2] || '').toLowerCase();
+      const mult = unit.startsWith('k') || unit.startsWith('tsd') ? 1e3 : unit.startsWith('m') && !unit.startsWith('mrd') ? 1e6 : unit.startsWith('b') || unit.startsWith('mrd') ? 1e9 : 1;
+      return mult === 1 ? Number(m[1].replace(/[.,]/g, '')) || 0 : Math.round(parseFloat(m[1].replace(',', '.')) * mult) || 0;
+    };
+    const age = (t) => {
+      const m = /(\d+)\s*(sec|sek|min|hour|stund|day|tag|week|woche|month|monat|year|jahr)/i.exec(t || '');
+      if (!m) return 0;
+      const u = m[2].toLowerCase();
+      const sec = { sec: 1, sek: 1, min: 60, hour: 3600, stund: 3600, day: 86400, tag: 86400, week: 604800, woche: 604800, month: 2592000, monat: 2592000, year: 31536000, jahr: 31536000 }[u] || 0;
+      return Number(m[1]) * sec;
+    };
+    const browseIdFor = (m) => m === 'wl' ? 'VLWL' : m === 'hist' ? 'FEhistory' : m === 'rec' ? 'FEwhat_to_watch' : 'FEchannels';
+    let data = await browse({ browseId: browseIdFor(mode) });
+    for (let page = 0; page < (mode === 'hist' ? 6 : mode === 'rec' ? 3 : 60) && data; page++) {
       let next = null;
       walk(data, (o) => {
         if (mode === 'wl' && o.playlistVideoRenderer) {
@@ -920,6 +937,40 @@ class YouTubeWebView {
             if (!len && x.thumbnailBadgeViewModel) len = clock(x.thumbnailBadgeViewModel.text);
           });
           if (p >= 0) out.push({ id: l.contentId, p, s: len });
+        }
+        if (mode === 'rec' && o.videoRenderer && o.videoRenderer.videoId) {
+          const v = o.videoRenderer;
+          if (seen.has(v.videoId)) return;
+          seen.add(v.videoId);
+          const by = ((v.ownerText || v.shortBylineText || {}).runs || [])[0] || {};
+          const ep = by.navigationEndpoint && by.navigationEndpoint.browseEndpoint;
+          out.push({
+            id: v.videoId, t: text(v.title), c: by.text || '', ci: (ep && ep.browseId) || '',
+            s: clock(text(v.lengthText)), v: views(text(v.viewCountText)), a: age(text(v.publishedTimeText)),
+          });
+        }
+        if (mode === 'rec' && o.lockupViewModel && o.lockupViewModel.contentId) {
+          const l = o.lockupViewModel;
+          if (l.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO' || seen.has(l.contentId)) return;
+          seen.add(l.contentId);
+          let title = '';
+          let channel = '';
+          let channelId = '';
+          let len = 0;
+          const parts = [];
+          walk(l, (x) => {
+            if (!title && x.lockupMetadataViewModel) title = text(x.lockupMetadataViewModel.title);
+            if (x.contentMetadataViewModel && !parts.length) {
+              for (const row of (x.contentMetadataViewModel.metadataRows || [])) {
+                for (const part of (row.metadataParts || [])) parts.push(text(part.text));
+              }
+            }
+            if (!len && x.thumbnailBadgeViewModel) len = clock(x.thumbnailBadgeViewModel.text);
+            if (!channelId && x.browseEndpoint && /^UC/.test(x.browseEndpoint.browseId || '')) channelId = x.browseEndpoint.browseId;
+          });
+          channel = parts[0] || '';
+          const rest = parts.slice(1).join(' ');
+          out.push({ id: l.contentId, t: title, c: channel, ci: channelId, s: len, v: views(parts[1] || ''), a: age(rest) });
         }
         if (mode === 'bells' && o.channelRenderer) {
           const c = o.channelRenderer;
@@ -1004,6 +1055,15 @@ class YouTubeWebView {
   /// Fork: the account's Watch later videos (id, title, channel, seconds).
   static Future<List<Map<String, dynamic>>?> watchLater() async {
     final r = await _import('wl');
+    if (r == null || r['r'] != 'ok') return null;
+    return [for (final i in r['items'] as List) if (i is Map<String, dynamic>) i];
+  }
+
+  /// Fork: the videos youtube.com recommends to the signed-in account on its
+  /// home page (id, title, channel, channel id, seconds, views, age in
+  /// seconds). Shorts and ads are not included.
+  static Future<List<Map<String, dynamic>>?> recommended() async {
+    final r = await _import('rec');
     if (r == null || r['r'] != 'ok') return null;
     return [for (final i in r['items'] as List) if (i is Map<String, dynamic>) i];
   }

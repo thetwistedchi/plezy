@@ -322,6 +322,16 @@ class YtStrings {
   static String get sleepActiveEnd => _t('Stops after this video', 'Stoppt nach diesem Video');
   static String get sleepDone => _t('Sleep timer: paused.', 'Sleep-Timer: pausiert.');
   static String get playerButtons => _t('Player buttons', 'Player-Buttons');
+  // Fork: youtube.com's recommendations.
+  static String get recommended => _t('Recommended', 'Empfohlen');
+  static String get showRecommended => _t('Recommended row', 'Empfehlungen-Zeile');
+  static String get showRecommendedSub => _t(
+    'YouTube\'s recommendations for the signed-in player account, above the subscriptions',
+    'Die Empfehlungen von YouTube für das angemeldete Player-Konto, über den Abos',
+  );
+  static String get recommendedLoading => _t('Loading recommendations…', 'Empfehlungen werden geladen…');
+  static String get recommendedEmpty =>
+      _t('No recommendations yet: the player needs to be signed in to YouTube.', 'Noch keine Empfehlungen: Der Player muss bei YouTube angemeldet sein.');
   static String get showChannelStrip =>
       _t('"More from this channel" row when paused', '„Mehr von diesem Kanal“-Leiste bei Pause');
   static String get moreOptions => _t('More options', 'Weitere Optionen');

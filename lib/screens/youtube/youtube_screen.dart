@@ -13,10 +13,12 @@ import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
 import '../../services/youtube/youtube_watchlist.dart';
 import '../../services/youtube/youtube_account_watch_later.dart';
+import '../../services/youtube/youtube_recommended.dart';
 import '../../services/youtube/youtube_webview.dart';
 import '../../theme/mono_tokens.dart';
 import '../../theme/player_style.dart';
 import '../../widgets/app_icon.dart';
+import '../../widgets/frosted_bar.dart' show frostedBarEdge;
 import 'youtube_channel_screen.dart';
 import 'youtube_channels_screen.dart';
 import 'youtube_guide_screen.dart';
@@ -517,7 +519,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
       ),
     );
     final scroll = RefreshIndicator(
-      onRefresh: () => _service.refresh(reloadSubscriptions: true),
+      onRefresh: () {
+        if (_settings.showRecommended) unawaited(YouTubeRecommended.instance.refreshIfStale(force: true));
+        return _service.refresh(reloadSubscriptions: true);
+      },
       child: CustomScrollView(
         slivers: [
           if (!pinHeader) SliverToBoxAdapter(child: header),
@@ -594,6 +599,26 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                   onRetry: error is YouTubeAuthException && error.signedOut
                       ? _openSettings
                       : () => unawaited(_service.refresh()),
+                ),
+              ),
+            ),
+          // Fork: youtube.com's recommendations in a row, a line below it.
+          if (!searching &&
+              !latestPerChannel &&
+              group == null &&
+              _settings.showRecommended &&
+              YouTubeWebView.isSupported)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(32, 20, 32, 0),
+              sliver: SliverToBoxAdapter(
+                child: _RecommendedRow(
+                  isWatched: _settings.isWatched,
+                  progressOf: _settings.progressFraction,
+                  inWatchlist: _watchlist.contains,
+                  onOpen: (v) => unawaited(_open(v)),
+                  onToggleWatchlist: (v) => unawaited(_watchlist.toggle(v)),
+                  onMenu: (v, position) => unawaited(_showVideoMenu(v, position)),
+                  onChannel: (v) => unawaited(_openChannel(v)),
                 ),
               ),
             ),
@@ -1015,6 +1040,143 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Fork: youtube.com's recommendations for the signed-in player account, in
+/// a sideways row above the subscriptions, with a line under it. Arrows page
+/// through it with the mouse; the list refreshes at most hourly.
+class _RecommendedRow extends StatefulWidget {
+  const _RecommendedRow({
+    required this.isWatched,
+    required this.progressOf,
+    required this.inWatchlist,
+    required this.onOpen,
+    required this.onToggleWatchlist,
+    required this.onMenu,
+    required this.onChannel,
+  });
+
+  final bool Function(String id) isWatched;
+  final double? Function(String id) progressOf;
+  final bool Function(String id) inWatchlist;
+  final ValueChanged<YouTubeVideo> onOpen;
+  final ValueChanged<YouTubeVideo> onToggleWatchlist;
+  final void Function(YouTubeVideo video, Offset position) onMenu;
+  final ValueChanged<YouTubeVideo> onChannel;
+
+  @override
+  State<_RecommendedRow> createState() => _RecommendedRowState();
+}
+
+class _RecommendedRowState extends State<_RecommendedRow> {
+  static const _cardWidth = 300.0;
+  static const _gap = 20.0;
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Shows the kept list at once; reads a new one when it is over an hour old.
+    unawaited(YouTubeRecommended.instance.refreshIfStale());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _page(int direction) {
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    final target = (position.pixels + direction * position.viewportDimension * 0.9).clamp(0.0, position.maxScrollExtent);
+    unawaited(_scroll.animateTo(target, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mono = tokens(context);
+    final recommended = YouTubeRecommended.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([recommended, YouTubeSettings.instance]),
+      builder: (context, _) {
+        final videos = recommended.items;
+        final textScale = MediaQuery.textScalerOf(context).scale(1);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(YtStrings.recommended, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(width: 8),
+                if (recommended.loading)
+                  const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                const Spacer(),
+                IconButton(
+                  tooltip: YtStrings.refresh,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: recommended.loading
+                      ? null
+                      : () => unawaited(recommended.refreshIfStale(force: true)),
+                  icon: const AppIcon(Symbols.refresh_rounded, size: 20),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: videos.isEmpty ? null : () => _page(-1),
+                  icon: const AppIcon(Symbols.chevron_left_rounded, size: 22),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: videos.isEmpty ? null : () => _page(1),
+                  icon: const AppIcon(Symbols.chevron_right_rounded, size: 22),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (videos.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  recommended.loading ? YtStrings.recommendedLoading : YtStrings.recommendedEmpty,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: mono.textMuted),
+                ),
+              )
+            else
+              SizedBox(
+                height: _cardWidth * 9 / 16 + 86 * textScale,
+                child: ListView.separated(
+                  controller: _scroll,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: videos.length,
+                  separatorBuilder: (context, index) => const SizedBox(width: _gap),
+                  itemBuilder: (context, i) {
+                    final v = videos[i];
+                    return SizedBox(
+                      width: _cardWidth,
+                      child: _VideoCard(
+                        video: v,
+                        watched: widget.isWatched(v.id),
+                        progress: widget.progressOf(v.id),
+                        reason: null,
+                        trendFactor: 0,
+                        onTap: () => widget.onOpen(v),
+                        inWatchlist: widget.inWatchlist(v.id),
+                        onToggleWatchlist: () => widget.onToggleWatchlist(v),
+                        onMenu: (position) => widget.onMenu(v, position),
+                        onChannel: () => widget.onChannel(v),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            const SizedBox(height: 12),
+            Divider(height: 1, thickness: 1, color: frostedBarEdge(context)),
+          ],
+        );
+      },
     );
   }
 }

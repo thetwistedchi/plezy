@@ -74,6 +74,7 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kHistorySynced = 'youtube_history_synced';
   static const _kHiddenButtons = 'youtube_hidden_player_buttons';
   static const _kChannelStrip = 'youtube_show_channel_strip';
+  static const _kRecommended = 'youtube_show_recommended';
   // Fork: feed length filter, "new since last visit" and per-channel speed.
   static const _kMinMinutes = 'youtube_min_minutes';
   static const _kFeedSeenAt = 'youtube_feed_seen_at';
@@ -213,6 +214,10 @@ class YouTubeSettings extends ChangeNotifier {
   /// The "More from this channel" row while paused and at the end.
   bool get showChannelStrip => _prefs?.getBool(_kChannelStrip) ?? true;
   Future<void> setShowChannelStrip(bool v) => _setBool(_kChannelStrip, v);
+
+  /// Fork: the row of youtube.com's recommendations above the feed.
+  bool get showRecommended => _prefs?.getBool(_kRecommended) ?? true;
+  Future<void> setShowRecommended(bool v) => _setBool(_kRecommended, v);
 
   bool get deArrowTitles => _prefs?.getBool(_kDeArrowTitles) ?? true;
   bool get deArrowThumbnails => _prefs?.getBool(_kDeArrowThumbs) ?? true;

@@ -370,6 +370,12 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                             onChanged: (v) => unawaited(_settings.setShowShorts(v)),
                           ),
                           SwitchListTile(
+                            title: Text(YtStrings.showRecommended),
+                            subtitle: Text(YtStrings.showRecommendedSub),
+                            value: _settings.showRecommended,
+                            onChanged: (v) => unawaited(_settings.setShowRecommended(v)),
+                          ),
+                          SwitchListTile(
                             title: Text(YtStrings.showPremieres),
                             subtitle: Text(YtStrings.hiddenByDefault),
                             value: _settings.showPremieres,
