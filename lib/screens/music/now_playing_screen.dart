@@ -1068,12 +1068,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
   }
 
   Widget _buildSeekBar(MediaItem track) {
-    return _NowPlayingSeekBar(
-      trackKey: track.globalKey,
-      focusNode: _seekFocusNode,
-      onNavigateUp: PlatformDetector.isTV() ? _overflowFocusNode.requestFocus : null,
-      onNavigateDown: _focusTransport,
-      onBack: _pop,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _NowPlayingSeekBar(
+          trackKey: track.globalKey,
+          focusNode: _seekFocusNode,
+          onNavigateUp: PlatformDetector.isTV() ? _overflowFocusNode.requestFocus : null,
+          onNavigateDown: _focusTransport,
+          onBack: _pop,
+        ),
+        // Fork: how far into the album, when the queue holds it.
+        _AlbumShare(track: track),
+      ],
     );
   }
 
@@ -1571,6 +1579,68 @@ class _PlayPauseButton extends StatelessWidget {
 /// dragging. As a d-pad region, LEFT/RIGHT seek ±10s with the video
 /// timeline's stepped key-repeat acceleration; focus renders as a
 /// text-based background pill behind the bar.
+/// Fork: share of the album played so far (earlier tracks by disc and track
+/// number, plus the position in this one), under the seek bar, when at
+/// least two tracks of the current track's album are in the queue. Works the
+/// same with shuffle, as the album's own order is used.
+class _AlbumShare extends StatelessWidget {
+  const _AlbumShare({required this.track});
+
+  final MediaItem track;
+
+  static int _order(MediaItem t) => (t.parentIndex ?? 1) * 10000 + (t.index ?? 0);
+
+  @override
+  Widget build(BuildContext context) {
+    final service = context.read<MusicPlaybackService>();
+    final albumId = track.parentId;
+    if (albumId == null) return const SizedBox.shrink();
+    final album = <String, MediaItem>{
+      for (final t in service.queue)
+        if (t.parentId == albumId && t.serverId == track.serverId) t.id: t,
+    }.values.toList();
+    if (album.length < 2) return const SizedBox.shrink();
+    final total = album.fold<int>(0, (sum, t) => sum + (t.durationMs ?? 0));
+    if (total <= 0) return const SizedBox.shrink();
+    final here = _order(track);
+    final before = album.where((t) => _order(t) < here).fold<int>(0, (sum, t) => sum + (t.durationMs ?? 0));
+    final trackMs = track.durationMs ?? 0;
+    final tk = tokens(context);
+    final accent = RetroColors.isActive(context) ? const Color(0xFF00E5FF) : Theme.of(context).colorScheme.primary;
+    return StreamBuilder<Duration>(
+      stream: service.positionStream,
+      initialData: service.position,
+      builder: (context, snapshot) {
+        final inTrack = (snapshot.data ?? Duration.zero).inMilliseconds.clamp(0, trackMs > 0 ? trackMs : 1 << 31);
+        final fraction = ((before + inTrack) / total).clamp(0.0, 1.0);
+        return Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(
+                    value: fraction,
+                    minHeight: 3,
+                    color: accent.withValues(alpha: 0.8),
+                    backgroundColor: tk.textMuted.withValues(alpha: 0.18),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                RetroStrings.albumPlayed((fraction * 100).floor()),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tk.textMuted),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _NowPlayingSeekBar extends StatefulWidget {
   final String trackKey;
   final FocusNode focusNode;
