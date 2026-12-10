@@ -2359,7 +2359,15 @@ class _RatingPill extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
                   children: [
-                    AppIcon(Symbols.thumb_up_rounded, fill: liked ? 1 : 0, size: 20, color: liked ? accent : Colors.white),
+                    // Fork: a given rating fills the glyph instead of
+                    // turning it into a plain accent-coloured icon.
+                    AppIcon(
+                      Symbols.thumb_up_rounded,
+                      fill: liked ? 1 : 0,
+                      size: 20,
+                      color: liked && !RetroColors.isActive(context) ? accent : Colors.white,
+                      retroFilled: liked,
+                    ),
                     if (likes != null) ...[
                       const SizedBox(width: 6),
                       Text(
@@ -2386,7 +2394,8 @@ class _RatingPill extends StatelessWidget {
                       Symbols.thumb_down_rounded,
                       fill: disliked ? 1 : 0,
                       size: 20,
-                      color: disliked ? accent : Colors.white,
+                      color: disliked && !RetroColors.isActive(context) ? accent : Colors.white,
+                      retroFilled: disliked,
                     ),
                     if (dislikes != null) ...[
                       const SizedBox(width: 6),

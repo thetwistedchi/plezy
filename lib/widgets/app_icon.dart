@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/settings_service.dart';
 import 'retro_glyphs.dart';
 
 /// Wrapper around [Icon] that centralizes our Material Symbols defaults.
@@ -22,6 +23,7 @@ class AppIcon extends StatelessWidget {
     this.retroOpacity,
     this.retroSoft = false,
     this.retroGlow = true,
+    this.retroFilled = false,
   });
 
   /// Same as [AppIcon] with [retro] on.
@@ -40,6 +42,7 @@ class AppIcon extends StatelessWidget {
     this.retroOpacity,
     this.retroSoft = false,
     this.retroGlow = true,
+    this.retroFilled = false,
   }) : retro = true;
 
   final IconData? icon;
@@ -67,6 +70,10 @@ class AppIcon extends StatelessWidget {
   /// Fork: whether the glyph may glow (never on TV).
   final bool retroGlow;
 
+  /// Fork: the glyph's shapes filled in its own neon colours (a selected
+  /// thumbs up), instead of switching to a plain coloured icon.
+  final bool retroFilled;
+
   @override
   Widget build(BuildContext context) {
     if (icon == null) return const SizedBox.shrink();
@@ -79,7 +86,10 @@ class AppIcon extends StatelessWidget {
           size: size ?? IconTheme.of(context).size,
           opacity: retroOpacity ?? ((color ?? IconTheme.of(context).color)?.a ?? 1),
           semanticLabel: semanticLabel,
-          soft: scope?.soft ?? retroSoft,
+          // Fork: player icons are full neon unless muted in the settings.
+          soft: (scope?.soft ?? retroSoft) &&
+              (SettingsService.instanceOrNull?.read(SettingsService.mutedPlayerIcons) ?? false),
+          filled: retroFilled,
           glow: scope == null ? retroGlow : false,
         );
       }

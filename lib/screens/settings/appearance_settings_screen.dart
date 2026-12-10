@@ -184,6 +184,12 @@ class AppearanceSettingsScreen extends StatelessWidget {
               title: RetroStrings.pinTopBar,
               subtitle: RetroStrings.pinTopBarHint,
             ),
+            SettingSwitchTile(
+              pref: SettingsService.mutedPlayerIcons,
+              icon: Symbols.tonality_rounded,
+              title: RetroStrings.mutedPlayerIcons,
+              subtitle: RetroStrings.mutedPlayerIconsHint,
+            ),
             // Fork: the Kids library's age limit.
             SettingSelectionTile<int>(
               pref: SettingsService.kidsMaxAge,

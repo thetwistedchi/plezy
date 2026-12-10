@@ -672,7 +672,14 @@ class _CommentLikeButtonState extends State<_CommentLikeButton> {
               if (_busy)
                 SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: accent))
               else
-                AppIcon(Symbols.thumb_up_rounded, size: 16, fill: isLiked ? 1 : 0, color: color),
+                // Fork: on retrowave the glyph fills instead of turning accent.
+                AppIcon(
+                  Symbols.thumb_up_rounded,
+                  size: 16,
+                  fill: isLiked ? 1 : 0,
+                  color: RetroColors.isActive(context) ? Colors.white : color,
+                  retroFilled: isLiked,
+                ),
               if (count > 0) ...[
                 const SizedBox(width: 6),
                 Text('$count', style: TextStyle(color: color, fontSize: 12)),

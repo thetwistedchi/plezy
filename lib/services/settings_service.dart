@@ -880,6 +880,9 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Fork: top bar of libraries and YouTube stays visible while scrolling.
   static const pinTopBar = BoolPref('retrowave_pin_top_bar', defaultValue: false);
 
+  /// Fork: calmer (pastel, glow-less) neon icons in the players.
+  static const mutedPlayerIcons = BoolPref('retrowave_muted_player_icons', defaultValue: false);
+
   /// Fork: per-library overrides of [pinTopBar] ("globalKey|1" or "|0").
   static const pinTopBarLibraries = StringListPref('retrowave_pin_top_bar_libraries');
 
@@ -1679,6 +1682,7 @@ class SettingsService extends BaseSharedPreferencesService {
     showFilmSeries,
     showHiddenLibrariesEntry,
     pinTopBar,
+    mutedPlayerIcons,
     pinTopBarLibraries,
     statsListLength,
     statsExcluded,

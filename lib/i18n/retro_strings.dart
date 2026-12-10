@@ -884,4 +884,9 @@ class RetroStrings {
   static String get seriesSkipDefault => _t('Default', 'Standard');
   static String seriesSkipAppIs(String mode) => _t('Default: $mode', 'Standard: $mode');
   static String albumPlayed(int percent) => _t('$percent % of the album played', '$percent % des Albums gehört');
+  static String get mutedPlayerIcons => _t('Muted player icons', 'Gedämpfte Player-Symbole');
+  static String get mutedPlayerIconsHint => _t(
+    'Retrowave: calmer pastel icons in the video and YouTube players instead of full neon',
+    'Retrowave: ruhigere Pastell-Symbole in Video- und YouTube-Player statt vollem Neon',
+  );
 }

@@ -558,6 +558,12 @@ abstract final class RetroGlyphs {
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="$color" '
         'stroke-width="$width" stroke-linecap="round" stroke-linejoin="round">$paths</svg>',
   );
+
+  /// Fork: [paths] as flat filled shapes in [color] (no stroke).
+  static String fillLayer(String paths, String color) => _svgCache.putIfAbsent(
+    'fill|$color|$paths',
+    () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="$color" stroke="none">$paths</svg>',
+  );
 }
 
 /// One neon colour of a [RetroGlyph]: tube, bright core and glow.
@@ -584,6 +590,7 @@ class RetroGlyph extends StatelessWidget {
     this.semanticLabel,
     this.glow = true,
     this.soft = false,
+    this.filled = false,
   });
 
   /// Cyan paths and magenta paths, separated by `|`.
@@ -597,6 +604,10 @@ class RetroGlyph extends StatelessWidget {
 
   /// Calmer variant for the player: pastel tubes, thinner, no glow.
   final bool soft;
+
+  /// Fork: shapes filled in their tube colour (translucent), for a selected
+  /// state such as a given thumbs up.
+  final bool filled;
 
   static const _cyan = _NeonTone('#00E5FF', '#F2FCFF', '#0090FF');
   static const _magenta = _NeonTone('#FF2BD0', '#FFE6F8', '#C800E0');
@@ -636,6 +647,12 @@ class RetroGlyph extends StatelessWidget {
               blurred(svg(p, tone.halo, w * 2.6, alpha: 0.42), unit * 1.4),
               blurred(svg(p, tone.halo, w * 1.4, alpha: 0.6), unit * 0.5),
             ],
+          if (filled)
+            for (final (p, tone) in parts)
+              Opacity(
+                opacity: 0.55,
+                child: SvgPicture.string(RetroGlyphs.fillLayer(p, tone.tube), width: s, height: s),
+              ),
           for (final (p, tone) in parts) ...[
             svg(p, tone.tube, w),
             svg(p, tone.core, w * 0.24, alpha: 0.55),
