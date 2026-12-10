@@ -1221,6 +1221,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   }
 
   bool _hasCredits(MediaItem metadata) =>
+      _originalTitleRow != null ||
+      _englishTitleRow != null ||
       metadata.studio != null ||
       metadata.producers?.isNotEmpty == true ||
       metadata.directors?.isNotEmpty == true ||
@@ -1279,6 +1281,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       spacing: 28,
       runSpacing: 10,
       children: [
+        // Fork: the original title, and the English one for titles not
+        // originally in English, before the studio.
+        if (_originalTitleRow case final original?) entry(t.explore.detail.originalTitle, original),
+        if (_englishTitleRow case final english?) entry(RetroStrings.englishTitle, english),
         if (metadata.studio != null) entry(t.discover.studio, metadata.studio!),
         if (producers.isNotEmpty)
           people(producers.length > 1 ? t.discover.producers : t.discover.producer, producers.take(3).toList()),
@@ -1784,12 +1790,6 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       if (metadata case PlexMediaItem(:final editionTitle?)) addTextChip(editionTitle, 3);
       if (metadata.contentRating != null) addTextChip(formatContentRating(metadata.contentRating!), 2);
       if (metadata.durationMs != null) addTextChip(formatDurationTextual(metadata.durationMs!), 1);
-      // Fork: the original title (and the English one, for titles not
-      // originally in English) as pills after the running time.
-      if (metadata.id == _metadata.id) {
-        if (_originalTitleRow case final original?) addTextChip(original, 3);
-        if (_englishTitleRow case final english?) addTextChip(english, 3);
-      }
       for (final label in buildMediaQualityLabels(metadata)) {
         addTextChip(label, 4, tone: _ChipTone.tech);
       }
@@ -4727,11 +4727,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     if (lineMetadata.durationMs != null) {
       parts.add(MetadataLineText(formatDurationTextual(lineMetadata.durationMs!), dropPriority: 1));
     }
-    // Fork: original / English title after the running time (TV line).
-    if (lineMetadata.id == _metadata.id) {
-      if (_originalTitleRow case final original?) parts.add(MetadataLineText(original, dropPriority: 3));
-      if (_englishTitleRow case final english?) parts.add(MetadataLineText(english, dropPriority: 3));
-    }
+
     // Fork: the title's genres on the line too (up to three), before the
     // ratings give way.
     final genres = (metadata.genres ?? const <String>[]).take(3).toList();
@@ -5201,9 +5197,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   List<MediaItem> _tvDetailCrewItems(MediaItem metadata) {
     final cached = _tvDetailCrewItemsCache;
-    if (cached != null && identical(cached.$1, metadata) && cached.$2 == _boxOffice) return cached.$3;
+    if (cached != null && identical(cached.$1, metadata) && cached.$2 == (_boxOffice, _englishTitle)) return cached.$3;
     final items = _buildTvDetailCrewItems(metadata);
-    _tvDetailCrewItemsCache = (metadata, _boxOffice, items);
+    _tvDetailCrewItemsCache = (metadata, (_boxOffice, _englishTitle), items);
     return items;
   }
 
@@ -5224,6 +5220,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final directors = metadata.directors ?? const <String>[];
     final producers = (metadata.producers ?? const <String>[]).take(3).toList();
     return [
+      if (_originalTitleRow case final original?) box('original_title', t.explore.detail.originalTitle, original),
+      if (_englishTitleRow case final english?) box('english_title', RetroStrings.englishTitle, english),
       if (metadata.studio case final studio?) box('studio', t.discover.studio, studio),
       for (final (i, d) in directors.indexed) box('director_$i', t.discover.director, d, person: d),
       for (final (i, p) in producers.indexed) box('producer_$i', t.discover.producer, p, person: p),

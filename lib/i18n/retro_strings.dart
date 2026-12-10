@@ -889,4 +889,5 @@ class RetroStrings {
     'Retrowave: calmer pastel icons in the video and YouTube players instead of full neon',
     'Retrowave: ruhigere Pastell-Symbole in Video- und YouTube-Player statt vollem Neon',
   );
+  static String get englishTitle => _t('English title', 'Englischer Titel');
 }
