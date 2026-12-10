@@ -221,6 +221,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final kids = KidsLibrary.instance.items.value;
     final upcomingOn = SettingsService.instance.read(SettingsService.upcomingOnHome);
     final kidsOn = SettingsService.instance.read(SettingsService.kidsOnHome);
+    final kidsRow = kidsOn ? _kidsRowItems(kids) : const <MediaItem>[];
     final moviesOn = SettingsService.instance.read(SettingsService.upcomingMoviesOnHome);
     final discsOn = SettingsService.instance.read(SettingsService.upcomingDiscsOnHome);
     final key = (
@@ -263,7 +264,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         if (_movieRow(UpcomingMovies.discsHubIdentifier, RetroStrings.upcomingDiscs, const [UpcomingMovieRelease.disc])
             case final hub?)
           (VirtualLibraries.discsId, hub),
-      if (kidsOn && _kidsRowItems(kids) case final kidsRow when kidsRow.isNotEmpty)
+      if (kidsRow.isNotEmpty)
         (
           VirtualLibraries.kidsId,
           MediaHub(

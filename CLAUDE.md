@@ -30,6 +30,8 @@ Branch `retrowave`, repo thetwistedchi/plezy. Fork code is marked with `// Fork:
 - **Classes**: a `const` constructor can't have `late` fields; keep `@override` on overrides only.
 - **Enums**: a new value (e.g. `NavigationTabId`) needs every exhaustive `switch` updated
   (`main_screen.dart` `_buildScreenSlot`, `side_navigation_rail.dart` focus key switch).
+- **if-case in collections**: `if (a && x case final y)` matches the whole `a && x` (a bool); compute
+  the value in a variable first.
 - **Doc comments**: no `<...>` in `///` comments (read as HTML).
 - **New settings**: add the pref to the backup list in `settings_service.dart`.
 - **Context**: no `BuildContext` use after an `await` without a `mounted` check.
