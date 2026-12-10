@@ -151,6 +151,7 @@ class YouTubePlayerHost {
       await _channel.invokeMethod<void>('loadUrl', {'url': 'about:blank'});
       await _channel.invokeMethod<void>('suspend');
       _suspended = true;
+      appLogger.d('YouTube player suspended');
     } catch (e) {
       appLogger.d('YouTube player release: $e');
     }

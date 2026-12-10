@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../widgets/mini_player/video_mini_player.dart';
 import '../youtube/youtube_player_host.dart';
 
 import '../../utils/app_logger.dart';
@@ -52,7 +53,8 @@ class GuiResources {
           cpu =
               '; CPU ${percent.toStringAsFixed(1)} % over ${(wallMs / 60000).round()} min'
               ', ${perSecond.toStringAsFixed(1)} frames/s'
-              '; YouTube player ${YouTubePlayerHost.instance.stateLabel}';
+              '; YouTube player ${YouTubePlayerHost.instance.stateLabel}'
+              '${VideoMiniPlayer.instance.active ? ' (mini player open)' : ''}';
         }
         _lastCpuMs = cpuMs.toInt();
         _frames = 0;

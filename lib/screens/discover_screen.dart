@@ -263,7 +263,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         if (_movieRow(UpcomingMovies.discsHubIdentifier, RetroStrings.upcomingDiscs, const [UpcomingMovieRelease.disc])
             case final hub?)
           (VirtualLibraries.discsId, hub),
-      if (kidsOn && kids != null && kids.isNotEmpty)
+      if (kidsOn && _kidsRowItems(kids) case final kidsRow when kidsRow.isNotEmpty)
         (
           VirtualLibraries.kidsId,
           MediaHub(
@@ -271,8 +271,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             title: RetroStrings.kidsLibrary,
             type: 'movie',
             identifier: KidsLibrary.hubIdentifier,
-            size: kids.length,
-            items: kids,
+            size: kidsRow.length,
+            items: kidsRow,
           ),
         ),
     ];
@@ -324,6 +324,17 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     if (list == null || list.isEmpty) return null;
     final items = [for (final m in list.take(40)) m.item];
     return MediaHub(id: id, title: title, type: 'movie', identifier: id, size: items.length, items: items);
+  }
+
+  /// Fork: the Kids row without the titles of "New in Kids", in an order
+  /// that changes once a day, so the two rows don't show the same posters.
+  static List<MediaItem> _kidsRowItems(List<MediaItem>? kids) {
+    if (kids == null || kids.isEmpty) return const [];
+    final fresh = {for (final k in _newKids(kids)) k.globalKey};
+    final rest = [for (final k in kids) if (!fresh.contains(k.globalKey)) k];
+    final today = DateTime.now();
+    rest.shuffle(math.Random(today.year * 1000 + today.month * 40 + today.day));
+    return rest;
   }
 
   /// Kids titles added in the last 30 days (the list is newest first).
