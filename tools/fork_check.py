@@ -170,6 +170,16 @@ def check_when_complete() -> None:
                 report(path, i, "whenComplete(() => x.remove(...)) can wait on itself; use a block body")
 
 
+def check_if_case_and() -> None:
+    """`if (a && b case final x)` puts the pattern on the whole `a && b` (a
+    bool), not on `b`. Compute the value first."""
+    pattern = re.compile(r"\bif \(\s*!?[\w.]+\s*(&&|\|\|)\s*.*?\bcase\b")
+    for path in dart_files("lib"):
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if pattern.search(line):
+                report(path, i, "if (a && b case ...) matches the whole bool; compute the value first")
+
+
 def check_release_notes() -> None:
     version_file = LIB / "retrowave_version.dart"
     if not version_file.exists():
@@ -185,6 +195,7 @@ def main() -> int:
     check_glyphs()
     check_classes()
     check_when_complete()
+    check_if_case_and()
     check_release_notes()
     if problems:
         print("Fork check found problems:")
