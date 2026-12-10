@@ -38,7 +38,9 @@ Branch `retrowave`, repo thetwistedchi/plezy. Fork code is marked with `// Fork:
 ## Releases
 
 - Version in `lib/retrowave_version.dart`; bump only when the user says which version.
-- Release notes in `release-notes/<version>.md`: for a neutral user, no build/CI changes.
+- Release notes in `release-notes/<version>.md`: for a neutral user, no build/CI changes and no
+  diagnostic or log changes made for the developer. Changes after a published version go to
+  `release-notes/next.md` (check the tag with `git ls-remote --tags gh`).
 - README lists bigger features only; update "Current version".
 - Publish: `git pull`, then `powershell -ExecutionPolicy Bypass -File .\windows\release.ps1`
   (test build: add `-SkipAndroid -NoPublish`).
