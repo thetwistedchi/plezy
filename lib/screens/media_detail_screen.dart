@@ -75,6 +75,7 @@ import '../utils/download_utils.dart';
 import '../services/settings_service.dart';
 import '../services/retrowave/synchronkartei.dart';
 import '../services/retrowave/library_language_rules.dart';
+import '../services/retrowave/series_languages.dart';
 import '../services/retrowave/series_skip.dart';
 import '../widgets/series_skip_dialog.dart';
 import '../services/playback_subtitle_resolver.dart';

@@ -893,4 +893,5 @@ class RetroStrings {
   );
   static String get englishTitle => _t('English title', 'Englischer Titel');
   static String bookPlayed(int percent) => _t('$percent % of the book played', '$percent % des Buchs gehört');
+  static String get seriesNoLanguages => _t('No languages found in the files', 'Keine Sprachen in den Dateien gefunden');
 }

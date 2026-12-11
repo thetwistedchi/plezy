@@ -18,6 +18,22 @@ class _DownloadButtonSpec {
 bool _trailerSearching = false;
 
 extension _MediaDetailActionButtons on _MediaDetailScreenState {
+  /// Fork: the languages in the series' files, for the series settings
+  /// (null offline or without a client: the dialog then lists none).
+  Future<({List<String> audio, List<String> subtitles})>? _seriesLanguages(BuildContext context, String seriesKey) {
+    if (widget.isOffline) return null;
+    final client = _getMediaClientForMetadata(context);
+    final metadata = _metadata;
+    final showId = switch (metadata.kind) {
+      MediaKind.show => metadata.id,
+      MediaKind.season => metadata.parentId,
+      MediaKind.episode => metadata.grandparentId,
+      _ => null,
+    };
+    if (client == null || showId == null) return null;
+    return SeriesLanguages.of(client, seriesKey, showId);
+  }
+
   Widget _buildActionButtons(MediaItem metadata) {
     // Tie asynchronous playback prompts to the actionable subtree, not the
     // route's State: a deleted first-route detail intentionally stays mounted.
@@ -531,7 +547,12 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     final seriesSkipKey = widget.isOffline ? null : SeriesSkip.keyOf(metadata);
     Future<void> openSeriesSkip() async {
       if (seriesSkipKey == null) return;
-      await showSeriesSkipDialog(context, seriesSkipKey, SeriesSkip.titleOf(metadata) ?? RetroStrings.seriesSkip);
+      await showSeriesSkipDialog(
+        context,
+        seriesSkipKey,
+        SeriesSkip.titleOf(metadata) ?? RetroStrings.seriesSkip,
+        languages: _seriesLanguages(context, seriesSkipKey),
+      );
       if (mounted) _setDetailState(() {});
     }
 
@@ -817,7 +838,12 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
           icon: Symbols.video_settings_rounded,
           label: RetroStrings.seriesSkip,
           onSelected: () => unawaited(
-            showSeriesSkipDialog(context, seriesKey, SeriesSkip.titleOf(metadata) ?? RetroStrings.seriesSkip),
+            showSeriesSkipDialog(
+              context,
+              seriesKey,
+              SeriesSkip.titleOf(metadata) ?? RetroStrings.seriesSkip,
+              languages: _seriesLanguages(context, seriesKey),
+            ),
           ),
         ),
     ];

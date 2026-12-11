@@ -9,7 +9,12 @@ import '../utils/language_codes.dart';
 
 /// Fork: settings for one series: Skip Intro / Skip Credits and the audio
 /// and subtitle language (each falls back to the app or library setting).
-Future<void> showSeriesSkipDialog(BuildContext context, String seriesKey, String title) async {
+Future<void> showSeriesSkipDialog(
+  BuildContext context,
+  String seriesKey,
+  String title, {
+  Future<({List<String> audio, List<String> subtitles})>? languages,
+}) async {
   String label(SkipMarkerMode m) => switch (m) {
     SkipMarkerMode.off => t.settings.skipMarkerModeOff,
     SkipMarkerMode.button => t.settings.skipMarkerModeButton,
@@ -64,10 +69,8 @@ Future<void> showSeriesSkipDialog(BuildContext context, String seriesKey, String
     );
   }
 
-  // Languages offered for a series; the default keeps the library's or
-  // profile's choice.
-  const languages = ['de', 'en', 'ja', 'ko', 'fr', 'es', 'it'];
-
+  // Fork: only the languages found in the series' files (the default keeps
+  // the library's or profile's choice; a language already set stays listed).
   Widget languageGroup(StateSetter setDialog, {required bool subtitle}) {
     final rule = LibraryLanguageRules.forSeries(seriesKey);
     final own = subtitle ? rule?.subtitle : rule?.audio;
@@ -87,24 +90,37 @@ Future<void> showSeriesSkipDialog(BuildContext context, String seriesKey, String
         children: [
           Text(subtitle ? RetroStrings.seriesSubtitleLanguage : RetroStrings.seriesAudioLanguage),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(
-                showCheckmark: false,
-                label: Text(RetroStrings.seriesSkipDefault),
-                selected: own == null,
-                onSelected: (_) => pick(null),
-              ),
-              for (final code in languages)
-                ChoiceChip(
-                  showCheckmark: false,
-                  label: Text(LanguageCodes.getLanguageName(code) ?? code),
-                  selected: own == code,
-                  onSelected: (_) => pick(code),
-                ),
-            ],
+          FutureBuilder<({List<String> audio, List<String> subtitles})>(
+            future: languages,
+            builder: (context, snapshot) {
+              final found = snapshot.data == null ? const <String>[] : (subtitle ? snapshot.data!.subtitles : snapshot.data!.audio);
+              final codes = [...found, if (own != null && !found.contains(own)) own];
+              final waiting = languages != null && snapshot.connectionState != ConnectionState.done;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ChoiceChip(
+                    showCheckmark: false,
+                    label: Text(RetroStrings.seriesSkipDefault),
+                    selected: own == null,
+                    onSelected: (_) => pick(null),
+                  ),
+                  for (final code in codes)
+                    ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(LanguageCodes.getLanguageName(code) ?? code),
+                      selected: own == code,
+                      onSelected: (_) => pick(code),
+                    ),
+                  if (waiting)
+                    const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  else if (codes.isEmpty)
+                    Text(RetroStrings.seriesNoLanguages, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              );
+            },
           ),
         ],
       ),
