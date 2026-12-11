@@ -49,8 +49,9 @@ class YouTubeRecommended extends ChangeNotifier {
     final others = <YouTubeVideo>[];
     for (final v in _items) {
       if (settings.isHidden(v.id) || settings.isMuted(v.channelId)) continue;
-      // Fork: videos already watched in the app don't come back here.
-      if (settings.isWatched(v.id)) continue;
+      // Fork: videos opened in the app, or watched to the end elsewhere
+      // (progress from the YouTube account), don't come back here.
+      if (settings.isWatched(v.id) || (settings.progressFraction(v.id) ?? 0) >= 0.9) continue;
       if (!settings.showShorts && v.isShort) continue;
       if (v.publishedAt.isBefore(since)) continue;
       (subscribed.contains(v.channelId) ? fromSubscribed : others).add(v);
