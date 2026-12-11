@@ -45,7 +45,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - **German voice actors** from the Deutsche Synchronkartei under the cast while German audio is selected (can be turned off).
 
 **Libraries and Home**
-- Quick filters (unwatched, 4K, HDR, audio language), saved filter sets, **Surprise me**, a search box per library (on Plex also by original and English titles), an A to Z bar and a startup library.
+- Quick filters (unwatched, 4K, HDR, audio language), saved filter sets, **Surprise me**, a search box per library (also by original titles and titles in other languages), an A to Z bar and a startup library.
 - **Hide watched** per Home row, longer rows (40 titles) and **Show all** on Recently added rows.
 - **Row design** per Home row: standard, posters, wide backdrops or small posters.
 - **Rows per library type**: kinds of rows you don't want (like "More by …" or "Most played in …") can be switched off for music, podcasts, audiobooks, movies and so on, on Home and in the libraries.
@@ -54,7 +54,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - **Upcoming episodes**, **Upcoming movies**, **Upcoming on disc**, **Kids** and **Free on plex.tv** are entries in the libraries list that can be moved or hidden; the Upcoming entries and Kids can also be Home rows, and TV libraries get an Upcoming tab.
 
 **Player**
-- **Play from start** next to Resume, trailers in the player, audio, subtitles and zoom remembered per title, a 4K / HDR badge and a neon **Skip intro / credits** button, with its own setting per series.
+- **Play from start** next to Resume, trailers in the player, audio, subtitles and zoom remembered per title, a 4K / HDR badge and a neon **Skip intro / credits** button, and per-series settings for skipping and audio and subtitle language.
 - **Fit height**: black bars baked into a video are found and cut off, so wide films fill ultrawide screens.
 - A **mini player** bar (Plex and YouTube) to keep watching while browsing; Back can minimize instead of closing.
 - **HDR and SDR brightness boost** and a brighter HDR tone curve (Windows), click to pause, and badges for the playing quality and audio format.
