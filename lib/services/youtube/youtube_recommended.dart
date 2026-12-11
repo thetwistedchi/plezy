@@ -36,7 +36,8 @@ class YouTubeRecommended extends ChangeNotifier {
 
   /// The kept list: only videos from the last week, mostly from subscribed
   /// channels, with a few others mixed in (one after every three); without
-  /// hidden videos, muted channels and (with the setting off) Shorts.
+  /// watched and hidden videos, muted channels and (with the setting off)
+  /// Shorts.
   List<YouTubeVideo> get items {
     final settings = YouTubeSettings.instance;
     final since = DateTime.now().subtract(recentWindow);
@@ -48,6 +49,8 @@ class YouTubeRecommended extends ChangeNotifier {
     final others = <YouTubeVideo>[];
     for (final v in _items) {
       if (settings.isHidden(v.id) || settings.isMuted(v.channelId)) continue;
+      // Fork: videos already watched in the app don't come back here.
+      if (settings.isWatched(v.id)) continue;
       if (!settings.showShorts && v.isShort) continue;
       if (v.publishedAt.isBefore(since)) continue;
       (subscribed.contains(v.channelId) ? fromSubscribed : others).add(v);
