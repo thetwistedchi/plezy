@@ -279,7 +279,10 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
   }
 
   void _copyAllLogs() {
-    Clipboard.setData(ClipboardData(text: _formatAllLogs(maxBytes: _maxClipboardBytes)));
+    // Fork: the binder limit is Android's; on desktop the whole log fits.
+    Clipboard.setData(
+      ClipboardData(text: _formatAllLogs(maxBytes: Platform.isAndroid ? _maxClipboardBytes : 32 * 1024 * 1024)),
+    );
     showSuccessSnackBar(context, t.messages.logsCopied);
   }
 
@@ -480,11 +483,25 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
         child: Scaffold(
           body: Actions(
             actions: <Type, Action<Intent>>{
+              // Fork: the list builds only the visible rows, so Select All
+              // could only reach those. Ctrl+A copies the whole log instead.
+              _CopyAllLogsIntent: CallbackAction<_CopyAllLogsIntent>(
+                onInvoke: (_) {
+                  if (_hasDiagnostics) _copyAllLogs();
+                  return null;
+                },
+              ),
               ExtendSelectionByCharacterIntent: _CollapsingSelectionMoveAction<ExtendSelectionByCharacterIntent>(),
               ExtendSelectionVerticallyToAdjacentLineIntent:
                   _CollapsingSelectionMoveAction<ExtendSelectionVerticallyToAdjacentLineIntent>(),
             },
-            child: SelectionArea(
+            child: Shortcuts(
+              // Nearer than the app's text shortcuts, so Ctrl+A lands here.
+              shortcuts: const <ShortcutActivator, Intent>{
+                SingleActivator(LogicalKeyboardKey.keyA, control: true): _CopyAllLogsIntent(),
+                SingleActivator(LogicalKeyboardKey.keyA, meta: true): _CopyAllLogsIntent(),
+              },
+              child: SelectionArea(
               focusNode: _selectionFocusNode,
               child: SelectionContainer(
                 delegate: _recordSelection,
@@ -578,9 +595,15 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
                 ),
               ),
             ),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Fork: Ctrl+A on the log screen (copies the whole log).
+class _CopyAllLogsIntent extends Intent {
+  const _CopyAllLogsIntent();
 }

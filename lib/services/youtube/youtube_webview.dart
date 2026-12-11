@@ -340,8 +340,8 @@ class YouTubeWebView {
 
   /// Fork: reads the account's YouTube history and compares each video
   /// visited this round with how far it was watched in the app (10 points of
-  /// difference allowed). A video YouTube shows less of is marked as not
-  /// synced and sent once more; after that it waits for the next sync.
+  /// difference allowed). A video YouTube shows less of is sent once more;
+  /// after that it stays as it is.
   /// Videos not on the history page (too far down) are accepted unchecked.
   static Future<void> _verifyHistory() async {
     if (_historyToVerify.isEmpty || _signInOpen) return;
@@ -377,9 +377,15 @@ class YouTubeWebView {
       appLogger.d(
         'YouTube history check: $id shows ${yt.percent.round()} % on YouTube, ${expected.round()} % in the app',
       );
-      await settings.unmarkHistorySynced(id);
-      _historyDone.remove(id);
-      if (_historyRetried.add(id)) retry[id] = position;
+      // Sent once more; a second miss is left as it is. YouTube only takes
+      // the full position from real playback (watching in the app), so a
+      // video sent without playing may stay at its "started" mark, and
+      // sending it again on every launch would not change that.
+      if (_historyRetried.add(id)) {
+        await settings.unmarkHistorySynced(id);
+        _historyDone.remove(id);
+        retry[id] = position;
+      }
     }
     appLogger.i(
       'YouTube history check: $ok match, ${sent.length - ok - unchecked} behind'
