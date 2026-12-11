@@ -375,6 +375,12 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                             value: _settings.showRecommended,
                             onChanged: (v) => unawaited(_settings.setShowRecommended(v)),
                           ),
+                          if (_settings.showRecommended)
+                            SwitchListTile(
+                              title: Text(YtStrings.recommendedSubscribedOnly),
+                              value: _settings.recommendedSubscribedOnly,
+                              onChanged: (v) => unawaited(_settings.setRecommendedSubscribedOnly(v)),
+                            ),
                           SwitchListTile(
                             title: Text(YtStrings.showPremieres),
                             subtitle: Text(YtStrings.hiddenByDefault),

@@ -1,5 +1,7 @@
 #include "mpv_plugin.h"
 
+#include <tlhelp32.h>
+
 static flutter::EncodableMap DisplayModeToMap(const mpv::DisplayMode& mode) {
   flutter::EncodableMap m;
   m[flutter::EncodableValue("width")] = flutter::EncodableValue(static_cast<int32_t>(mode.width));
@@ -132,6 +134,53 @@ void MpvPlayerPlugin::HandleMethodCall(
   // Fork: window-manager (USER) and GDI objects the app holds, for the log.
   // Windows allows 10,000 USER objects per process; running out makes every
   // new window fail (error 1158), the player's video window included.
+  // Fork: CPU time and name of each thread of this process, for the log, to
+  // find a thread that keeps a core busy while the app is idle.
+  if (method == "threadCpu") {
+    using GetThreadDescriptionFn = HRESULT(WINAPI*)(HANDLE, PWSTR*);
+    static const auto get_description = reinterpret_cast<GetThreadDescriptionFn>(
+        ::GetProcAddress(::GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription"));
+    const DWORD pid = ::GetCurrentProcessId();
+    flutter::EncodableList threads;
+    HANDLE snapshot = ::CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snapshot != INVALID_HANDLE_VALUE) {
+      THREADENTRY32 entry{};
+      entry.dwSize = sizeof(entry);
+      if (::Thread32First(snapshot, &entry)) {
+        do {
+          if (entry.th32OwnerProcessID != pid) continue;
+          HANDLE thread = ::OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ThreadID);
+          if (!thread) continue;
+          FILETIME created{}, exited{}, kernel{}, user{};
+          if (::GetThreadTimes(thread, &created, &exited, &kernel, &user)) {
+            const auto to_ms = [](const FILETIME& t) {
+              return static_cast<int64_t>((static_cast<uint64_t>(t.dwHighDateTime) << 32 | t.dwLowDateTime) / 10000);
+            };
+            std::string name;
+            PWSTR wide = nullptr;
+            if (get_description && SUCCEEDED(get_description(thread, &wide)) && wide) {
+              const int size = ::WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
+              if (size > 1) {
+                name.resize(static_cast<size_t>(size - 1));
+                ::WideCharToMultiByte(CP_UTF8, 0, wide, -1, name.data(), size, nullptr, nullptr);
+              }
+              ::LocalFree(wide);
+            }
+            flutter::EncodableMap info;
+            info[flutter::EncodableValue("id")] = flutter::EncodableValue(static_cast<int64_t>(entry.th32ThreadID));
+            info[flutter::EncodableValue("name")] = flutter::EncodableValue(name);
+            info[flutter::EncodableValue("ms")] = flutter::EncodableValue(to_ms(kernel) + to_ms(user));
+            threads.push_back(flutter::EncodableValue(info));
+          }
+          ::CloseHandle(thread);
+        } while (::Thread32Next(snapshot, &entry));
+      }
+      ::CloseHandle(snapshot);
+    }
+    result->Success(flutter::EncodableValue(threads));
+    return;
+  }
+
   if (method == "guiResources") {
     HANDLE process = ::GetCurrentProcess();
     flutter::EncodableMap counts;

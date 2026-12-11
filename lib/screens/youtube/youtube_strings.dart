@@ -329,6 +329,8 @@ class YtStrings {
     'YouTube\'s recommendations for the signed-in player account, above the subscriptions',
     'Die Empfehlungen von YouTube für das angemeldete Player-Konto, über den Abos',
   );
+  static String get recommendedSubscribedOnly =>
+      _t('Recommended: subscribed channels only', 'Empfohlen: nur abonnierte Kanäle');
   static String get recommendedLoading => _t('Loading recommendations…', 'Empfehlungen werden geladen…');
   static String get recommendedEmpty =>
       _t('No recommendations yet: the player needs to be signed in to YouTube.', 'Noch keine Empfehlungen: Der Player muss bei YouTube angemeldet sein.');

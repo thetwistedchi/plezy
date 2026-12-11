@@ -75,6 +75,7 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kHiddenButtons = 'youtube_hidden_player_buttons';
   static const _kChannelStrip = 'youtube_show_channel_strip';
   static const _kRecommended = 'youtube_show_recommended';
+  static const _kRecommendedSubsOnly = 'youtube_recommended_subscribed_only';
   // Fork: feed length filter, "new since last visit" and per-channel speed.
   static const _kMinMinutes = 'youtube_min_minutes';
   static const _kFeedSeenAt = 'youtube_feed_seen_at';
@@ -218,6 +219,10 @@ class YouTubeSettings extends ChangeNotifier {
   /// Fork: the row of youtube.com's recommendations above the feed.
   bool get showRecommended => _prefs?.getBool(_kRecommended) ?? true;
   Future<void> setShowRecommended(bool v) => _setBool(_kRecommended, v);
+
+  /// Fork: the Recommended row without channels you don't follow.
+  bool get recommendedSubscribedOnly => _prefs?.getBool(_kRecommendedSubsOnly) ?? false;
+  Future<void> setRecommendedSubscribedOnly(bool v) => _setBool(_kRecommendedSubsOnly, v);
 
   bool get deArrowTitles => _prefs?.getBool(_kDeArrowTitles) ?? true;
   bool get deArrowThumbnails => _prefs?.getBool(_kDeArrowThumbs) ?? true;

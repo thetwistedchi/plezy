@@ -56,6 +56,7 @@ class YouTubeRecommended extends ChangeNotifier {
       if (v.publishedAt.isBefore(since)) continue;
       (subscribed.contains(v.channelId) ? fromSubscribed : others).add(v);
     }
+    if (settings.recommendedSubscribedOnly) others.clear();
     final mixed = <YouTubeVideo>[];
     var otherIndex = 0;
     for (var i = 0; i < fromSubscribed.length; i++) {
