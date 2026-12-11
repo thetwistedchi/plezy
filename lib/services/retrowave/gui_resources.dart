@@ -30,6 +30,8 @@ class GuiResources {
   /// CPU milliseconds per thread id at the last line.
   static Map<int, int> _threadMs = {};
 
+  /// The 5-minute log is off (it found the gamepad thread behind the high
+  /// CPU use); call this in main.dart to turn it on again.
   static void start() {
     if (!Platform.isWindows || _timer != null) return;
     SchedulerBinding.instance.addTimingsCallback((timings) => _frames += timings.length);
