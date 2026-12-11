@@ -53,6 +53,14 @@ class LibraryLanguageRules {
     return _rules[key];
   }
 
+  /// Fork: a series' own languages (details page), stored with the library
+  /// rules under "series|" and the series key.
+  static ({String? audio, String? subtitle})? forSeries(String? seriesKey) =>
+      seriesKey == null ? null : _rules['series|$seriesKey'];
+
+  static Future<void> setSeries(String seriesKey, {String? audio, String? subtitle}) =>
+      set('series|$seriesKey', audio: audio, subtitle: subtitle);
+
   /// Bumped on every change, for screens that show the rules.
   static final ValueNotifier<int> revision = ValueNotifier(0);
 

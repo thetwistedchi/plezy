@@ -9,7 +9,6 @@ import 'package:provider/provider.dart';
 import '../../../media/library_first_character.dart';
 import '../../../media/library_genre.dart';
 import '../../../media/library_query.dart';
-import '../../../media/media_backend.dart';
 import '../../../media/media_item.dart';
 import '../../../media/media_kind.dart';
 import '../../../media/media_library.dart';
@@ -1065,14 +1064,14 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
       libraryKind: widget.library.kind,
       abort: abort,
     );
-    // Fork: Plex's search only looks at the title (the library's language);
-    // items whose original title matches are added, when the title search
-    // fits in one page. Jellyfin and Emby already search original titles.
+    // Fork: the servers' search looks at the library's title (Jellyfin and
+    // Emby also at the original one); items found by their original title or
+    // by a title in another language (Plex's online search) are added, when
+    // the title search fits in one page.
     final search = widget.searchText.trim();
     if (start != 0 ||
         search.isEmpty ||
         _selectedGrouping == 'folders' ||
-        widget.library.backend != MediaBackend.plex ||
         page.totalCount > page.items.length) {
       return page;
     }
@@ -1090,7 +1089,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
           );
           return all.items;
         },
-        onlineGuids: catalogSources == null
+        onlineKeys: catalogSources == null
             ? null
             : () async {
                 final session = await catalogSources.resolvePlexSession();
@@ -1100,8 +1099,12 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
                   requestTimeout: const Duration(seconds: 6),
                 ).search(search, limit: 10);
                 return {
-                  for (final r in results)
+                  for (final r in results) ...[
                     if (r.metadata['guid'] case final String guid) guid,
+                    // Jellyfin and Emby: matched by original title and year.
+                    if (r.metadata['originalTitle'] case final String original)
+                      OriginalTitleSearch.titleKey(original, (r.metadata['year'] as num?)?.toInt()),
+                  ],
                 };
               },
       );

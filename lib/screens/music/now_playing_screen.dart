@@ -1643,7 +1643,10 @@ class _AlbumShare extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                RetroStrings.albumPlayed((fraction * 100).floor()),
+                // Audiobooks and audio dramas: "of the book".
+                AudioSettings.modeFor(track).isBookLike
+                    ? RetroStrings.bookPlayed((fraction * 100).floor())
+                    : RetroStrings.albumPlayed((fraction * 100).floor()),
                 style: TextStyle(fontSize: 11, color: tk.textMuted),
               ),
             ],

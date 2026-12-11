@@ -544,7 +544,10 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
               state,
               onPressed: () => unawaited(openSeriesSkip()),
               // Filled once the series has its own setting.
-              icon: AppIcon(Symbols.fast_forward_rounded, fill: SeriesSkip.hasOverride(seriesSkipKey) ? 1 : 0),
+              icon: AppIcon(
+                Symbols.fast_forward_rounded,
+                fill: SeriesSkip.hasOverride(seriesSkipKey) || LibraryLanguageRules.forSeries(seriesSkipKey) != null ? 1 : 0,
+              ),
               tooltip: RetroStrings.seriesSkip,
             ),
           );

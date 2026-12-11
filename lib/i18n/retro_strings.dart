@@ -876,11 +876,13 @@ class RetroStrings {
   );
 
   // Fork: per-series skip settings.
-  static String get seriesSkip => _t('Skip intro & credits', 'Intro & Abspann überspringen');
+  static String get seriesSkip => _t('Series settings', 'Serien-Einstellungen');
   static String get seriesSkipHint => _t(
-    'Applies to this series only. Other series keep the app setting.',
-    'Gilt nur für diese Serie. Andere Serien behalten die App-Einstellung.',
+    'Applies to this series only. "Default" keeps the app setting, or for languages the library\'s and profile\'s.',
+    'Gilt nur für diese Serie. „Standard“ behält die App-Einstellung, bei Sprachen die der Bibliothek und des Profils.',
   );
+  static String get seriesAudioLanguage => _t('Audio language', 'Audiosprache');
+  static String get seriesSubtitleLanguage => _t('Subtitle language', 'Untertitelsprache');
   static String get seriesSkipDefault => _t('Default', 'Standard');
   static String seriesSkipAppIs(String mode) => _t('Default: $mode', 'Standard: $mode');
   static String albumPlayed(int percent) => _t('$percent % of the album played', '$percent % des Albums gehört');
@@ -890,4 +892,5 @@ class RetroStrings {
     'Retrowave: ruhigere Pastell-Symbole in Video- und YouTube-Player statt vollem Neon',
   );
   static String get englishTitle => _t('English title', 'Englischer Titel');
+  static String bookPlayed(int percent) => _t('$percent % of the book played', '$percent % des Buchs gehört');
 }

@@ -12,6 +12,7 @@ import '../utils/language_codes.dart';
 import '../utils/subtitle_forced_semantics.dart';
 import 'subtitle_preference.dart';
 import 'retrowave/library_language_rules.dart';
+import 'retrowave/series_skip.dart';
 
 // These functions match MPV tracks to Plex tracks by properties (language,
 // codec, title, etc.) instead of list index, since the two may be ordered
@@ -704,8 +705,13 @@ class TrackSelectionService {
   /// Fork: the language rule of the title's library, if any. It ranks
   /// right after the viewer's own carried choice and above the server's
   /// pre-selection, which would otherwise always win on Plex.
-  ({String? audio, String? subtitle})? get _libraryRule =>
-      LibraryLanguageRules.forItem(serverId: metadata.serverId, libraryId: metadata.libraryId);
+  ({String? audio, String? subtitle})? get _libraryRule {
+    final library = LibraryLanguageRules.forItem(serverId: metadata.serverId, libraryId: metadata.libraryId);
+    // Fork: a series' own languages (details page) win, per track kind.
+    final series = LibraryLanguageRules.forSeries(SeriesSkip.keyOf(metadata));
+    if (series == null) return library;
+    return (audio: series.audio ?? library?.audio, subtitle: series.subtitle ?? library?.subtitle);
+  }
 
   /// Find the first track whose language matches the preferred language.
   ///
