@@ -268,7 +268,8 @@ abstract final class RetroGlyphs {
   static const _inputSettings = '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7"/>|<path d="M7 10.5h10M10 8v5"/>';
   static const _alignBottom = '<path d="M4 20h16"/>|<path d="M12 4v11M8.5 11.5 12 15l3.5-3.5"/>';
   static const _alignTop = '<path d="M4 4h16"/>|<path d="M12 20V9M8.5 12.5 12 9l3.5 3.5"/>';
-  static const _videoSettings = '<path d="M20.5 11V6.5a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2H12"/>|<path d="M10 8v5l4-2.5ZM18 15v1.2M18 20v1.2M15 18h1.2M19.8 18H21"/><circle cx="18" cy="18" r="1.6"/>';
+  // A screen with a play triangle and a cog: settings for a show or video.
+  static const _videoSettings = '<path d="M20.5 10.5V6.5a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h6"/><path d="M9.5 8.2v4.6l3.8-2.3Z"/>|<circle cx="17.5" cy="17.5" r="2.2"/><path d="M17.5 12.8v1.6M17.5 20.6v1.6M12.8 17.5h1.6M20.6 17.5h1.6M14.2 14.2l1.1 1.1M19.7 19.7l1.1 1.1M14.2 20.8l1.1-1.1M19.7 15.3l1.1-1.1"/>';
   static const _viewList = '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/>|<path d="M3.5 9.5h17M3.5 14.5h17M8.5 4.5v15"/>';
   static const _premium = '<circle cx="12" cy="9.5" r="5.5"/>|<path d="M9 14.2 8 21l4-2 4 2-1-6.8M12 7.2l.8 1.5 1.6.2-1.2 1.1.3 1.6-1.5-.8-1.5.8.3-1.6-1.2-1.1 1.6-.2Z"/>';
 

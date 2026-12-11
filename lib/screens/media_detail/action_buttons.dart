@@ -544,9 +544,12 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
               state,
               onPressed: () => unawaited(openSeriesSkip()),
               // Filled once the series has its own setting.
-              icon: AppIcon(
-                Symbols.fast_forward_rounded,
-                fill: SeriesSkip.hasOverride(seriesSkipKey) || LibraryLanguageRules.forSeries(seriesSkipKey) != null ? 1 : 0,
+              icon: Builder(
+                builder: (context) {
+                  final own =
+                      SeriesSkip.hasOverride(seriesSkipKey) || LibraryLanguageRules.forSeries(seriesSkipKey) != null;
+                  return AppIcon(Symbols.video_settings_rounded, fill: own ? 1 : 0, retroFilled: own);
+                },
               ),
               tooltip: RetroStrings.seriesSkip,
             ),
@@ -811,7 +814,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       // Fork: Skip Intro / Skip Credits for this series only.
       if (SeriesSkip.keyOf(metadata) case final seriesKey?)
         MediaMenuExtraEntry(
-          icon: Symbols.fast_forward_rounded,
+          icon: Symbols.video_settings_rounded,
           label: RetroStrings.seriesSkip,
           onSelected: () => unawaited(
             showSeriesSkipDialog(context, seriesKey, SeriesSkip.titleOf(metadata) ?? RetroStrings.seriesSkip),
