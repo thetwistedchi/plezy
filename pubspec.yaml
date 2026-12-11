@@ -159,6 +159,11 @@ dependency_overrides:
     path: packages/shared_preferences_windows
   shared_preferences_linux:
     path: packages/shared_preferences_linux
+  # Vendored 1.5.8: while paused (app in the background) the SDL poll keeps
+  # draining events, so SDL's joystick thread can't spin after a device
+  # change (100 % of a core, thousands of window objects).
+  universal_gamepad:
+    path: packages/universal_gamepad
 flutter:
   uses-material-design: true
   assets:
