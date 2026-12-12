@@ -273,6 +273,19 @@ class YtStrings {
   static String hiddenVideos(int n) => _t('$n hidden videos', '$n ausgeblendete Videos');
   static String get showHiddenAgain => _t('Show again', 'Wieder zeigen');
   static String get mutedChannels => _t('Hidden channels', 'Ausgeblendete Kanäle');
+  static String get hideComment => _t('Hide comment', 'Kommentar ausblenden');
+  static String hideCommenter(String name) => _t('Hide all comments from $name', 'Alle Kommentare von $name ausblenden');
+  static String get removeComment => _t('Remove from your video', 'Aus deinem Video entfernen');
+  static String get removeAndBan =>
+      _t('Remove and hide user from your channel', 'Entfernen und Nutzer auf deinem Kanal ausblenden');
+  static String get removeAndBanConfirm => _t(
+    "The comment is removed, and this user's future comments on your channel are hidden from everyone.",
+    'Der Kommentar wird entfernt, und künftige Kommentare dieses Nutzers auf deinem Kanal sind für alle ausgeblendet.',
+  );
+  static String get hiddenCommenters => _t('Hidden commenters', 'Ausgeblendete Kommentierende');
+  static String get hiddenCommentersNone =>
+      _t('None yet. Use ⋮ on a comment to add.', 'Noch keine. Über ⋮ an einem Kommentar hinzufügen.');
+  static String hiddenComments(int n) => _t('$n hidden comments', '$n ausgeblendete Kommentare');
   static String get favoriteChannels => _t('Favourite channels', 'Lieblingskanäle');
   static String get notifyFavorites => _t('Notify about new videos', 'Bei neuen Videos benachrichtigen');
   static String get notifyFavoritesSub => _t(

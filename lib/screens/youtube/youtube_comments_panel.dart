@@ -26,6 +26,7 @@ class YouTubeCommentsPanel extends StatefulWidget {
     required this.commentCount,
     required this.onClose,
     this.onSeek,
+    this.channelId = '',
   });
 
   final String videoId;
@@ -34,6 +35,10 @@ class YouTubeCommentsPanel extends StatefulWidget {
 
   /// Fork: a timestamp in a comment was clicked.
   final ValueChanged<double>? onSeek;
+
+  /// Fork: the video's channel; on the signed-in account's own videos
+  /// comments can be removed and their authors hidden from the channel.
+  final String channelId;
 
   @override
   State<YouTubeCommentsPanel> createState() => _YouTubeCommentsPanelState();
@@ -222,6 +227,58 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
     }
   }
 
+  /// Fork: the signed-in account uploaded this video.
+  bool get _ownVideo =>
+      _settings.canWrite && widget.channelId.isNotEmpty && widget.channelId == _settings.accountChannelId;
+
+  bool _hidden(YtComment c) => _settings.isCommentHidden(c.id, c.authorChannelId);
+
+  Future<void> _hideComment(YtComment c) async {
+    await _settings.hideComment(c.id);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _hideAuthor(YtComment c) async {
+    await _settings.setCommenterHidden(c.authorChannelId, c.author, true);
+    if (mounted) setState(() {});
+  }
+
+  /// Fork: removes a comment from the account's own video (and with [ban]
+  /// hides the author's comments on the channel).
+  Future<void> _remove(YtComment comment, {String? parentId, bool ban = false}) async {
+    if (ban) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(YtStrings.removeAndBan),
+          content: Text(YtStrings.removeAndBanConfirm),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(YtStrings.cancel)),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(YtStrings.removeComment)),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    try {
+      await _service.removeComment(comment.id, ban: ban);
+      if (!mounted) return;
+      setState(() {
+        if (parentId == null) {
+          _comments.removeWhere((c) => c.id == comment.id);
+        } else {
+          _replies[parentId]?.removeWhere((c) => c.id == comment.id);
+          for (final c in _comments) {
+            if (c.id == parentId && c.replyCount > 0) c.replyCount -= 1;
+          }
+        }
+      });
+    } catch (e) {
+      appLogger.w('YouTube comment remove failed', error: e);
+      if (mounted) showErrorSnackBar(context, '$e');
+    }
+  }
+
   bool _isOwn(YtComment c) =>
       _settings.accountChannelId.isNotEmpty && c.authorChannelId == _settings.accountChannelId;
 
@@ -300,15 +357,17 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
         ),
       );
     }
-    if (_comments.isEmpty) {
+    // Fork: comments hidden in the app (one by one or by author).
+    final shown = [for (final c in _comments) if (!_hidden(c)) c];
+    if (shown.isEmpty && _nextPage == null) {
       return _loading ? Center(child: CircularProgressIndicator(color: accent)) : _note(YtStrings.noComments);
     }
     return ListView.builder(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 12, 16),
-      itemCount: _comments.length + (_nextPage != null || _loading ? 1 : 0),
+      itemCount: shown.length + (_nextPage != null || _loading ? 1 : 0),
       itemBuilder: (context, i) {
-        if (i >= _comments.length) {
+        if (i >= shown.length) {
           return Padding(
             padding: const EdgeInsets.all(16),
             child: Center(
@@ -318,7 +377,7 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
             ),
           );
         }
-        final comment = _comments[i];
+        final comment = shown[i];
         final expanded = _expanded.contains(comment.id);
         final replies = _replies[comment.id];
         return Column(
@@ -333,6 +392,9 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
               onReply: comment.canReply && _settings.canWrite ? () => _startReply(comment) : null,
               onEdit: () => _startEdit(comment),
               onDelete: () => unawaited(_delete(comment)),
+              onHide: () => unawaited(_hideComment(comment)),
+              onHideAuthor: () => unawaited(_hideAuthor(comment)),
+              onRemove: _ownVideo ? (ban) => unawaited(_remove(comment, ban: ban)) : null,
             ),
             if (comment.replyCount > 0)
               Padding(
@@ -363,6 +425,7 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (final reply in replies ?? const <YtComment>[])
+                            if (!_hidden(reply))
                             _CommentTile(
                               onSeek: widget.onSeek,
                               videoId: widget.videoId,
@@ -373,6 +436,11 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
                               onReply: comment.canReply && _settings.canWrite ? () => _startReply(comment) : null,
                               onEdit: () => _startEdit(reply, parentId: comment.id),
                               onDelete: () => unawaited(_delete(reply, parentId: comment.id)),
+                              onHide: () => unawaited(_hideComment(reply)),
+                              onHideAuthor: () => unawaited(_hideAuthor(reply)),
+                              onRemove: _ownVideo
+                                  ? (ban) => unawaited(_remove(reply, parentId: comment.id, ban: ban))
+                                  : null,
                             ),
                         ],
                       ),
@@ -478,6 +546,9 @@ class _CommentTile extends StatelessWidget {
     required this.onReply,
     required this.onEdit,
     required this.onDelete,
+    required this.onHide,
+    required this.onHideAuthor,
+    this.onRemove,
     this.small = false,
     this.onSeek,
     this.videoId,
@@ -496,6 +567,11 @@ class _CommentTile extends StatelessWidget {
   final VoidCallback? onReply;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onHide;
+  final VoidCallback onHideAuthor;
+
+  /// Fork: set on the account's own videos; true also hides the author.
+  final ValueChanged<bool>? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -573,6 +649,34 @@ class _CommentTile extends StatelessWidget {
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'edit', child: Text(YtStrings.edit)),
                 PopupMenuItem(value: 'delete', child: Text(YtStrings.delete)),
+              ],
+            )
+          else if (!own)
+            // Fork: hide a comment or its author in the app; on your own
+            // video also remove it (and hide the author from the channel).
+            PopupMenuButton<String>(
+              icon: const AppIcon(Symbols.more_vert_rounded, color: Colors.white70, size: 20),
+              onSelected: (action) {
+                switch (action) {
+                  case 'hide':
+                    onHide();
+                  case 'author':
+                    onHideAuthor();
+                  case 'remove':
+                    onRemove?.call(false);
+                  default:
+                    onRemove?.call(true);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'hide', child: Text(YtStrings.hideComment)),
+                if (comment.authorChannelId.isNotEmpty)
+                  PopupMenuItem(value: 'author', child: Text(YtStrings.hideCommenter(comment.author))),
+                if (onRemove != null) ...[
+                  const PopupMenuDivider(),
+                  PopupMenuItem(value: 'remove', child: Text(YtStrings.removeComment)),
+                  PopupMenuItem(value: 'ban', child: Text(YtStrings.removeAndBan)),
+                ],
               ],
             ),
         ],

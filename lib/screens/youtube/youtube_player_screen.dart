@@ -1462,6 +1462,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   commentCount: _info?.commentCount,
                   onClose: () => _setPanel(_SidePanel.none),
                   onSeek: _seek,
+                  channelId: _video.channelId,
                 ),
               ),
             if (_panel == _SidePanel.description)

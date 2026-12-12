@@ -65,6 +65,9 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kAudioLanguage = 'youtube_audio_language';
   static const _kHiddenVideos = 'youtube_hidden_videos';
   static const _kMutedChannels = 'youtube_muted_channels';
+  // Fork: comments hidden one by one, and people whose comments are hidden.
+  static const _kHiddenComments = 'youtube_hidden_comments';
+  static const _kHiddenCommenters = 'youtube_hidden_commenters';
   static const _kFavoriteChannels = 'youtube_favorite_channels';
   static const _kNotify = 'youtube_notify_favorites';
   static const _kDeArrowTitles = 'youtube_dearrow_titles';
@@ -136,6 +139,11 @@ class YouTubeSettings extends ChangeNotifier {
   Map<String, String> _mutedChannels = {};
   Map<String, String> _favoriteChannels = {};
 
+  Set<String> _hiddenComments = {};
+
+  /// authorChannelId → name, for the settings list.
+  Map<String, String> _hiddenCommenters = {};
+
   /// videoId → [position, duration] in seconds, most recent last.
   Map<String, List<double>> _progress = {};
 
@@ -173,6 +181,8 @@ class YouTubeSettings extends ChangeNotifier {
     _hiddenVideos = (prefs.getStringList(_kHiddenVideos) ?? const <String>[]).toSet();
     _mutedChannels = _readMap(prefs.getString(_kMutedChannels));
     _favoriteChannels = _readMap(prefs.getString(_kFavoriteChannels));
+    _hiddenComments = (prefs.getStringList(_kHiddenComments) ?? const <String>[]).toSet();
+    _hiddenCommenters = _readMap(prefs.getString(_kHiddenCommenters));
 
     // Move a refresh token from the old unencrypted preference.
     final legacy = prefs.getString(_kLegacyRefreshToken);
@@ -323,6 +333,40 @@ class YouTubeSettings extends ChangeNotifier {
     await load();
     _hiddenVideos.clear();
     await _prefs!.setStringList(_kHiddenVideos, const []);
+    notifyListeners();
+  }
+
+  /// Fork: comments hidden in the app only; YouTube still shows them.
+  bool isCommentHidden(String commentId, String authorChannelId) =>
+      _hiddenComments.contains(commentId) ||
+      (authorChannelId.isNotEmpty && _hiddenCommenters.containsKey(authorChannelId));
+  Map<String, String> get hiddenCommenters => Map.unmodifiable(_hiddenCommenters);
+  int get hiddenCommentCount => _hiddenComments.length;
+
+  Future<void> hideComment(String commentId) async {
+    await load();
+    _hiddenComments.add(commentId);
+    if (_hiddenComments.length > 5000) _hiddenComments = _hiddenComments.skip(_hiddenComments.length - 5000).toSet();
+    await _prefs!.setStringList(_kHiddenComments, _hiddenComments.toList());
+    notifyListeners();
+  }
+
+  Future<void> unhideAllComments() async {
+    await load();
+    _hiddenComments.clear();
+    await _prefs!.setStringList(_kHiddenComments, const []);
+    notifyListeners();
+  }
+
+  Future<void> setCommenterHidden(String authorChannelId, String name, bool hidden) async {
+    if (authorChannelId.isEmpty) return;
+    await load();
+    if (hidden) {
+      _hiddenCommenters[authorChannelId] = name;
+    } else {
+      _hiddenCommenters.remove(authorChannelId);
+    }
+    await _prefs!.setString(_kHiddenCommenters, jsonEncode(_hiddenCommenters));
     notifyListeners();
   }
 

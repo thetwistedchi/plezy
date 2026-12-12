@@ -532,6 +532,30 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                                 child: Text(YtStrings.showHiddenAgain),
                               ),
                             ),
+                          // Fork: comments hidden in the player's comment panel.
+                          ListTile(
+                            title: Text(YtStrings.hiddenCommenters),
+                            subtitle: _settings.hiddenCommenters.isEmpty ? Text(YtStrings.hiddenCommentersNone) : null,
+                          ),
+                          for (final e in _settings.hiddenCommenters.entries)
+                            ListTile(
+                              dense: true,
+                              leading: AppIcon(Symbols.visibility_off_rounded, color: mono.textMuted),
+                              title: Text(e.value),
+                              trailing: TextButton(
+                                onPressed: () => unawaited(_settings.setCommenterHidden(e.key, e.value, false)),
+                                child: Text(YtStrings.showHiddenAgain),
+                              ),
+                            ),
+                          ListTile(
+                            title: Text(YtStrings.hiddenComments(_settings.hiddenCommentCount)),
+                            trailing: _settings.hiddenCommentCount == 0
+                                ? null
+                                : TextButton(
+                                    onPressed: () => unawaited(_settings.unhideAllComments()),
+                                    child: Text(YtStrings.showHiddenAgain),
+                                  ),
+                          ),
                           ListTile(
                             title: Text(YtStrings.hiddenVideos(_settings.hiddenVideoCount)),
                             trailing: _settings.hiddenVideoCount == 0

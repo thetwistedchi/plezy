@@ -1052,6 +1052,14 @@ class YouTubeService extends ChangeNotifier {
 
   Future<void> deleteComment(String commentId) => _request('DELETE', 'comments', {'id': commentId});
 
+  /// Fork: removes a comment on the signed-in account's own video; with
+  /// [ban], the author's later comments on the channel are hidden too.
+  Future<void> removeComment(String commentId, {bool ban = false}) => _request('POST', 'comments/setModerationStatus', {
+    'id': commentId,
+    'moderationStatus': 'rejected',
+    if (ban) 'banAuthor': 'true',
+  });
+
   static (String, String?) _apiError(String body) {
     try {
       final json = jsonDecode(body) as Map<String, dynamic>;
