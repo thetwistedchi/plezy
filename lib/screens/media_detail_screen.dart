@@ -5234,7 +5234,12 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   Future<bool> _handleTvDetailRailItemActivated(MediaHub hub, MediaItem item) async {
     if (hub.id == _tvDetailCrewHubId) {
-      if (item.raw?[_tvDetailCrewPersonKey] case final String name) unawaited(_openPersonByName(name));
+      if (item.raw?[_tvDetailCrewPersonKey] case final String name) {
+        unawaited(_openPersonByName(name));
+      } else {
+        // Fork: the box cuts long text (titles, studio); OK shows it whole.
+        unawaited(_showTvDetailFullText(item.raw?[TvBrowseRailLayout.textLabelKey] as String?, item.title ?? ''));
+      }
       return true;
     }
     // Fork: film series boxes: missing parts and this film do nothing.
@@ -5260,6 +5265,21 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       );
     }
     return true;
+  }
+
+  /// Fork: full text of a crew box (a long original title on TV).
+  Future<void> _showTvDetailFullText(String? label, String text) {
+    if (text.isEmpty) return Future.value();
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: label == null ? null : Text(label),
+        content: SelectableText(text, style: Theme.of(context).textTheme.titleMedium),
+        actions: [
+          TextButton(autofocus: true, onPressed: () => Navigator.pop(context), child: Text(RetroStrings.close)),
+        ],
+      ),
+    );
   }
 
   void _clearTvDetailFocusedEpisode() {
