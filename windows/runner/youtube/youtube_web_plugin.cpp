@@ -2,6 +2,8 @@
 
 #include <flutter/plugin_registrar_windows.h>
 
+#include <commctrl.h>
+
 #include <optional>
 #include <variant>
 
@@ -58,6 +60,23 @@ bool GetBool(const flutter::EncodableMap& map, const char* key, bool fallback) {
   auto it = map.find(flutter::EncodableValue(key));
   if (it == map.end() || !std::holds_alternative<bool>(it->second)) return fallback;
   return std::get<bool>(it->second);
+}
+
+// Fork: the host window is a STATIC control that erases itself white; while
+// the WebView catches up after a resize (mini player and back) that showed for
+// one frame. Paint it black instead.
+LRESULT CALLBACK HostBackgroundProc(
+    HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR subclass_id, DWORD_PTR) {
+  if (message == WM_ERASEBKGND) {
+    RECT rect{};
+    ::GetClientRect(hwnd, &rect);
+    ::FillRect(reinterpret_cast<HDC>(wparam), &rect, static_cast<HBRUSH>(::GetStockObject(BLACK_BRUSH)));
+    return 1;
+  }
+  if (message == WM_NCDESTROY) {
+    ::RemoveWindowSubclass(hwnd, HostBackgroundProc, subclass_id);
+  }
+  return ::DefSubclassProc(hwnd, message, wparam, lparam);
 }
 
 }  // namespace
@@ -359,6 +378,7 @@ void YouTubeWebPlugin::Initialize(const flutter::EncodableMap& args, Result resu
       finish(false, "Could not create the host window");
       return;
     }
+    ::SetWindowSubclass(host_, HostBackgroundProc, 1, 0);
     ::ShowWindow(host_, visible_ ? SW_SHOWNA : SW_HIDE);
   }
 

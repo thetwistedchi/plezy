@@ -214,6 +214,24 @@ std::shared_ptr<InnerWindowSubclassState> FindInnerSubclassState(HWND hwnd, DWOR
   return it->second;
 }
 
+// Fork: the video host window is a STATIC control, which erases itself white.
+// While mpv's own window catches up after a resize (the mini player and back
+// again; about 40 ms on a 4K screen) that white showed for one frame. Paint
+// it black instead.
+LRESULT CALLBACK VideoHostBackgroundProc(
+    HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR subclass_id, DWORD_PTR) {
+  if (message == WM_ERASEBKGND) {
+    RECT rect{};
+    ::GetClientRect(hwnd, &rect);
+    ::FillRect(reinterpret_cast<HDC>(wparam), &rect, static_cast<HBRUSH>(::GetStockObject(BLACK_BRUSH)));
+    return 1;
+  }
+  if (message == WM_NCDESTROY) {
+    ::RemoveWindowSubclass(hwnd, VideoHostBackgroundProc, subclass_id);
+  }
+  return ::DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
 LRESULT CALLBACK MpvInnerSubclassProc(
     HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR subclass_id, DWORD_PTR reference_data) {
   const auto state = FindInnerSubclassState(hwnd, reference_data);
@@ -618,6 +636,7 @@ bool MpvPlayer::Initialize(HWND view) {
       mpv_ = nullptr;
       return false;
     }
+    ::SetWindowSubclass(hwnd_, VideoHostBackgroundProc, 1, 0);
     forward_target_view_ = view;
 
     // Set the wid option to embed mpv in our window.
