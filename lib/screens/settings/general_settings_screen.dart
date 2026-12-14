@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/retro_strings.dart';
+import '../../i18n/app_locale_utils.dart';
 import '../../i18n/strings.g.dart';
 import '../../providers/libraries_provider.dart';
 import '../../providers/hidden_libraries_provider.dart';
@@ -86,7 +87,7 @@ class GeneralSettingsScreen extends StatelessWidget {
         final picked = await showSelectionDialog<AppLocale>(
           context: context,
           title: t.settings.language,
-          options: AppLocale.values
+          options: languagePickerLocales
               .map((locale) => DialogOption(value: locale, title: _getLanguageDisplayName(locale)))
               .toList(),
           currentValue: LocaleSettings.currentLocale,
@@ -172,7 +173,9 @@ class GeneralSettingsScreen extends StatelessWidget {
       case AppLocale.es:
         return 'Español';
       case AppLocale.pt:
-        return 'Português';
+        return 'Português (Brasil)';
+      case AppLocale.ptPt:
+        return 'Português (Portugal)';
       case AppLocale.ja:
         return '日本語';
       case AppLocale.ru:
