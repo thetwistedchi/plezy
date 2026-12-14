@@ -1268,6 +1268,10 @@ class YouTubeWebView {
   var css = '.ytp-pause-overlay,.ytp-pause-overlay-container,.ytp-endscreen-content,.ytp-ce-element,' +
     '.ytp-chrome-top,.ytp-gradient-top,.ytp-show-cards-title,.ytp-cards-teaser,.ytp-cards-button,' +
     '.ytp-suggested-action,.ytp-paid-content-overlay,' +
+    // Fork: the "Includes paid promotion" label, whatever the embed build
+    // calls it (it showed in the mini player), also by its aria text.
+    '[class*="paid-content" i],[class*="paid_content" i],[class*="PaidContent" i],' +
+    '[aria-label*="paid promotion" i],[aria-label*="bezahlte werbung" i],' +
     // Newer embed builds draw the title bar (channel avatar, title) with
     // these instead of .ytp-chrome-top.
     '.ytp-title,.ytp-title-channel,.ytp-title-channel-logo,.ytp-title-expanded-overlay,.ytp-chrome-top-buttons,' +
