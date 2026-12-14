@@ -379,6 +379,9 @@ void YouTubeWebPlugin::Initialize(const flutter::EncodableMap& args, Result resu
       return;
     }
     ::SetWindowSubclass(host_, HostBackgroundProc, 1, 0);
+    // Fork: the window area the full-size player covered is uncovered for a
+    // frame when it shrinks into the mini player; black instead of white.
+    ::SetClassLongPtrW(view, GCLP_HBRBACKGROUND, reinterpret_cast<LONG_PTR>(::GetStockObject(BLACK_BRUSH)));
     ::ShowWindow(host_, visible_ ? SW_SHOWNA : SW_HIDE);
   }
 

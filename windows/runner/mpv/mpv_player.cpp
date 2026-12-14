@@ -637,6 +637,10 @@ bool MpvPlayer::Initialize(HWND view) {
       return false;
     }
     ::SetWindowSubclass(hwnd_, VideoHostBackgroundProc, 1, 0);
+    // Fork: when the full-size video shrinks into the mini player, the whole
+    // window area it covered is uncovered for a frame and showed the view's
+    // white background. Black instead (a black frame passes unnoticed).
+    ::SetClassLongPtrW(view, GCLP_HBRBACKGROUND, reinterpret_cast<LONG_PTR>(::GetStockObject(BLACK_BRUSH)));
     forward_target_view_ = view;
 
     // Set the wid option to embed mpv in our window.
