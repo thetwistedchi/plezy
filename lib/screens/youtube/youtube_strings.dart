@@ -595,7 +595,7 @@ class YtStrings {
     'Google hat die Anmeldung beendet (Apps im Testmodus gelten 7 Tage). Melde dich erneut an, um fortzufahren.',
   );
   static String get signInAgain => _t('Sign in again', 'Erneut anmelden');
-  static String get notSignedIn = _t('Not signed in', 'Nicht angemeldet');
+  static String get notSignedIn => _t('Not signed in', 'Nicht angemeldet');
   static String signedInAs(String name) => _t('Signed in as $name', 'Angemeldet als $name');
   static String get signedIn => _t('Signed in', 'Angemeldet');
   static String get readOnly => _t('Read-only access to your subscriptions', 'Nur Lesezugriff auf deine Abos');

@@ -201,6 +201,16 @@ def check_settings_backup() -> None:
             report(path, line, f"pref {name} is not in the settings backup list (or add it to BACKUP_EXEMPT in fork_check.py)")
 
 
+def check_getter_arrow() -> None:
+    """A getter written `get x = ...` instead of `get x => ...` (a replace that
+    dropped the arrow) breaks the whole file."""
+    pattern = re.compile(r"\bget \w+ = ")
+    for path in dart_files("lib"):
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if pattern.search(line):
+                report(path, i, "getter with '=' instead of '=>'")
+
+
 def check_release_notes() -> None:
     version_file = LIB / "retrowave_version.dart"
     if not version_file.exists():
@@ -218,6 +228,7 @@ def main() -> int:
     check_when_complete()
     check_if_case_and()
     check_settings_backup()
+    check_getter_arrow()
     check_release_notes()
     if problems:
         print("Fork check found problems:")
