@@ -33,7 +33,7 @@ Branch `retrowave`, repo thetwistedchi/plezy. Fork code is marked with `// Fork:
 - **if-case in collections**: `if (a && x case final y)` matches the whole `a && x` (a bool); compute
   the value in a variable first.
 - **Doc comments**: no `<...>` in `///` comments (read as HTML).
-- **New settings**: add the pref to the backup list in `settings_service.dart`.
+- **New settings**: add the pref to the backup list in `settings_service.dart` (the fork check flags a missing one).
 - **Context**: no `BuildContext` use after an `await` without a `mounted` check.
 - **Extensions on State** (e.g. `media_detail/*.dart` parts): no `setState`; use the class's wrapper (`_setDetailState`).
 

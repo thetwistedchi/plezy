@@ -589,7 +589,13 @@ class YtStrings {
   static String get signOut => _t('Sign out', 'Abmelden');
   static String get signingIn =>
       _t('Finish the sign-in in your browser…', 'Schließe die Anmeldung im Browser ab…');
-  static String get notSignedIn => _t('Not signed in', 'Nicht angemeldet');
+  static String get loginExpiredTitle => _t('Your YouTube login ended', 'Deine YouTube-Anmeldung ist abgelaufen');
+  static String get loginExpiredText => _t(
+    'Google ended the login (apps in Testing mode last 7 days). Sign in again to continue.',
+    'Google hat die Anmeldung beendet (Apps im Testmodus gelten 7 Tage). Melde dich erneut an, um fortzufahren.',
+  );
+  static String get signInAgain => _t('Sign in again', 'Erneut anmelden');
+  static String get notSignedIn = _t('Not signed in', 'Nicht angemeldet');
   static String signedInAs(String name) => _t('Signed in as $name', 'Angemeldet als $name');
   static String get signedIn => _t('Signed in', 'Angemeldet');
   static String get readOnly => _t('Read-only access to your subscriptions', 'Nur Lesezugriff auf deine Abos');

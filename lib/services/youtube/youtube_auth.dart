@@ -121,6 +121,7 @@ class YouTubeAuth {
         throw YouTubeAuthException('Google returned no refresh token.');
       }
       await settings.setRefreshToken(refreshToken);
+      await settings.setLoginExpired(false);
       await settings.setGrantedScopes(json['scope'] as String? ?? scope);
     } finally {
       await subscription.cancel();
@@ -133,6 +134,7 @@ class YouTubeAuth {
     await settings.load();
     final token = settings.refreshToken;
     invalidateAccessToken();
+    await settings.setLoginExpired(false);
     await settings.setRefreshToken('');
     await settings.setAccountName('');
     await settings.setAccountChannelId('');
@@ -165,9 +167,16 @@ class YouTubeAuth {
         'grant_type': 'refresh_token',
       },
     );
+    // Fork: only `invalid_grant` means the login ended (Google's 7 day limit
+    // for apps in Testing, a revoked access, a changed password). Any other
+    // 400/401 (wrong client, a hiccup) keeps the login and shows Google's text.
     if (response.statusCode == 400 || response.statusCode == 401) {
-      await settings.setRefreshToken('');
-      throw YouTubeAuthException('Your YouTube sign-in expired. Please sign in again.', signedOut: true);
+      if (_errorCode(response.body) == 'invalid_grant') {
+        await settings.setRefreshToken('');
+        await settings.setLoginExpired(true);
+        throw YouTubeAuthException('Your YouTube sign-in expired. Please sign in again.', signedOut: true);
+      }
+      throw YouTubeAuthException('Could not refresh the YouTube sign-in: ${_errorText(response.body)}');
     }
     if (response.statusCode != 200) {
       throw YouTubeAuthException('Could not refresh the YouTube sign-in: ${_errorText(response.body)}');
@@ -182,6 +191,14 @@ class YouTubeAuth {
     _accessToken = token;
     _expiresAt = DateTime.now().add(Duration(seconds: max(60, expiresIn - 60)));
     return token;
+  }
+
+  static String? _errorCode(String body) {
+    try {
+      return (jsonDecode(body) as Map<String, dynamic>)['error'] as String?;
+    } catch (_) {
+      return null;
+    }
   }
 
   static String _errorText(String body) {

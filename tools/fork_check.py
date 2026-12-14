@@ -180,6 +180,27 @@ def check_if_case_and() -> None:
                 report(path, i, "if (a && b case ...) matches the whole bool; compute the value first")
 
 
+# Prefs that stay out of the settings backup on purpose (caches, keys).
+BACKUP_EXEMPT = {"cleanedOldImageCache", "supporterEntitlementCached", "mdblistApiKey", "omdbApiKey"}
+
+
+def check_settings_backup() -> None:
+    """Every pref declared in settings_service.dart must be named a second
+    time, in the backup list. A new setting that is missing there is lost
+    when the user restores a backup."""
+    path = LIB / "services" / "settings_service.dart"
+    if not path.exists():
+        return
+    text = path.read_text(encoding="utf-8")
+    for m in re.finditer(r"static const (\w+) = \w*Pref(?:<[^>]*>)?\(", text):
+        name = m.group(1)
+        if name in BACKUP_EXEMPT:
+            continue
+        if len(re.findall(r"\b" + name + r"\b", text)) < 2:
+            line = text.count("\n", 0, m.start()) + 1
+            report(path, line, f"pref {name} is not in the settings backup list (or add it to BACKUP_EXEMPT in fork_check.py)")
+
+
 def check_release_notes() -> None:
     version_file = LIB / "retrowave_version.dart"
     if not version_file.exists():
@@ -196,6 +217,7 @@ def main() -> int:
     check_classes()
     check_when_complete()
     check_if_case_and()
+    check_settings_backup()
     check_release_notes()
     if problems:
         print("Fork check found problems:")

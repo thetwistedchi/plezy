@@ -70,6 +70,8 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kHiddenCommenters = 'youtube_hidden_commenters';
   static const _kFavoriteChannels = 'youtube_favorite_channels';
   static const _kNotify = 'youtube_notify_favorites';
+  // Fork: set when Google ended the login (invalid_grant), cleared on sign-in.
+  static const _kLoginExpired = 'youtube_login_expired';
   static const _kDeArrowTitles = 'youtube_dearrow_titles';
   static const _kDeArrowThumbs = 'youtube_dearrow_thumbnails';
   static const _kRyd = 'youtube_return_dislikes';
@@ -238,6 +240,10 @@ class YouTubeSettings extends ChangeNotifier {
   bool get deArrowThumbnails => _prefs?.getBool(_kDeArrowThumbs) ?? true;
   bool get returnDislikes => _prefs?.getBool(_kRyd) ?? true;
   bool get notifyFavorites => _prefs?.getBool(_kNotify) ?? true;
+
+  /// Fork: the stored login was rejected by Google; shown until signing in again.
+  bool get loginExpired => _prefs?.getBool(_kLoginExpired) ?? false;
+  Future<void> setLoginExpired(bool v) => _setBool(_kLoginExpired, v);
 
   Future<void> setDeArrowTitles(bool v) => _setBool(_kDeArrowTitles, v);
   Future<void> setDeArrowThumbnails(bool v) => _setBool(_kDeArrowThumbs, v);

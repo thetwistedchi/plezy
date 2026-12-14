@@ -590,7 +590,43 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                 ),
               ),
             ),
-          if (error != null && !searching)
+          // Fork: Google ended the login; say so and offer the sign-in.
+          if (_settings.loginExpired && !_settings.isSignedIn)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(32, 20, 32, 0),
+              sliver: SliverToBoxAdapter(
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: mono.surface,
+                    borderRadius: BorderRadius.circular(mono.radiusMd),
+                    border: Border.all(color: playerActiveColor(context).withValues(alpha: 0.7)),
+                  ),
+                  child: Row(
+                    children: [
+                      AppIcon(Symbols.lock_rounded, color: playerActiveColor(context)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(YtStrings.loginExpiredTitle, style: Theme.of(context).textTheme.titleSmall),
+                            const SizedBox(height: 2),
+                            Text(
+                              YtStrings.loginExpiredText,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: mono.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      FilledButton(onPressed: _openSettings, child: Text(YtStrings.signInAgain)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (error != null && !searching && !(_settings.loginExpired && !_settings.isSignedIn))
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(32, 20, 32, 0),
               sliver: SliverToBoxAdapter(

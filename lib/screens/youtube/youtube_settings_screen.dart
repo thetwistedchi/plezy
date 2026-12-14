@@ -298,6 +298,11 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                                 style: theme.textTheme.bodySmall?.copyWith(color: accent),
                               ),
                             ),
+                          if (_settings.loginExpired && !signedIn)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                              child: Text(YtStrings.loginExpiredText, style: theme.textTheme.bodySmall?.copyWith(color: accent)),
+                            ),
                           if (_message != null)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
