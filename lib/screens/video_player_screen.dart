@@ -31,6 +31,7 @@ import '../media/live_tv_support.dart';
 import '../models/livetv_capture_buffer.dart';
 import '../models/livetv_channel.dart';
 import '../services/live_seek_accumulator.dart';
+import 'video_player/live_time_shift.dart';
 import '../services/plex_client.dart';
 import '../services/jellyfin_client.dart';
 import '../media/account_preferences.dart';

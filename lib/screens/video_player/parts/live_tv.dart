@@ -329,6 +329,7 @@ extension _VideoPlayerLiveTvMethods on VideoPlayerScreenState {
       if (_shuttingDown || !_launchCurrent) return false;
       onOpenStarted?.call();
       await player.open(media, play: playNow, isLive: true);
+      if (targetEpoch != null) await startTimeShiftedLiveAtFirstSegment(player, timeShifted: timeShifted);
       return true;
     }
 

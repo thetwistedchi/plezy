@@ -51,10 +51,12 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
   void _seekByWithFeedback(Duration delta) {
     if (!widget.canControl || delta == Duration.zero) return;
     final forward = !delta.isNegative;
+    final route = relativeSkipRoute(isLive: widget.isLive, hasLiveSeek: widget.onLiveSeekBy != null);
+    if (route == RelativeSkipRoute.drop) return;
 
     // Live TV: relative epoch-based skips go through the parent accumulator —
     // an absolute target is meaningless against a moving live edge (#1253).
-    if (widget.isLive && widget.onLiveSeekBy != null) {
+    if (route == RelativeSkipRoute.liveEpoch) {
       final stepSeconds = (delta.inMilliseconds.abs() / 1000).round().clamp(1, 300);
       final applied = widget.onLiveSeekBy!(forward ? stepSeconds : -stepSeconds);
       _registerSkipFeedback(
@@ -182,9 +184,14 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
     // Route relative live-TV skips through the parent accumulator, which
     // coalesces a rapid burst into a single transcode re-open and computes the
     // target from a stable base rather than the laggy live epoch (#1253).
-    if (widget.isLive && widget.onLiveSeekBy != null) {
-      widget.onLiveSeekBy!(delta.inSeconds);
-      return;
+    switch (relativeSkipRoute(isLive: widget.isLive, hasLiveSeek: widget.onLiveSeekBy != null)) {
+      case RelativeSkipRoute.liveEpoch:
+        widget.onLiveSeekBy!(delta.inSeconds);
+        return;
+      case RelativeSkipRoute.drop:
+        return;
+      case RelativeSkipRoute.playerTimeline:
+        break;
     }
     final target = widget.player.state.position + delta;
     final clamped = clampSeekPosition(widget.player, target);
