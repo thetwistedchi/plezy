@@ -775,6 +775,7 @@ void BrowserWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
         tab->http_hosts.push_back(host);
       }
     }
+    tab->navigated = true;
     if (FAILED(tab->webview->Navigate(url.c_str()))) {
       result->Error("NAVIGATE_FAILED", "Navigate failed");
       return;
@@ -936,12 +937,17 @@ void BrowserWebPlugin::CreateTab(int id, const std::wstring& url, bool in_privat
         }
         ApplyTracking(*tab);
         Wire(*tab);
-        InstallDarkScript(*tab);
         // The host may have been placed before the WebView existed.
         tab->placed_once = false;
         tab->shown = false;
         ApplyLayout();
-        if (!url.empty()) tab->webview->Navigate(url.c_str());
+        // Fork: the first page waits for the dark mode script; navigated
+        // right away it often loaded before the script was in place (white
+        // page until dark mode was switched off and on).
+        InstallDarkScript(*tab, [this, id, url]() {
+          BrowserTab* t = Find(id);
+          if (t && t->webview && !url.empty() && !t->navigated) t->webview->Navigate(url.c_str());
+        });
         shared->Success(flutter::EncodableValue(true));
         return S_OK;
       });
@@ -979,20 +985,33 @@ void BrowserWebPlugin::ApplyTracking(BrowserTab& tab) {
   }
 }
 
-void BrowserWebPlugin::InstallDarkScript(BrowserTab& tab) {
-  if (!tab.webview) return;
+void BrowserWebPlugin::InstallDarkScript(BrowserTab& tab, std::function<void()> then) {
+  if (!tab.webview) {
+    if (then) then();
+    return;
+  }
   if (!tab.dark_script_id.empty()) {
     tab.webview->RemoveScriptToExecuteOnDocumentCreated(tab.dark_script_id.c_str());
     tab.dark_script_id.clear();
   }
-  if (dark_script_.empty()) return;
+  if (dark_script_.empty()) {
+    if (then) then();
+    return;
+  }
   const int id = tab.id;
   const int generation = dark_generation_;
-  tab.webview->AddScriptToExecuteOnDocumentCreated(
+  const HRESULT added = tab.webview->AddScriptToExecuteOnDocumentCreated(
       dark_script_.c_str(),
       Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
-          [this, id, generation](HRESULT hr, LPCWSTR script_id) -> HRESULT {
+          [this, id, generation, then](HRESULT hr, LPCWSTR script_id) -> HRESULT {
             BrowserTab* t = Find(id);
+            // The waiting first page loads either way.
+            struct Run {
+              std::function<void()> f;
+              ~Run() {
+                if (f) f();
+              }
+            } run{then};
             if (!t || !t->webview || FAILED(hr) || !script_id) return S_OK;
             // Replaced again meanwhile: this one is stale.
             if (generation != dark_generation_) {
@@ -1003,6 +1022,7 @@ void BrowserWebPlugin::InstallDarkScript(BrowserTab& tab) {
             return S_OK;
           })
           .Get());
+  if (FAILED(added) && then) then();
 }
 
 void BrowserWebPlugin::SendFavicon(int id) {

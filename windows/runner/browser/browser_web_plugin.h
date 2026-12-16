@@ -48,6 +48,8 @@ struct BrowserTab {
   RECT placed{0, 0, 0, 0};
   bool shown = false;
   bool placed_once = false;
+  // Fork: navigated by the app (the first page must not override it).
+  bool navigated = false;
   // When this tab last opened a pop-up (GetTickCount64), for the tab-under check.
   ULONGLONG popup_at = 0;
   // The link the user last clicked in the top page, reported by kLinkScript.
@@ -109,7 +111,9 @@ class BrowserWebPlugin : public flutter::Plugin {
   void Wire(BrowserTab& tab);
   void OpenPopup(int id, const std::wstring& uri, bool allowed);
   void SendFavicon(int id);
-  void InstallDarkScript(BrowserTab& tab);
+  // Fork: [then] runs once the script is registered (the first page of a
+  // new tab waits for it, or it loaded without dark mode).
+  void InstallDarkScript(BrowserTab& tab, std::function<void()> then = nullptr);
 
   // Fork: browser extensions (unpacked folders) on the shared profile.
   using ProfileAction = std::function<void(ICoreWebView2Profile7*)>;
