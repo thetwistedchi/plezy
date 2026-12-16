@@ -12,7 +12,7 @@ Branch `retrowave`, repo thetwistedchi/plezy. Fork code is marked with `// Fork:
 
 ## Checklist (recurring analyze errors in this fork)
 
-- **Packages**: use the names in `pubspec.yaml` (`cached_network_image_ce`, not `cached_network_image`).
+- **Packages**: use the names in `pubspec.yaml`, and a package used in `lib/` must be under `dependencies`, not `dev_dependencies` (`cached_network_image_ce`, not `cached_network_image`).
   Copy the import line from an existing file that uses the package.
 - **Strings** (`RetroStrings`, `YtStrings`): grep the name before adding a getter; it may exist already
   (e.g. `yesterday`, `today`, `close`).

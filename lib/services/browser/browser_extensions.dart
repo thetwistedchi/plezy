@@ -142,7 +142,7 @@ class BrowserExtensions extends ChangeNotifier {
         await out.parent.create(recursive: true);
         await out.writeAsBytes(file.readBytes() ?? const <int>[]);
       }
-      return addFolder(folder.path);
+      return await addFolder(folder.path);
     } catch (e) {
       appLogger.w('Browser extensions: unpack failed', error: e);
       return '$e';

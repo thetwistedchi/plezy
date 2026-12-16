@@ -36,7 +36,7 @@ def dart_files(*dirs: str):
 
 
 # 1. Undeclared packages -----------------------------------------------------
-def declared_packages() -> set[str]:
+def declared_packages(main_only: bool = False) -> set[str]:
     # Upstream imports these platform packages directly (pulled in by their
     # parent plugins).
     names = {"flutter", "flutter_test", "flutter_localizations", "flutter_driver", "integration_test", "plezy",
@@ -47,18 +47,26 @@ def declared_packages() -> set[str]:
             section = raw.split(":")[0].strip()
             continue
         m = re.match(r"^  ([A-Za-z_][\w]*)\s*:", raw)
-        if m and section in ("dependencies", "dev_dependencies", "dependency_overrides"):
+        allowed = ("dependencies", "dependency_overrides") if main_only else (
+            "dependencies", "dev_dependencies", "dependency_overrides")
+        if m and section in allowed:
             names.add(m.group(1))
     return names
 
 
 def check_imports() -> None:
     declared = declared_packages()
+    main = declared_packages(main_only=True)
     for path in dart_files("lib", "test"):
+        in_lib = path.relative_to(ROOT).parts[0] == "lib"
         for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             m = re.match(r"""^\s*(?:import|export)\s+['"]package:([\w]+)/""", line)
             if m and m.group(1) not in declared:
                 report(path, i, f"package '{m.group(1)}' is not in pubspec.yaml")
+            elif m and in_lib and m.group(1) not in main and m.group(1) not in (
+                    "flutter_test", "flutter_driver", "integration_test"):
+                # A dev dependency can't be used by the app itself.
+                report(path, i, f"package '{m.group(1)}' is only a dev dependency")
 
 
 # 2. Duplicate string getters ------------------------------------------------

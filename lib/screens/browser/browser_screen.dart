@@ -1666,7 +1666,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                         shrinkWrap: true,
                         buildDefaultDragHandles: false,
                         itemCount: tabs.length,
-                        onReorder: (from, to) => _controller.moveTab(from, to > from ? to - 1 : to),
+                        onReorderItem: _controller.moveTab,
                         proxyDecorator: (child, _, _) => Material(color: Colors.transparent, child: child),
                         itemBuilder: (context, i) {
                           final tab = tabs[i];
@@ -1895,7 +1895,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
         buildDefaultDragHandles: false,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         itemCount: items.length,
-        onReorder: (from, to) => unawaited(_bookmarks.move(from, to > from ? to - 1 : to)),
+        onReorderItem: (from, to) => unawaited(_bookmarks.move(from, to)),
         proxyDecorator: (child, _, _) => Material(color: Colors.transparent, child: child),
         itemBuilder: (context, i) {
           final b = items[i];
