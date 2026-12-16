@@ -11,7 +11,17 @@ import 'browser_native.dart';
 
 /// Fork: an installed browser extension.
 class BrowserExtension {
-  const BrowserExtension({required this.id, required this.name, required this.enabled, this.popup, this.options});
+  const BrowserExtension({
+    required this.id,
+    required this.name,
+    required this.enabled,
+    this.popup,
+    this.options,
+    this.iconPath,
+  });
+
+  /// The extension's own icon (a file in its folder), when it has one.
+  final String? iconPath;
 
   final String id;
   final String name;
@@ -71,6 +81,7 @@ class BrowserExtensions extends ChangeNotifier {
             enabled: e['enabled'] == true,
             popup: pages.popup,
             options: pages.options,
+            iconPath: pages.icon,
           ),
         );
       }
@@ -105,22 +116,50 @@ class BrowserExtensions extends ChangeNotifier {
   }
 
   /// The extension's window and settings pages, from its manifest.
-  static Future<({String? popup, String? options})> _pagesOf(String? folder) async {
-    if (folder == null) return (popup: null, options: null);
+  static Future<({String? popup, String? options, String? icon})> _pagesOf(String? folder) async {
+    const none = (popup: null, options: null, icon: null);
+    if (folder == null) return none;
     try {
       final manifest = jsonDecode(await File('$folder${Platform.pathSeparator}manifest.json').readAsString());
-      if (manifest is! Map) return (popup: null, options: null);
+      if (manifest is! Map) return none;
       String? popup;
+      Object? actionIcon;
       for (final key in ['action', 'browser_action']) {
         final action = manifest[key];
-        if (action is Map && action['default_popup'] is String) popup ??= action['default_popup'] as String;
+        if (action is Map) {
+          if (action['default_popup'] is String) popup ??= action['default_popup'] as String;
+          actionIcon ??= action['default_icon'];
+        }
       }
       final ui = manifest['options_ui'];
       final options = manifest['options_page'] ?? (ui is Map ? ui['page'] : null);
-      return (popup: popup, options: options is String ? options : null);
+      return (
+        popup: popup,
+        options: options is String ? options : null,
+        icon: _iconFile(folder, manifest['icons']) ?? _iconFile(folder, actionIcon),
+      );
     } catch (_) {
-      return (popup: null, options: null);
+      return none;
     }
+  }
+
+  /// The icon closest to 48 px (a size map or one path), if the file exists.
+  static String? _iconFile(String folder, Object? icons) {
+    String? relative;
+    if (icons is String) {
+      relative = icons;
+    } else if (icons is Map) {
+      int score(int size) => size >= 32 ? size - 32 : 1000 - size;
+      final sizes = [
+        for (final e in icons.entries)
+          if (int.tryParse('${e.key}') case final size? when e.value is String) (size, e.value as String),
+      ]..sort((a, b) => score(a.$1).compareTo(score(b.$1)));
+      relative = sizes.isEmpty ? null : sizes.first.$2;
+    }
+    if (relative == null || relative.isEmpty) return null;
+    final clean = relative.startsWith('/') ? relative.substring(1) : relative;
+    final path = '$folder${Platform.pathSeparator}${clean.replaceAll('/', Platform.pathSeparator)}';
+    return File(path).existsSync() && !path.toLowerCase().endsWith('.svg') ? path : null;
   }
 
   /// Adds an unpacked extension folder. Returns null on success, else the error.

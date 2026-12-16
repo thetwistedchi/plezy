@@ -1378,14 +1378,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 subtitle: Text(_settings.darkMode ? RetroStrings.on : RetroStrings.off),
                 onTap: () => Navigator.pop(context, 'dark'),
               ),
-              for (final e in extensions.items)
+              // Switched-off extensions stay in the settings only.
+              for (final e in extensions.items.where((e) => e.enabled))
                 ListTile(
                   dense: true,
-                  enabled: e.enabled && e.openUrl != null,
-                  leading: BrowserIcon(Symbols.extension_rounded, size: 18, opacity: e.enabled ? 1 : 0.45),
+                  enabled: e.openUrl != null,
+                  leading: _extensionIcon(e),
                   title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () => Navigator.pop(context, 'open:${e.openUrl}'),
-                  trailing: e.popupUrl != null && e.optionsUrl != null && e.enabled
+                  onTap: () => Navigator.pop(context, e.popupUrl != null ? 'popup:${e.popupUrl}' : 'open:${e.openUrl}'),
+                  trailing: e.popupUrl != null && e.optionsUrl != null
                       ? IconButton(
                           tooltip: RetroStrings.extensionSettings,
                           icon: const BrowserIcon(Symbols.settings_rounded, size: 16),
@@ -1394,7 +1395,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                         )
                       : null,
                 ),
-              if (BrowserExtensions.supported && extensions.items.isEmpty)
+              if (BrowserExtensions.supported && !extensions.items.any((e) => e.enabled))
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: Text(RetroStrings.noExtensions, style: TextStyle(color: t.textMuted, fontSize: 12)),
@@ -1408,8 +1409,42 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (!mounted || picked == null) return;
     if (picked == 'dark') {
       await _showDark(anchor);
+    } else if (picked.startsWith('popup:')) {
+      await _showExtensionPopup(anchor, picked.substring(6));
     } else if (picked.startsWith('open:')) {
       await _controller.newTab(url: picked.substring(5));
+    }
+  }
+
+  /// Fork: the extension's icon, or the default one when it has none.
+  Widget _extensionIcon(BrowserExtension e) {
+    final path = e.iconPath;
+    const fallback = BrowserIcon(Symbols.extension_rounded, size: 18);
+    if (path == null) return fallback;
+    return Image.file(
+      File(path),
+      width: 20,
+      height: 20,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, _, _) => fallback,
+    );
+  }
+
+  /// Fork: the extension's window (as Chrome shows it from the toolbar),
+  /// under the extensions button. A click outside or the extension itself
+  /// closes it.
+  Future<void> _showExtensionPopup(Rect anchor, String url) async {
+    final screen = MediaQuery.sizeOf(context);
+    final width = (screen.width - 16).clamp(200.0, 420.0);
+    final height = (screen.height - anchor.bottom - 24).clamp(200.0, 600.0);
+    final sub = _controller.extensionPopupClosed.listen((_) {
+      final popup = _popupContext;
+      if (popup != null && popup.mounted) Navigator.pop(popup);
+    });
+    try {
+      await _popup<void>(anchor, width: width, (context) => _ExtensionPopupView(url: url, height: height));
+    } finally {
+      await sub.cancel();
     }
   }
 
@@ -2332,6 +2367,65 @@ class _BrowserScreenState extends State<BrowserScreen> {
             ),
           _iconButton(Symbols.close_rounded, RetroStrings.close, () => _setNotice(null), size: 16),
         ],
+      ),
+    );
+  }
+}
+
+/// Fork: the place of an extension's popup window: the native view is put
+/// over it once laid out, and closed with it.
+class _ExtensionPopupView extends StatefulWidget {
+  const _ExtensionPopupView({required this.url, required this.height});
+
+  final String url;
+  final double height;
+
+  @override
+  State<_ExtensionPopupView> createState() => _ExtensionPopupViewState();
+}
+
+class _ExtensionPopupViewState extends State<_ExtensionPopupView> {
+  bool _opened = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the panel's fade-in has placed it.
+    Future.delayed(const Duration(milliseconds: 140), _open);
+  }
+
+  Future<void> _open() async {
+    if (!mounted || _opened) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || !box.attached) return;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    _opened = true;
+    try {
+      await BrowserNative.instance.extensionPopupOpen(
+        widget.url,
+        Rect.fromLTRB(rect.left * dpr, rect.top * dpr, rect.right * dpr, rect.bottom * dpr),
+      );
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(BrowserNative.instance.extensionPopupClose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: widget.height,
+      child: Center(
+        child: _error != null
+            ? Padding(padding: const EdgeInsets.all(16), child: Text(_error!, textAlign: TextAlign.center))
+            : const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
       ),
     );
   }

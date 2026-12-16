@@ -735,6 +735,18 @@ void BrowserWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
   }
 
   const int id = GetInt(args, "id");
+  if (method == "extensionPopupOpen") {
+    const int left = GetInt(args, "left");
+    const int top = GetInt(args, "top");
+    OpenExtensionPopup(ToWide(GetString(args, "url").value_or("")),
+                       RECT{left, top, left + GetInt(args, "width"), top + GetInt(args, "height")}, std::move(result));
+    return;
+  }
+  if (method == "extensionPopupClose") {
+    CloseExtensionPopup();
+    result->Success();
+    return;
+  }
   if (method.rfind("extension", 0) == 0) {
     HandleExtensionCall(method, args, std::move(result));
     return;
@@ -1110,6 +1122,93 @@ void BrowserWebPlugin::MarkOfTheWeb(ICoreWebView2DownloadOperation* operation) {
   DWORD written = 0;
   ::WriteFile(file, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
   ::CloseHandle(file);
+}
+
+void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, RECT rect, Result result) {
+  CloseExtensionPopup();
+  if (!environment_) {
+    result->Error("NOT_READY", "Browser not initialized");
+    return;
+  }
+  const HWND view = registrar_->GetView()->GetNativeWindow();
+  popup_host_ = ::CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"STATIC", L"", kHostStyle, rect.left, rect.top,
+                                  rect.right - rect.left, rect.bottom - rect.top, view, nullptr,
+                                  ::GetModuleHandle(nullptr), nullptr);
+  if (!popup_host_) {
+    result->Error("CREATE_FAILED", "Could not create the popup window");
+    return;
+  }
+  ::SetWindowPos(popup_host_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+  ::ShowWindow(popup_host_, SW_SHOWNA);
+  const int generation = ++popup_generation_;
+  auto shared = std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>>(std::move(result));
+  const LONG width = rect.right - rect.left;
+  const LONG height = rect.bottom - rect.top;
+  const HRESULT hr = environment_->CreateCoreWebView2Controller(
+      popup_host_,
+      Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+          [this, generation, url, width, height, shared](HRESULT created, ICoreWebView2Controller* controller) -> HRESULT {
+            if (generation != popup_generation_ || FAILED(created) || !controller) {
+              if (controller) controller->Close();
+              shared->Error("CREATE_FAILED", "The extension window could not start");
+              return S_OK;
+            }
+            popup_controller_ = controller;
+            popup_controller_->put_Bounds(RECT{0, 0, width, height});
+            popup_controller_->put_IsVisible(TRUE);
+            ComPtr<ICoreWebView2> webview;
+            popup_controller_->get_CoreWebView2(&webview);
+            if (webview) {
+              ComPtr<ICoreWebView2Settings> settings;
+              if (SUCCEEDED(webview->get_Settings(&settings))) settings->put_AreDevToolsEnabled(FALSE);
+              // The extension closes its window itself (window.close()).
+              EventRegistrationToken token{};
+              webview->add_WindowCloseRequested(
+                  Callback<ICoreWebView2WindowCloseRequestedEventHandler>(
+                      [this, generation](ICoreWebView2*, IUnknown*) -> HRESULT {
+                        if (generation != popup_generation_) return S_OK;
+                        // Closed by the app in reply (not inside this event).
+                        Send(0, "extensionPopupClosed");
+                        return S_OK;
+                      })
+                      .Get(),
+                  &token);
+              // Links the extension opens go to a tab.
+              webview->add_NewWindowRequested(
+                  Callback<ICoreWebView2NewWindowRequestedEventHandler>(
+                      [this](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
+                        LPWSTR raw = nullptr;
+                        args->get_Uri(&raw);
+                        const std::string uri = TakeString(raw);
+                        args->put_Handled(TRUE);
+                        Send(0, "extensionOpenTab", {{flutter::EncodableValue("url"), flutter::EncodableValue(uri)}});
+                        return S_OK;
+                      })
+                      .Get(),
+                  &token);
+              webview->Navigate(url.c_str());
+            }
+            popup_controller_->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+            shared->Success();
+            return S_OK;
+          })
+          .Get());
+  if (FAILED(hr)) {
+    CloseExtensionPopup();
+    shared->Error("CREATE_FAILED", "The extension window could not start");
+  }
+}
+
+void BrowserWebPlugin::CloseExtensionPopup() {
+  ++popup_generation_;
+  if (popup_controller_) {
+    popup_controller_->Close();
+    popup_controller_.Reset();
+  }
+  if (popup_host_) {
+    ::DestroyWindow(popup_host_);
+    popup_host_ = nullptr;
+  }
 }
 
 void BrowserWebPlugin::WithProfile(ProfileAction action, std::function<void(const std::string&)> fail) {
@@ -1879,6 +1978,7 @@ void BrowserWebPlugin::DisposeAll() {
   context_args_.clear();
   download_args_.clear();
   request_tabs_.clear();
+  CloseExtensionPopup();
   // Fork: the extensions' helper view.
   for (auto& w : profile_waiters_) w.second("The browser was disposed");
   profile_waiters_.clear();

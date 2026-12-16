@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Rect;
 import 'package:path_provider/path_provider.dart';
 
 import '../../utils/app_logger.dart';
@@ -140,6 +141,15 @@ class BrowserNative {
   // Fork: browser extensions (Windows).
   Future<List<Map<Object?, Object?>>> extensionList() async =>
       ((await _channel.invokeMethod<List<Object?>>('extensionList')) ?? const []).whereType<Map<Object?, Object?>>().toList();
+  /// Fork: an extension's popup window at [rect] (physical pixels of the app window).
+  Future<void> extensionPopupOpen(String url, Rect rect) => _channel.invokeMethod<void>('extensionPopupOpen', {
+    'url': url,
+    'left': rect.left.round(),
+    'top': rect.top.round(),
+    'width': rect.width.round(),
+    'height': rect.height.round(),
+  });
+  Future<void> extensionPopupClose() => _call('extensionPopupClose', const {});
   Future<String?> extensionAdd(String folder) => _channel.invokeMethod<String>('extensionAdd', {'path': folder});
   Future<void> extensionRemove(String id) => _channel.invokeMethod<void>('extensionRemove', {'id': id});
   Future<void> extensionSetEnabled(String id, bool enabled) =>

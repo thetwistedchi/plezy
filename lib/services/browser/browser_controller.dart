@@ -208,6 +208,11 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
   /// The user clicked into the page (it took the keyboard focus).
   Stream<void> get pageFocused => _pageFocus.stream;
 
+  final StreamController<void> _extensionPopupClosed = StreamController<void>.broadcast();
+
+  /// Fork: the extension popup asked to close.
+  Stream<void> get extensionPopupClosed => _extensionPopupClosed.stream;
+
   final StreamController<void> _leavePage = StreamController<void>.broadcast();
 
   /// Android TV: the remote's Up at the top of the page, back to the toolbar.
@@ -898,6 +903,19 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
   void _onEvent(BrowserEvent e) {
     if (e.type == 'pageFocus') {
       _pageFocus.add(null);
+      return;
+    }
+    // Fork: an extension's popup closed itself, or opened a link.
+    if (e.type == 'extensionPopupClosed') {
+      _extensionPopupClosed.add(null);
+      return;
+    }
+    if (e.type == 'extensionOpenTab') {
+      final url = e.str('url');
+      if (url != null && url.isNotEmpty) {
+        _extensionPopupClosed.add(null);
+        unawaited(newTab(url: url));
+      }
       return;
     }
     if (e.type == 'leavePage') {

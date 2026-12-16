@@ -141,6 +141,13 @@ class BrowserWebPlugin : public flutter::Plugin {
   HWND helper_host_ = nullptr;
   Microsoft::WRL::ComPtr<ICoreWebView2Controller> helper_controller_;
   bool helper_starting_ = false;
+  // Fork: an extension's popup window (Proton Pass and the like), shown
+  // under the extensions button.
+  HWND popup_host_ = nullptr;
+  Microsoft::WRL::ComPtr<ICoreWebView2Controller> popup_controller_;
+  int popup_generation_ = 0;
+  void OpenExtensionPopup(const std::wstring& url, RECT rect, Result result);
+  void CloseExtensionPopup();
   std::vector<std::pair<ProfileAction, std::function<void(const std::string&)>>> profile_waiters_;
   int active_ = 0;
   bool visible_ = false;
