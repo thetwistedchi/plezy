@@ -632,6 +632,15 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
         ';const D=exports;try{D.setFetchMethod(window.fetch.bind(window));}catch(e){}'
         'D.enable({brightness:${_settings.darkBrightness},contrast:${_settings.darkContrast},sepia:0});'
         'try{Object.defineProperty(window,"__plezyDark",{value:D,configurable:true});}catch(e){}'
+        // Fork: some sites (e.g. React or Next.js pages) replace the head
+        // while they start and drop Dark Reader's styles; it is switched on
+        // again when its styles are missing after loading.
+        'const opts={brightness:${_settings.darkBrightness},contrast:${_settings.darkContrast},sepia:0};'
+        'const check=()=>{try{if(window.__plezyDark!==D)return;'
+        'if(!document.querySelector("style.darkreader")){D.disable();D.enable(opts);}}catch(e){}};'
+        'if(document.readyState!=="complete")window.addEventListener("load",()=>setTimeout(check,50),{once:true});'
+        'document.addEventListener("DOMContentLoaded",()=>setTimeout(check,50),{once:true});'
+        'setTimeout(check,1500);setTimeout(check,4000);'
         '})();';
   }
 
