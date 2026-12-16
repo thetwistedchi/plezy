@@ -718,6 +718,10 @@ void BrowserWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
   }
 
   const int id = GetInt(args, "id");
+  if (method.rfind("extension", 0) == 0) {
+    HandleExtensionCall(method, args, std::move(result));
+    return;
+  }
   if (method == "createTab") {
     CreateTab(id, ToWide(GetString(args, "url").value_or("")), GetBool(args, "private", false), std::move(result));
     return;
@@ -823,6 +827,9 @@ void BrowserWebPlugin::Initialize(const flutter::EncodableMap& args, Result resu
   auto options = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
   const std::wstring arguments = ToWide(GetString(args, "arguments").value_or(""));
   if (!arguments.empty()) options->put_AdditionalBrowserArguments(arguments.c_str());
+  // Fork: extensions (password managers and the like) can be added.
+  ComPtr<ICoreWebView2EnvironmentOptions6> options6;
+  if (SUCCEEDED(options.As(&options6))) options6->put_AreBrowserExtensionsEnabled(TRUE);
   const HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(
       nullptr, user_data.empty() ? nullptr : user_data.c_str(), options.Get(),
       Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
@@ -1028,6 +1035,7 @@ void BrowserWebPlugin::WatchDownload(int request) {
             COREWEBVIEW2_DOWNLOAD_STATE state = COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS;
             if (d->second.operation) d->second.operation->get_State(&state);
             if (state == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED) {
+              MarkOfTheWeb(d->second.operation.Get());
               SendDownload(request, "completed");
               downloads_.erase(d);
               return S_OK;
@@ -1047,6 +1055,7 @@ void BrowserWebPlugin::WatchDownload(int request) {
             COREWEBVIEW2_DOWNLOAD_STATE state = COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS;
             sender->get_State(&state);
             if (state == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED) {
+              MarkOfTheWeb(sender);
               SendDownload(request, "completed");
               downloads_.erase(request);
             } else if (state == COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED) {
@@ -1062,6 +1071,193 @@ void BrowserWebPlugin::WatchDownload(int request) {
           .Get(),
       &token);
   SendDownload(request, "running");
+}
+
+void BrowserWebPlugin::MarkOfTheWeb(ICoreWebView2DownloadOperation* operation) {
+  if (!operation) return;
+  LPWSTR raw_path = nullptr;
+  LPWSTR raw_uri = nullptr;
+  operation->get_ResultFilePath(&raw_path);
+  operation->get_Uri(&raw_uri);
+  const std::wstring path = raw_path ? raw_path : L"";
+  const std::string uri = TakeString(raw_uri);
+  if (raw_path) ::CoTaskMemFree(raw_path);
+  if (path.empty()) return;
+  const std::wstring stream = path + L":Zone.Identifier";
+  // The engine may have written it already; keep that one.
+  if (::GetFileAttributesW(stream.c_str()) != INVALID_FILE_ATTRIBUTES) return;
+  HANDLE file = ::CreateFileW(stream.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return;
+  std::string text = "[ZoneTransfer]\r\nZoneId=3\r\n";
+  if (!uri.empty() && uri.rfind("http", 0) == 0) text += "HostUrl=" + uri + "\r\n";
+  DWORD written = 0;
+  ::WriteFile(file, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
+  ::CloseHandle(file);
+}
+
+void BrowserWebPlugin::WithProfile(ProfileAction action, std::function<void(const std::string&)> fail) {
+  auto profile_of = [](ICoreWebView2* webview) -> ComPtr<ICoreWebView2Profile7> {
+    ComPtr<ICoreWebView2_13> webview13;
+    ComPtr<ICoreWebView2Profile> profile;
+    ComPtr<ICoreWebView2Profile7> profile7;
+    if (webview && SUCCEEDED(webview->QueryInterface(IID_PPV_ARGS(&webview13))) &&
+        SUCCEEDED(webview13->get_Profile(&profile)) && profile) {
+      profile.As(&profile7);
+    }
+    return profile7;
+  };
+  for (auto& [id, tab] : tabs_) {
+    if (tab->webview && !tab->in_private) {
+      if (auto p = profile_of(tab->webview.Get())) {
+        action(p.Get());
+        return;
+      }
+    }
+  }
+  if (helper_controller_) {
+    ComPtr<ICoreWebView2> webview;
+    helper_controller_->get_CoreWebView2(&webview);
+    if (auto p = profile_of(webview.Get())) {
+      action(p.Get());
+    } else {
+      fail("Extensions need a newer WebView2 runtime");
+    }
+    return;
+  }
+  if (!environment_) {
+    fail("Browser not initialized");
+    return;
+  }
+  profile_waiters_.emplace_back(std::move(action), std::move(fail));
+  if (helper_starting_) return;
+  helper_starting_ = true;
+  const HWND view = registrar_->GetView()->GetNativeWindow();
+  helper_host_ = ::CreateWindowExW(
+      WS_EX_NOPARENTNOTIFY, L"STATIC", L"", kHostStyle, 0, 0, 1, 1, view, nullptr, ::GetModuleHandle(nullptr), nullptr);
+  ::ShowWindow(helper_host_, SW_HIDE);
+  const HRESULT hr = environment_->CreateCoreWebView2Controller(
+      helper_host_,
+      Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+          [this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
+            helper_starting_ = false;
+            auto waiters = std::move(profile_waiters_);
+            profile_waiters_.clear();
+            if (FAILED(result) || !controller) {
+              for (auto& w : waiters) w.second("Could not start the browser for extensions");
+              return S_OK;
+            }
+            helper_controller_ = controller;
+            helper_controller_->put_IsVisible(FALSE);
+            for (auto& w : waiters) WithProfile(std::move(w.first), std::move(w.second));
+            return S_OK;
+          })
+          .Get());
+  if (FAILED(hr)) {
+    helper_starting_ = false;
+    auto waiters = std::move(profile_waiters_);
+    profile_waiters_.clear();
+    for (auto& w : waiters) w.second("Could not start the browser for extensions");
+  }
+}
+
+void BrowserWebPlugin::HandleExtensionCall(const std::string& method, const flutter::EncodableMap& args,
+                                           Result result) {
+  auto shared = std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>>(std::move(result));
+  auto fail = [shared](const std::string& error) { shared->Error("EXTENSION_FAILED", error); };
+  if (method == "extensionAdd") {
+    const std::wstring folder = ToWide(GetString(args, "path").value_or(""));
+    WithProfile(
+        [shared, folder](ICoreWebView2Profile7* profile) {
+          const HRESULT hr = profile->AddBrowserExtension(
+              folder.c_str(),
+              Callback<ICoreWebView2ProfileAddBrowserExtensionCompletedHandler>(
+                  [shared](HRESULT added, ICoreWebView2BrowserExtension* extension) -> HRESULT {
+                    if (FAILED(added) || !extension) {
+                      shared->Error("EXTENSION_FAILED", "The extension could not be added (" + std::to_string(added) + ")");
+                      return S_OK;
+                    }
+                    LPWSTR raw_id = nullptr;
+                    extension->get_Id(&raw_id);
+                    shared->Success(flutter::EncodableValue(TakeString(raw_id)));
+                    return S_OK;
+                  })
+                  .Get());
+          if (FAILED(hr)) shared->Error("EXTENSION_FAILED", "The extension could not be added");
+        },
+        fail);
+    return;
+  }
+  // List, remove and enable all start from the installed list.
+  const std::string target = GetString(args, "id").value_or("");
+  const bool enable = GetBool(args, "enabled", true);
+  WithProfile(
+      [shared, method, target, enable](ICoreWebView2Profile7* profile) {
+        const HRESULT hr = profile->GetBrowserExtensions(
+            Callback<ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler>(
+                [shared, method, target, enable](HRESULT got, ICoreWebView2BrowserExtensionList* list) -> HRESULT {
+                  if (FAILED(got) || !list) {
+                    shared->Error("EXTENSION_FAILED", "Could not read the extensions");
+                    return S_OK;
+                  }
+                  UINT count = 0;
+                  list->get_Count(&count);
+                  flutter::EncodableList out;
+                  for (UINT i = 0; i < count; ++i) {
+                    ComPtr<ICoreWebView2BrowserExtension> extension;
+                    if (FAILED(list->GetValueAtIndex(i, &extension)) || !extension) continue;
+                    LPWSTR raw_id = nullptr;
+                    LPWSTR raw_name = nullptr;
+                    BOOL enabled = FALSE;
+                    extension->get_Id(&raw_id);
+                    extension->get_Name(&raw_name);
+                    extension->get_IsEnabled(&enabled);
+                    const std::string id = TakeString(raw_id);
+                    if (method == "extensionList") {
+                      out.push_back(flutter::EncodableValue(flutter::EncodableMap{
+                          {flutter::EncodableValue("id"), flutter::EncodableValue(id)},
+                          {flutter::EncodableValue("name"), flutter::EncodableValue(TakeString(raw_name))},
+                          {flutter::EncodableValue("enabled"), flutter::EncodableValue(enabled == TRUE)}}));
+                      continue;
+                    }
+                    if (id != target) continue;
+                    auto done = Callback<ICoreWebView2BrowserExtensionRemoveCompletedHandler>(
+                        [shared](HRESULT hr) -> HRESULT {
+                          if (FAILED(hr)) {
+                            shared->Error("EXTENSION_FAILED", "The extension could not be changed");
+                          } else {
+                            shared->Success();
+                          }
+                          return S_OK;
+                        });
+                    if (method == "extensionRemove") {
+                      extension->Remove(done.Get());
+                    } else {
+                      extension->Enable(
+                          enable ? TRUE : FALSE,
+                          Callback<ICoreWebView2BrowserExtensionEnableCompletedHandler>(
+                              [shared](HRESULT hr) -> HRESULT {
+                                if (FAILED(hr)) {
+                                  shared->Error("EXTENSION_FAILED", "The extension could not be changed");
+                                } else {
+                                  shared->Success();
+                                }
+                                return S_OK;
+                              })
+                              .Get());
+                    }
+                    return S_OK;
+                  }
+                  if (method == "extensionList") {
+                    shared->Success(flutter::EncodableValue(out));
+                  } else {
+                    shared->Error("EXTENSION_FAILED", "Extension not found");
+                  }
+                  return S_OK;
+                })
+                .Get());
+        if (FAILED(hr)) shared->Error("EXTENSION_FAILED", "Could not read the extensions");
+      },
+      fail);
 }
 
 void BrowserWebPlugin::OpenPopup(int id, const std::wstring& uri, bool) {
@@ -1584,6 +1780,18 @@ void BrowserWebPlugin::DisposeAll() {
   permission_args_.clear();
   download_args_.clear();
   request_tabs_.clear();
+  // Fork: the extensions' helper view.
+  for (auto& w : profile_waiters_) w.second("The browser was disposed");
+  profile_waiters_.clear();
+  helper_starting_ = false;
+  if (helper_controller_) {
+    helper_controller_->Close();
+    helper_controller_.Reset();
+  }
+  if (helper_host_) {
+    ::DestroyWindow(helper_host_);
+    helper_host_ = nullptr;
+  }
   pending_downloads_.clear();
   pending_download_tabs_.clear();
   downloads_.clear();

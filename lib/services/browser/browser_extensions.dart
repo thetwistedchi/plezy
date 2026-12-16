@@ -1,0 +1,207 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../utils/app_logger.dart';
+import 'browser_controller.dart';
+import 'browser_native.dart';
+
+/// Fork: an installed browser extension.
+class BrowserExtension {
+  const BrowserExtension({required this.id, required this.name, required this.enabled, this.popup});
+
+  final String id;
+  final String name;
+  final bool enabled;
+
+  /// The extension's own page (its toolbar popup in Chrome), opened in a tab.
+  final String? popup;
+
+  String? get popupUrl => popup == null ? null : 'chrome-extension://$id/$popup';
+}
+
+/// Fork: Chrome extensions in the browser (Windows only). They are added from
+/// a .crx or .zip file or an unpacked folder; the browser engine keeps them
+/// in its profile. Proton Pass can be fetched from the Chrome Web Store.
+class BrowserExtensions extends ChangeNotifier {
+  BrowserExtensions._();
+
+  static final BrowserExtensions instance = BrowserExtensions._();
+
+  static const protonPassId = 'ghmbeldphafepmbegfdlkpapadhbakde';
+
+  static bool get supported => Platform.isWindows;
+
+  List<BrowserExtension> _items = const [];
+  List<BrowserExtension> get items => _items;
+  bool busy = false;
+
+  /// Extension id → unpacked folder, to read its manifest (the popup page).
+  final Map<String, String> _folders = {};
+
+  static Future<Directory> _root() async {
+    final support = await getApplicationSupportDirectory();
+    return Directory('${support.path}${Platform.pathSeparator}browser_extensions');
+  }
+
+  Future<void> refresh() async {
+    if (!supported) return;
+    try {
+      await BrowserController.instance.ensureEngine();
+      final list = await BrowserNative.instance.extensionList();
+      final root = await _root();
+      _items = [
+        for (final e in list)
+          BrowserExtension(
+            id: '${e['id']}',
+            name: '${e['name']}',
+            enabled: e['enabled'] == true,
+            popup: await _popupOf(_folders['${e['id']}'] ?? await _folderFor(root, '${e['id']}')),
+          ),
+      ];
+      notifyListeners();
+    } catch (e) {
+      appLogger.w('Browser extensions: list failed', error: e);
+    }
+  }
+
+  Future<String?> _folderFor(Directory root, String id) async {
+    final file = File('${root.path}${Platform.pathSeparator}ids.json');
+    try {
+      final map = jsonDecode(await file.readAsString());
+      if (map is Map && map[id] is String) return map[id] as String;
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _rememberFolder(String id, String folder) async {
+    _folders[id] = folder;
+    final root = await _root();
+    await root.create(recursive: true);
+    final file = File('${root.path}${Platform.pathSeparator}ids.json');
+    Map<String, Object?> map = {};
+    try {
+      final read = jsonDecode(await file.readAsString());
+      if (read is Map) map = Map<String, Object?>.from(read);
+    } catch (_) {}
+    map[id] = folder;
+    await file.writeAsString(jsonEncode(map));
+  }
+
+  static Future<String?> _popupOf(String? folder) async {
+    if (folder == null) return null;
+    try {
+      final manifest = jsonDecode(await File('$folder${Platform.pathSeparator}manifest.json').readAsString());
+      if (manifest is! Map) return null;
+      for (final key in ['action', 'browser_action']) {
+        final action = manifest[key];
+        if (action is Map && action['default_popup'] is String) return action['default_popup'] as String;
+      }
+      final options = manifest['options_page'] ?? (manifest['options_ui'] is Map ? manifest['options_ui']['page'] : null);
+      return options is String ? options : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Adds an unpacked extension folder. Returns null on success, else the error.
+  Future<String?> addFolder(String folder) async {
+    if (!File('$folder${Platform.pathSeparator}manifest.json').existsSync()) {
+      return 'manifest.json not found';
+    }
+    try {
+      await BrowserController.instance.ensureEngine();
+      final id = await BrowserNative.instance.extensionAdd(folder);
+      if (id != null && id.isNotEmpty) await _rememberFolder(id, folder);
+      await refresh();
+      return null;
+    } catch (e) {
+      appLogger.w('Browser extensions: add failed', error: e);
+      return '$e';
+    }
+  }
+
+  /// Adds an extension from a .crx or .zip file.
+  Future<String?> addPackage(List<int> bytes, String name) async {
+    final zip = _zipPart(bytes);
+    if (zip == null) return 'Not an extension file';
+    try {
+      final archive = ZipDecoder().decodeBytes(zip);
+      final root = await _root();
+      final safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final folder = Directory('${root.path}${Platform.pathSeparator}$safe');
+      if (await folder.exists()) await folder.delete(recursive: true);
+      for (final file in archive) {
+        if (!file.isFile) continue;
+        // No paths out of the folder.
+        if (file.name.contains('..') || file.name.startsWith('/') || file.name.contains(':')) continue;
+        final out = File('${folder.path}${Platform.pathSeparator}${file.name.replaceAll('/', Platform.pathSeparator)}');
+        await out.parent.create(recursive: true);
+        await out.writeAsBytes(file.readBytes() ?? const <int>[]);
+      }
+      return addFolder(folder.path);
+    } catch (e) {
+      appLogger.w('Browser extensions: unpack failed', error: e);
+      return '$e';
+    }
+  }
+
+  /// The zip inside a .crx (CRX2 or CRX3), or the file itself for a .zip.
+  static List<int>? _zipPart(List<int> bytes) {
+    if (bytes.length < 16) return null;
+    if (bytes[0] == 0x50 && bytes[1] == 0x4B) return bytes;
+    if (utf8.decode(bytes.sublist(0, 4), allowMalformed: true) != 'Cr24') return null;
+    int u32(int at) => bytes[at] | bytes[at + 1] << 8 | bytes[at + 2] << 16 | bytes[at + 3] << 24;
+    final version = u32(4);
+    final start = version == 3 ? 12 + u32(8) : 16 + u32(8) + u32(12);
+    return start < bytes.length ? bytes.sublist(start) : null;
+  }
+
+  /// Downloads Proton Pass from the Chrome Web Store and adds it.
+  Future<String?> addProtonPass() => addFromWebStore(protonPassId, 'proton-pass');
+
+  Future<String?> addFromWebStore(String id, String name) async {
+    busy = true;
+    notifyListeners();
+    final client = HttpClient();
+    try {
+      final uri = Uri.parse(
+        'https://clients2.google.com/service/update2/crx?response=redirect&prodversion=140.0'
+        '&acceptformat=crx2,crx3&x=${Uri.encodeQueryComponent('id=$id&uc')}',
+      );
+      final request = await client.getUrl(uri);
+      final response = await request.close();
+      if (response.statusCode != 200) return 'Download failed (HTTP ${response.statusCode})';
+      final bytes = await consolidateHttpClientResponseBytes(response);
+      return await addPackage(bytes, name);
+    } catch (e) {
+      appLogger.w('Browser extensions: web store download failed', error: e);
+      return '$e';
+    } finally {
+      client.close();
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> remove(String id) async {
+    try {
+      await BrowserNative.instance.extensionRemove(id);
+    } catch (e) {
+      appLogger.w('Browser extensions: remove failed', error: e);
+    }
+    await refresh();
+  }
+
+  Future<void> setEnabled(String id, bool enabled) async {
+    try {
+      await BrowserNative.instance.extensionSetEnabled(id, enabled);
+    } catch (e) {
+      appLogger.w('Browser extensions: enable failed', error: e);
+    }
+    await refresh();
+  }
+}

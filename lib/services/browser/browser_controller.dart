@@ -453,6 +453,16 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
     if (_shown) await _show(tab);
   }
 
+  /// Fork: starts the browser engine without showing a page (extensions).
+  Future<void> ensureEngine() async {
+    await load();
+    await _native.ensureReady(
+      httpsUpgrade: _settings.httpsUpgrade,
+      cacheLimitMb: _settings.cacheLimitMb,
+      tracking: _settings.trackingLevel,
+    );
+  }
+
   /// Fork: drags a tab to another place in the strip.
   void moveTab(int from, int to) {
     if (from < 0 || from >= tabs.length) return;
@@ -1127,6 +1137,8 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
     if (text.isEmpty) return null;
     final lower = text.toLowerCase();
     if (lower.startsWith('http://') || lower.startsWith('https://') || lower.startsWith('about:')) return text;
+    // Fork: an extension's own pages.
+    if (lower.startsWith('chrome-extension://')) return text;
     if (lower == settingsPage || lower == filtersPage || lower == historyPage) return lower;
     if (!text.contains(' ')) {
       final uri = Uri.tryParse('http://$text');

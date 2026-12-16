@@ -411,6 +411,13 @@ class VideoDownloader {
       await part.copy(target.path);
       await part.delete();
     }
+    // Fork: marked as downloaded from the internet, like the browser's own
+    // downloads (Windows then checks the file before it runs).
+    if (Platform.isWindows) {
+      try {
+        await File('${target.path}:Zone.Identifier').writeAsString('[ZoneTransfer]\r\nZoneId=3\r\n');
+      } catch (_) {}
+    }
     return target.path;
   }
 

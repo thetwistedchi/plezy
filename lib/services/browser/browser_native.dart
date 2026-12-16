@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../utils/app_logger.dart';
+import 'browser_settings.dart';
 
 /// One event from a native browser tab (windows/runner/browser).
 class BrowserEvent {
@@ -96,7 +97,11 @@ class BrowserNative {
       'userDataFolder': profile.path,
       'httpsUpgrade': httpsUpgrade,
       'tracking': tracking,
-      'arguments': '--disk-cache-size=${cacheLimitMb * 1024 * 1024}',
+      'arguments': [
+        '--disk-cache-size=${cacheLimitMb * 1024 * 1024}',
+        // Fork: Chromium's switch that blocks third-party cookies.
+        if (BrowserSettings.instance.blockThirdPartyCookies) '--test-third-party-cookie-phaseout',
+      ].join(' '),
     });
     activeCacheLimitMb = cacheLimitMb;
     final rect = _rect;
@@ -131,6 +136,14 @@ class BrowserNative {
   Future<void> resumeDownload(int download) => _call('resumeDownload', {'download': download});
 
   Future<void> closeTab(int id) => _call('closeTab', {'id': id});
+
+  // Fork: browser extensions (Windows).
+  Future<List<Map<Object?, Object?>>> extensionList() async =>
+      ((await _channel.invokeMethod<List<Object?>>('extensionList')) ?? const []).whereType<Map<Object?, Object?>>().toList();
+  Future<String?> extensionAdd(String folder) => _channel.invokeMethod<String>('extensionAdd', {'path': folder});
+  Future<void> extensionRemove(String id) => _channel.invokeMethod<void>('extensionRemove', {'id': id});
+  Future<void> extensionSetEnabled(String id, bool enabled) =>
+      _channel.invokeMethod<void>('extensionSetEnabled', {'id': id, 'enabled': enabled});
   Future<void> navigate(int id, String url, {bool allowHttp = false}) =>
       _call('navigate', {'id': id, 'url': url, 'allowHttp': allowHttp});
   Future<void> back(int id) => _call('back', {'id': id});

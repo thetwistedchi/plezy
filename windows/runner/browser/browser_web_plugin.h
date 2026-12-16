@@ -18,6 +18,7 @@
 #include <windows.h>
 #include <wrl.h>
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <memory>
@@ -110,6 +111,14 @@ class BrowserWebPlugin : public flutter::Plugin {
   void SendFavicon(int id);
   void InstallDarkScript(BrowserTab& tab);
 
+  // Fork: browser extensions (unpacked folders) on the shared profile.
+  using ProfileAction = std::function<void(ICoreWebView2Profile7*)>;
+  void WithProfile(ProfileAction action, std::function<void(const std::string&)> fail);
+  void HandleExtensionCall(const std::string& method, const flutter::EncodableMap& args, Result result);
+  // Fork: marks a finished download as coming from the internet (Windows
+  // SmartScreen then checks it before it runs).
+  static void MarkOfTheWeb(ICoreWebView2DownloadOperation* operation);
+
   // Ad blocking (adblock-rust via windows/runner/adblock).
   bool AdblockActive(const std::string& page_url) const;
   void OnAdblockLoaded(int generation, PlezyAdblock* engine, ULONGLONG started);
@@ -127,6 +136,12 @@ class BrowserWebPlugin : public flutter::Plugin {
   bool initializing_ = false;
   std::vector<Result> pending_inits_;
   std::map<int, std::unique_ptr<BrowserTab>> tabs_;
+  // Fork: a hidden view that gives the extension calls a profile when no
+  // tab is open.
+  HWND helper_host_ = nullptr;
+  Microsoft::WRL::ComPtr<ICoreWebView2Controller> helper_controller_;
+  bool helper_starting_ = false;
+  std::vector<std::pair<ProfileAction, std::function<void(const std::string&)>>> profile_waiters_;
   int active_ = 0;
   bool visible_ = false;
   bool https_upgrade_ = true;

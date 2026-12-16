@@ -19,6 +19,7 @@ import '../../theme/mono_tokens.dart';
 import '../../utils/platform_detector.dart';
 import '../../theme/player_style.dart';
 import '../../widgets/app_icon.dart';
+import '../../services/browser/browser_extensions.dart';
 import 'browser_icon.dart';
 
 /// Options of the in-app browser.
@@ -92,6 +93,10 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
     final value = int.tryParse(_cacheLimit.text.trim());
     if (value != null) await _settings.update(cacheLimitMb: value);
     _cacheLimit.text = '${_settings.cacheLimitMb}';
+  }
+
+  void _showMessage(String text) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _clearCache() async {
@@ -456,8 +461,20 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
                               },
                             ),
                           ),
+                          // Fork: third-party cookies (applies on the next app start).
+                          SwitchListTile(
+                            title: Text(RetroStrings.blockThirdPartyCookies),
+                            subtitle: Text(RetroStrings.blockThirdPartyCookiesHint),
+                            value: _settings.blockThirdPartyCookies,
+                            onChanged: (v) => unawaited(_settings.update(blockThirdPartyCookies: v)),
+                          ),
                         ],
                       ),
+                      if (BrowserExtensions.supported) ...[
+                        const SizedBox(height: 24),
+                        _SectionTitle(RetroStrings.extensions),
+                        _ExtensionsCard(onMessage: _showMessage),
+                      ],
                       const SizedBox(height: 24),
                       _SectionTitle(RetroStrings.siteData),
                       _Card(
@@ -557,6 +574,107 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
             ],
           );
         },
+    );
+  }
+}
+
+/// Fork: the browser's extensions: Proton Pass in one click, others from a
+/// .crx/.zip file or an unpacked folder.
+class _ExtensionsCard extends StatefulWidget {
+  const _ExtensionsCard({required this.onMessage});
+
+  final ValueChanged<String> onMessage;
+
+  @override
+  State<_ExtensionsCard> createState() => _ExtensionsCardState();
+}
+
+class _ExtensionsCardState extends State<_ExtensionsCard> {
+  final _extensions = BrowserExtensions.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_extensions.refresh());
+  }
+
+  void _report(String? error) => widget.onMessage(error == null ? RetroStrings.extensionAdded : '${RetroStrings.extensionFailed}: $error');
+
+  Future<void> _addFile() async {
+    final picked = await FilePickerService.instance.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['crx', 'zip'],
+      withData: true,
+    );
+    final file = picked?.files.single;
+    if (file == null) return;
+    final bytes = file.bytes ?? (file.path != null ? await File(file.path!).readAsBytes() : null);
+    if (bytes == null) return;
+    final dot = file.name.lastIndexOf('.');
+    _report(await _extensions.addPackage(bytes, dot > 0 ? file.name.substring(0, dot) : file.name));
+  }
+
+  Future<void> _addFolder() async {
+    final dir = await FilePickerService.instance.getDirectoryPath(dialogTitle: RetroStrings.addExtensionFolder);
+    if (dir == null) return;
+    _report(await _extensions.addFolder(dir));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _extensions,
+      builder: (context, _) {
+        final items = _extensions.items;
+        final hasPass = items.any((e) => e.id == BrowserExtensions.protonPassId);
+        return _Card(
+          children: [
+            ListTile(
+              title: Text(RetroStrings.extensions),
+              subtitle: Text(RetroStrings.extensionsHint),
+            ),
+            for (final e in items)
+              ListTile(
+                leading: const BrowserIcon(Symbols.extension_rounded, size: 20),
+                title: Text(e.name),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (e.popupUrl != null)
+                      TextButton(
+                        onPressed: e.enabled
+                            ? () => unawaited(BrowserController.instance.newTab(url: e.popupUrl))
+                            : null,
+                        child: Text(RetroStrings.open),
+                      ),
+                    Switch(value: e.enabled, onChanged: (v) => unawaited(_extensions.setEnabled(e.id, v))),
+                    IconButton(
+                      tooltip: RetroStrings.removeExtension,
+                      icon: const BrowserIcon(Symbols.delete_rounded, size: 18),
+                      onPressed: () => unawaited(_extensions.remove(e.id)),
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (!hasPass)
+                    FilledButton(
+                      onPressed: _extensions.busy ? null : () async => _report(await _extensions.addProtonPass()),
+                      child: Text(_extensions.busy ? RetroStrings.extensionInstalling : RetroStrings.addProtonPass),
+                    ),
+                  OutlinedButton(onPressed: () => unawaited(_addFile()), child: Text(RetroStrings.addExtensionFile)),
+                  OutlinedButton(onPressed: () => unawaited(_addFolder()), child: Text(RetroStrings.addExtensionFolder)),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

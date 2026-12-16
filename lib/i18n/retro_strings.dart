@@ -758,6 +758,23 @@ class RetroStrings {
   static String get newTabRecent => _t('Recently visited pages', 'Zuletzt besuchte Seiten');
   static String get recentCount => _t('Pages shown', 'Angezeigte Seiten');
   static String get recentEmpty => _t('Pages you visit will show up here.', 'Besuchte Seiten erscheinen hier.');
+  static String get blockThirdPartyCookies => _t('Block third-party cookies', 'Drittanbieter-Cookies blockieren');
+  static String get blockThirdPartyCookiesHint => _t(
+    'Stops most tracking across sites. Some sign-ins may need it off. Applies after restarting the app.',
+    'Verhindert das meiste seitenübergreifende Tracking. Manche Anmeldungen brauchen es aus. Gilt nach einem Neustart der App.',
+  );
+  static String get extensions => _t('Extensions', 'Erweiterungen');
+  static String get extensionsHint => _t(
+    'Chrome extensions such as a password manager. Open shows the extension\'s own page in a tab.',
+    'Chrome-Erweiterungen wie ein Passwortmanager. Öffnen zeigt die Seite der Erweiterung in einem Tab.',
+  );
+  static String get addProtonPass => _t('Add Proton Pass', 'Proton Pass hinzufügen');
+  static String get addExtensionFile => _t('Add .crx / .zip file', '.crx- / .zip-Datei hinzufügen');
+  static String get addExtensionFolder => _t('Add unpacked folder', 'Entpackten Ordner hinzufügen');
+  static String get removeExtension => _t('Remove extension', 'Erweiterung entfernen');
+  static String get extensionAdded => _t('Extension added', 'Erweiterung hinzugefügt');
+  static String get extensionFailed => _t('Extension not added', 'Erweiterung nicht hinzugefügt');
+  static String get extensionInstalling => _t('Installing…', 'Wird installiert…');
   static String get pinnedSites => _t('Pinned sites', 'Angeheftete Seiten');
   static String get pinToNewTab => _t('Pin to new tab page', 'An Neuer-Tab-Seite anheften');
   static String get unpinFromNewTab => _t('Unpin from new tab page', 'Von Neuer-Tab-Seite lösen');

@@ -45,6 +45,10 @@ class BrowserSettings extends ChangeNotifier {
   /// Fork: the bookmarks bar under the address bar.
   bool bookmarksBar = true;
 
+  /// Fork: cookies of other sites than the page's own are blocked (most
+  /// cross-site tracking). Takes effect when the browser engine starts.
+  bool blockThirdPartyCookies = true;
+
   /// Android TV: the remote moves a pointer instead of selecting the page's elements.
   bool tvPointer = false;
 
@@ -110,6 +114,7 @@ class BrowserSettings extends ChangeNotifier {
     keepPlayingAwake = p.getBool('${_prefix}keepPlayingAwake') ?? keepPlayingAwake;
     restoreTabs = p.getBool('${_prefix}restoreTabs') ?? restoreTabs;
     bookmarksBar = p.getBool('${_prefix}bookmarksBar') ?? bookmarksBar;
+    blockThirdPartyCookies = p.getBool('${_prefix}blockThirdPartyCookies') ?? blockThirdPartyCookies;
     tvPointer = p.getBool('${_prefix}tvPointer') ?? tvPointer;
     keepHistory = p.getBool('${_prefix}keepHistory') ?? keepHistory;
     httpsUpgrade = p.getBool('${_prefix}httpsUpgrade') ?? httpsUpgrade;
@@ -238,6 +243,7 @@ class BrowserSettings extends ChangeNotifier {
     bool? keepPlayingAwake,
     bool? restoreTabs,
     bool? bookmarksBar,
+    bool? blockThirdPartyCookies,
     bool? tvPointer,
     bool? keepHistory,
     bool? httpsUpgrade,
@@ -287,6 +293,10 @@ class BrowserSettings extends ChangeNotifier {
     if (restoreTabs != null) {
       this.restoreTabs = restoreTabs;
       await p.setBool('${_prefix}restoreTabs', restoreTabs);
+    }
+    if (blockThirdPartyCookies != null) {
+      this.blockThirdPartyCookies = blockThirdPartyCookies;
+      await p.setBool('${_prefix}blockThirdPartyCookies', blockThirdPartyCookies);
     }
     if (bookmarksBar != null) {
       this.bookmarksBar = bookmarksBar;

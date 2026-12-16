@@ -1889,13 +1889,20 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final items = _bookmarks.items;
     return SizedBox(
       height: 32,
-      child: ListView.builder(
+      // Fork: drag a bookmark (left mouse held) to reorder.
+      child: ReorderableListView.builder(
         scrollDirection: Axis.horizontal,
+        buildDefaultDragHandles: false,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         itemCount: items.length,
+        onReorder: (from, to) => unawaited(_bookmarks.move(from, to > from ? to - 1 : to)),
+        proxyDecorator: (child, _, _) => Material(color: Colors.transparent, child: child),
         itemBuilder: (context, i) {
           final b = items[i];
-          return Listener(
+          return ReorderableDragStartListener(
+            key: ValueKey(b.url),
+            index: i,
+            child: Listener(
             onPointerDown: (e) {
               if (e.buttons == kMiddleMouseButton) unawaited(_controller.newTab(url: b.url, background: true));
             },
@@ -1934,6 +1941,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 ),
               ),
             ),
+          ),
           );
         },
       ),
@@ -2471,13 +2479,40 @@ class _NewTabPage extends StatelessWidget {
                 spacing: 12,
                 runSpacing: 12,
                 children: [
+                  // Fork: drag a pinned site onto another to move it there.
                   for (final (i, site) in pinned.indexed)
-                    _PageTile(
-                      focusNode: i == 0 ? _newTabFirstFocus : null,
-                      title: site.title,
-                      host: site.host,
-                      onOpen: () => onOpen(site.url),
-                      onMenu: (position) => unawaited(_pinnedMenu(context, site, position)),
+                    DragTarget<int>(
+                      onWillAcceptWithDetails: (d) => d.data != i,
+                      onAcceptWithDetails: (d) => unawaited(BrowserBookmarks.instance.movePinned(d.data, i)),
+                      builder: (context, candidates, _) {
+                        // One focus node can sit in one place only: the
+                        // drag copies get none.
+                        _PageTile tileWith(FocusNode? focus) => _PageTile(
+                          focusNode: focus,
+                          title: site.title,
+                          host: site.host,
+                          onOpen: () => onOpen(site.url),
+                          onMenu: (position) => unawaited(_pinnedMenu(context, site, position)),
+                        );
+                        final tile = tileWith(i == 0 ? _newTabFirstFocus : null);
+                        return Draggable<int>(
+                          data: i,
+                          feedback: Material(
+                            color: Colors.transparent,
+                            child: Opacity(opacity: 0.85, child: tileWith(null)),
+                          ),
+                          childWhenDragging: Opacity(opacity: 0.3, child: tileWith(null)),
+                          child: candidates.isEmpty
+                              ? tile
+                              : DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: t.accent, width: 2),
+                                    borderRadius: BorderRadius.circular(t.radiusMd),
+                                  ),
+                                  child: tile,
+                                ),
+                        );
+                      },
                     ),
                 ],
               ),
