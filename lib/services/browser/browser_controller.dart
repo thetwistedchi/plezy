@@ -638,10 +638,7 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
         'const opts={brightness:${_settings.darkBrightness},contrast:${_settings.darkContrast},sepia:0};'
         'const check=()=>{try{if(window.__plezyDark!==D)return;'
         'if(!document.querySelector("style.darkreader")){D.disable();D.enable(opts);}}catch(e){}};'
-        // Once after loading it is switched on again in any case, like the
-        // manual off/on that fixed such pages (their styles came later).
-        'const again=()=>{try{if(window.__plezyDark!==D)return;D.disable();D.enable(opts);}catch(e){}};'
-        'if(document.readyState!=="complete")window.addEventListener("load",()=>setTimeout(again,300),{once:true});'
+        'if(document.readyState!=="complete")window.addEventListener("load",()=>setTimeout(check,50),{once:true});'
         'document.addEventListener("DOMContentLoaded",()=>setTimeout(check,50),{once:true});'
         'setTimeout(check,1500);setTimeout(check,4000);'
         '})();';

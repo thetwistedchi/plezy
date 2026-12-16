@@ -1553,6 +1553,12 @@ void BrowserWebPlugin::Wire(BrowserTab& tab) {
                       {flutter::EncodableValue("ms"), flutter::EncodableValue(ms)}});
               }
             }
+            // Fork: dark mode is applied once more after every page load,
+            // the same way switching it off and on did. Some sites (e.g.
+            // kinogrid.com) stayed light with only the early script.
+            if (auto* t = Find(id); t && t->webview && success && !dark_script_.empty()) {
+              t->webview->ExecuteScript(dark_script_.c_str(), nullptr);
+            }
             Send(id, "loaded",
                  {{flutter::EncodableValue("ok"), flutter::EncodableValue(success == TRUE)},
                   {flutter::EncodableValue("error"), flutter::EncodableValue(static_cast<int>(status))}});
