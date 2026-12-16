@@ -640,10 +640,10 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (e.popupUrl != null)
+                    if (e.openUrl != null)
                       TextButton(
                         onPressed: e.enabled
-                            ? () => unawaited(BrowserController.instance.newTab(url: e.popupUrl))
+                            ? () => unawaited(BrowserController.instance.newTab(url: e.openUrl))
                             : null,
                         child: Text(RetroStrings.open),
                       ),

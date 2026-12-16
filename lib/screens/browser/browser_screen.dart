@@ -16,6 +16,7 @@ import '../../services/browser/adblock_lists.dart';
 import '../../services/file_picker_service.dart';
 import '../../services/browser/browser_bookmarks.dart';
 import '../../services/browser/browser_controller.dart';
+import '../../services/browser/browser_extensions.dart';
 import '../../services/browser/browser_history.dart';
 import '../../services/browser/browser_native.dart';
 import '../../services/browser/browser_settings.dart';
@@ -1304,6 +1305,64 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  /// Fork: the extensions: Dark Reader (built in) and the installed ones. A
+  /// click opens the extension's window, the cog its settings.
+  Future<void> _showExtensions(Rect anchor) async {
+    final extensions = BrowserExtensions.instance;
+    if (BrowserExtensions.supported) unawaited(extensions.refresh());
+    final picked = await _popup<String>(
+      anchor,
+      (context) => ListenableBuilder(
+        listenable: Listenable.merge([_settings, extensions]),
+        builder: (context, _) {
+          final t = tokens(context);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _popupHeader(Symbols.extension_rounded, RetroStrings.extensions),
+              ListTile(
+                dense: true,
+                leading: BrowserIcon(Symbols.dark_mode_rounded, size: 18, opacity: _settings.darkMode ? 1 : 0.45),
+                title: const Text('Dark Reader'),
+                subtitle: Text(_settings.darkMode ? RetroStrings.on : RetroStrings.off),
+                onTap: () => Navigator.pop(context, 'dark'),
+              ),
+              for (final e in extensions.items)
+                ListTile(
+                  dense: true,
+                  enabled: e.enabled && e.openUrl != null,
+                  leading: BrowserIcon(Symbols.extension_rounded, size: 18, opacity: e.enabled ? 1 : 0.45),
+                  title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onTap: () => Navigator.pop(context, 'open:${e.openUrl}'),
+                  trailing: e.popupUrl != null && e.optionsUrl != null && e.enabled
+                      ? IconButton(
+                          tooltip: RetroStrings.extensionSettings,
+                          icon: const BrowserIcon(Symbols.settings_rounded, size: 16),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => Navigator.pop(context, 'open:${e.optionsUrl}'),
+                        )
+                      : null,
+                ),
+              if (BrowserExtensions.supported && extensions.items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text(RetroStrings.noExtensions, style: TextStyle(color: t.textMuted, fontSize: 12)),
+                ),
+              _popupLink(context, RetroStrings.browserSettings, BrowserController.settingsPage),
+            ],
+          );
+        },
+      ),
+    );
+    if (!mounted || picked == null) return;
+    if (picked == 'dark') {
+      await _showDark(anchor);
+    } else if (picked.startsWith('open:')) {
+      await _controller.newTab(url: picked.substring(5));
+    }
+  }
+
   Future<void> _showDark(Rect anchor) async {
     await _popup<void>(
       anchor,
@@ -1854,16 +1913,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
             _iconButton(Symbols.phone_android_rounded, RetroStrings.phoneRemote, () => unawaited(_showPhoneRemote())),
           _buildDownloadsButton(t),
           _buildShieldButton(t, tab),
+          // Fork: extensions (with Dark Reader among them) in place of the
+          // dark mode button.
           Builder(
-            builder: (anchor) => IconButton(
-              icon: BrowserIcon(Symbols.dark_mode_rounded, size: 20, opacity: _settings.darkMode ? 1 : 0.45),
-              tooltip: RetroStrings.darkMode,
-              onPressed: () {
-                final rect = _rectOf(anchor);
-                if (rect != null) unawaited(_showDark(rect));
-              },
-              visualDensity: VisualDensity.compact,
-            ),
+            builder: (anchor) => _iconButton(Symbols.extension_rounded, RetroStrings.extensions, () {
+              final rect = _rectOf(anchor);
+              if (rect != null) unawaited(_showExtensions(rect));
+            }),
           ),
           Builder(
             builder: (anchor) => _iconButton(Symbols.bookmarks_rounded, RetroStrings.bookmarks, () {

@@ -768,6 +768,11 @@ class RetroStrings {
     'Chrome extensions such as a password manager. Open shows the extension\'s own page in a tab.',
     'Chrome-Erweiterungen wie ein Passwortmanager. Öffnen zeigt die Seite der Erweiterung in einem Tab.',
   );
+  static String get extensionSettings => _t('Extension settings', 'Einstellungen der Erweiterung');
+  static String get noExtensions =>
+      _t('No extensions yet. Add them in the browser settings.', 'Noch keine Erweiterungen. Hinzufügen in den Browser-Einstellungen.');
+  static String get on => _t('On', 'An');
+  static String get off => _t('Off', 'Aus');
   static String get addProtonPass => _t('Add Proton Pass', 'Proton Pass hinzufügen');
   static String get addExtensionFile => _t('Add .crx / .zip file', '.crx- / .zip-Datei hinzufügen');
   static String get addExtensionFolder => _t('Add unpacked folder', 'Entpackten Ordner hinzufügen');

@@ -11,16 +11,23 @@ import 'browser_native.dart';
 
 /// Fork: an installed browser extension.
 class BrowserExtension {
-  const BrowserExtension({required this.id, required this.name, required this.enabled, this.popup});
+  const BrowserExtension({required this.id, required this.name, required this.enabled, this.popup, this.options});
 
   final String id;
   final String name;
   final bool enabled;
 
-  /// The extension's own page (its toolbar popup in Chrome), opened in a tab.
+  /// The extension's window (its toolbar popup in Chrome), opened in a tab.
   final String? popup;
 
+  /// The extension's settings page.
+  final String? options;
+
   String? get popupUrl => popup == null ? null : 'chrome-extension://$id/$popup';
+  String? get optionsUrl => options == null ? null : 'chrome-extension://$id/$options';
+
+  /// What a click opens: the window, else the settings.
+  String? get openUrl => popupUrl ?? optionsUrl;
 }
 
 /// Fork: Chrome extensions in the browser (Windows only). They are added from
@@ -53,15 +60,21 @@ class BrowserExtensions extends ChangeNotifier {
       await BrowserController.instance.ensureEngine();
       final list = await BrowserNative.instance.extensionList();
       final root = await _root();
-      _items = [
-        for (final e in list)
+      final items = <BrowserExtension>[];
+      for (final e in list) {
+        final id = '${e['id']}';
+        final pages = await _pagesOf(_folders[id] ?? await _folderFor(root, id));
+        items.add(
           BrowserExtension(
-            id: '${e['id']}',
+            id: id,
             name: '${e['name']}',
             enabled: e['enabled'] == true,
-            popup: await _popupOf(_folders['${e['id']}'] ?? await _folderFor(root, '${e['id']}')),
+            popup: pages.popup,
+            options: pages.options,
           ),
-      ];
+        );
+      }
+      _items = items;
       notifyListeners();
     } catch (e) {
       appLogger.w('Browser extensions: list failed', error: e);
@@ -91,19 +104,22 @@ class BrowserExtensions extends ChangeNotifier {
     await file.writeAsString(jsonEncode(map));
   }
 
-  static Future<String?> _popupOf(String? folder) async {
-    if (folder == null) return null;
+  /// The extension's window and settings pages, from its manifest.
+  static Future<({String? popup, String? options})> _pagesOf(String? folder) async {
+    if (folder == null) return (popup: null, options: null);
     try {
       final manifest = jsonDecode(await File('$folder${Platform.pathSeparator}manifest.json').readAsString());
-      if (manifest is! Map) return null;
+      if (manifest is! Map) return (popup: null, options: null);
+      String? popup;
       for (final key in ['action', 'browser_action']) {
         final action = manifest[key];
-        if (action is Map && action['default_popup'] is String) return action['default_popup'] as String;
+        if (action is Map && action['default_popup'] is String) popup ??= action['default_popup'] as String;
       }
-      final options = manifest['options_page'] ?? (manifest['options_ui'] is Map ? manifest['options_ui']['page'] : null);
-      return options is String ? options : null;
+      final ui = manifest['options_ui'];
+      final options = manifest['options_page'] ?? (ui is Map ? ui['page'] : null);
+      return (popup: popup, options: options is String ? options : null);
     } catch (_) {
-      return null;
+      return (popup: null, options: null);
     }
   }
 
