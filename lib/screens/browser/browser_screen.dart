@@ -1559,8 +1559,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
     // Android's Back key: leaves a page's video fullscreen, then goes back in
     // the tab, and only then closes the browser.
+    // Fork: the same on Windows for the mouse's back button (and other
+    // app-wide Back), like in a browser. The Home button still leaves
+    // straight away.
     return PopScope(
-      canPop: !Platform.isAndroid,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         if (_overlays > 0 || _overlayJustClosed) return;
@@ -1575,6 +1578,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
           return;
         }
         if (context.mounted) Navigator.of(context).pop();
+      },
+      child: Listener(
+      // Fork: the mouse's forward button goes forward in the tab.
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) {
+        if ((event.buttons & kForwardMouseButton) != 0) unawaited(_controller.forward());
       },
       child: Theme(
       data: browserTheme,
@@ -1639,6 +1648,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             ],
           ),
         ),
+      ),
       ),
       ),
       ),
