@@ -160,6 +160,9 @@ class BrowserNative {
   Future<void> setPointer(bool value) => _call('setPointer', {'value': value});
   Future<void> setPopupSites(List<String> sites) => _call('setPopupSites', {'sites': sites});
   Future<void> setHttpsUpgrade(bool value) => _call('setHttpsUpgrade', {'value': value});
+  /// Fork: the picked engine command of a right-click menu, -1 for none.
+  Future<void> answerContextMenu(int request, int command) =>
+      _call('answerContextMenu', {'request': request, 'command': command});
   Future<void> answerPermission(int request, bool allow) =>
       _call('answerPermission', {'request': request, 'allow': allow});
   Future<void> answerDownload(int request, bool allow, {String? path}) =>

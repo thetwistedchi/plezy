@@ -650,6 +650,23 @@ void BrowserWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
     result->Success();
     return;
   }
+  if (method == "answerContextMenu") {
+    // Fork: the item picked in the app's own right-click menu (-1: none or
+    // one the app carried out itself).
+    const int request = GetInt(args, "request");
+    const int command = GetInt(args, "command");
+    if (auto it = context_args_.find(request); it != context_args_.end()) {
+      if (command >= 0) it->second->put_SelectedCommandId(command);
+      context_args_.erase(it);
+    }
+    if (auto d = deferrals_.find(request); d != deferrals_.end()) {
+      d->second->Complete();
+      deferrals_.erase(d);
+    }
+    request_tabs_.erase(request);
+    result->Success();
+    return;
+  }
   if (method == "cancelDownload" || method == "pauseDownload" || method == "resumeDownload") {
     auto it = downloads_.find(GetInt(args, "download"));
     if (it != downloads_.end() && it->second.operation) {
@@ -1535,6 +1552,81 @@ void BrowserWebPlugin::Wire(BrowserTab& tab) {
     tab.tokens.push_back({12, token});
   }
 
+  // Fork: the right-click menu is the app's own (styled like the rest, with
+  // tab and bookmark actions). The engine's commands (copy, paste, save
+  // image...) are sent along and run when picked there.
+  ComPtr<ICoreWebView2_11> webview11;
+  if (SUCCEEDED(webview.As(&webview11))) {
+    webview11->add_ContextMenuRequested(
+        Callback<ICoreWebView2ContextMenuRequestedEventHandler>(
+            [this, id](ICoreWebView2*, ICoreWebView2ContextMenuRequestedEventArgs* args) -> HRESULT {
+              ComPtr<ICoreWebView2ContextMenuTarget> target;
+              if (FAILED(args->get_ContextMenuTarget(&target)) || !target) return S_OK;
+              ComPtr<ICoreWebView2Deferral> deferral;
+              if (FAILED(args->GetDeferral(&deferral))) return S_OK;
+              args->put_Handled(TRUE);
+              COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND kind = COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_PAGE;
+              target->get_Kind(&kind);
+              BOOL editable = FALSE, has_link = FALSE, has_source = FALSE, has_selection = FALSE;
+              target->get_IsEditable(&editable);
+              target->get_HasLinkUri(&has_link);
+              target->get_HasSourceUri(&has_source);
+              target->get_HasSelection(&has_selection);
+              LPWSTR raw = nullptr;
+              std::string link, link_text, source, selection, page;
+              if (has_link && SUCCEEDED(target->get_LinkUri(&raw))) link = TakeString(raw);
+              if (has_link && SUCCEEDED(target->get_LinkText(&raw))) link_text = TakeString(raw);
+              if (has_source && SUCCEEDED(target->get_SourceUri(&raw))) source = TakeString(raw);
+              if (has_selection && SUCCEEDED(target->get_SelectionText(&raw))) selection = TakeString(raw);
+              if (SUCCEEDED(target->get_PageUri(&raw))) page = TakeString(raw);
+              POINT location{};
+              args->get_Location(&location);
+              // The engine's own items, by their fixed names.
+              flutter::EncodableMap commands;
+              ComPtr<ICoreWebView2ContextMenuItemCollection> items;
+              if (SUCCEEDED(args->get_MenuItems(&items)) && items) {
+                UINT32 count = 0;
+                items->get_Count(&count);
+                for (UINT32 i = 0; i < count; ++i) {
+                  ComPtr<ICoreWebView2ContextMenuItem> item;
+                  if (FAILED(items->GetValueAtIndex(i, &item)) || !item) continue;
+                  BOOL enabled = FALSE;
+                  item->get_IsEnabled(&enabled);
+                  if (!enabled) continue;
+                  LPWSTR name = nullptr;
+                  INT32 command = -1;
+                  item->get_Name(&name);
+                  item->get_CommandId(&command);
+                  const std::string key = TakeString(name);
+                  if (!key.empty() && command >= 0) {
+                    commands[flutter::EncodableValue(key)] = flutter::EncodableValue(command);
+                  }
+                }
+              }
+              const int request = next_request_++;
+              deferrals_[request] = deferral;
+              context_args_[request] = args;
+              request_tabs_[request] = id;
+              Send(id, "contextMenu",
+                   {{flutter::EncodableValue("request"), flutter::EncodableValue(request)},
+                    {flutter::EncodableValue("kind"), flutter::EncodableValue(static_cast<int>(kind))},
+                    {flutter::EncodableValue("editable"), flutter::EncodableValue(editable == TRUE)},
+                    {flutter::EncodableValue("link"), flutter::EncodableValue(link)},
+                    {flutter::EncodableValue("linkText"), flutter::EncodableValue(link_text)},
+                    {flutter::EncodableValue("source"), flutter::EncodableValue(source)},
+                    {flutter::EncodableValue("selection"), flutter::EncodableValue(selection)},
+                    {flutter::EncodableValue("page"), flutter::EncodableValue(page)},
+                    // Physical pixels in the Flutter view.
+                    {flutter::EncodableValue("x"), flutter::EncodableValue(static_cast<int>(rect_.left + location.x))},
+                    {flutter::EncodableValue("y"), flutter::EncodableValue(static_cast<int>(rect_.top + location.y))},
+                    {flutter::EncodableValue("commands"), flutter::EncodableValue(commands)}});
+              return S_OK;
+            })
+            .Get(),
+        &token);
+    tab.tokens.push_back({15, token});
+  }
+
   webview->add_PermissionRequested(
       Callback<ICoreWebView2PermissionRequestedEventHandler>(
           [this, id](ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* args) -> HRESULT {
@@ -1722,6 +1814,7 @@ void BrowserWebPlugin::CloseTab(int id) {
     }
     pending_downloads_.erase(request);
     pending_download_tabs_.erase(request);
+    context_args_.erase(request);
     if (auto d = deferrals_.find(request); d != deferrals_.end()) {
       d->second->Complete();
       deferrals_.erase(d);
@@ -1752,6 +1845,11 @@ void BrowserWebPlugin::CloseTab(int id) {
         case 12: if (webview15) webview15->remove_FaviconChanged(token); break;
         case 13: tab.webview->remove_WebResourceRequested(token); break;
         case 14: tab.webview->remove_ContentLoading(token); break;
+        case 15: {
+          ComPtr<ICoreWebView2_11> webview11;
+          if (SUCCEEDED(tab.webview.As(&webview11))) webview11->remove_ContextMenuRequested(token);
+          break;
+        }
         default: break;
       }
     }
@@ -1778,6 +1876,7 @@ void BrowserWebPlugin::DisposeAll() {
   for (auto& [request, args] : download_args_) args->put_Cancel(TRUE);
   for (auto& [request, deferral] : deferrals_) deferral->Complete();
   permission_args_.clear();
+  context_args_.clear();
   download_args_.clear();
   request_tabs_.clear();
   // Fork: the extensions' helper view.

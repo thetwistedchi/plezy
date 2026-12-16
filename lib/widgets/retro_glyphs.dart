@@ -94,6 +94,13 @@ abstract final class RetroGlyphs {
   // Fork: pinned sites (new tab page) and "open" (bookmarks bar menu).
   // Fork: browser extensions (puzzle piece).
   static const _extension = '<path d="M5 9.5V6a1 1 0 0 1 1-1h3.5a2.5 2.5 0 0 1 5 0H18a1 1 0 0 1 1 1v3.5a2.5 2.5 0 0 1 0 5V18a1 1 0 0 1-1 1h-3.5a2.5 2.5 0 0 0-5 0H6a1 1 0 0 1-1-1v-3.5"/>|<path d="M5 9.5a2.5 2.5 0 0 1 0 5"/>';
+  // Fork: right-click menu items.
+  static const _tab = '<path d="M4.5 6.5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/>|<path d="M4.5 9.5H12V5.5"/>';
+  static const _undo = '<path d="M5 9.5h9a5 5 0 0 1 0 10H8"/>|<path d="M8.5 6 5 9.5 8.5 13"/>';
+  static const _redo = '<path d="M19 9.5h-9a5 5 0 0 0 0 10h6"/>|<path d="M15.5 6 19 9.5 15.5 13"/>';
+  static const _contentPaste = '<path d="M8.5 5H6.5a1 1 0 0 0-1 1v13.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/>|<path d="M9 3.5h6v3H9Z"/>';
+  static const _selectAll = '<path d="M4.5 7V5.5a1 1 0 0 1 1-1H7M10.5 4.5h3M17 4.5h1.5a1 1 0 0 1 1 1V7M19.5 10.5v3M19.5 17v1.5a1 1 0 0 1-1 1H17M13.5 19.5h-3M7 19.5H5.5a1 1 0 0 1-1-1V17M4.5 13.5v-3"/>|<path d="M8.5 8.5h7v7h-7Z"/>';
+  static const _print = '<path d="M7.5 9V4.5h9V9M7.5 16.5h-2a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1h-2"/>|<path d="M7.5 13.5h9v6h-9Z"/>';
   static const _pushPin = '<path d="M9 3.5h6M10 3.5v6L7 13.5h10L14 9.5v-6"/>|<path d="M12 13.5V21"/>';
   static const _openInBrowser = '<path d="M9 19.5H5.5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H15"/>|<path d="M12 21v-8.5M8.5 16 12 12.5l3.5 3.5"/>';
   static const _bookmark = '|<path d="M6.5 4.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16l-5.5-4-5.5 4Z"/>';
@@ -537,6 +544,12 @@ abstract final class RetroGlyphs {
     Symbols.lock_open_rounded: _lockOpen,
     Symbols.bookmark_rounded: _bookmark,
     Symbols.push_pin_rounded: _pushPin,
+    Symbols.tab_rounded: _tab,
+    Symbols.undo_rounded: _undo,
+    Symbols.redo_rounded: _redo,
+    Symbols.content_paste_rounded: _contentPaste,
+    Symbols.select_all_rounded: _selectAll,
+    Symbols.print_rounded: _print,
     Symbols.extension_rounded: _extension,
     Symbols.open_in_browser_rounded: _openInBrowser,
     Symbols.bookmark_add_rounded: _bookmarkAdd,

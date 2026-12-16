@@ -187,6 +187,8 @@ class BrowserWebPlugin : public flutter::Plugin {
   // closing a tab answers its questions before its WebView goes away.
   std::map<int, int> request_tabs_;
   std::map<int, Microsoft::WRL::ComPtr<ICoreWebView2PermissionRequestedEventArgs>> permission_args_;
+  // Fork: right-click menus shown by Flutter; answered with a command or none.
+  std::map<int, Microsoft::WRL::ComPtr<ICoreWebView2ContextMenuRequestedEventArgs>> context_args_;
   std::map<int, Microsoft::WRL::ComPtr<ICoreWebView2DownloadStartingEventArgs>> download_args_;
 };
 

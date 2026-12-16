@@ -384,6 +384,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
         final allow = answer?.$1 ?? false;
         if (answer != null && answer.$2) await _settings.setPermission(site, kind, allow);
         await _controller.answerPermission(request, allow);
+      case ContextMenuPrompt():
+        await _pageContextMenu(prompt);
       case DownloadPrompt(:final request, :final url, :final path, :final size):
         final target = await _overlay(() => _askDownload(url, path, size));
         await _controller.answerDownload(request, target != null, path: target == null || target.isEmpty ? null : target);
@@ -870,7 +872,28 @@ class _BrowserScreenState extends State<BrowserScreen> {
         tab.muted ? RetroStrings.unmuteTab : RetroStrings.muteTab,
       ),
       _MenuEntry.divider,
+      // Fork: the page of this tab as a bookmark, pinned site or address.
+      _menuItem(
+        'bookmark',
+        Symbols.bookmark_add_rounded,
+        _bookmarks.contains(tab.url) ? RetroStrings.removeBookmark : RetroStrings.addBookmark,
+        enabled: tab.url != null && !tab.isInternal,
+      ),
+      _menuItem(
+        'pin',
+        Symbols.push_pin_rounded,
+        _bookmarks.isPinned(tab.url) ? RetroStrings.unpinFromNewTab : RetroStrings.pinToNewTab,
+        enabled: tab.url != null && !tab.isInternal,
+      ),
+      _menuItem('copy', Symbols.link_rounded, RetroStrings.copyPageAddress, enabled: tab.url != null && !tab.isInternal),
+      _MenuEntry.divider,
       _menuItem('reopen', Symbols.history_rounded, RetroStrings.recentlyClosed, enabled: _controller.canReopen),
+      _menuItem(
+        'right',
+        Symbols.close_rounded,
+        RetroStrings.closeTabsToRight,
+        enabled: _controller.tabs.indexWhere((t) => t.id == tab.id) < _controller.tabs.length - 1,
+      ),
       _menuItem('others', Symbols.close_rounded, RetroStrings.closeOtherTabs, enabled: _controller.tabs.length > 1),
       _menuItem('close', Symbols.close_rounded, RetroStrings.closeTab),
     ]);
@@ -886,6 +909,29 @@ class _BrowserScreenState extends State<BrowserScreen> {
         await _controller.setMuted(tab.id, !tab.muted);
       case 'reopen':
         await _closedMenu(position & const Size(1, 1), alignLeft: true);
+      case 'bookmark':
+        final url = tab.url;
+        if (url != null) {
+          if (_bookmarks.contains(url)) {
+            await _bookmarks.remove(url);
+          } else {
+            await _bookmarks.add(Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url, icon: tab.favicon));
+          }
+        }
+      case 'pin':
+        final url = tab.url;
+        if (url != null) {
+          if (_bookmarks.isPinned(url)) {
+            await _bookmarks.unpin(url);
+          } else {
+            await _bookmarks.pin(Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url, icon: tab.favicon));
+          }
+        }
+      case 'copy':
+        final url = tab.url;
+        if (url != null) await Clipboard.setData(ClipboardData(text: url));
+      case 'right':
+        await _controller.closeToTheRight(tab.id);
       case 'others':
         await _controller.closeOthers(tab.id);
       case 'close':
@@ -1212,18 +1258,22 @@ class _BrowserScreenState extends State<BrowserScreen> {
         final screen = MediaQuery.sizeOf(context);
         final t = tokens(context);
         final left = (alignLeft ? anchor.left : anchor.right - width).clamp(8.0, screen.width - width - 8);
+        // Fork: little room below (a right click near the bottom): open
+        // upwards instead.
+        final up = screen.height - anchor.bottom < 320 && anchor.top > screen.height - anchor.bottom;
         return _PopupFocus(
           child: Stack(
           children: [
             Positioned(
               left: left,
-              top: anchor.bottom + 4,
+              top: up ? null : anchor.bottom + 4,
+              bottom: up ? screen.height - anchor.top + 4 : null,
               width: width,
               child: _Cutout(
                 radius: t.radiusMd,
                 child: _NeonPanel(
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: screen.height - anchor.bottom - 24),
+                    constraints: BoxConstraints(maxHeight: up ? anchor.top - 24 : screen.height - anchor.bottom - 24),
                     child: SingleChildScrollView(child: builder(context)),
                   ),
                 ),
@@ -2004,6 +2054,159 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  /// Fork: the right-click menu of the page, with the usual browser items
+  /// for links, images, videos, selected text, text fields and the page.
+  /// Items of the engine (copy, paste, save as, print...) run there.
+  Future<void> _pageContextMenu(ContextMenuPrompt p) async {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final at = Offset(p.x / dpr, p.y / dpr);
+    final has = p.commands.containsKey;
+    final selection = p.selection.trim();
+    final short = selection.length > 30 ? '${selection.substring(0, 30)}…' : selection;
+    final selectionUrl = selection.isNotEmpty && !selection.contains(' ')
+        ? _controller.resolveInput(selection)
+        : null;
+    final isAddress = selectionUrl != null && selectionUrl != _settings.searchUrl(selection);
+    final tab = _controller.active;
+    final pageUrl = p.page.isNotEmpty ? p.page : tab?.url;
+    final groups = <List<_MenuEntry>>[
+      if (p.link.isNotEmpty) [
+        _menuItem('linkNew', Symbols.open_in_new_rounded, RetroStrings.openLinkInNewTab),
+        _menuItem('linkBackground', Symbols.tab_rounded, RetroStrings.openLinkInBackground),
+        if (_controller.privateTabsSupported)
+          _menuItem('linkPrivate', Symbols.visibility_off_rounded, RetroStrings.openLinkInPrivateTab),
+      ],
+      if (p.link.isNotEmpty) [
+        _menuItem('linkCopy', Symbols.link_rounded, RetroStrings.copyLinkAddress),
+        if (p.linkText.trim().isNotEmpty && p.kind != 1)
+          _menuItem('linkCopyText', Symbols.content_copy_rounded, RetroStrings.copyLinkText),
+        _menuItem('linkBookmark', Symbols.bookmark_add_rounded, RetroStrings.bookmarkLink),
+        if (has('saveLinkAs')) _menuItem('cmd:saveLinkAs', Symbols.download_rounded, RetroStrings.saveLinkAs),
+      ],
+      if (p.kind == 1 && p.source.isNotEmpty) [
+        _menuItem('imageNew', Symbols.image_rounded, RetroStrings.openImageInNewTab),
+        if (has('saveImageAs')) _menuItem('cmd:saveImageAs', Symbols.download_rounded, RetroStrings.saveImageAs),
+        if (has('copyImage')) _menuItem('cmd:copyImage', Symbols.content_copy_rounded, RetroStrings.copyImage),
+        _menuItem('sourceCopy', Symbols.link_rounded, RetroStrings.copyImageAddress),
+      ],
+      if ((p.kind == 3 || p.kind == 4) && p.source.isNotEmpty) [
+        _menuItem('sourceNew', Symbols.open_in_new_rounded, RetroStrings.openVideoInNewTab),
+        if (has('saveMediaAs')) _menuItem('cmd:saveMediaAs', Symbols.download_rounded, RetroStrings.saveVideoAs),
+        _menuItem('sourceCopy', Symbols.link_rounded, RetroStrings.copyVideoAddress),
+        if (pageUrl != null) _menuItem('video', Symbols.smart_display_rounded, RetroStrings.playInAppPlayer),
+      ],
+      if (p.editable) [
+        if (has('undo')) _menuItem('cmd:undo', Symbols.undo_rounded, RetroStrings.undoText),
+        if (has('redo')) _menuItem('cmd:redo', Symbols.redo_rounded, RetroStrings.redoText),
+      ],
+      if (p.editable) [
+        if (has('cut')) _menuItem('cmd:cut', Symbols.content_cut_rounded, RetroStrings.cutText),
+        if (has('copy')) _menuItem('cmd:copy', Symbols.content_copy_rounded, RetroStrings.copyText),
+        if (has('paste')) _menuItem('cmd:paste', Symbols.content_paste_rounded, RetroStrings.pasteText),
+        if (has('pasteAndMatchStyle'))
+          _menuItem('cmd:pasteAndMatchStyle', Symbols.content_paste_rounded, RetroStrings.pastePlain),
+        if (has('selectAll')) _menuItem('cmd:selectAll', Symbols.select_all_rounded, RetroStrings.selectAllText),
+        if (has('emoji')) _menuItem('cmd:emoji', Symbols.mood_rounded, RetroStrings.emojiText),
+      ] else if (selection.isNotEmpty) [
+        if (has('copy')) _menuItem('cmd:copy', Symbols.content_copy_rounded, RetroStrings.copyText),
+        if (isAddress)
+          _menuItem('selectionGo', Symbols.open_in_new_rounded, RetroStrings.openAsAddress)
+        else
+          _menuItem('selectionSearch', Symbols.search_rounded, RetroStrings.searchForText(_settings.searchLabel, short)),
+      ],
+      if (p.link.isEmpty && selection.isEmpty && !p.editable && p.kind == 0) ...[
+        [
+          _menuItem('back', Symbols.arrow_back_rounded, RetroStrings.goBack, enabled: tab?.canGoBack ?? false),
+          _menuItem('forward', Symbols.arrow_forward_rounded, RetroStrings.forward, enabled: tab?.canGoForward ?? false),
+          _menuItem('reload', Symbols.refresh_rounded, RetroStrings.reload),
+        ],
+        [
+          _menuItem(
+            'bookmarkPage',
+            Symbols.bookmark_add_rounded,
+            _bookmarks.contains(pageUrl) ? RetroStrings.removeBookmark : RetroStrings.bookmarkPage,
+          ),
+          _menuItem(
+            'pin',
+            Symbols.push_pin_rounded,
+            _bookmarks.isPinned(pageUrl) ? RetroStrings.unpinFromNewTab : RetroStrings.pinToNewTab,
+          ),
+          _menuItem('pageCopy', Symbols.link_rounded, RetroStrings.copyPageAddress),
+        ],
+        [
+          if (has('saveAs')) _menuItem('cmd:saveAs', Symbols.save_rounded, RetroStrings.savePageAs),
+          if (has('print')) _menuItem('cmd:print', Symbols.print_rounded, RetroStrings.printPage),
+          _menuItem('reader', Symbols.chrome_reader_mode_rounded, RetroStrings.readerView),
+          if (has('selectAll')) _menuItem('cmd:selectAll', Symbols.select_all_rounded, RetroStrings.selectAllText),
+        ],
+      ],
+    ];
+    final items = <_MenuEntry>[];
+    for (final g in groups.where((g) => g.isNotEmpty)) {
+      if (items.isNotEmpty) items.add(_MenuEntry.divider);
+      items.addAll(g);
+    }
+    if (items.isEmpty) {
+      await _controller.answerContextMenu(p.request, -1);
+      return;
+    }
+    final picked = await _menu(at & const Size(1, 1), items, alignLeft: true);
+    // The engine's own items run there; everything else is done here.
+    if (picked != null && picked.startsWith('cmd:')) {
+      await _controller.answerContextMenu(p.request, p.commands[picked.substring(4)] ?? -1);
+      return;
+    }
+    await _controller.answerContextMenu(p.request, -1);
+    if (!mounted) return;
+    switch (picked) {
+      case 'linkNew':
+        await _controller.newTab(url: p.link);
+      case 'linkBackground':
+        await _controller.newTab(url: p.link, background: true);
+      case 'linkPrivate':
+        await _controller.newTab(url: p.link, private: true);
+      case 'linkCopy':
+        await Clipboard.setData(ClipboardData(text: p.link));
+      case 'linkCopyText':
+        await Clipboard.setData(ClipboardData(text: p.linkText.trim()));
+      case 'linkBookmark':
+        final title = p.linkText.trim();
+        await _bookmarks.add(Bookmark(title: title.isEmpty ? (Uri.tryParse(p.link)?.host ?? p.link) : title, url: p.link));
+      case 'imageNew' || 'sourceNew':
+        await _controller.newTab(url: p.source);
+      case 'sourceCopy':
+        await Clipboard.setData(ClipboardData(text: p.source));
+      case 'video':
+        if (pageUrl != null) await _playPageVideo(pageUrl);
+      case 'selectionGo':
+        if (selectionUrl != null) await _controller.newTab(url: selectionUrl);
+      case 'selectionSearch':
+        await _controller.newTab(url: _settings.searchUrl(selection));
+      case 'back':
+        await _controller.back();
+      case 'forward':
+        await _controller.forward();
+      case 'reload':
+        await _controller.reload();
+      case 'bookmarkPage':
+        await _toggleBookmark();
+      case 'pin':
+        if (pageUrl != null) {
+          if (_bookmarks.isPinned(pageUrl)) {
+            await _bookmarks.unpin(pageUrl);
+          } else {
+            await _bookmarks.pin(
+              Bookmark(title: tab?.title.isNotEmpty == true ? tab!.title : (tab?.host ?? pageUrl), url: pageUrl, icon: tab?.favicon),
+            );
+          }
+        }
+      case 'pageCopy':
+        if (pageUrl != null) await Clipboard.setData(ClipboardData(text: pageUrl));
+      case 'reader':
+        if (pageUrl != null) await ReaderScreen.open(context, pageUrl);
+    }
+  }
+
   /// Fork: the bookmark's favicon, or the bookmark icon while it has none.
   Widget _bookmarkIcon(Bookmark b, double size) {
     final icon = b.icon;
@@ -2047,7 +2250,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final picked = await _menu(position & const Size(1, 1), alignLeft: true, [
       _menuItem('open', Symbols.open_in_browser_rounded, RetroStrings.open),
       _menuItem('newTab', Symbols.add_rounded, RetroStrings.openInNewTab),
+      if (_controller.privateTabsSupported)
+        _menuItem('private', Symbols.visibility_off_rounded, RetroStrings.openLinkInPrivateTab),
+      _MenuEntry.divider,
       _menuItem('rename', Symbols.edit_rounded, RetroStrings.renameBookmark),
+      _menuItem('copy', Symbols.link_rounded, RetroStrings.copyLinkAddress),
       _menuItem(
         'pin',
         Symbols.push_pin_rounded,
@@ -2061,6 +2268,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
         await _submit(b.url);
       case 'newTab':
         await _controller.newTab(url: b.url);
+      case 'private':
+        await _controller.newTab(url: b.url, private: true);
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: b.url));
       case 'rename':
         await _renameBookmark(b);
       case 'pin':

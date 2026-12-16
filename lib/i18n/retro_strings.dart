@@ -768,6 +768,36 @@ class RetroStrings {
     'Chrome extensions such as a password manager. Open shows the extension\'s own page in a tab.',
     'Chrome-Erweiterungen wie ein Passwortmanager. Öffnen zeigt die Seite der Erweiterung in einem Tab.',
   );
+  static String get openLinkInNewTab => _t('Open link in new tab', 'Link in neuem Tab öffnen');
+  static String get openLinkInBackground => _t('Open link in background tab', 'Link in Hintergrund-Tab öffnen');
+  static String get openLinkInPrivateTab => _t('Open link in private tab', 'Link in privatem Tab öffnen');
+  static String get copyLinkAddress => _t('Copy link address', 'Link-Adresse kopieren');
+  static String get copyLinkText => _t('Copy link text', 'Linktext kopieren');
+  static String get bookmarkLink => _t('Bookmark link', 'Link als Lesezeichen');
+  static String get saveLinkAs => _t('Save link as…', 'Link speichern unter…');
+  static String get openImageInNewTab => _t('Open image in new tab', 'Bild in neuem Tab öffnen');
+  static String get saveImageAs => _t('Save image as…', 'Bild speichern unter…');
+  static String get copyImage => _t('Copy image', 'Bild kopieren');
+  static String get copyImageAddress => _t('Copy image address', 'Bildadresse kopieren');
+  static String get openVideoInNewTab => _t('Open video in new tab', 'Video in neuem Tab öffnen');
+  static String get saveVideoAs => _t('Save video as…', 'Video speichern unter…');
+  static String get copyVideoAddress => _t('Copy video address', 'Videoadresse kopieren');
+  static String searchForText(String engine, String text) =>
+      _t('Search $engine for "$text"', 'Mit $engine nach „$text“ suchen');
+  static String get openAsAddress => _t('Go to address', 'Adresse öffnen');
+  static String get copyText => _t('Copy', 'Kopieren');
+  static String get cutText => _t('Cut', 'Ausschneiden');
+  static String get pasteText => _t('Paste', 'Einfügen');
+  static String get pastePlain => _t('Paste as plain text', 'Als reinen Text einfügen');
+  static String get undoText => _t('Undo', 'Rückgängig');
+  static String get redoText => _t('Redo', 'Wiederholen');
+  static String get selectAllText => _t('Select all', 'Alles auswählen');
+  static String get emojiText => _t('Emoji', 'Emoji');
+  static String get bookmarkPage => _t('Bookmark this page', 'Lesezeichen für diese Seite');
+  static String get savePageAs => _t('Save page as…', 'Seite speichern unter…');
+  static String get printPage => _t('Print…', 'Drucken…');
+  static String get closeTabsToRight => _t('Close tabs to the right', 'Tabs rechts schließen');
+  static String get copyPageAddress => _t('Copy page address', 'Seitenadresse kopieren');
   static String get extensionSettings => _t('Extension settings', 'Einstellungen der Erweiterung');
   static String get noExtensions =>
       _t('No extensions yet. Add them in the browser settings.', 'Noch keine Erweiterungen. Hinzufügen in den Browser-Einstellungen.');

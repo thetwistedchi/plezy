@@ -108,6 +108,40 @@ class PermissionPrompt extends BrowserPrompt {
   String get site => Uri.tryParse(url)?.host ?? url;
 }
 
+/// Fork: a right click on the page. [commands] are the engine's own items
+/// (by their fixed names, e.g. "copy", "saveImageAs") with their ids.
+class ContextMenuPrompt extends BrowserPrompt {
+  const ContextMenuPrompt(
+    super.tab, {
+    required this.request,
+    required this.kind,
+    required this.editable,
+    required this.link,
+    required this.linkText,
+    required this.source,
+    required this.selection,
+    required this.page,
+    required this.x,
+    required this.y,
+    required this.commands,
+  });
+  final int request;
+
+  /// 0 page, 1 image, 2 selected text, 3 audio, 4 video.
+  final int kind;
+  final bool editable;
+  final String link;
+  final String linkText;
+  final String source;
+  final String selection;
+  final String page;
+
+  /// Physical pixels in the app window.
+  final int x;
+  final int y;
+  final Map<String, int> commands;
+}
+
 class DownloadPrompt extends BrowserPrompt {
   const DownloadPrompt(super.tab, this.request, this.url, this.path, this.size);
   final int request;
@@ -553,6 +587,15 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Fork: closes the tabs after [id] in the strip.
+  Future<void> closeToTheRight(int id) async {
+    final index = tabs.indexWhere((t) => t.id == id);
+    if (index < 0) return;
+    for (final tab in tabs.sublist(index + 1)) {
+      await close(tab.id);
+    }
+  }
+
   Future<void> setMuted(int id, bool muted) async {
     final tab = _byId(id);
     if (tab == null) return;
@@ -791,6 +834,7 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
       _native.setRect(left: left, top: top, right: right, bottom: bottom);
 
   Future<void> answerPermission(int request, bool allow) => _native.answerPermission(request, allow);
+  Future<void> answerContextMenu(int request, int command) => _native.answerContextMenu(request, command);
   Future<void> answerDownload(int request, bool allow, {String? path}) =>
       _native.answerDownload(request, allow, path: path);
 
@@ -950,6 +994,33 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
           _prompts.add(PermissionPrompt(tab.id, e.integer('request'), e.integer('kind'), e.str('url') ?? ''));
         } else {
           unawaited(answerPermission(e.integer('request'), false));
+        }
+      case 'contextMenu':
+        final raw = e.data['commands'];
+        final commands = <String, int>{
+          if (raw is Map)
+            for (final entry in raw.entries)
+              if (entry.key is String && entry.value is num) entry.key as String: (entry.value as num).toInt(),
+        };
+        if (_prompts.hasListener) {
+          _prompts.add(
+            ContextMenuPrompt(
+              tab.id,
+              request: e.integer('request'),
+              kind: e.integer('kind'),
+              editable: e.flag('editable'),
+              link: e.str('link') ?? '',
+              linkText: e.str('linkText') ?? '',
+              source: e.str('source') ?? '',
+              selection: e.str('selection') ?? '',
+              page: e.str('page') ?? '',
+              x: e.integer('x'),
+              y: e.integer('y'),
+              commands: commands,
+            ),
+          );
+        } else {
+          unawaited(answerContextMenu(e.integer('request'), -1));
         }
       case 'download':
         if (_prompts.hasListener) {
