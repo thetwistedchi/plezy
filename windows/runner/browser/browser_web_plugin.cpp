@@ -1130,16 +1130,21 @@ void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, RECT rect, Re
     result->Error("NOT_READY", "Browser not initialized");
     return;
   }
+  // A window of its own over the app (owned by it), not a child of the
+  // view: the app draws its bars above child windows, which covered the top
+  // of the popup.
   const HWND view = registrar_->GetView()->GetNativeWindow();
-  popup_host_ = ::CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"STATIC", L"", kHostStyle, rect.left, rect.top,
-                                  rect.right - rect.left, rect.bottom - rect.top, view, nullptr,
+  const HWND owner = ::GetAncestor(view, GA_ROOT);
+  POINT origin{rect.left, rect.top};
+  ::ClientToScreen(view, &origin);
+  popup_host_ = ::CreateWindowExW(WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP | WS_CLIPCHILDREN, origin.x, origin.y,
+                                  rect.right - rect.left, rect.bottom - rect.top, owner, nullptr,
                                   ::GetModuleHandle(nullptr), nullptr);
   if (!popup_host_) {
     result->Error("CREATE_FAILED", "Could not create the popup window");
     return;
   }
-  ::SetWindowPos(popup_host_, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-  ::ShowWindow(popup_host_, SW_SHOWNA);
+  ::ShowWindow(popup_host_, SW_SHOW);
   const int generation = ++popup_generation_;
   auto shared = std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>>(std::move(result));
   const LONG width = rect.right - rect.left;

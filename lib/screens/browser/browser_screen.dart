@@ -1449,7 +1449,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   /// closes it.
   Future<void> _showExtensionPopup(Rect anchor, String url) async {
     final screen = MediaQuery.sizeOf(context);
-    final width = (screen.width - 16).clamp(200.0, 420.0);
+    final width = (screen.width - 16).clamp(200.0, 620.0);
     final height = (screen.height - anchor.bottom - 24).clamp(200.0, 600.0);
     final sub = _controller.extensionPopupClosed.listen((_) {
       final popup = _popupContext;
@@ -2475,13 +2475,13 @@ class _ExtensionPopupViewState extends State<_ExtensionPopupView> {
 
   @override
   Widget build(BuildContext context) {
+    // The extension's window covers this once open; until then nothing (a
+    // spinner here showed through gaps of the page).
     return SizedBox(
       height: widget.height,
-      child: Center(
-        child: _error != null
-            ? Padding(padding: const EdgeInsets.all(16), child: Text(_error!, textAlign: TextAlign.center))
-            : const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
-      ),
+      child: _error == null
+          ? null
+          : Center(child: Padding(padding: const EdgeInsets.all(16), child: Text(_error!, textAlign: TextAlign.center))),
     );
   }
 }
