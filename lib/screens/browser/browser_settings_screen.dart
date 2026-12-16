@@ -633,7 +633,8 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
               title: Text(RetroStrings.extensions),
               subtitle: Text(RetroStrings.extensionsHint),
             ),
-            for (final e in items)
+            // The engine's built-in extensions (nothing to open) stay out.
+            for (final e in items.where((e) => e.openUrl != null))
               ListTile(
                 leading: const BrowserIcon(Symbols.extension_rounded, size: 20),
                 title: Text(e.name),

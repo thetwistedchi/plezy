@@ -1154,6 +1154,11 @@ void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, RECT rect, Re
               return S_OK;
             }
             popup_controller_ = controller;
+            // Dark while the extension loads, not white.
+            ComPtr<ICoreWebView2Controller2> controller2;
+            if (SUCCEEDED(popup_controller_.As(&controller2))) {
+              controller2->put_DefaultBackgroundColor(COREWEBVIEW2_COLOR{255, 0x22, 0x1A, 0x55});
+            }
             popup_controller_->put_Bounds(RECT{0, 0, width, height});
             popup_controller_->put_IsVisible(TRUE);
             ComPtr<ICoreWebView2> webview;

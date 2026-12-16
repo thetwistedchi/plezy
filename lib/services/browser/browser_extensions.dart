@@ -54,6 +54,36 @@ class BrowserExtensions extends ChangeNotifier {
 
   List<BrowserExtension> _items = const [];
   List<BrowserExtension> get items => _items;
+
+  /// The extensions button: switched on, something to open, in the user's
+  /// order (the engine's built-in ones have nothing to open).
+  List<BrowserExtension> get shown {
+    final list = _items.where((e) => e.enabled && e.openUrl != null).toList();
+    int rank(BrowserExtension e) {
+      final i = _order.indexOf(e.id);
+      return i < 0 ? 1 << 20 : i;
+    }
+
+    list.sort((a, b) => rank(a).compareTo(rank(b)));
+    return list;
+  }
+
+  List<String> _order = [];
+
+  /// Moves an entry of [shown] (drag and drop).
+  Future<void> move(int from, int to) async {
+    final ids = shown.map((e) => e.id).toList();
+    if (from < 0 || from >= ids.length) return;
+    final id = ids.removeAt(from);
+    ids.insert(to.clamp(0, ids.length), id);
+    _order = ids;
+    notifyListeners();
+    try {
+      final root = await _root();
+      await root.create(recursive: true);
+      await File('${root.path}${Platform.pathSeparator}order.json').writeAsString(jsonEncode(ids));
+    } catch (_) {}
+  }
   bool busy = false;
 
   /// Extension id → unpacked folder, to read its manifest (the popup page).
@@ -70,6 +100,10 @@ class BrowserExtensions extends ChangeNotifier {
       await BrowserController.instance.ensureEngine();
       final list = await BrowserNative.instance.extensionList();
       final root = await _root();
+      try {
+        final order = jsonDecode(await File('${root.path}${Platform.pathSeparator}order.json').readAsString());
+        if (order is List) _order = order.whereType<String>().toList();
+      } catch (_) {}
       final items = <BrowserExtension>[];
       for (final e in list) {
         final id = '${e['id']}';

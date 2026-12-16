@@ -1378,24 +1378,38 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 subtitle: Text(_settings.darkMode ? RetroStrings.on : RetroStrings.off),
                 onTap: () => Navigator.pop(context, 'dark'),
               ),
-              // Switched-off extensions stay in the settings only.
-              for (final e in extensions.items.where((e) => e.enabled))
-                ListTile(
-                  dense: true,
-                  enabled: e.openUrl != null,
-                  leading: _extensionIcon(e),
-                  title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () => Navigator.pop(context, e.popupUrl != null ? 'popup:${e.popupUrl}' : 'open:${e.openUrl}'),
-                  trailing: e.popupUrl != null && e.optionsUrl != null
-                      ? IconButton(
-                          tooltip: RetroStrings.extensionSettings,
-                          icon: const BrowserIcon(Symbols.settings_rounded, size: 16),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => Navigator.pop(context, 'open:${e.optionsUrl}'),
-                        )
-                      : null,
-                ),
-              if (BrowserExtensions.supported && !extensions.items.any((e) => e.enabled))
+              // Switched-off extensions and the engine's built-in ones
+              // (nothing to open) stay out. Drag to change the order.
+              ReorderableListView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                onReorderItem: (from, to) => unawaited(extensions.move(from, to)),
+                proxyDecorator: (child, _, _) => Material(color: Colors.transparent, child: child),
+                children: [
+                  for (final (i, e) in extensions.shown.indexed)
+                    ReorderableDragStartListener(
+                      key: ValueKey(e.id),
+                      index: i,
+                      child: ListTile(
+                        dense: true,
+                        leading: _extensionIcon(e),
+                        title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        onTap: () =>
+                            Navigator.pop(context, e.popupUrl != null ? 'popup:${e.popupUrl}' : 'open:${e.openUrl}'),
+                        trailing: e.popupUrl != null && e.optionsUrl != null
+                            ? IconButton(
+                                tooltip: RetroStrings.extensionSettings,
+                                icon: const BrowserIcon(Symbols.settings_rounded, size: 16),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => Navigator.pop(context, 'open:${e.optionsUrl}'),
+                              )
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+              if (BrowserExtensions.supported && extensions.shown.isEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: Text(RetroStrings.noExtensions, style: TextStyle(color: t.textMuted, fontSize: 12)),
@@ -1441,9 +1455,48 @@ class _BrowserScreenState extends State<BrowserScreen> {
       final popup = _popupContext;
       if (popup != null && popup.mounted) Navigator.pop(popup);
     });
+    if (_popupContext != null) Navigator.pop(_popupContext!);
     try {
-      await _popup<void>(anchor, width: width, (context) => _ExtensionPopupView(url: url, height: height));
+      // Not the usual panel: the native view lies under the app's drawing,
+      // so the inside stays see-through and only the frame is drawn.
+      await showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: RetroStrings.close,
+        barrierColor: Colors.transparent,
+        transitionDuration: Duration.zero,
+        pageBuilder: (context, _, _) {
+          _popupContext = context;
+          final t = tokens(context);
+          final left = (anchor.right - width).clamp(8.0, screen.width - width - 8);
+          return Stack(
+            children: [
+              Positioned(
+                left: left,
+                top: anchor.bottom + 4,
+                width: width,
+                height: height,
+                child: _Cutout(
+                  radius: t.radiusMd,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(t.radiusMd),
+                      border: Border.all(color: t.accent.withValues(alpha: 0.8), width: 1.5),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(1.5),
+                      child: _ExtensionPopupView(url: url, height: height - 3),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
     } finally {
+      _popupContext = null;
+      _overlayClosed = DateTime.now();
       await sub.cancel();
     }
   }
@@ -2391,14 +2444,16 @@ class _ExtensionPopupViewState extends State<_ExtensionPopupView> {
   @override
   void initState() {
     super.initState();
-    // After the panel's fade-in has placed it.
-    Future.delayed(const Duration(milliseconds: 140), _open);
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_open()));
   }
 
-  Future<void> _open() async {
+  Future<void> _open([int attempt = 0]) async {
     if (!mounted || _opened) return;
     final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize || !box.attached) return;
+    if (box == null || !box.hasSize || !box.attached) {
+      if (attempt < 20) Future.delayed(const Duration(milliseconds: 50), () => _open(attempt + 1));
+      return;
+    }
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final rect = box.localToGlobal(Offset.zero) & box.size;
     _opened = true;
