@@ -623,7 +623,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (_bookmarks.contains(url)) {
       await _bookmarks.remove(url);
     } else {
-      await _bookmarks.add(Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url));
+      await _bookmarks.add(Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url, icon: tab.favicon));
     }
   }
 
@@ -762,7 +762,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   else
                     ListTile(
                       dense: true,
-                      leading: const BrowserIcon(Symbols.bookmark_rounded, size: 18, fill: 1),
+                      leading: _bookmarkIcon(b, 18),
                       title: Text(b.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text(b.host, maxLines: 1, overflow: TextOverflow.ellipsis),
                       onTap: () => Navigator.pop(context, b.url),
@@ -1120,7 +1120,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           if (_bookmarks.isPinned(url)) {
             await _bookmarks.unpin(url);
           } else {
-            await _bookmarks.pin(Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url));
+            await _bookmarks.pin(Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url, icon: tab.favicon));
           }
         }
       case 'history':
@@ -1980,7 +1980,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const BrowserIcon(Symbols.bookmark_rounded, size: 14, fill: 1),
+                        _bookmarkIcon(b, 14),
                         const SizedBox(width: 6),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 180),
@@ -2004,10 +2004,50 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  /// Fork: the bookmark's favicon, or the bookmark icon while it has none.
+  Widget _bookmarkIcon(Bookmark b, double size) {
+    final icon = b.icon;
+    if (icon == null) return BrowserIcon(Symbols.bookmark_rounded, size: size, fill: 1);
+    return Image.memory(
+      icon,
+      width: size + 2,
+      height: size + 2,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, _, _) => BrowserIcon(Symbols.bookmark_rounded, size: size, fill: 1),
+    );
+  }
+
+  /// Fork: changes the name a bookmark shows.
+  Future<void> _renameBookmark(Bookmark b) async {
+    final controller = TextEditingController(text: b.title);
+    try {
+      final name = await _overlay(() => showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(RetroStrings.renameBookmark),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            onSubmitted: (v) => Navigator.pop(context, v),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(RetroStrings.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(RetroStrings.save)),
+          ],
+        ),
+      ));
+      if (name != null) await _bookmarks.rename(b.url, name);
+    } finally {
+      controller.dispose();
+    }
+  }
+
   Future<void> _bookmarkBarMenu(Bookmark b, Offset position) async {
     final picked = await _menu(position & const Size(1, 1), alignLeft: true, [
       _menuItem('open', Symbols.open_in_browser_rounded, RetroStrings.open),
       _menuItem('newTab', Symbols.add_rounded, RetroStrings.openInNewTab),
+      _menuItem('rename', Symbols.edit_rounded, RetroStrings.renameBookmark),
       _menuItem(
         'pin',
         Symbols.push_pin_rounded,
@@ -2021,6 +2061,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
         await _submit(b.url);
       case 'newTab':
         await _controller.newTab(url: b.url);
+      case 'rename':
+        await _renameBookmark(b);
       case 'pin':
         if (_bookmarks.isPinned(b.url)) {
           await _bookmarks.unpin(b.url);

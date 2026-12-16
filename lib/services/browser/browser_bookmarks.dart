@@ -4,21 +4,34 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Bookmark {
-  const Bookmark({required this.title, required this.url});
+  const Bookmark({required this.title, required this.url, this.icon});
 
   final String title;
   final String url;
 
+  /// Fork: the site's favicon (as the page sent it), shown on the bar.
+  final Uint8List? icon;
+
+  Bookmark copyWith({String? title, Uint8List? icon}) =>
+      Bookmark(title: title ?? this.title, url: url, icon: icon ?? this.icon);
+
   String get host => Uri.tryParse(url)?.host.replaceFirst(RegExp(r'^www\.'), '') ?? url;
 
-  Map<String, String> toJson() => {'title': title, 'url': url};
+  Map<String, String> toJson() => {'title': title, 'url': url, if (icon != null) 'icon': base64Encode(icon!)};
 
   static Bookmark? fromJson(Object? json) {
     if (json is! Map) return null;
     final url = json['url'];
     if (url is! String || url.isEmpty) return null;
     final title = json['title'];
-    return Bookmark(title: title is String && title.isNotEmpty ? title : url, url: url);
+    final icon = json['icon'];
+    Uint8List? bytes;
+    if (icon is String && icon.isNotEmpty) {
+      try {
+        bytes = base64Decode(icon);
+      } catch (_) {}
+    }
+    return Bookmark(title: title is String && title.isNotEmpty ? title : url, url: url, icon: bytes);
   }
 }
 
@@ -57,6 +70,29 @@ class BrowserBookmarks extends ChangeNotifier {
     final item = _pinned.removeAt(from);
     _pinned.insert(to.clamp(0, _pinned.length), item);
     await _savePinned();
+  }
+
+  /// Fork: keeps the favicon of a bookmarked or pinned page when it loads.
+  /// Only saved when it changed (it comes on every page load).
+  Future<void> setIcon(String url, Uint8List icon) async {
+    if (icon.isEmpty || icon.length > 64 * 1024) return;
+    await load();
+    var changed = false;
+    var pinnedChanged = false;
+    for (var i = 0; i < _items.length; i++) {
+      if (_norm(_items[i].url) == _norm(url) && !listEquals(_items[i].icon, icon)) {
+        _items[i] = _items[i].copyWith(icon: icon);
+        changed = true;
+      }
+    }
+    for (var i = 0; i < _pinned.length; i++) {
+      if (_norm(_pinned[i].url) == _norm(url) && !listEquals(_pinned[i].icon, icon)) {
+        _pinned[i] = _pinned[i].copyWith(icon: icon);
+        pinnedChanged = true;
+      }
+    }
+    if (changed) await _save();
+    if (pinnedChanged) await _savePinned();
   }
 
   Future<void> _savePinned() async {
@@ -124,7 +160,7 @@ class BrowserBookmarks extends ChangeNotifier {
   Future<void> rename(String url, String title) async {
     final i = _items.indexWhere((b) => _norm(b.url) == _norm(url));
     if (i < 0) return;
-    _items[i] = Bookmark(title: title.trim().isEmpty ? _items[i].url : title.trim(), url: _items[i].url);
+    _items[i] = _items[i].copyWith(title: title.trim().isEmpty ? _items[i].url : title.trim());
     await _save();
   }
 

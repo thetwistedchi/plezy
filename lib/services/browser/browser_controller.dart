@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../utils/app_logger.dart';
 import '../fullscreen_state_manager.dart';
 import 'adblock_lists.dart';
+import 'browser_bookmarks.dart';
 import 'browser_history.dart';
 import 'browser_native.dart';
 import 'video_download/video_downloader.dart';
@@ -964,6 +965,11 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
       case 'favicon':
         final data = e.data['data'];
         tab.favicon = data is Uint8List && data.isNotEmpty ? data : null;
+        // Fork: bookmarks and pinned sites take the page's favicon.
+        final pageUrl = tab.url;
+        if (data is Uint8List && data.isNotEmpty && pageUrl != null && !tab.isPrivate) {
+          unawaited(BrowserBookmarks.instance.setIcon(pageUrl, data));
+        }
       case 'blocked':
         tab.blockedCount = e.integer('count');
       case 'pageBlocked':
