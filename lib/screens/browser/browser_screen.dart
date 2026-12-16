@@ -856,6 +856,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final picked = await _menu(position & const Size(1, 1), alignLeft: true, [
       _menuItem('reload', Symbols.refresh_rounded, RetroStrings.reload, enabled: tab.url != null),
       _menuItem('duplicate', Symbols.add_rounded, RetroStrings.duplicateTab),
+      // Fork: free a background tab's memory now instead of after the timeout.
+      _menuItem(
+        'sleep',
+        Symbols.bedtime_rounded,
+        RetroStrings.sleepTabNow,
+        enabled: tab.live && !tab.suspended && tab.id != _controller.active?.id,
+      ),
       _menuItem(
         'mute',
         tab.muted ? Symbols.volume_up_rounded : Symbols.volume_off_rounded,
@@ -872,6 +879,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
         await _controller.reload();
       case 'duplicate':
         await _controller.duplicate(tab.id);
+      case 'sleep':
+        _controller.sleepTab(tab.id);
       case 'mute':
         await _controller.setMuted(tab.id, !tab.muted);
       case 'reopen':
@@ -1062,6 +1071,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _menuItem('reader', Symbols.chrome_reader_mode_rounded, RetroStrings.readerView, enabled: url != null && !internal),
       _menuItem('video', Symbols.smart_display_rounded, RetroStrings.playInAppPlayer, enabled: url != null && !internal),
       _menuItem('videoDownload', Symbols.download_for_offline_rounded, RetroStrings.downloadVideo, enabled: url != null && !internal),
+      // Fork: the page as a tile on the new tab page.
+      _menuItem(
+        'pin',
+        Symbols.push_pin_rounded,
+        _bookmarks.isPinned(url) ? RetroStrings.unpinFromNewTab : RetroStrings.pinToNewTab,
+        enabled: url != null && !internal,
+      ),
       _MenuEntry.divider,
       _menuItem('history', Symbols.history_rounded, RetroStrings.history),
       _menuItem('downloads', Symbols.download_rounded, RetroStrings.downloads),
@@ -1097,6 +1113,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
         if (url != null) await _playPageVideo(url);
       case 'videoDownload':
         if (url != null) await _downloadPageVideo(url, anchor);
+      case 'pin':
+        final tab = _controller.active;
+        if (url != null && tab != null) {
+          if (_bookmarks.isPinned(url)) {
+            await _bookmarks.unpin(url);
+          } else {
+            await _bookmarks.pin(Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url));
+          }
+        }
       case 'history':
         await _controller.openInternal(BrowserController.historyPage);
       case 'downloads':
@@ -1490,6 +1515,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     children: [
                       _buildTabStrip(context, t),
                       _buildToolbar(context, t, tab),
+                      if (_settings.bookmarksBar && _bookmarks.items.isNotEmpty) _buildBookmarksBar(context, t),
                       SizedBox(
                         height: 2,
                         child: (tab?.loading ?? false)
@@ -1629,25 +1655,39 @@ class _BrowserScreenState extends State<BrowserScreen> {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final width = (constraints.maxWidth / tabs.length).clamp(96.0, 220.0);
-                return ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: tabs.length + 1,
-                  itemBuilder: (context, i) {
-                    if (i == tabs.length) {
-                      return _iconButton(Symbols.add_rounded, RetroStrings.newTab, _newTab);
-                    }
-                    final tab = tabs[i];
-                    return _TabChip(
-                      tab: tab,
-                      width: width,
-                      active: tab.id == activeId,
-                      onTap: () => unawaited(_controller.select(tab.id)),
-                      onClose: () => unawaited(_controller.close(tab.id)),
-                      onMute: () => unawaited(_controller.setMuted(tab.id, !tab.muted)),
-                      onMenu: (position) => unawaited(_tabMenu(tab, position)),
-                    );
-                  },
+                // Fork: tabs can be dragged to a new place with the left
+                // mouse button held (a plain click still selects).
+                final width = ((constraints.maxWidth - 44) / tabs.length).clamp(96.0, 220.0);
+                return Row(
+                  children: [
+                    Flexible(
+                      child: ReorderableListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        shrinkWrap: true,
+                        buildDefaultDragHandles: false,
+                        itemCount: tabs.length,
+                        onReorder: (from, to) => _controller.moveTab(from, to > from ? to - 1 : to),
+                        proxyDecorator: (child, _, _) => Material(color: Colors.transparent, child: child),
+                        itemBuilder: (context, i) {
+                          final tab = tabs[i];
+                          return ReorderableDragStartListener(
+                            key: ValueKey(tab.id),
+                            index: i,
+                            child: _TabChip(
+                              tab: tab,
+                              width: width,
+                              active: tab.id == activeId,
+                              onTap: () => unawaited(_controller.select(tab.id)),
+                              onClose: () => unawaited(_controller.close(tab.id)),
+                              onMute: () => unawaited(_controller.setMuted(tab.id, !tab.muted)),
+                              onMenu: (position) => unawaited(_tabMenu(tab, position)),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    _iconButton(Symbols.add_rounded, RetroStrings.newTab, _newTab),
+                  ],
                 );
               },
             ),
@@ -1841,6 +1881,91 @@ class _BrowserScreenState extends State<BrowserScreen> {
       ),
       ),
     );
+  }
+
+  /// Fork: the bookmarks as a row under the address bar. A click opens the
+  /// page here, a middle click or the menu in a new tab.
+  Widget _buildBookmarksBar(BuildContext context, MonoTokens t) {
+    final items = _bookmarks.items;
+    return SizedBox(
+      height: 32,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        itemCount: items.length,
+        itemBuilder: (context, i) {
+          final b = items[i];
+          return Listener(
+            onPointerDown: (e) {
+              if (e.buttons == kMiddleMouseButton) unawaited(_controller.newTab(url: b.url, background: true));
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+              child: Tooltip(
+                message: b.url,
+                waitDuration: const Duration(milliseconds: 600),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(t.radiusSm),
+                  onTap: () => unawaited(_submit(b.url)),
+                  onSecondaryTapDown: (d) => unawaited(_bookmarkBarMenu(b, d.globalPosition)),
+                  onLongPress: () {
+                    final box = context.findRenderObject() as RenderBox?;
+                    if (box != null) unawaited(_bookmarkBarMenu(b, box.localToGlobal(box.size.bottomLeft(Offset.zero))));
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const BrowserIcon(Symbols.bookmark_rounded, size: 14, fill: 1),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 180),
+                          child: Text(
+                            b.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, color: t.text),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _bookmarkBarMenu(Bookmark b, Offset position) async {
+    final picked = await _menu(position & const Size(1, 1), alignLeft: true, [
+      _menuItem('open', Symbols.open_in_browser_rounded, RetroStrings.open),
+      _menuItem('newTab', Symbols.add_rounded, RetroStrings.openInNewTab),
+      _menuItem(
+        'pin',
+        Symbols.push_pin_rounded,
+        _bookmarks.isPinned(b.url) ? RetroStrings.unpinFromNewTab : RetroStrings.pinToNewTab,
+      ),
+      _MenuEntry.divider,
+      _menuItem('remove', Symbols.delete_rounded, RetroStrings.removeBookmark),
+    ]);
+    switch (picked) {
+      case 'open':
+        await _submit(b.url);
+      case 'newTab':
+        await _controller.newTab(url: b.url);
+      case 'pin':
+        if (_bookmarks.isPinned(b.url)) {
+          await _bookmarks.unpin(b.url);
+        } else {
+          await _bookmarks.pin(b);
+        }
+      case 'remove':
+        await _bookmarks.remove(b.url);
+    }
   }
 
   Widget _buildNotice(BuildContext context, MonoTokens t, _Notice notice) {
@@ -2277,11 +2402,30 @@ class _NewTabPage extends StatelessWidget {
       position: RelativeRect.fromRect(position & const Size(1, 1), Offset.zero & overlay.size),
       items: [
         PopupMenuItem(value: 'open', child: Text(RetroStrings.open)),
+        PopupMenuItem(value: 'pin', child: Text(RetroStrings.pinToNewTab)),
         PopupMenuItem(value: 'remove', child: Text(RetroStrings.removeFromList)),
       ],
     );
     if (picked == 'open') onOpen(page.url);
+    if (picked == 'pin') {
+      await BrowserBookmarks.instance.pin(Bookmark(title: page.title.isEmpty ? page.host : page.title, url: page.url));
+    }
     if (picked == 'remove') await BrowserHistory.instance.remove(page.url);
+  }
+
+  /// Fork: menu of a pinned site.
+  Future<void> _pinnedMenu(BuildContext context, Bookmark site, Offset position) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final picked = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(position & const Size(1, 1), Offset.zero & overlay.size),
+      items: [
+        PopupMenuItem(value: 'open', child: Text(RetroStrings.open)),
+        PopupMenuItem(value: 'unpin', child: Text(RetroStrings.unpinFromNewTab)),
+      ],
+    );
+    if (picked == 'open') onOpen(site.url);
+    if (picked == 'unpin') await BrowserBookmarks.instance.unpin(site.url);
   }
 
   @override
@@ -2308,6 +2452,7 @@ class _NewTabPage extends StatelessWidget {
     }
     if (settings.newTabPage == BrowserNewTabPage.blank) return const SizedBox.expand();
     final pages = BrowserHistory.instance.recent(settings.recentCount);
+    final pinned = BrowserBookmarks.instance.pinned;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 900),
@@ -2317,6 +2462,27 @@ class _NewTabPage extends StatelessWidget {
           children: [
             const Center(child: BrowserIcon(Symbols.public_rounded, size: 56)),
             const SizedBox(height: 24),
+            // Fork: pinned sites above the recent pages.
+            if (pinned.isNotEmpty) ...[
+              Text(RetroStrings.pinnedSites, textAlign: TextAlign.center, style: TextStyle(color: t.textMuted)),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final (i, site) in pinned.indexed)
+                    _PageTile(
+                      focusNode: i == 0 ? _newTabFirstFocus : null,
+                      title: site.title,
+                      host: site.host,
+                      onOpen: () => onOpen(site.url),
+                      onMenu: (position) => unawaited(_pinnedMenu(context, site, position)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 28),
+            ],
             if (pages.isEmpty)
               Text(RetroStrings.recentEmpty, textAlign: TextAlign.center, style: TextStyle(color: t.textMuted))
             else
@@ -2327,7 +2493,7 @@ class _NewTabPage extends StatelessWidget {
                 children: [
                   for (final (i, p) in pages.indexed)
                     _PageTile(
-                      focusNode: i == 0 ? _newTabFirstFocus : null,
+                      focusNode: i == 0 && pinned.isEmpty ? _newTabFirstFocus : null,
                       title: p.title.isEmpty ? p.host : p.title,
                       host: p.host,
                       onOpen: () => onOpen(p.url),

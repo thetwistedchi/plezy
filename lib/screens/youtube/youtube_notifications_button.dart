@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image_ce/cached_network_image.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -28,10 +29,45 @@ class _YouTubeNotificationsButtonState extends State<YouTubeNotificationsButton>
   /// The bell and the panel: a click anywhere else closes the panel.
   final _tapGroup = Object();
 
+  // Fork: the panel and the bell, to tell a click outside from one inside.
+  final _panelKey = GlobalKey();
+  final _bellKey = GlobalKey();
+  bool _routeAdded = false;
+
+  /// Fork: a click anywhere outside the panel closes it. A global pointer
+  /// route sees every click Flutter gets, also where another widget on the
+  /// page took the tap first (the tap-outside region missed those).
+  void _onGlobalPointer(PointerEvent event) {
+    if (event is! PointerDownEvent || !_menu.isOpen) return;
+    for (final key in [_panelKey, _bellKey]) {
+      final box = key.currentContext?.findRenderObject() as RenderBox?;
+      if (box != null && box.attached && (box.localToGlobal(Offset.zero) & box.size).contains(event.position)) return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_menu.isOpen) _menu.close();
+    });
+  }
+
+  void _setGlobalRoute(bool on) {
+    if (on == _routeAdded) return;
+    _routeAdded = on;
+    if (on) {
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_onGlobalPointer);
+    } else {
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_onGlobalPointer);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     unawaited(_history.load());
+  }
+
+  @override
+  void dispose() {
+    _setGlobalRoute(false);
+    super.dispose();
   }
 
   /// Fork: the main screen keeps the YouTube page alive with tickers off
@@ -61,17 +97,20 @@ class _YouTubeNotificationsButtonState extends State<YouTubeNotificationsButton>
         final unread = _history.unread;
         return MenuAnchor(
           controller: _menu,
+          onOpen: () => _setGlobalRoute(true),
+          onClose: () => _setGlobalRoute(false),
           alignmentOffset: const Offset(-360, 4),
           menuChildren: [
             TapRegion(
               groupId: _tapGroup,
               onTapOutside: (_) => _menu.close(),
-              child: _panel(context),
+              child: KeyedSubtree(key: _panelKey, child: _panel(context)),
             ),
           ],
           builder: (context, controller, _) => TapRegion(
             groupId: _tapGroup,
             child: IconButton(
+              key: _bellKey,
               tooltip: unread > 0 ? YtStrings.notificationsUnread(unread) : YtStrings.notifications,
               onPressed: () => controller.isOpen ? controller.close() : controller.open(),
               icon: Badge(

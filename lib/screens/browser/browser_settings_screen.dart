@@ -190,6 +190,13 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
                       _SectionTitle(RetroStrings.newTabPageSetting),
                       _Card(
                         children: [
+                          // Fork: bookmarks bar under the address bar.
+                          SwitchListTile(
+                            title: Text(RetroStrings.bookmarksBar),
+                            subtitle: Text(RetroStrings.bookmarksBarHint),
+                            value: _settings.bookmarksBar,
+                            onChanged: (v) => unawaited(_settings.update(bookmarksBar: v)),
+                          ),
                           ListTile(
                             title: Text(RetroStrings.newTabPageSetting),
                             trailing: DropdownButton<BrowserNewTabPage>(

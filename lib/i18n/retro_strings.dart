@@ -758,6 +758,14 @@ class RetroStrings {
   static String get newTabRecent => _t('Recently visited pages', 'Zuletzt besuchte Seiten');
   static String get recentCount => _t('Pages shown', 'Angezeigte Seiten');
   static String get recentEmpty => _t('Pages you visit will show up here.', 'Besuchte Seiten erscheinen hier.');
+  static String get pinnedSites => _t('Pinned sites', 'Angeheftete Seiten');
+  static String get pinToNewTab => _t('Pin to new tab page', 'An Neuer-Tab-Seite anheften');
+  static String get unpinFromNewTab => _t('Unpin from new tab page', 'Von Neuer-Tab-Seite lösen');
+  static String get bookmarksBar => _t('Bookmarks bar', 'Lesezeichenleiste');
+  static String get bookmarksBarHint =>
+      _t('Bookmarks as a row under the address bar', 'Lesezeichen als Leiste unter der Adresszeile');
+  static String get openInNewTab => _t('Open in new tab', 'In neuem Tab öffnen');
+  static String get sleepTabNow => _t('Put tab to sleep', 'Tab schlafen legen');
   static String get removeFromList => _t('Remove from list', 'Aus der Liste entfernen');
   static String get history => _t('History', 'Verlauf');
   static String get searchHistory => _t('Search history', 'Verlauf durchsuchen');

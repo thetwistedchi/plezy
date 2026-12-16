@@ -91,6 +91,9 @@ abstract final class RetroGlyphs {
   // In-app browser (AI-generated like the rest).
   static const _globe = '<circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6"/>|<path d="M12 3.2c2.4 2.5 3.6 5.5 3.6 8.8s-1.2 6.3-3.6 8.8c-2.4-2.5-3.6-5.5-3.6-8.8S9.6 5.7 12 3.2Z"/>';
   static const _lockOpen = '<rect x="5" y="10.5" width="14" height="10" rx="2.2"/>|<path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/>';
+  // Fork: pinned sites (new tab page) and "open" (bookmarks bar menu).
+  static const _pushPin = '<path d="M9 3.5h6M10 3.5v6L7 13.5h10L14 9.5v-6"/>|<path d="M12 13.5V21"/>';
+  static const _openInBrowser = '<path d="M9 19.5H5.5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H15"/>|<path d="M12 21v-8.5M8.5 16 12 12.5l3.5 3.5"/>';
   static const _bookmark = '|<path d="M6.5 4.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16l-5.5-4-5.5 4Z"/>';
   static const _bookmarkAdd = '<g transform="translate(-1.75 0.5)"><path d="M13 3.5H7.5a1 1 0 0 0-1 1v16l5.5-4 5.5 4V11"/></g>|<g transform="translate(-1.75 0.5)"><path d="M18 2.5v6M15 5.5h6"/></g>';
   static const _bookmarks = '<path d="M8 6.5h11v14l-5.5-3.5L8 20.5Z"/>|<path d="M5 17V3.5h10"/>';
@@ -531,6 +534,8 @@ abstract final class RetroGlyphs {
     Symbols.lock_rounded: _lock,
     Symbols.lock_open_rounded: _lockOpen,
     Symbols.bookmark_rounded: _bookmark,
+    Symbols.push_pin_rounded: _pushPin,
+    Symbols.open_in_browser_rounded: _openInBrowser,
     Symbols.bookmark_add_rounded: _bookmarkAdd,
     Symbols.bookmarks_rounded: _bookmarks,
     Symbols.arrow_back_rounded: _arrowBack,

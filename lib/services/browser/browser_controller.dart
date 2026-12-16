@@ -453,6 +453,25 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
     if (_shown) await _show(tab);
   }
 
+  /// Fork: drags a tab to another place in the strip.
+  void moveTab(int from, int to) {
+    if (from < 0 || from >= tabs.length) return;
+    final tab = tabs.removeAt(from);
+    tabs.insert(to.clamp(0, tabs.length), tab);
+    notifyListeners();
+    _scheduleSave();
+  }
+
+  /// Fork: puts a background tab to sleep now (frees its memory; it loads
+  /// again when shown).
+  void sleepTab(int id) {
+    final tab = _byId(id);
+    if (tab == null || !tab.live || tab.suspended || (_shown && id == _activeId)) return;
+    tab.suspended = true;
+    unawaited(_native.suspend(tab.id));
+    notifyListeners();
+  }
+
   Future<void> selectRelative(int delta) async {
     if (tabs.length < 2) return;
     final index = tabs.indexWhere((t) => t.id == _activeId);

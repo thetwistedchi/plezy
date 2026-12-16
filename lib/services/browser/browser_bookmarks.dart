@@ -29,8 +29,40 @@ class BrowserBookmarks extends ChangeNotifier {
   static final BrowserBookmarks instance = BrowserBookmarks._();
 
   static const _key = 'browser.bookmarks';
+  // Fork: sites pinned to the new tab page.
+  static const _pinnedKey = 'browser.pinned';
   SharedPreferences? _prefs;
   final List<Bookmark> _items = [];
+  final List<Bookmark> _pinned = [];
+
+  List<Bookmark> get pinned => List.unmodifiable(_pinned);
+
+  bool isPinned(String? url) => url != null && _pinned.any((b) => _norm(b.url) == _norm(url));
+
+  Future<void> pin(Bookmark site) async {
+    await load();
+    if (isPinned(site.url)) return;
+    _pinned.add(site);
+    await _savePinned();
+  }
+
+  Future<void> unpin(String url) async {
+    await load();
+    _pinned.removeWhere((b) => _norm(b.url) == _norm(url));
+    await _savePinned();
+  }
+
+  Future<void> movePinned(int from, int to) async {
+    if (from < 0 || from >= _pinned.length) return;
+    final item = _pinned.removeAt(from);
+    _pinned.insert(to.clamp(0, _pinned.length), item);
+    await _savePinned();
+  }
+
+  Future<void> _savePinned() async {
+    await _prefs!.setString(_pinnedKey, jsonEncode(_pinned.map((b) => b.toJson()).toList()));
+    notifyListeners();
+  }
 
   List<Bookmark> get items => List.unmodifiable(_items);
 
@@ -40,6 +72,10 @@ class BrowserBookmarks extends ChangeNotifier {
     try {
       final list = jsonDecode(p.getString(_key) ?? '[]');
       if (list is List) _items.addAll(list.map(Bookmark.fromJson).whereType<Bookmark>());
+    } catch (_) {}
+    try {
+      final list = jsonDecode(p.getString(_pinnedKey) ?? '[]');
+      if (list is List) _pinned.addAll(list.map(Bookmark.fromJson).whereType<Bookmark>());
     } catch (_) {}
     notifyListeners();
   }

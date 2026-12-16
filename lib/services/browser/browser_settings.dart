@@ -42,6 +42,9 @@ class BrowserSettings extends ChangeNotifier {
   bool keepPlayingAwake = true;
   bool restoreTabs = true;
 
+  /// Fork: the bookmarks bar under the address bar.
+  bool bookmarksBar = true;
+
   /// Android TV: the remote moves a pointer instead of selecting the page's elements.
   bool tvPointer = false;
 
@@ -106,6 +109,7 @@ class BrowserSettings extends ChangeNotifier {
     suspendMinutes = p.getInt('${_prefix}suspendMinutes') ?? suspendMinutes;
     keepPlayingAwake = p.getBool('${_prefix}keepPlayingAwake') ?? keepPlayingAwake;
     restoreTabs = p.getBool('${_prefix}restoreTabs') ?? restoreTabs;
+    bookmarksBar = p.getBool('${_prefix}bookmarksBar') ?? bookmarksBar;
     tvPointer = p.getBool('${_prefix}tvPointer') ?? tvPointer;
     keepHistory = p.getBool('${_prefix}keepHistory') ?? keepHistory;
     httpsUpgrade = p.getBool('${_prefix}httpsUpgrade') ?? httpsUpgrade;
@@ -233,6 +237,7 @@ class BrowserSettings extends ChangeNotifier {
     int? suspendMinutes,
     bool? keepPlayingAwake,
     bool? restoreTabs,
+    bool? bookmarksBar,
     bool? tvPointer,
     bool? keepHistory,
     bool? httpsUpgrade,
@@ -282,6 +287,10 @@ class BrowserSettings extends ChangeNotifier {
     if (restoreTabs != null) {
       this.restoreTabs = restoreTabs;
       await p.setBool('${_prefix}restoreTabs', restoreTabs);
+    }
+    if (bookmarksBar != null) {
+      this.bookmarksBar = bookmarksBar;
+      await p.setBool('${_prefix}bookmarksBar', bookmarksBar);
     }
     if (keepHistory != null) {
       this.keepHistory = keepHistory;
