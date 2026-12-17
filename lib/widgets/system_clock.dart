@@ -77,3 +77,30 @@ class _SystemClockState extends State<SystemClock> with WidgetsBindingObserver {
     );
   }
 }
+
+/// Fork: the clock in the top right corner of the details screen, readable
+/// over the backdrop (a light shadow under the text).
+class CornerClock extends StatelessWidget {
+  const CornerClock({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      bottom: false,
+      left: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 14, 20, 0),
+        child: IgnorePointer(
+          child: SystemClock(
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.onSurface,
+              fontWeight: FontWeight.w500,
+              shadows: const [Shadow(color: Color(0xAA000000), blurRadius: 6)],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

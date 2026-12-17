@@ -1095,14 +1095,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               style: Theme.of(context).textTheme.titleLarge?.copyWith(color: foregroundColor, fontWeight: .bold),
             ),
           const Spacer(),
-          // TV only: a fullscreen leanback app hides the system clock, while a
-          // phone status bar and a desktop menu bar already show one.
-          if (PlatformDetector.isTV()) ...[
-            SystemClock(
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: foregroundColor, fontWeight: .w500),
-            ),
-            const SizedBox(width: 12),
-          ],
           Consumer2<WatchTogetherProvider, CompanionRemoteProvider>(
             builder: (context, watchTogether, companionRemote, _) {
               final isDesktop = PlatformDetector.shouldActAsRemoteHost(context);
@@ -1211,6 +1203,13 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               );
             },
           ),
+          // Fork: a live clock always shows at the far right (fullscreen and
+          // TV hide the system's own).
+          const SizedBox(width: 12),
+          SystemClock(
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: foregroundColor, fontWeight: .w500),
+          ),
+          const SizedBox(width: 4),
         ],
       ),
     );

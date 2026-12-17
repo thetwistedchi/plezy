@@ -103,6 +103,7 @@ import '../services/youtube/youtube_webview.dart';
 import 'youtube/youtube_player_screen.dart';
 import '../utils/video_player_navigation.dart';
 import '../widgets/app_bar_back_button.dart';
+import '../widgets/system_clock.dart';
 import '../utils/desktop_window_padding.dart';
 import '../widgets/horizontal_scroll_with_arrows.dart';
 import '../widgets/media_context_menu.dart';
@@ -4301,6 +4302,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                     ),
                   ),
                 ),
+                // Fork: live clock, top right.
+                const Positioned(top: 0, right: 0, child: CornerClock()),
                 // Back button (always visible)
                 Positioned(
                   top: 0,
@@ -4391,6 +4394,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
             ),
           ),
         ),
+        // Fork: live clock, top right.
+        const Positioned(top: 0, right: 0, child: CornerClock()),
         Positioned(
           top: 0,
           left: 0,
