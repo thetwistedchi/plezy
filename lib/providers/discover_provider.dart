@@ -335,8 +335,11 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     if (isDisposed) return Future<void>.value();
     if (debugLoggingEnabled) {
       // Fork: who asked, to spot duplicate passes in the log.
-      final caller = StackTrace.current.toString().split('\n').skip(1).take(2).map((l) => l.trim()).join(' <- ');
-      appLogger.d('DiscoverProvider: full load requested by $caller (busy: ${_loadCoordinator.isBusy})');
+      // A release build has no readable stack (only addresses), so the
+      // caller is named only where the trace has Dart file names.
+      final lines = StackTrace.current.toString().split('\n').skip(1).take(2).map((l) => l.trim());
+      final caller = lines.every((l) => l.contains('.dart')) ? ' by ${lines.join(' <- ')}' : '';
+      appLogger.d('DiscoverProvider: full load requested$caller (busy: ${_loadCoordinator.isBusy})');
     }
     return _loadCoordinator.requestFull();
   }

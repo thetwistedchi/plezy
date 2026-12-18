@@ -1104,7 +1104,8 @@ Future<void> _logEnvironmentDiagnostics() async {
     await Future.sync(() => Sentry.configureScope((scope) => scope.setTag('renderer', rendererName ?? 'unknown')));
   }
   appLogger.i(
-    'Plezy Retrowave $retrowaveVersion (based on Plezy v${appVersion.label})$commitSuffix$renderer'
+    // Fork: the v keeps the log's IP masking off the four-part version.
+    'Plezy Retrowave v$retrowaveVersion (based on Plezy v${appVersion.label})$commitSuffix$renderer'
     ' [effects: ${DevicePerformance.describeSync()}]',
   );
   appLogger.i('Display: ${DevicePerformance.describeDisplay()}');
