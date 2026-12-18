@@ -550,6 +550,11 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
                             : () {
                                 setState(() => _stopping = true);
                                 session.stop();
+                                // Fork: if the player didn't close (busy
+                                // restarting), the button works again.
+                                Timer(const Duration(seconds: 2), () {
+                                  if (mounted && _stopping) setState(() => _stopping = false);
+                                });
                               },
                         icon: AppIcon(Symbols.stop_rounded, fill: 1, size: 16, color: textColor),
                         label: Text(YtStrings.stop),

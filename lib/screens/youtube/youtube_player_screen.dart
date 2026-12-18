@@ -524,7 +524,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         _recovering = false;
         if (mounted) unawaited(_recover(fresh: true));
       });
-    } else if (_webReady && now.difference(_lastMessage) > const Duration(seconds: 10)) {
+    } else if (_webReady &&
+        (_state == 1 || _state == 3) &&
+        now.difference(_lastMessage) > const Duration(seconds: 10)) {
+      // Fork: only while playing or buffering; paused, the page reports
+      // nothing new, and a restart then only disturbed (also in the mini
+      // player).
       // Only restart when the page really stopped running, not when its
       // timers were merely slowed down.
       _recovering = true;
@@ -1557,10 +1562,22 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _stopMinimized() {
     if (!mounted) return;
-    final route = ModalRoute.of(context);
-    if (route == null || !route.isActive) return;
     _send({'cmd': 'pause'});
-    Navigator.of(context).removeRoute(route);
+    final route = ModalRoute.of(context);
+    // Fork: closes the player whatever it is doing (also mid-restart); if
+    // the route is gone already, at least the bar goes.
+    try {
+      if (route != null && route.isActive) {
+        (route.navigator ?? Navigator.of(context)).removeRoute(route);
+        return;
+      }
+      appLogger.w('YouTube mini player stop: route not active');
+    } catch (e) {
+      appLogger.w('YouTube mini player stop failed', error: e);
+    }
+    final mini = _mini;
+    if (mini != null) VideoMiniPlayer.instance.clear(mini);
+    unawaited(_host.release());
   }
 
   // ---- Build ----
