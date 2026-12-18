@@ -229,15 +229,12 @@ class YouTubeWebView {
   /// the sign-in check). Fork: clicks (likes) go before background work.
   static final List<Future<void> Function()> _hiddenJobs = [];
 
-  static int _likesWaiting = 0;
   static int _urgentJobs = 0;
   static bool _hiddenBusy = false;
 
   static Future<T> _withHiddenView<T>(Future<T> Function() body, {bool urgent = false}) {
     final done = Completer<T>();
-    if (urgent) _likesWaiting++;
     Future<void> job() async {
-      if (urgent) _likesWaiting--;
       try {
         done.complete(await body());
       } catch (e, stackTrace) {
@@ -466,10 +463,8 @@ class YouTubeWebView {
   static Future<bool> setCommentLiked(String videoId, String commentId, {required bool like}) async {
     if (!isSupported || videoId.isEmpty || commentId.isEmpty) return false;
     lastLikeNeedsChannel = false;
-    _likesWaiting++;
     appLogger.d('YouTube comment ${like ? 'like' : 'unlike'}: queued');
-    try {
-      return await _withHiddenView(urgent: true, () async {
+    return _withHiddenView(urgent: true, () async {
         if (_signInOpen) return false;
         var ok = false;
         final watch = Stopwatch()..start();
@@ -511,9 +506,6 @@ class YouTubeWebView {
         }
         return ok;
       });
-    } finally {
-      _likesWaiting--;
-    }
   }
 
   /// Script for [fetchLikedComments]: reads the first pages of the video's
