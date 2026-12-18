@@ -44,7 +44,7 @@ class YouTubeWebView {
   // come from the sign-in with a code there.
   static bool get tabSupported => Platform.isWindows || Platform.isAndroid;
 
-  static String get tabLabel => Platform.isAndroid ? 'YouTube (beta)' : 'YouTube';
+  static String get tabLabel => Platform.isAndroid ? 'YouTube (Beta)' : 'YouTube';
 
   /// Initializes the WebView2 environment once and writes the player page.
   /// Returns the folder the virtual host serves.
