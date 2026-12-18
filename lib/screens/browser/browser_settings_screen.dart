@@ -462,6 +462,8 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
                             ),
                           ),
                           // Fork: third-party cookies (applies on the next app start).
+                          // Windows only: on Android the tracking level above sets them.
+                          if (Platform.isWindows)
                           SwitchListTile(
                             title: Text(RetroStrings.blockThirdPartyCookies),
                             subtitle: Text(RetroStrings.blockThirdPartyCookiesHint),

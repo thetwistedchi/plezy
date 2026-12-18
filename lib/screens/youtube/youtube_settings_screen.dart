@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import '../../services/youtube/youtube_account_watch_later.dart';
 import '../../theme/mono_tokens.dart';
 import '../../theme/player_style.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/platform_detector.dart';
 import '../../widgets/app_icon.dart';
 import 'youtube_channels_screen.dart';
 import 'youtube_guide_screen.dart';
@@ -269,6 +271,11 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
         builder: (context, _) {
           if (!_settings.isLoaded) return const Center(child: CircularProgressIndicator());
           final signedIn = _settings.isSignedIn;
+          // Fork: show only what applies here. Without the in-app player
+          // (Android for now) its settings are left out, and Google's
+          // browser sign-in can't be finished on Android TV.
+          final hasPlayer = YouTubeWebView.isSupported;
+          final googleSignIn = !(Platform.isAndroid && PlatformDetector.isTV());
           return ListView(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
             children: [
@@ -283,6 +290,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                         _TvSignInCard(accent: accent, autofocus: true),
                         const SizedBox(height: 24),
                       ],
+                      if (googleSignIn) ...[
                       _SectionTitle(YtStrings.account),
                       _Card(
                         children: [
@@ -375,6 +383,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                         ],
                       ),
                       const SizedBox(height: 24),
+                      ],
                       _SectionTitle(YtStrings.library),
                       _Card(
                         children: [
@@ -384,13 +393,15 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                             value: _settings.showShorts,
                             onChanged: (v) => unawaited(_settings.setShowShorts(v)),
                           ),
+                          // Fork: the Recommended row comes from the player's sign-in.
+                          if (hasPlayer)
                           SwitchListTile(
                             title: Text(YtStrings.showRecommended),
                             subtitle: Text(YtStrings.showRecommendedSub),
                             value: _settings.showRecommended,
                             onChanged: (v) => unawaited(_settings.setShowRecommended(v)),
                           ),
-                          if (_settings.showRecommended)
+                          if (hasPlayer && _settings.showRecommended)
                             SwitchListTile(
                               title: Text(YtStrings.recommendedSubscribedOnly),
                               value: _settings.recommendedSubscribedOnly,
@@ -431,6 +442,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                             trailing: const AppIcon(Symbols.edit_rounded, fill: 0),
                             onTap: () => unawaited(_editTitleFilters()),
                           ),
+                          if (hasPlayer)
                           ListTile(
                             title: Text(YtStrings.defaultSpeed),
                             subtitle: Text(YtStrings.defaultSpeedSub),
@@ -466,6 +478,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                           ),
                         ],
                       ),
+                      if (hasPlayer) ...[
                       const SizedBox(height: 24),
                       _SectionTitle(YtStrings.playerButtons),
                       _Card(
@@ -484,6 +497,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                             ),
                         ],
                       ),
+                      ],
                       const SizedBox(height: 24),
                       _SectionTitle(YtStrings.communityFeatures),
                       _Card(
@@ -500,6 +514,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                             value: _settings.deArrowThumbnails,
                             onChanged: (v) => unawaited(_settings.setDeArrowThumbnails(v)),
                           ),
+                          if (hasPlayer)
                           SwitchListTile(
                             title: Text(YtStrings.returnDislikes),
                             subtitle: Text(YtStrings.returnDislikesSub),
@@ -547,6 +562,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                                 child: Text(YtStrings.showHiddenAgain),
                               ),
                             ),
+                          if (hasPlayer) ...[
                           // Fork: comments hidden in the player's comment panel.
                           ListTile(
                             title: Text(YtStrings.hiddenCommenters),
@@ -571,6 +587,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                                     child: Text(YtStrings.showHiddenAgain),
                                   ),
                           ),
+                          ],
                           ListTile(
                             title: Text(YtStrings.hiddenVideos(_settings.hiddenVideoCount)),
                             trailing: _settings.hiddenVideoCount == 0
@@ -582,6 +599,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                           ),
                         ],
                       ),
+                      if (hasPlayer) ...[
                       const SizedBox(height: 24),
                       _SectionTitle(YtStrings.captionsAndAudio),
                       _Card(
@@ -641,6 +659,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                           ),
                         ],
                       ),
+                      ],
                       // Fork: sign-in with a code (as on a TV): the
                       // account lists where the player can't sign in to
                       // youtube.com. On Android it sits at the top.
@@ -825,6 +844,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                           ],
                         ),
                       ],
+                      if (hasPlayer) ...[
                       const SizedBox(height: 24),
                       _SectionTitle(YtStrings.sponsorBlock),
                       _Card(
@@ -871,6 +891,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                           ),
                         ],
                       ),
+                      ],
                     ],
                   ),
                 ),

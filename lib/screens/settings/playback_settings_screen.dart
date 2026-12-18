@@ -303,7 +303,8 @@ class PlaybackSettingsScreen extends StatelessWidget {
           title: YtStrings.cropLetterbox,
           subtitle: YtStrings.cropLetterboxDescription,
         ),
-      if (PlatformDetector.isDesktopOS())
+      // Fork: only where the mini player exists (desktop without macOS, no TV mode).
+      if (PlatformDetector.isDesktopOS() && !Platform.isMacOS && !PlatformDetector.isTV())
         SettingSwitchTile(
           pref: SettingsService.backMinimizesPlayer,
           icon: Symbols.call_to_action_rounded,
