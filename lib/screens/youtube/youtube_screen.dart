@@ -2333,7 +2333,7 @@ class _SavedPlaylistRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final mono = tokens(context);
-    return Padding(
+    return _RemoveOnRight(child: Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: mono.surface,
@@ -2402,17 +2402,13 @@ class _SavedPlaylistRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: YtStrings.removeFromWatchlist,
-                  onPressed: onRemove,
-                  icon: const AppIcon(Symbols.close_rounded),
-                ),
+                _RemoveButton(tooltip: YtStrings.removeFromWatchlist, onPressed: onRemove),
               ],
             ),
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -2434,7 +2430,7 @@ class _WatchlistRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final mono = tokens(context);
-    return Padding(
+    return _RemoveOnRight(child: Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: mono.surface,
@@ -2510,17 +2506,13 @@ class _WatchlistRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: YtStrings.removeFromWatchlist,
-                  onPressed: onRemove,
-                  icon: const AppIcon(Symbols.close_rounded),
-                ),
+                _RemoveButton(tooltip: YtStrings.removeFromWatchlist, onPressed: onRemove),
               ],
             ),
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -2548,7 +2540,7 @@ class _ResumeCard extends StatelessWidget {
     final title = YouTubeSettings.instance.deArrowTitles ? DeArrow.instance.titleFor(video) : video.title;
     void resume() => unawaited(YouTubePlayerScreen.open(context, [video]));
 
-    return Material(
+    return _RemoveOnRight(child: Material(
       color: mono.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(mono.radiusMd),
@@ -2620,13 +2612,107 @@ class _ResumeCard extends StatelessWidget {
                 icon: const AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 20),
                 label: Text(YtStrings.resumeAt(_clock(progress.position))),
               ),
-              IconButton(
+              _RemoveButton(
                 tooltip: YtStrings.dismiss,
                 onPressed: () => unawaited(YouTubeSettings.instance.dismissAllResumes()),
-                icon: const AppIcon(Symbols.close_rounded, size: 20),
               ),
             ],
           ),
+        ),
+      ),
+    ));
+  }
+}
+
+
+/// Fork: Right from an entry (or its last control) goes to its remove
+/// button; Up and Down never land on it, so a remote can't select it by
+/// accident.
+class _RemoveOnRight extends StatelessWidget {
+  const _RemoveOnRight({required this.child});
+
+  final Widget child;
+
+  static KeyEventResult _onKey(FocusNode row, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (event.logicalKey != LogicalKeyboardKey.arrowRight) return KeyEventResult.ignored;
+    final current = FocusManager.instance.primaryFocus;
+    if (current == null || current.debugLabel == _RemoveButton.label) return KeyEventResult.ignored;
+    FocusNode? remove;
+    for (final n in row.descendants) {
+      if (n.debugLabel == _RemoveButton.label && n.canRequestFocus && n.context != null) {
+        remove = n;
+        break;
+      }
+    }
+    if (remove == null) return KeyEventResult.ignored;
+    final at = current.rect;
+    // Another control further right in the entry goes first (Resume).
+    final further = row.traversalDescendants.any(
+      (n) =>
+          n != current &&
+          n.canRequestFocus &&
+          n.context != null &&
+          !current.ancestors.contains(n) &&
+          n.rect.center.dx > at.center.dx + 1 &&
+          n.rect.top < at.bottom &&
+          n.rect.bottom > at.top,
+    );
+    if (further) return KeyEventResult.ignored;
+    remove.requestFocus();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(canRequestFocus: false, skipTraversal: true, onKeyEvent: _onKey, child: child);
+}
+
+/// Fork: the ✕ that removes an entry, clearly marked when selected.
+class _RemoveButton extends StatefulWidget {
+  const _RemoveButton({required this.tooltip, required this.onPressed});
+
+  static const label = 'youtube_remove_entry';
+
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  State<_RemoveButton> createState() => _RemoveButtonState();
+}
+
+class _RemoveButtonState extends State<_RemoveButton> {
+  final _focus = FocusNode(debugLabel: _RemoveButton.label, skipTraversal: true);
+  bool _focused = false;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = playerActiveColor(context);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (f) => setState(() => _focused = f),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        margin: const EdgeInsets.only(left: 4),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: _focused ? accent : Colors.transparent,
+          border: Border.all(color: _focused ? Colors.white : Colors.transparent, width: 2),
+          boxShadow: _focused ? [BoxShadow(color: accent.withValues(alpha: 0.7), blurRadius: 14)] : null,
+        ),
+        child: IconButton(
+          focusNode: _focus,
+          tooltip: widget.tooltip,
+          onPressed: widget.onPressed,
+          style: IconButton.styleFrom(overlayColor: Colors.transparent),
+          icon: AppIcon(Symbols.close_rounded, size: 20, color: _focused ? Colors.black : null),
         ),
       ),
     );
