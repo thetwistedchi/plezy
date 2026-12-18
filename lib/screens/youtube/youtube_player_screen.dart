@@ -27,6 +27,7 @@ import '../../services/youtube/youtube_settings.dart';
 import '../../services/browser/browser_native.dart';
 import '../../services/youtube/youtube_account_watch_later.dart';
 import '../../services/youtube/youtube_watchlist.dart';
+import '../../services/youtube/youtube_recommended.dart';
 import '../../services/youtube/youtube_tv_account.dart';
 import '../../services/youtube/youtube_webview.dart';
 import '../../theme/gapped_track_shape.dart';
@@ -353,12 +354,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     final service = YouTubeService.instance;
     final channelId = _video.channelId;
     // Fork: is the video part of one of the channel's playlists? Its next
-    // video then leads the "More from" row.
-    if (!_fromPlaylist && _settings.showChannelStrip) {
+    // video then leads the "More from" row, and the Recommended row on the
+    // YouTube page until it is watched or hidden.
+    if (_fromPlaylist) {
+      unawaited(YouTubeRecommended.instance.setUpNext(_nextInPlaylist, currentId: videoId));
+    } else {
       unawaited(
         service.nextInChannelPlaylist(channelId, videoId).then((found) {
+          unawaited(YouTubeRecommended.instance.setUpNext(found?.next, currentId: videoId));
           if (found == null || !mounted || generation != _metaGeneration) return;
-          setState(() => _channelPlaylistNext = (title: found.title, next: found.next));
+          if (_settings.showChannelStrip) setState(() => _channelPlaylistNext = (title: found.title, next: found.next));
         }).catchError((_) {}),
       );
     }

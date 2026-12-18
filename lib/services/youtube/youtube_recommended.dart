@@ -60,6 +60,20 @@ class YouTubeRecommended extends ChangeNotifier {
       (subscribed.contains(v.channelId) ? fromSubscribed : others).add(v);
     }
     if (settings.recommendedSubscribedOnly) others.clear();
+    // Fork: the next video of a playlist being watched leads the row until
+    // it is hidden ("Not interested") or watched.
+    final next = _upNext;
+    final upNext = next != null &&
+            !settings.isHidden(next.id) &&
+            !settings.isMuted(next.channelId) &&
+            (settings.progressOf(next.id)?.position ?? 0) < 30 &&
+            (settings.progressFraction(next.id) ?? 0) < 0.9
+        ? next
+        : null;
+    if (upNext != null) {
+      fromSubscribed.removeWhere((v) => v.id == upNext.id);
+      others.removeWhere((v) => v.id == upNext.id);
+    }
     final mixed = <YouTubeVideo>[];
     var otherIndex = 0;
     for (var i = 0; i < fromSubscribed.length; i++) {
@@ -69,12 +83,36 @@ class YouTubeRecommended extends ChangeNotifier {
     while (otherIndex < others.length && otherIndex < maxOthers) {
       mixed.add(others[otherIndex++]);
     }
-    return mixed;
+    return [?upNext, ...mixed];
+  }
+
+  static const _kUpNext = 'youtube_recommended_up_next';
+  YouTubeVideo? _upNext;
+
+  /// Fork: called by the player for the video [currentId] that plays: [next]
+  /// is the following video of its playlist, or null when there is none
+  /// (then a lead set for this very video is dropped: the playlist ended).
+  Future<void> setUpNext(YouTubeVideo? next, {required String currentId}) async {
+    await load();
+    if (next == null) {
+      if (_upNext?.id != currentId) return;
+      _upNext = null;
+      await _prefs!.remove(_kUpNext);
+    } else {
+      if (_upNext?.id == next.id) return;
+      _upNext = next;
+      await _prefs!.setString(_kUpNext, jsonEncode(next.toJson()));
+    }
+    notifyListeners();
   }
 
   Future<void> load() async {
     if (_prefs != null) return;
     _prefs = await SharedPreferences.getInstance();
+    try {
+      final raw = _prefs!.getString(_kUpNext);
+      if (raw != null) _upNext = YouTubeVideo.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {}
     try {
       final raw = _prefs!.getString(_kKey);
       final list = raw == null ? const [] : jsonDecode(raw) as List;
