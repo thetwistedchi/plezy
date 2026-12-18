@@ -34,6 +34,8 @@ Branch `retrowave`, repo thetwistedchi/plezy. Fork code is marked with `// Fork:
   the value in a variable first.
 - **Doc comments**: no `<...>` in `///` comments (read as HTML).
 - **New settings**: add the pref to the backup list in `settings_service.dart` (the fork check flags a missing one).
+  Show a setting only on the platforms where it does something (same guard as the feature, e.g.
+  `YouTubeWebView.isSupported` for the in-app YouTube player, `Platform.isWindows` for WebView2 options).
 - **Context**: no `BuildContext` use after an `await` without a `mounted` check.
 - **Extensions on State** (e.g. `media_detail/*.dart` parts): no `setState`; use the class's wrapper (`_setDetailState`).
 
