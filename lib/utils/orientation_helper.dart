@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
+import 'immersive_mode_guard.dart';
 import 'platform_detector.dart';
 
 class OrientationHelper {
@@ -42,10 +44,25 @@ class OrientationHelper {
     unawaited(lockLandscapeOrientation());
   }
 
-  /// Restores the app's default visible system UI mode.
+  /// Fork: Android phones and tablets: the status and navigation bars stay
+  /// hidden in the whole app; a swipe from the edge shows them briefly. A TV
+  /// has none, and a car's belong to the car.
+  static bool get _hidesSystemBars =>
+      Platform.isAndroid && !PlatformDetector.isTVDevice() && !PlatformDetector.isAutomotive();
+
+  /// Fork: hides the system bars for the whole app, once at startup (after
+  /// the TV and car detection).
+  static Future<void> applyAppSystemUI() async {
+    if (!_hidesSystemBars) return;
+    ImmersiveModeGuard.holdForApp();
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  /// Restores the app's default system UI mode.
   ///
   /// Should be called when exiting full-screen mode.
   static Future<void> restoreSystemUI() async {
+    if (_hidesSystemBars) return applyAppSystemUI();
     // Explicitly show both overlays first to clear any legacy immersive flags.
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

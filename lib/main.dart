@@ -230,6 +230,8 @@ void _bootstrapApp() {
 Future<StartupThemeResolution> _resolveStartupTheme() async {
   final settings = await SettingsService.getInstance();
   await TvDetectionService.getInstance(forceTv: settings.read(SettingsService.forceTvMode));
+  // Fork: no status or navigation bar on phones and tablets.
+  unawaited(OrientationHelper.applyAppSystemUI());
   // Fork: the HDMI-CEC hold workaround, when switched on.
   unawaited(CecHold.applyStored(settings));
   final palette = ThemeProvider.resolveStored(settings, unlocked: SupporterService.startupUnlocked(settings)).palette;

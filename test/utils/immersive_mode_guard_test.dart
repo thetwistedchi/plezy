@@ -53,6 +53,15 @@ void main() {
     expect(immersiveRequests(), hasLength(1));
   });
 
+  test('held for the app, a player releasing does not let the bars back', () async {
+    final player = Object();
+    ImmersiveModeGuard.holdForApp();
+    ImmersiveModeGuard.acquire(player);
+    ImmersiveModeGuard.release(player);
+    await systemShowsOverlays();
+    expect(immersiveRequests(), hasLength(1));
+  });
+
   test('bars staying hidden is not a re-show', () async {
     ImmersiveModeGuard.acquire(Object());
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(

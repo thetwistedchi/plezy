@@ -23,8 +23,20 @@ abstract final class ImmersiveModeGuard {
   static Object? _owner;
   static bool _listening = false;
 
+  /// Fork: the whole app is immersive, with or without a player.
+  static bool _heldForApp = false;
+
+  static void holdForApp() {
+    _heldForApp = true;
+    _listen();
+  }
+
   static void acquire(Object owner) {
     _owner = owner;
+    _listen();
+  }
+
+  static void _listen() {
     if (_listening) return;
     _listening = true;
     unawaited(SystemChrome.setSystemUIChangeCallback(_onSystemUiChange));
@@ -35,13 +47,14 @@ abstract final class ImmersiveModeGuard {
   }
 
   static Future<void> _onSystemUiChange(bool systemOverlaysAreVisible) async {
-    if (!systemOverlaysAreVisible || _owner == null) return;
+    if (!systemOverlaysAreVisible || (_owner == null && !_heldForApp)) return;
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
   @visibleForTesting
   static void resetForTesting() {
     _owner = null;
+    _heldForApp = false;
     _listening = false;
     unawaited(SystemChrome.setSystemUIChangeCallback(null));
   }

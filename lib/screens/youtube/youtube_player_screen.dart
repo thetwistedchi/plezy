@@ -19,7 +19,6 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../i18n/strings.g.dart';
-import '../../navigation/profile_navigation_scope.dart';
 import '../../services/fullscreen_state_manager.dart';
 import '../../services/discord_rpc_service.dart';
 import '../../services/music/music_playback_service.dart';
@@ -37,8 +36,6 @@ import '../../services/youtube/youtube_webview.dart';
 import '../../theme/gapped_track_shape.dart';
 import '../../theme/player_style.dart';
 import '../../utils/app_logger.dart';
-import '../../utils/immersive_mode_guard.dart';
-import '../../utils/orientation_helper.dart';
 import '../../widgets/app_icon.dart';
 import '../browser/browser_screen.dart';
 import 'youtube_channel_panel.dart';
@@ -148,57 +145,12 @@ class YouTubePlayerScreen extends StatefulWidget {
 
 enum _SidePanel { none, comments, channel, queue, description }
 
-class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> with RouteAware {
+class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   static _YouTubePlayerScreenState? _current;
 
   /// Fork: only a desktop window has a fullscreen to switch; on Android the
   /// player always fills the screen.
   static final bool _hasFullscreen = PlatformDetector.isDesktopOS();
-
-  // ---- Android system bars ----
-
-  /// Fork: phones and tablets: the status bar and the navigation buttons hide
-  /// while the player is the page on screen, as in the Plex player, and come
-  /// back for pages opened above it. Dialogs and menus don't count.
-  static final bool _hidesSystemBars = Platform.isAndroid && !PlatformDetector.isTV();
-  RouteObserver<PageRoute<dynamic>>? _pageObserver;
-  bool _systemBarsHidden = false;
-
-  void _setSystemBarsHidden(bool hidden) {
-    if (!_hidesSystemBars || _systemBarsHidden == hidden) return;
-    _systemBarsHidden = hidden;
-    if (hidden) {
-      // The guard hides them again when Android shows them by itself.
-      ImmersiveModeGuard.acquire(this);
-      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
-    } else {
-      ImmersiveModeGuard.release(this);
-      unawaited(OrientationHelper.restoreSystemUI());
-    }
-  }
-
-  @override
-  void didPush() => _setSystemBarsHidden(true);
-
-  @override
-  void didPopNext() => _setSystemBarsHidden(true);
-
-  @override
-  void didPushNext() => _setSystemBarsHidden(false);
-
-  @override
-  void didPop() => _setSystemBarsHidden(false);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_hidesSystemBars || _pageObserver != null) return;
-    final observer = ProfileNavigationScope.maybeOf(context)?.routeObserver;
-    final route = ModalRoute.of(context);
-    if (observer == null || route is! PageRoute<dynamic>) return;
-    _pageObserver = observer;
-    observer.subscribe(this, route); // calls didPush
-  }
 
   static const _speeds = YouTubeSettings.speedChoices;
   static const _apiSpeeds = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
@@ -401,8 +353,6 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> with RouteAwa
   @override
   void dispose() {
     if (_current == this) _current = null;
-    _pageObserver?.unsubscribe(this);
-    _setSystemBarsHidden(false);
     final mini = _mini;
     if (mini != null) VideoMiniPlayer.instance.clear(mini);
     _syncHistory();
