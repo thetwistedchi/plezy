@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dart_discord_presence/dart_discord_presence.dart';
 import 'package:flutter/foundation.dart';
@@ -376,6 +377,7 @@ class DiscordRPCService {
       await rpc.initialize(_applicationId);
     } catch (e) {
       appLogger.w('Failed to initialize Discord RPC', error: e);
+      unawaited(_logPipes());
       // Only clean up when this attempt's client is still current. A stale
       // failure's client was already torn down by whoever replaced it, and
       // _teardownRpc disposes whatever _rpc holds now — the successor.
@@ -383,6 +385,23 @@ class DiscordRPCService {
         _teardownRpc();
         _scheduleReconnect();
       }
+    }
+  }
+
+  /// Fork: which Discord pipes exist (Discord opens discord-ipc-0..9). None:
+  /// Discord isn't running for this user; one that can't be opened: Discord
+  /// runs as administrator and the app doesn't (or the other way round).
+  Future<void> _logPipes() async {
+    if (!Platform.isWindows) return;
+    try {
+      final names = <String>[];
+      await for (final entry in Directory(r'\\.\pipe\').list()) {
+        final name = entry.path.split(r'\').last;
+        if (name.toLowerCase().startsWith('discord-ipc')) names.add(name);
+      }
+      appLogger.d('Discord RPC: pipes found: ${names.isEmpty ? 'none' : names.join(', ')}');
+    } catch (e) {
+      appLogger.d('Discord RPC: could not list pipes', error: e);
     }
   }
 
