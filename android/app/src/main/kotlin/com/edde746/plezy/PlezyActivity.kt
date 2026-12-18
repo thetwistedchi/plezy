@@ -543,6 +543,11 @@ class PlezyActivity : FlutterActivity() {
           KeyEvent.KEYCODE_DPAD_CENTER -> {
             if (shouldForwardDpadBeforeIme()) {
               logTextInputDiag { "preIme forwarding-to-Flutter-and-consuming ${describeKeyEvent(event)}" }
+              // Fork: OK sent this way never reaches the activity's
+              // dispatchKeyEvent, so the CEC hold filter runs here too.
+              if (CecHoldFilter.filter(event) { e -> super.dispatchKeyEvent(e.withoutModifierScanCode()) }) {
+                return true
+              }
               super.dispatchKeyEvent(event.withoutModifierScanCode())
               return true
             }

@@ -44,6 +44,7 @@ internal object CecHoldFilter {
    */
   fun filter(event: KeyEvent, send: (KeyEvent) -> Unit): Boolean {
     if (!enabled || event.keyCode !in keys) return false
+    Log.i(TAG, "${if (event.action == KeyEvent.ACTION_DOWN) "down" else "up"} ${KeyEvent.keyCodeToString(event.keyCode)} repeat=${event.repeatCount} t=${event.eventTime}")
     // A remote that already repeats the way Android expects: nothing to do.
     if (event.repeatCount > 0) return false
     when (event.action) {
@@ -54,7 +55,7 @@ internal object CecHoldFilter {
           release = null
           pendingUp = null
           repeat++
-          Log.d(TAG, "press ${event.eventTime - lastUpAt} ms after release: held (repeat $repeat)")
+          Log.i(TAG, "press ${event.eventTime - lastUpAt} ms after release: held (repeat $repeat)")
           send(KeyEvent.changeTimeRepeat(held, event.eventTime, repeat))
           return true
         }
