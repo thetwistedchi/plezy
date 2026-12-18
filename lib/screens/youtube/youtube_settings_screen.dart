@@ -22,6 +22,7 @@ import '../../widgets/app_icon.dart';
 import 'youtube_channels_screen.dart';
 import 'youtube_guide_screen.dart';
 import 'youtube_strings.dart';
+import 'youtube_tv_sign_in_dialog.dart';
 import 'youtube_web_sign_in_screen.dart';
 import 'youtube_routes.dart';
 
@@ -1081,6 +1082,7 @@ class _TvSignInCardState extends State<_TvSignInCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(YtStrings.tvSignInEnterAt(pending.url), style: theme.textTheme.bodyMedium),
+                    YouTubeTvSignInLink(url: pending.url, code: pending.code),
                     const SizedBox(height: 8),
                     SelectableText(
                       pending.code,

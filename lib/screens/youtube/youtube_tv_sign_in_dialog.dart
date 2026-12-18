@@ -3,12 +3,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/youtube/youtube_account_history.dart';
 import '../../services/youtube/youtube_account_watch_later.dart';
 import '../../services/youtube/youtube_tv_account.dart';
 import '../../theme/mono_tokens.dart';
 import '../../theme/player_style.dart';
+import '../../utils/platform_detector.dart';
+import '../../widgets/app_icon.dart';
 import 'youtube_strings.dart';
 
 /// Shows the code dialog and starts the sign-in; true when it succeeded.
@@ -74,6 +78,7 @@ class _TvSignInDialogState extends State<_TvSignInDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(YtStrings.tvSignInEnterAt(pending.url), style: theme.textTheme.bodyMedium),
+              YouTubeTvSignInLink(url: pending.url, code: pending.code),
               const SizedBox(height: 12),
               SelectableText(
                 pending.code,
@@ -93,6 +98,32 @@ class _TvSignInDialogState extends State<_TvSignInDialog> {
         if (_error != null) TextButton(onPressed: () => unawaited(_start()), child: Text(YtStrings.tvSignInButton)),
         TextButton(autofocus: true, onPressed: () => Navigator.of(context).pop(false), child: Text(YtStrings.cancel)),
       ],
+    );
+  }
+}
+
+/// Fork: the sign-in address as a link (not on a TV, which has no browser
+/// to open it in): opens Google's page with the code already filled in.
+class YouTubeTvSignInLink extends StatelessWidget {
+  const YouTubeTvSignInLink({super.key, required this.url, required this.code});
+
+  final String url;
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    if (PlatformDetector.isTV()) return const SizedBox.shrink();
+    final base = Uri.tryParse(url.startsWith('http') ? url : 'https://$url');
+    if (base == null) return const SizedBox.shrink();
+    final link = base.replace(queryParameters: {...base.queryParameters, 'user_code': code});
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+        onPressed: () => unawaited(launchUrl(link, mode: LaunchMode.externalApplication)),
+        icon: const AppIcon(Symbols.open_in_new_rounded, size: 18),
+        label: Text(url),
+      ),
     );
   }
 }

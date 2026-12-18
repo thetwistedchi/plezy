@@ -2081,7 +2081,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 tooltip: _muted ? YtStrings.unmute : YtStrings.mute,
                 onPressed: _toggleMute,
               ),
-              if (_show('volume'))
+              // Fork: no slider on a TV; the remote sets the volume.
+              if (_show('volume') && !_tv)
                 SizedBox(
                 width: 110,
                 child: SliderTheme(
