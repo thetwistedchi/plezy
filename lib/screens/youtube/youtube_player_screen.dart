@@ -784,6 +784,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _expectPlayback(const Duration(seconds: 5));
   }
 
+  /// Fork: the touch that just started found the controls hidden: it only
+  /// brings them up. The next one, with the controls up, plays or pauses. A
+  /// mouse shows them by moving, so a click always plays or pauses.
+  bool _tapOnlyShowsControls = false;
+
+  void _onVideoTap() {
+    if (!_tapOnlyShowsControls) _togglePlay();
+  }
+
   /// After sleep the page can look fine while its media pipeline is dead:
   /// play and load do nothing. If playback hasn't started within [wait],
   /// start a fresh browser and play from the same spot.
@@ -1872,7 +1881,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         behavior: HitTestBehavior.translucent,
         onPointerHover: (_) => _showControls(),
         onPointerMove: (_) => _showControls(),
-        onPointerDown: (_) {
+        onPointerDown: (event) {
+          _tapOnlyShowsControls = event.kind == ui.PointerDeviceKind.touch && !_controlsVisible;
           _focusNode.requestFocus();
           _showControls();
         },
@@ -1891,11 +1901,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               ColoredBox(color: Colors.black, child: Center(child: CircularProgressIndicator(color: accent)))
             else ...[
               // Takes clicks and hovers away from the embed, so YouTube's own
-              // hover UI never shows: click plays/pauses, double-click
-              // toggles fullscreen.
+              // hover UI never shows: click plays/pauses (touch: once the
+              // controls are up), double-click toggles fullscreen.
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: _togglePlay,
+                onTap: _onVideoTap,
                 onDoubleTap: _hasFullscreen ? () => unawaited(_toggleFullscreen()) : null,
               ),
             ],
