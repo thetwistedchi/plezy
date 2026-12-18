@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../utils/app_logger.dart';
 import 'secure_token_store.dart';
+import 'youtube_channels.dart';
 import 'youtube_service.dart';
 import 'youtube_webview.dart';
 
@@ -120,6 +121,8 @@ class YouTubeTvAccount extends ChangeNotifier {
             await _tokenStore.write(_refreshToken);
             await _prefs!.setString(_kClient, '$clientId|$clientSecret');
             unawaited(_loadAccountName());
+            // Fork: the subscriptions fill the feed right away.
+            if (_refreshToken.isNotEmpty) unawaited(importSubscriptions());
             notifyListeners();
             return _refreshToken.isEmpty ? 'Google sent no refresh token' : null;
           case 'authorization_pending':
@@ -317,6 +320,43 @@ class YouTubeTvAccount extends ChangeNotifier {
   }
 
   /// The account's History as videos (newest first).
+  /// Fork: the subscribed channels, from the TV app's Subscriptions page:
+  /// its channel list on the side, plus the channels of the videos shown.
+  Future<List<LocalChannel>?> subscriptions() async {
+    final page = await _innertube('browse', {'browseId': 'FEsubscriptions'});
+    if (page == null) return null;
+    final found = <String, String>{};
+    _walk(page, (o) {
+      final tab = o['tabRenderer'];
+      if (tab is! Map) return;
+      String? id;
+      _walk(tab['endpoint'], (e) {
+        final b = e['browseEndpoint'];
+        if (id == null && b is Map && b['browseId'] is String && (b['browseId'] as String).startsWith('UC')) {
+          id = b['browseId'] as String;
+        }
+      });
+      final channelId = id;
+      if (channelId != null) found.putIfAbsent(channelId, () => _text(tab['title']));
+    });
+    final videos = await browse('FEsubscriptions', pages: 3) ?? const [];
+    for (final v in videos) {
+      final id = v['ci'] as String? ?? '';
+      if (id.startsWith('UC')) found.putIfAbsent(id, () => v['c'] as String? ?? '');
+    }
+    return [for (final e in found.entries) LocalChannel(e.key, e.value.isEmpty ? e.key : e.value)];
+  }
+
+  /// Fork: adds the account's subscriptions to the followed channels, whose
+  /// uploads then fill the feed. The number added, null when it failed.
+  Future<int?> importSubscriptions() async {
+    final channels = await subscriptions();
+    if (channels == null) return null;
+    final added = await YouTubeChannels.instance.addAll(channels);
+    appLogger.i('YouTube TV: ${channels.length} subscriptions, $added new');
+    return added;
+  }
+
   Future<List<YouTubeVideo>?> historyVideos() async {
     final raw = await browse('FEhistory');
     return raw?.map(videoOf).toList();

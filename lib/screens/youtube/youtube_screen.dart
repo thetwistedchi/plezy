@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../focus/key_event_utils.dart';
 import '../../services/settings_service.dart';
 import '../../services/youtube/youtube_auth.dart';
 import '../../services/youtube/youtube_channels.dart';
@@ -84,8 +85,15 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     YouTubeChannels.instance.addListener(_onSettingsChanged);
     YouTubeChannelGroups.instance.addListener(_onGroupsChanged);
     unawaited(
-      Future.wait([_settings.load(), YouTubeChannels.instance.load()]).then((_) {
+      Future.wait([_settings.load(), YouTubeChannels.instance.load(), YouTubeTvAccount.instance.load()]).then((_) {
         _onSettingsChanged();
+        // Fork: signed in with a code but nothing followed yet: take the
+        // account's subscriptions (once per app run).
+        final tv = YouTubeTvAccount.instance;
+        if (tv.isSignedIn && !_settings.isSignedIn && YouTubeChannels.instance.isEmpty && !_tvImportTried) {
+          _tvImportTried = true;
+          unawaited(tv.importSubscriptions());
+        }
         unawaited(YouTubeWebView.backfillHistory());
         unawaited(YouTubeWebView.syncAccountProgress());
       }),
@@ -93,7 +101,6 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     unawaited(_watchlist.load());
     unawaited(_accountWatchLater.load());
     unawaited(_history.load());
-    unawaited(YouTubeTvAccount.instance.load());
     // Fork: markers compare against the previous visit; this visit is
     // stamped right away, as the feed screen may never be disposed.
     unawaited(_settings.load().then((_) {
@@ -118,6 +125,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
   }
 
   int _channelCount = 0;
+  static bool _tvImportTried = false;
 
   void _onGroupsChanged() {
     if (mounted) setState(() {});
@@ -288,9 +296,29 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
               onGuide: _openGuide,
             );
           }
-          if (_view == _YtView.watchlist) return _buildWatchlist(context);
-          if (_view == _YtView.accountWatchLater) return _buildAccountWatchLater(context);
-          if (_view == _YtView.history) return _buildHistory(context);
+          // Fork: Back (remote, Android, mouse) from Watchlist, Watch later or
+          // History returns to Subscriptions first.
+          if (_view != _YtView.subscriptions) {
+            return PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) setState(() => _view = _YtView.subscriptions);
+              },
+              // The TV remote's Back arrives as a key, before the main screen
+              // moves focus to the sidebar.
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: (_, event) =>
+                    handleBackKeyAction(event, () => setState(() => _view = _YtView.subscriptions)),
+                child: switch (_view) {
+                  _YtView.watchlist => _buildWatchlist(context),
+                  _YtView.accountWatchLater => _buildAccountWatchLater(context),
+                  _ => _buildHistory(context),
+                },
+              ),
+            );
+          }
           // Fork: system back (Android, mouse back button) leaves the search.
           return PopScope(
             canPop: _query == null,
@@ -316,6 +344,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
 
   Widget _buildFeed(BuildContext context) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 1300;
     final mono = tokens(context);
     final searching = _query != null;
     final latestPerChannel = !searching && _group == YouTubeChannelGroupsBar.latestPerChannel;
@@ -485,6 +514,45 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          // Fork: narrow screens (TV, Android, small windows): the view
+          // switch gets its own line, search and the sort/filter pills the
+          // next, so no label has to wrap.
+          if (compact) ...[
+            SingleChildScrollView(scrollDirection: Axis.horizontal, child: _viewSwitch(context)),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _searchField(context),
+                      if (!searching) ...[
+                      if (!latestPerChannel)
+                      SegmentedButton<YouTubeSort>(
+                        style: _segmentStyle(context),
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(value: YouTubeSort.newest, label: Text(YtStrings.newest)),
+                          ButtonSegment(value: YouTubeSort.relevant, label: Text(YtStrings.mostRelevant)),
+                        ],
+                        selected: {_sort},
+                        onSelectionChanged: (s) => setState(() => _sort = s.first),
+                      ),
+                      SegmentedButton<YouTubeFilter>(
+                        style: _segmentStyle(context),
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(value: YouTubeFilter.all, label: Text(YtStrings.all)),
+                          ButtonSegment(value: YouTubeFilter.unwatched, label: Text(YtStrings.unwatched)),
+                          ButtonSegment(value: YouTubeFilter.continueWatching, label: Text(YtStrings.continueWatching)),
+                        ],
+                        selected: {_filter},
+                        onSelectionChanged: (s) => setState(() => _filter = s.first),
+                      ),
+                    ],
+              ],
+            ),
+          ] else
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [

@@ -933,6 +933,18 @@ class _TvSignInCardState extends State<_TvSignInCard> {
     super.dispose();
   }
 
+  bool _importing = false;
+
+  Future<void> _importSubs() async {
+    setState(() => _importing = true);
+    final added = await _account.importSubscriptions();
+    if (!mounted) return;
+    setState(() => _importing = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(added == null ? YtStrings.tvImportSubsFailed : YtStrings.tvImportSubsDone(added))),
+    );
+  }
+
   Future<void> _signIn() async {
     setState(() => _error = null);
     final error = await _account.signIn();
@@ -1000,12 +1012,16 @@ class _TvSignInCardState extends State<_TvSignInCard> {
                 children: [
                   if (pending != null)
                     OutlinedButton(onPressed: _account.cancelSignIn, child: Text(YtStrings.cancel))
-                  else if (_account.isSignedIn)
+                  else if (_account.isSignedIn) ...[
+                    FilledButton(
+                      onPressed: _importing ? null : () => unawaited(_importSubs()),
+                      child: Text(YtStrings.tvImportSubs),
+                    ),
                     OutlinedButton(
                       onPressed: () => unawaited(_account.signOut()),
                       child: Text(YtStrings.tvSignOut),
-                    )
-                  else
+                    ),
+                  ] else
                     FilledButton(onPressed: () => unawaited(_signIn()), child: Text(YtStrings.tvSignInButton)),
                 ],
               ),

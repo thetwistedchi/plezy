@@ -518,6 +518,11 @@ class YtStrings {
     'Signs in to your YouTube account the way TV apps do: enter a code on your phone or PC. Gives History and Watch later where the player itself can\'t sign in.',
     'Meldet dein YouTube-Konto an wie TV-Apps: Code am Handy oder PC eingeben. Für Verlauf und „Später ansehen“, wo sich der Player selbst nicht anmelden kann.',
   );
+  static String get tvImportSubs => _t('Import subscriptions', 'Abos importieren');
+  static String get tvImportSubsFailed =>
+      _t('Could not read the subscriptions. Try again later.', 'Die Abos konnten nicht gelesen werden. Versuch es später nochmal.');
+  static String tvImportSubsDone(int added) =>
+      _t('$added channels added to the feed.', '$added Kanäle zum Feed hinzugefügt.');
   static String get tvSignInButton => _t('Show code', 'Code anzeigen');
   static String tvSignInEnterAt(String url) => _t('Go to $url and enter this code:', 'Öffne $url und gib diesen Code ein:');
   static String get tvSignInWaiting => _t('Waiting for the code to be entered…', 'Warte auf die Eingabe des Codes…');

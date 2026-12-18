@@ -72,6 +72,21 @@ class YouTubeChannels extends ChangeNotifier {
     return true;
   }
 
+  /// Fork: adds several channels with one save; the number added.
+  Future<int> addAll(Iterable<LocalChannel> channels) async {
+    await load();
+    var added = 0;
+    for (final c in channels) {
+      if (contains(c.id)) continue;
+      _channels.add(c);
+      added++;
+    }
+    if (added == 0) return 0;
+    _channels.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    await _save();
+    return added;
+  }
+
   Future<void> remove(String id) async {
     await load();
     _channels.removeWhere((c) => c.id == id);
