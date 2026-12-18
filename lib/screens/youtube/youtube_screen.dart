@@ -889,7 +889,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
           ),
           if (_resumeVideo() case final resume? when !searching)
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(32, 20, 32, 0),
+              padding: EdgeInsets.fromLTRB(32, _smallPills ? 8 : 16, 32, 0),
               sliver: SliverToBoxAdapter(child: _ResumeCard(video: resume.video, progress: resume.progress)),
             ),
           if (_service.isLoading && !searching)
@@ -2465,14 +2465,15 @@ class _ResumeCard extends StatelessWidget {
       child: InkWell(
         onTap: resume,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          // Fork: compact, one line of text less.
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Row(
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: SizedBox(
-                  width: 160,
-                  height: 90,
+                  width: 96,
+                  height: 54,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -2498,23 +2499,21 @@ class _ResumeCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(YtStrings.resumeWatching, style: theme.textTheme.labelMedium?.copyWith(color: mono.textMuted)),
-                    const SizedBox(height: 4),
                     Text(
                       title,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
-                      '${video.channelTitle} · ${_clock(progress.position)} / ${_clock(progress.duration)}',
+                      '${YtStrings.resumeWatching} · ${video.channelTitle} · ${_clock(progress.position)} / ${_clock(progress.duration)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
