@@ -669,7 +669,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: _smallPills ? 8 : 12),
           // Fork: narrow screens (TV, Android, small windows): the view
           // switch gets its own line, search and the sort/filter pills the
           // next, so no label has to wrap.
@@ -680,10 +680,19 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           // the sort and filter as single buttons that open a short list;
           // while searching, the query with a button to leave it.
           if (_smallPills)
-            // Fork: Android (remote first): one row of chips like the channel
-            // groups below: the views, then sort and filter, each opening a
+            // Fork: Android (remote first): one compact row of chips: the
+            // views, then the channel group, sort and filter, each opening a
             // short list; while searching, the query to change or leave.
-            SingleChildScrollView(
+            Theme(
+              data: theme.copyWith(
+                chipTheme: theme.chipTheme.copyWith(
+                  visualDensity: VisualDensity.compact,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 spacing: 8,
@@ -703,6 +712,15 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                       onDeleted: _clearSearch,
                     )
                   else ...[
+                    YouTubeChannelGroupsBar(
+                      compact: true,
+                      selected: latestPerChannel ? YouTubeChannelGroupsBar.latestPerChannel : group?.name,
+                      channels: feedChannels,
+                      channelCategories: YouTubeCategories.ofChannels([
+                        for (final v in _service.videos) (channelId: v.channelId, categoryId: v.categoryId),
+                      ]),
+                      onSelected: (name) => setState(() => _group = name),
+                    ),
                     if (!latestPerChannel)
                       _choiceChip<YouTubeSort>(
                         icon: Symbols.sort_rounded,
@@ -722,6 +740,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                     ),
                   ],
                 ],
+              ),
               ),
             )
           else if (compact) ...[
@@ -816,7 +835,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
       child: CustomScrollView(
         slivers: [
           if (!pinHeader) SliverToBoxAdapter(child: header),
-          if (!searching)
+          // Fork: on Android the group is a chip in the header row.
+          if (!searching && !_smallPills)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
             sliver: SliverToBoxAdapter(

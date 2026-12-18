@@ -17,7 +17,12 @@ class YouTubeChannelGroupsBar extends StatelessWidget {
     required this.onSelected,
     required this.channels,
     this.channelCategories = const {},
+    this.compact = false,
   });
+
+  /// Fork: one chip naming the current choice, which opens a list of all
+  /// of them (Android, where it sits in the row with the views).
+  final bool compact;
 
   /// Fork: [selected] value of the pill that shows each channel's newest
   /// video once.
@@ -41,6 +46,18 @@ class YouTubeChannelGroupsBar extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final groups = store.groups;
+        if (compact) {
+          final label = selected == null
+              ? YtStrings.allChannels
+              : selected == latestPerChannel
+              ? YtStrings.latestPerChannel
+              : selected!;
+          return ActionChip(
+            avatar: const AppIcon(Symbols.folder_rounded, size: 18),
+            label: Text(label),
+            onPressed: () => unawaited(_pick(context, groups)),
+          );
+        }
         return Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -101,6 +118,61 @@ class YouTubeChannelGroupsBar extends StatelessWidget {
 }
 
 extension on YouTubeChannelGroupsBar {
+  /// Fork: the compact chip's list: all channels, latest per channel, the
+  /// groups (each with an edit button), new group and suggestions.
+  Future<void> _pick(BuildContext context, List<YouTubeChannelGroup> groups) async {
+    Widget option(String value, String text, {IconData? icon, VoidCallback? onEdit}) => SimpleDialogOption(
+      onPressed: () => Navigator.of(context).pop(value),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 28,
+            child: value == (selected ?? '')
+                ? const AppIcon(Symbols.check_rounded, size: 18)
+                : icon == null
+                ? null
+                : AppIcon(icon, size: 18),
+          ),
+          Expanded(child: Text(text)),
+          if (onEdit != null)
+            IconButton(
+              tooltip: YtStrings.editGroup,
+              visualDensity: VisualDensity.compact,
+              onPressed: onEdit,
+              icon: const AppIcon(Symbols.edit_rounded, size: 18),
+            ),
+        ],
+      ),
+    );
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        children: [
+          option('', YtStrings.allChannels),
+          option(YouTubeChannelGroupsBar.latestPerChannel, YtStrings.latestPerChannel, icon: Symbols.view_carousel_rounded),
+          for (final group in groups)
+            option(
+              group.name,
+              '${group.name} (${group.channelIds.length})',
+              onEdit: () => Navigator.of(dialogContext).pop('\u0000edit:${group.name}'),
+            ),
+          const Divider(),
+          option('\u0000new', YtStrings.newGroup, icon: Symbols.add_rounded),
+          option('\u0000suggest', YtStrings.suggestGroups, icon: Symbols.auto_awesome_rounded),
+        ],
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    if (picked == '\u0000new') return _edit(context, null);
+    if (picked == '\u0000suggest') return _suggest(context);
+    if (picked.startsWith('\u0000edit:')) {
+      final group = YouTubeChannelGroups.instance.byName(picked.substring(6));
+      if (group != null) await _edit(context, group);
+      return;
+    }
+    onSelected(picked.isEmpty ? null : picked);
+  }
+
   /// Offers one group per category found among the feed's channels and
   /// creates (or extends) the ones picked.
   Future<void> _suggest(BuildContext context) async {
