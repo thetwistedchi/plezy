@@ -1,10 +1,10 @@
-# Codemagic: macOS build of Plezy Retrowave. Runs by itself for every new
-# release tag (v*) and attaches the DMG to that GitHub release; can also be
-# started by hand ("Start new build", workflow "macOS (Plezy Retrowave)"),
-# then the DMG is only kept under the build's artifacts, unless the variable
-# RELEASE_TAG (e.g. v1.3.5) is set in the start dialog: then it is attached
-# to that release. (A tag made before this file existed builds with the old
-# file, so build such a release from the branch with RELEASE_TAG.)
+# Codemagic: macOS build of Plezy Retrowave, now only a manual fallback
+# (the free plan has 250 build minutes a month): releases are built by the
+# GitHub workflow .github/workflows/macos-retrowave.yml. Start it by hand
+# ("Start new build", workflow "macOS (Plezy Retrowave)") when GitHub's Mac
+# runners are unavailable; set the variable RELEASE_TAG (e.g. v1.3.5) in the
+# start dialog to attach the DMG to that release, else it is only kept under
+# the build's artifacts.
 #
 # Needs in Codemagic (once): the environment variable group "github" with
 # GITHUB_TOKEN (a token with write access to the repo's releases, marked
@@ -14,12 +14,6 @@ workflows:
     name: macOS (Plezy Retrowave)
     instance_type: mac_mini_m2
     max_build_duration: 60
-    triggering:
-      events:
-        - tag
-      tag_patterns:
-        - pattern: 'v*'
-          include: true
     environment:
       groups:
         - github

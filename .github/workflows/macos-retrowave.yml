@@ -5,9 +5,13 @@ name: macOS build (Plezy Retrowave)
 # attaches the DMG to it; can also be started by hand under Actions ›
 # "macOS build (Plezy Retrowave)" › Run workflow (with a tag to attach to).
 
-# Releases are built on Codemagic now (codemagic.yaml): GitHub's Mac
-# runners stayed unavailable for weeks. This workflow is kept for manual runs.
+# Releases are built here again: Codemagic's free plan is down to 250 build
+# minutes a month (about 12 builds), and Mac runners cost nothing for a
+# public repository. Codemagic (codemagic.yaml) stays as a manual fallback
+# for when GitHub's Mac runners are unavailable.
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -15,13 +19,18 @@ on:
         default: ''
         type: string
       runner:
-        description: Mac runner (macos-15 uses its Xcode 26 when macos-26 runners are scarce)
-        default: macos-26
+        description: Mac runner (macos-15 with its Xcode 26 is the most available)
+        default: macos-15
         type: choice
-        options: [macos-26, macos-15]
+        options: [macos-15, macos-26]
 
 permissions:
   contents: write
+
+# One build per release; a newer run for the same tag replaces an older one.
+concurrency:
+  group: macos-${{ github.event.release.tag_name || inputs.release_tag || github.ref }}
+  cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: "3.47.1"
@@ -35,7 +44,9 @@ jobs:
     # Flutter's release build is universal, so the DMG runs on Intel too.
     # A manual run can pick macos-15 with its Xcode 26 (same SDK) when no
     # macos-26 runner is free.
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    # Fork: macos-15 (Apple Silicon, with Xcode 26 selected below) by
+    # default: those runners are far easier to get than macos-26.
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -44,7 +55,7 @@ jobs:
           ref: ${{ env.RELEASE_TAG || github.ref }}
 
       - name: Select Xcode 26 (macos-15)
-        if: ${{ inputs.runner == 'macos-15' }}
+        if: ${{ (inputs.runner || 'macos-15') == 'macos-15' }}
         run: |
           set -euo pipefail
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)
