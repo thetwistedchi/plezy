@@ -1062,11 +1062,13 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mono = tokens(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: mono.surface,
+    // Fork: a Material, so the rows' focus and hover highlights draw on the
+    // card instead of underneath its background.
+    return Material(
+      color: mono.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(mono.radiusLg),
-        border: Border.all(color: mono.outline),
+        side: BorderSide(color: mono.outline),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
