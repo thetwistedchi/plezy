@@ -1760,6 +1760,28 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     );
   }
 
+  /// Fork: the control selected with the remote (or Tab) stands out over the
+  /// video: a bright tint and a thick ring in the accent colour.
+  static ThemeData _controlsFocusTheme(ThemeData theme, Color accent) {
+    final fill = accent.withValues(alpha: 0.4);
+    WidgetStateProperty<BorderSide?> ring(BorderSide? idle) => WidgetStateProperty.resolveWith(
+      (s) => s.contains(WidgetState.focused) ? BorderSide(color: accent, width: 3) : idle,
+    );
+    final overlay = WidgetStateProperty.resolveWith<Color?>((s) => s.contains(WidgetState.focused) ? fill : null);
+    return theme.copyWith(
+      focusColor: fill,
+      iconButtonTheme: IconButtonThemeData(
+        style: (theme.iconButtonTheme.style ?? const ButtonStyle()).copyWith(side: ring(null), overlayColor: overlay),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: (theme.outlinedButtonTheme.style ?? const ButtonStyle()).copyWith(side: ring(null), overlayColor: overlay),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: (theme.textButtonTheme.style ?? const ButtonStyle()).copyWith(side: ring(null), overlayColor: overlay),
+      ),
+    );
+  }
+
   Widget _fade(Widget child) {
     // Fork: hidden controls can't be reached with the remote either.
     return ExcludeFocus(
@@ -1773,7 +1795,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           opaque: false,
           onEnter: (_) => _pointerOnControls = true,
           onExit: (_) => _pointerOnControls = false,
-          child: child,
+          child: Theme(data: _controlsFocusTheme(Theme.of(context), playerActiveColor(context)), child: child),
         ),
       ),
       ),
@@ -2407,7 +2429,9 @@ class _PlayButton extends StatelessWidget {
     // Fork: retrowave draws the neon play glyph on a dark disc, like the
     // in-app player.
     final retro = RetroColors.isActive(context);
-    return Tooltip(
+    return _FocusRing(
+      shape: BoxShape.circle,
+      child: Tooltip(
       message: tooltip,
       child: RepaintBoundary(
         child: Material(
@@ -2436,6 +2460,44 @@ class _PlayButton extends StatelessWidget {
           ),
         ),
       ),
+      ),
+    );
+  }
+}
+
+/// Fork: a bright accent ring and glow around a control while it (or
+/// something in it) is selected with the remote or the keyboard.
+class _FocusRing extends StatefulWidget {
+  const _FocusRing({required this.child, this.shape = BoxShape.rectangle});
+
+  final Widget child;
+  final BoxShape shape;
+
+  @override
+  State<_FocusRing> createState() => _FocusRingState();
+}
+
+class _FocusRingState extends State<_FocusRing> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = playerActiveColor(context);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (f) => setState(() => _focused = f),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          shape: widget.shape,
+          borderRadius: widget.shape == BoxShape.circle ? null : BorderRadius.circular(24),
+          border: Border.all(color: _focused ? accent : Colors.transparent, width: 3),
+          boxShadow: _focused ? [BoxShadow(color: accent.withValues(alpha: 0.6), blurRadius: 14)] : null,
+        ),
+        child: widget.child,
+      ),
     );
   }
 }
@@ -2463,7 +2525,8 @@ class _RatingPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final liked = rating == 'like';
     final disliked = rating == 'dislike';
-    return Container(
+    return _FocusRing(
+      child: Container(
       height: 40,
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.45),
@@ -2533,6 +2596,7 @@ class _RatingPill extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }
