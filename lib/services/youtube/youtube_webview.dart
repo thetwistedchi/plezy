@@ -1488,11 +1488,11 @@ tag.src = 'https://www.youtube.com/iframe_api';
 document.head.appendChild(tag);
 function onYouTubeIframeAPIReady(){
   player = new YT.Player('p', {
-    width: '100%', height: '100%', videoId: q.get('v'),
+    width: '100%', height: '100%', videoId: q.get('v') || undefined,
     playerVars: { controls: 0, autoplay: 1, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1, fs: 0,
       start: Math.floor(+(q.get('t') || 0)), origin: location.origin, enablejsapi: 1, hl: q.get('hl') || 'en' },
     events: {
-      onReady: function(){ ready = true; post({t: 'ready'}); player.playVideo(); },
+      onReady: function(){ ready = true; post({t: 'ready'}); if (q.get('v')) player.playVideo(); },
       onStateChange: function(e){ post({t: 'state', s: e.data}); },
       onError: function(e){ post({t: 'error', code: e.data}); },
       onPlaybackRateChange: function(e){ post({t: 'rate', r: e.data}); }

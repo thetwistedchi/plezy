@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../focus/dpad_select_long_press_controller.dart';
+import '../../utils/platform_detector.dart';
 import '../../focus/key_event_utils.dart';
 import '../../services/settings_service.dart';
 import '../../services/youtube/youtube_auth.dart';
@@ -17,6 +19,7 @@ import '../../services/youtube/youtube_tv_account.dart';
 import '../../services/youtube/youtube_watchlist.dart';
 import '../../services/youtube/youtube_account_history.dart';
 import '../../services/youtube/youtube_account_watch_later.dart';
+import '../../services/youtube/youtube_player_host.dart';
 import '../../services/youtube/youtube_recommended.dart';
 import '../../services/youtube/youtube_webview.dart';
 import '../../theme/mono_tokens.dart';
@@ -99,6 +102,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
         unawaited(YouTubeWebView.syncAccountProgress());
       }),
     );
+    // Fork: Android loads the player page ahead, so videos start faster.
+    unawaited(YouTubePlayerHost.instance.prewarm());
     unawaited(_watchlist.load());
     unawaited(_accountWatchLater.load());
     unawaited(_history.load());
@@ -1801,6 +1806,37 @@ bool _isNewSinceLastVisit(YouTubeVideo video) {
 class _VideoCardState extends State<_VideoCard> {
   bool _highlighted = false;
 
+  /// Fork: on a TV each card is one stop for the remote: OK plays, holding
+  /// OK (or the menu key) opens the card's menu, which also holds the
+  /// watchlist button's action. The buttons on the picture are left out.
+  static final bool _tv = PlatformDetector.isTV();
+  final _selectLongPress = DpadSelectLongPressController();
+
+  @override
+  void dispose() {
+    _selectLongPress.dispose();
+    super.dispose();
+  }
+
+  void _openMenuHere() {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    widget.onMenu(box.localToGlobal(box.size.center(Offset.zero)));
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event.logicalKey == LogicalKeyboardKey.contextMenu) {
+      if (event is KeyDownEvent) _openMenuHere();
+      return KeyEventResult.handled;
+    }
+    return _selectLongPress.handleKeyEvent(
+      event,
+      isOwnerActive: () => mounted,
+      onShortPress: widget.onTap,
+      onLongPress: _openMenuHere,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1834,7 +1870,11 @@ class _VideoCardState extends State<_VideoCard> {
       child: GestureDetector(
         onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
         onLongPressStart: (d) => widget.onMenu(d.globalPosition),
-        child: InkWell(
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _tv ? _onKey : null,
+          child: InkWell(
         onTap: widget.onTap,
         onHover: (h) => setState(() => _highlighted = h),
         onFocusChange: (f) => setState(() => _highlighted = f),
@@ -1873,11 +1913,20 @@ class _VideoCardState extends State<_VideoCard> {
                       else if (_isNewSinceLastVisit(video))
                         Positioned(left: 8, bottom: 10, child: _Chip(text: YtStrings.newBadge)),
                       if (badge != null) Positioned(right: 8, bottom: 8, child: _Chip(text: badge)),
+                      if (!_tv || widget.inWatchlist)
                       Positioned(
                         left: 6,
                         top: 6,
-                        child: _WatchlistButton(active: widget.inWatchlist, onPressed: widget.onToggleWatchlist),
+                        // On a TV only a mark that the video is on the watchlist.
+                        child: IgnorePointer(
+                          ignoring: _tv,
+                          child: ExcludeFocus(
+                            excluding: _tv,
+                            child: _WatchlistButton(active: widget.inWatchlist, onPressed: widget.onToggleWatchlist),
+                          ),
+                        ),
                       ),
+                      if (!_tv)
                       Positioned(
                         right: 6,
                         top: 6,
@@ -1971,6 +2020,7 @@ class _VideoCardState extends State<_VideoCard> {
             ],
           ),
         ),
+      ),
       ),
       ),
     );

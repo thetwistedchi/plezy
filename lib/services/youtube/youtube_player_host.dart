@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
@@ -42,12 +43,46 @@ class YouTubePlayerHost {
     switch (event['type']) {
       case 'message':
         try {
-          _messages.add(jsonDecode(event['data'] as String? ?? 'null'));
+          final message = jsonDecode(event['data'] as String? ?? 'null');
+          if (message is Map && message['t'] == 'ready' && _warming) {
+            _warming = false;
+            _warm = true;
+            appLogger.d('YouTube player warmed up');
+            return;
+          }
+          // A page loaded for a video is warm too once its player is ready.
+          if (message is Map && message['t'] == 'ready' && Platform.isAndroid) _warm = true;
+          _messages.add(message);
         } catch (_) {}
       case 'processFailed':
         appLogger.w('YouTube WebView process failed (kind ${event['data']})');
+        _warm = false;
+        _warming = false;
         _messages.add({'t': 'processFailed'});
     }
+  }
+
+  // Fork: Android keeps the player page loaded with an empty player, so a
+  // video starts by switching it (loadVideoById) instead of loading the
+  // page, YouTube's player script and the embed again each time.
+  bool _warm = false;
+  bool _warming = false;
+
+  /// Loads the empty player page ahead of the first video (Android).
+  Future<void> prewarm() {
+    if (!Platform.isAndroid) return Future<void>.value();
+    return _serial(() async {
+      if (_warm || _warming) return;
+      try {
+        await ensureReady();
+        _warming = true;
+        await _channel.invokeMethod<void>('setVisible', {'visible': false});
+        await _channel.invokeMethod<void>('loadUrl', {'url': YouTubeWebView.playerUrl('').toString()});
+      } catch (e) {
+        _warming = false;
+        appLogger.d('YouTube player warm-up: $e');
+      }
+    });
   }
 
   /// Runs [op] after the previous host operation, so closing one player and
@@ -79,10 +114,24 @@ class YouTubePlayerHost {
     if (rect != null) await _channel.invokeMethod<void>('setRect', rect);
   }
 
-  /// Shows the WebView and loads [url].
-  Future<void> open(Uri url) => _serial(() async {
+  /// Shows the WebView and loads [url]. Fork: with a warm page (Android)
+  /// the video is switched in place, unless [reload] asks for a fresh page.
+  Future<void> open(Uri url, {bool reload = false}) => _serial(() async {
     _idleTimer?.cancel();
     _idleTimer = null;
+    if (_warm && !reload && _ready != null) {
+      final id = url.queryParameters['v'] ?? '';
+      final start = double.tryParse(url.queryParameters['t'] ?? '') ?? 0;
+      await setVisible(true);
+      await _channel.invokeMethod<void>('postWebMessage', {
+        'json': jsonEncode({'cmd': 'load', 'id': id, 't': start}),
+      });
+      // The page reports ready only once; the player screen waits for it.
+      Timer.run(() => _messages.add({'t': 'ready'}));
+      return;
+    }
+    _warm = false;
+    _warming = false;
     await ensureReady();
     if (_suspended) {
       await _channel.invokeMethod<void>('resume');
@@ -138,6 +187,8 @@ class YouTubePlayerHost {
     }
     _ready = null;
     _suspended = false;
+    _warm = false;
+    _warming = false;
     // Let the old browser process exit, so the new WebView doesn't join it.
     await Future<void>.delayed(const Duration(milliseconds: 1500));
   });
@@ -145,6 +196,19 @@ class YouTubePlayerHost {
   /// Stops playback, hides the WebView and suspends it until the next [open].
   Future<void> release() => _serial(() async {
     if (_ready == null) return;
+    // Fork: Android pauses and keeps the warm page for the next video.
+    if (_warm) {
+      try {
+        await _channel.invokeMethod<void>('postWebMessage', {'json': jsonEncode({'cmd': 'pause'})});
+        await _channel.invokeMethod<void>('setVisible', {'visible': false});
+      } catch (_) {}
+      _idleTimer?.cancel();
+      _idleTimer = Timer(idleDispose, () {
+        _idleTimer = null;
+        unawaited(_disposeIdle());
+      });
+      return;
+    }
     try {
       await ensureReady();
       await _channel.invokeMethod<void>('setVisible', {'visible': false});
@@ -169,7 +233,9 @@ class YouTubePlayerHost {
   Timer? _idleTimer;
 
   Future<void> _disposeIdle() => _serial(() async {
-    if (_ready == null || !_suspended) return;
+    if (_ready == null || !(_suspended || _warm)) return;
+    _warm = false;
+    _warming = false;
     try {
       await _channel.invokeMethod<void>('dispose');
     } catch (e) {

@@ -521,6 +521,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           start: position,
           language: LocaleSettings.currentLocale.languageCode,
         ),
+        reload: true,
       );
       _lastMessage = DateTime.now();
       if (!mounted) return;

@@ -231,7 +231,20 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
     }
     view.visibility = if (visible) View.VISIBLE else View.INVISIBLE
     web = view
-    slot?.let { adopt(it) }
+    slot?.let { adopt(it) } ?: park()
+  }
+
+  /**
+   * Without a player view the WebView waits behind the Flutter view, 1 px
+   * and covered, so the warm player page keeps running (a detached WebView
+   * stalls YouTube's player).
+   */
+  private fun park() {
+    val view = web ?: return
+    val content = activity?.findViewById<ViewGroup>(android.R.id.content) ?: return
+    if (view.parent === content) return
+    (view.parent as? ViewGroup)?.removeView(view)
+    content.addView(view, 0, FrameLayout.LayoutParams(1, 1))
   }
 
   /** A file of the player's folder, the page with the messaging shim. */
@@ -279,8 +292,13 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
     override fun getView(): View = container
 
     override fun dispose() {
-      web?.let { if (it.parent === container) container.removeView(it) }
       if (slot === container) slot = null
+      web?.let {
+        if (it.parent === container) {
+          container.removeView(it)
+          park()
+        }
+      }
     }
   }
 }
