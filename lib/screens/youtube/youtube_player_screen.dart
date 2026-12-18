@@ -773,6 +773,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   void _selectQuality(String quality) {
+    // Fork: the active choice again (also when a closing menu hands it
+    // back) changes nothing; re-sent, "Auto" made YouTube start over low.
+    if (quality == _wantedQuality && !_audioOnly) return;
     _wantedQuality = quality;
     unawaited(_settings.setPreferredQuality(quality));
     if (_audioOnly) _audioOnlyOverride = false;
@@ -2153,6 +2156,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               if (_qualities.isNotEmpty && _show('quality'))
                 _FocusRing(child: PopupMenuButton<String>(
                   tooltip: YtStrings.quality,
+                  onOpened: () => _hideTimer?.cancel(),
+                  onCanceled: _scheduleHide,
                   onSelected: _selectQuality,
                   itemBuilder: (_) => [
                     for (final q in ['auto', ..._qualities])
