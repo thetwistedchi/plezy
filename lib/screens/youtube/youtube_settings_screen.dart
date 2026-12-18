@@ -589,6 +589,12 @@ if (p == _Page.account) ...[
                       _SectionTitle(YtStrings.playerButtons),
                       _Card(
                         children: [
+                          // Fork: off means "in the ⋮ menu", not gone.
+                          ListTile(
+                            dense: true,
+                            leading: AppIcon(Symbols.more_vert_rounded, color: mono.textMuted),
+                            subtitle: Text(YtStrings.playerButtonsHint),
+                          ),
                           SwitchListTile(
                             title: Text(YtStrings.showChannelStrip),
                             value: _settings.showChannelStrip,

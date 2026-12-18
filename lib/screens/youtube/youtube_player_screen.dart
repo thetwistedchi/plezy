@@ -1975,7 +1975,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             onPressed: () => unawaited(_openChannel()),
           ),
           if (_show('share'))
-            PopupMenuButton<bool>(
+            _FocusRing(child: PopupMenuButton<bool>(
             tooltip: YtStrings.share,
             onSelected: (withTime) => unawaited(_copyLink(withTime: withTime)),
             itemBuilder: (_) => [
@@ -1997,7 +1997,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 ),
               ),
             ),
-          ),
+          )),
           if (_show('openOnYouTube'))
             _PlayerButton(
             icon: Symbols.open_in_new_rounded,
@@ -2133,7 +2133,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 ),
               ),
               if (_qualities.isNotEmpty && _show('quality'))
-                PopupMenuButton<String>(
+                _FocusRing(child: PopupMenuButton<String>(
                   tooltip: YtStrings.quality,
                   onSelected: _selectQuality,
                   itemBuilder: (_) => [
@@ -2166,9 +2166,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   ),
                     ),
                   ),
-                ),
+                )),
               if (_show('speed'))
-                PopupMenuButton<double>(
+                _FocusRing(child: PopupMenuButton<double>(
                 tooltip: YtStrings.speed,
                 initialValue: _rate,
                 onSelected: _setRate,
@@ -2197,9 +2197,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                     ),
                   ),
                 ),
-              ),
+              )),
               if (_audioTracks.length > 1 && _show('audio'))
-                PopupMenuButton<int>(
+                _FocusRing(child: PopupMenuButton<int>(
                   tooltip: YtStrings.audioLanguage,
                   onSelected: _selectAudio,
                   itemBuilder: (_) => [
@@ -2220,9 +2220,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                       ),
                     ),
                   ),
-                ),
+                )),
               if (_show('audioOnly'))
-                PopupMenuButton<int>(
+                _FocusRing(child: PopupMenuButton<int>(
                   tooltip: YtStrings.audioOnly,
                   onSelected: _selectAudioOnly,
                   itemBuilder: (_) => [
@@ -2249,9 +2249,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                       ),
                     ),
                   ),
-                ),
+                )),
               if (_show('captions'))
-                PopupMenuButton<int>(
+                _FocusRing(child: PopupMenuButton<int>(
                 tooltip: YtStrings.captions,
                 enabled: _ccTracks.isNotEmpty,
                 onSelected: _selectCaptions,
@@ -2301,9 +2301,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                     ),
                   ),
                 ),
-              ),
+              )),
               if (_show('sleep'))
-                PopupMenuButton<int>(
+                _FocusRing(child: PopupMenuButton<int>(
                 tooltip: _sleepLabel ?? YtStrings.sleepTimer,
                 onSelected: _setSleep,
                 itemBuilder: (_) => [
@@ -2331,9 +2331,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                     ),
                   ),
                 ),
-              ),
+              )),
               if (_chapters.isNotEmpty && _show('chapters'))
-                PopupMenuButton<int>(
+                _FocusRing(child: PopupMenuButton<int>(
                   tooltip: YtStrings.chapters,
                   onSelected: (i) => _seek(_chapters[i].start),
                   itemBuilder: (_) => [
@@ -2368,7 +2368,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                       ),
                     ),
                   ),
-                ),
+                )),
               if (_show('description'))
                 _PlayerButton(
                   icon: Symbols.description_rounded,
@@ -2382,11 +2382,149 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 tooltip: _fullscreen ? YtStrings.exitFullscreen : YtStrings.fullscreen,
                 onPressed: () => unawaited(_toggleFullscreen()),
               ),
+              // Fork: every function switched off for the bar is here.
+              ?_moreMenu(chapter),
             ],
           ),
         ],
       ),
     );
+  }
+
+  // ---- Fork: the ⋮ menu ----
+
+  /// One choice from [options] in a short list (keys are returned).
+  Future<T?> _pick<T>(String title, Map<T, String> options, {T? current}) {
+    _hideTimer?.cancel();
+    return showDialog<T>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(title),
+        children: [
+          for (final e in options.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(e.key),
+              child: Row(
+                children: [
+                  SizedBox(width: 28, child: e.key == current ? const AppIcon(Symbols.check_rounded, size: 18) : null),
+                  Flexible(child: Text(e.value)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The player functions not shown as buttons (switched off under YouTube
+  /// settings, player buttons), in one menu at the end of the bar. Null
+  /// when there is nothing to put in it.
+  Widget? _moreMenu(YtChapter? chapter) {
+    final highlight = _highlight;
+    final items = <(String, String)>[
+      if (!_show('watchlist')) ('watchlist', YtStrings.watchlist),
+      if (YouTubeTvAccount.instance.isSignedIn && !_show('accountWatchLater'))
+        ('accountWatchLater', YtStrings.addToAccountWatchLater),
+      if (_settings.isSignedIn && !_show('comments')) ('comments', YtStrings.comments),
+      if (!_show('channelVideos')) ('channelVideos', YtStrings.moreFromChannel),
+      if (!_show('openChannel')) ('openChannel', YtStrings.openChannel),
+      if (!_show('description')) ('description', YtStrings.description),
+      if (_chapters.isNotEmpty && !_show('chapters')) ('chapters', YtStrings.chapters),
+      if (highlight != null && _settings.showSegmentsOnTimeline && !_show('highlight'))
+        ('highlight', YtStrings.jumpToHighlight),
+      if (_ccTracks.isNotEmpty && !_show('captions')) ('captions', YtStrings.captions),
+      if (_audioTracks.length > 1 && !_show('audio')) ('audio', YtStrings.audioLanguage),
+      if (!_show('speed')) ('speed', '${YtStrings.speed}: ${_trim(_rate)}×'),
+      if (_qualities.isNotEmpty && !_show('quality')) ('quality', YtStrings.quality),
+      if (!_show('audioOnly')) ('audioOnly', YtStrings.audioOnly),
+      if (!_show('sleep')) ('sleep', _sleepLabel ?? YtStrings.sleepTimer),
+      if (!_show('volume')) ('volume', _muted ? YtStrings.unmute : YtStrings.mute),
+      if (!_show('fullscreen')) ('fullscreen', _fullscreen ? YtStrings.exitFullscreen : YtStrings.fullscreen),
+      if (!_show('share')) ('share', YtStrings.copyLink),
+      if (!_show('openOnYouTube')) ('openOnYouTube', YtStrings.openOnYouTube),
+    ];
+    if (items.isEmpty) return null;
+    return _FocusRing(
+      child: PopupMenuButton<String>(
+        tooltip: YtStrings.more,
+        onOpened: () => _hideTimer?.cancel(),
+        onCanceled: _scheduleHide,
+        onSelected: (id) => unawaited(_runMore(id, chapter)),
+        itemBuilder: (_) => [for (final (id, label) in items) PopupMenuItem(value: id, child: Text(label))],
+        child: const SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: AppIcon(Symbols.more_vert_rounded, color: Colors.white, retro: true, retroSoft: true, retroGlow: false),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _runMore(String id, YtChapter? chapter) async {
+    switch (id) {
+      case 'watchlist':
+        _togglePanel(_SidePanel.queue);
+      case 'accountWatchLater':
+        await addToYouTubeWatchLater(context, _video);
+      case 'comments':
+        _togglePanel(_SidePanel.comments);
+      case 'channelVideos':
+        _togglePanel(_SidePanel.channel);
+      case 'openChannel':
+        await _openChannel();
+      case 'description':
+        _togglePanel(_SidePanel.description);
+      case 'chapters':
+        final i = await _pick(YtStrings.chapters, {
+          for (var i = 0; i < _chapters.length; i++) i: '${_formatTime(_chapters[i].start)}  ${_chapters[i].title}',
+        }, current: chapter == null ? null : _chapters.indexOf(chapter));
+        if (i != null) _seek(_chapters[i].start);
+      case 'highlight':
+        final h = _highlight;
+        if (h != null) _seek(h.start);
+      case 'captions':
+        final i = await _pick(YtStrings.captions, {
+          -1: YtStrings.captionsOff,
+          for (var i = 0; i < _ccTracks.length; i++) i: _captionLabel(_ccTracks[i]),
+        });
+        if (i != null) _selectCaptions(i);
+      case 'audio':
+        final i = await _pick(YtStrings.audioLanguage, {
+          for (var i = 0; i < _audioTracks.length; i++) i: _audioTracks[i].name,
+        }, current: _audioCurrent);
+        if (i != null) _selectAudio(i);
+      case 'speed':
+        final v = await _pick(YtStrings.speed, {
+          for (final s in _speeds) s: s == 1 ? YtStrings.normalSpeed : '${_trim(s)}×',
+        }, current: _rate);
+        if (v != null) _setRate(v);
+      case 'quality':
+        final q = await _pick(YtStrings.quality, {
+          for (final q in ['auto', ..._qualities])
+            q: q == 'auto' ? YtStrings.qualityAuto : _qualityNames[q] ?? YtStrings.qualityLabel(q),
+        }, current: _wantedQuality);
+        if (q != null) _selectQuality(q);
+      case 'audioOnly':
+        _selectAudioOnly(0);
+      case 'sleep':
+        final m = await _pick(YtStrings.sleepTimer, {
+          0: YtStrings.sleepOff,
+          for (final m in const [15, 30, 45, 60, 90]) m: YtStrings.sleepMinutes(m),
+          -1: YtStrings.sleepEndOfVideo,
+        });
+        if (m != null) _setSleep(m);
+      case 'volume':
+        _toggleMute();
+      case 'fullscreen':
+        await _toggleFullscreen();
+      case 'share':
+        await _copyLink(withTime: false);
+      case 'openOnYouTube':
+        await _openOnYouTube();
+    }
+    if (mounted) _scheduleHide();
   }
 
   YtChapter? _chapterAt(double t) {

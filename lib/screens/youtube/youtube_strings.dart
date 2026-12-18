@@ -344,6 +344,10 @@ class YtStrings {
   static String get sleepActiveEnd => _t('Stops after this video', 'Stoppt nach diesem Video');
   static String get sleepDone => _t('Sleep timer: paused.', 'Sleep-Timer: pausiert.');
   static String get playerButtons => _t('Player buttons', 'Player-Buttons');
+  static String get playerButtonsHint => _t(
+    'Switched on: a button in the player\'s bar. Switched off: in the player\'s ⋮ menu.',
+    'An: ein Button in der Leiste des Players. Aus: im ⋮-Menü des Players.',
+  );
   // Fork: youtube.com's recommendations.
   static String get recommended => _t('Recommended', 'Empfohlen');
   static String get showRecommended => _t('Recommended row', 'Empfehlungen-Zeile');

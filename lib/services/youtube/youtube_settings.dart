@@ -210,11 +210,33 @@ class YouTubeSettings extends ChangeNotifier {
     }
   }
 
-  bool showButton(String id) => !(_prefs?.getStringList(_kHiddenButtons) ?? const <String>[]).contains(id);
+  /// Fork: on Android (phone and TV) the player starts tidy: the less used
+  /// buttons wait in its ⋮ menu until switched on in the settings.
+  static const List<String> androidMenuButtons = [
+    'share',
+    'openOnYouTube',
+    'openChannel',
+    'highlight',
+    'volume',
+    'quality',
+    'speed',
+    'audio',
+    'audioOnly',
+    'sleep',
+    'chapters',
+    'description',
+    'fullscreen',
+  ];
+
+  List<String> get _hiddenButtons =>
+      _prefs?.getStringList(_kHiddenButtons) ?? (Platform.isAndroid ? androidMenuButtons : const <String>[]);
+
+  /// Whether the button sits in the player's bar; off, it is in the ⋮ menu.
+  bool showButton(String id) => !_hiddenButtons.contains(id);
 
   Future<void> setShowButton(String id, bool show) async {
     await load();
-    final hidden = (_prefs!.getStringList(_kHiddenButtons) ?? const <String>[]).toSet();
+    final hidden = _hiddenButtons.toSet();
     if (show) {
       hidden.remove(id);
     } else {
