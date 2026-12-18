@@ -185,7 +185,7 @@ class _YouTubePlaylistScreenState extends State<YouTubePlaylistScreen> {
                                           height: 4,
                                           child: FractionallySizedBox(
                                             alignment: Alignment.centerLeft,
-                                            widthFactor: (fraction ?? 0).clamp(0.02, 1.0),
+                                            widthFactor: fraction.clamp(0.02, 1.0),
                                             child: DecoratedBox(
                                               decoration: BoxDecoration(
                                                 gradient: gradient != null && gradient.length >= 2
