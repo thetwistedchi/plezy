@@ -3487,7 +3487,6 @@ class _VideoSurfaceState extends State<_VideoSurface> {
           surfaceFactory: (context, controller) => AndroidViewSurface(
             controller: controller as AndroidViewController,
             gestureRecognizers: const {},
-            hitTestBehavior: PlatformViewHitTestBehavior.transparent,
           ),
           onCreatePlatformView: (params) {
             final controller = PlatformViewsService.initExpensiveAndroidView(

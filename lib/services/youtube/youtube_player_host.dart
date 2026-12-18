@@ -48,6 +48,20 @@ class YouTubePlayerHost {
             _warming = false;
             _warm = true;
             appLogger.d('YouTube player warmed up');
+            // Fork: ready, then asleep until a video opens; gone after
+            // [idleDispose] without one.
+            unawaited(_serial(() async {
+              if (!_warm || _suspended || _ready == null) return;
+              try {
+                await _channel.invokeMethod<void>('suspend');
+                _suspended = true;
+              } catch (_) {}
+            }));
+            _idleTimer?.cancel();
+            _idleTimer = Timer(idleDispose, () {
+              _idleTimer = null;
+              unawaited(_disposeIdle());
+            });
             return;
           }
           // A page loaded for a video is warm too once its player is ready.
