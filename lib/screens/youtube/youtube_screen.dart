@@ -690,8 +690,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
             // short list; while searching, the query to change or leave.
             Theme(
               data: theme.copyWith(
+                // Chips take their density from the theme (ChipThemeData has none).
+                visualDensity: VisualDensity.compact,
                 chipTheme: theme.chipTheme.copyWith(
-                  visualDensity: VisualDensity.compact,
                   labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
