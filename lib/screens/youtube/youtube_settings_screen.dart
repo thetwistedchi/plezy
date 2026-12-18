@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../services/youtube/youtube_auth.dart';
 import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
+import '../../services/youtube/youtube_account_history.dart';
+import '../../services/youtube/youtube_tv_account.dart';
 import '../../services/youtube/youtube_webview.dart';
 import '../../services/youtube/youtube_account_watch_later.dart';
 import '../../theme/mono_tokens.dart';
@@ -631,6 +633,12 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                           ),
                         ],
                       ),
+                      // Fork: sign-in with a code (as on a TV): the
+                      // account lists on devices whose player can't sign in
+                      // to youtube.com (Android).
+                      const SizedBox(height: 24),
+                      _SectionTitle(YtStrings.tvSignIn),
+                      _TvSignInCard(accent: accent),
                       if (YouTubeWebView.isSupported) ...[
                         const SizedBox(height: 24),
                         _SectionTitle(YtStrings.playerAccount),
@@ -861,6 +869,114 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Fork: the TV-style sign-in: shows the code to enter at google.com/device
+/// while it waits, then the account and a sign-out.
+class _TvSignInCard extends StatefulWidget {
+  const _TvSignInCard({required this.accent});
+
+  final Color accent;
+
+  @override
+  State<_TvSignInCard> createState() => _TvSignInCardState();
+}
+
+class _TvSignInCardState extends State<_TvSignInCard> {
+  final _account = YouTubeTvAccount.instance;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_account.load());
+  }
+
+  @override
+  void dispose() {
+    _account.cancelSignIn();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    setState(() => _error = null);
+    final error = await _account.signIn();
+    if (!mounted) return;
+    setState(() => _error = error == 'Cancelled' ? null : error);
+    if (error == null) {
+      unawaited(YouTubeAccountWatchLater.instance.refresh());
+      unawaited(YouTubeAccountHistory.instance.refresh());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mono = tokens(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([_account, _account.pending]),
+      builder: (context, _) {
+        final pending = _account.pending.value;
+        return _Card(
+          children: [
+            ListTile(
+              leading: AppIcon(Symbols.tv_rounded, color: widget.accent),
+              title: Text(YtStrings.tvSignIn),
+              subtitle: Text(
+                _account.isSignedIn
+                    ? YtStrings.tvSignedInAs(_account.accountName ?? YtStrings.tvSignedIn)
+                    : YtStrings.tvSignInSub,
+              ),
+            ),
+            if (pending != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(YtStrings.tvSignInEnterAt(pending.url), style: theme.textTheme.bodyMedium),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      pending.code,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 4,
+                        color: widget.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(YtStrings.tvSignInWaiting, style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted)),
+                  ],
+                ),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  if (pending != null)
+                    OutlinedButton(onPressed: _account.cancelSignIn, child: Text(YtStrings.cancel))
+                  else if (_account.isSignedIn)
+                    OutlinedButton(
+                      onPressed: () => unawaited(_account.signOut()),
+                      child: Text(YtStrings.tvSignOut),
+                    )
+                  else
+                    FilledButton(onPressed: () => unawaited(_signIn()), child: Text(YtStrings.tvSignInButton)),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

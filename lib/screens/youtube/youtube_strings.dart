@@ -513,6 +513,17 @@ class YtStrings {
   static String importWatchLaterDone(int total) =>
       _t('$total videos in YouTube Watch later', '$total Videos in YouTube: Später ansehen');
   static String accountWatchLaterCount(int n) => _t('YouTube Watch later ($n)', 'YouTube: Später ansehen ($n)');
+  static String get tvSignIn => _t('Sign in with a code', 'Mit Code anmelden');
+  static String get tvSignInSub => _t(
+    'Signs in to your YouTube account the way TV apps do: enter a code on your phone or PC. Gives History and Watch later where the player itself can\'t sign in.',
+    'Meldet dein YouTube-Konto an wie TV-Apps: Code am Handy oder PC eingeben. Für Verlauf und „Später ansehen“, wo sich der Player selbst nicht anmelden kann.',
+  );
+  static String get tvSignInButton => _t('Show code', 'Code anzeigen');
+  static String tvSignInEnterAt(String url) => _t('Go to $url and enter this code:', 'Öffne $url und gib diesen Code ein:');
+  static String get tvSignInWaiting => _t('Waiting for the code to be entered…', 'Warte auf die Eingabe des Codes…');
+  static String get tvSignOut => _t('Sign out', 'Abmelden');
+  static String get tvSignedIn => _t('Signed in', 'Angemeldet');
+  static String tvSignedInAs(String name) => _t('Signed in: $name', 'Angemeldet: $name');
   static String get history => _t('History', 'Verlauf');
   static String get historySubtitle => _t(
     'Your YouTube watch history, newest first (also from other devices).',

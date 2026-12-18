@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'youtube_service.dart';
+import 'youtube_tv_account.dart';
 import 'youtube_webview.dart';
 
 /// Fork: the Watch later list of the signed-in YouTube account, read from
@@ -47,7 +48,10 @@ class YouTubeAccountWatchLater extends ChangeNotifier {
     loading = true;
     notifyListeners();
     try {
-      final raw = await YouTubeWebView.watchLater();
+      // Fork: from the TV sign-in where the player isn't signed in.
+      final tv = YouTubeTvAccount.instance;
+      await tv.load();
+      final raw = tv.usedForLists ? await tv.browse('VLWL', pages: 10) : await YouTubeWebView.watchLater();
       if (raw == null) return false;
       _items = [
         for (final i in raw)
@@ -80,7 +84,11 @@ class YouTubeAccountWatchLater extends ChangeNotifier {
   /// the top of the list here.
   Future<bool> add(YouTubeVideo video) async {
     await load();
-    final ok = await YouTubeWebView.addToAccountWatchLater(video.id);
+    final tv = YouTubeTvAccount.instance;
+    await tv.load();
+    final ok = tv.usedForLists
+        ? await tv.editWatchLater(video.id, add: true)
+        : await YouTubeWebView.addToAccountWatchLater(video.id);
     if (!ok) return false;
     _items
       ..removeWhere((v) => v.id == video.id)
@@ -94,7 +102,11 @@ class YouTubeAccountWatchLater extends ChangeNotifier {
   /// worked, here. False when youtube.com could not be changed.
   Future<bool> remove(String videoId) async {
     await load();
-    final ok = await YouTubeWebView.removeFromAccountWatchLater(videoId);
+    final tv = YouTubeTvAccount.instance;
+    await tv.load();
+    final ok = tv.usedForLists
+        ? await tv.editWatchLater(videoId, add: false)
+        : await YouTubeWebView.removeFromAccountWatchLater(videoId);
     if (!ok) return false;
     _items.removeWhere((v) => v.id == videoId);
     await _prefs!.setString(_kKey, jsonEncode([for (final v in _items) v.toJson()]));

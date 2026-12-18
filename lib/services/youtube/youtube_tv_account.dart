@@ -1,0 +1,361 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../utils/app_logger.dart';
+import 'secure_token_store.dart';
+import 'youtube_service.dart';
+import 'youtube_webview.dart';
+
+/// Fork: the YouTube account signed in the way YouTube's TV apps do it: the
+/// app shows a code that is entered at google.com/device on a phone or PC.
+/// Google's normal sign-in page refuses embedded browsers (Android's
+/// WebView), this one doesn't, so the account lists (History, Watch later,
+/// Recommended) work where the youtube.com sign-in of the player can't.
+///
+/// The client is the one of YouTube's own TV web app (youtube.com/tv), so
+/// the same sign-in could later also sign in that app when it is used as
+/// the player (YouTube Premium without ads): [clientId] and the refresh
+/// token are kept together for that.
+class YouTubeTvAccount extends ChangeNotifier {
+  YouTubeTvAccount._();
+
+  static final YouTubeTvAccount instance = YouTubeTvAccount._();
+
+  // YouTube TV (TVHTML5), as on youtube.com/tv. Kept with the token: a
+  // token only refreshes with the client it was issued to.
+  static const defaultClientId = '861556708454-d6dlm3lh05idd8npek18k6be8ba3oc68.apps.googleusercontent.com';
+  static const defaultClientSecret = 'SboVhoG9s0rNafixCSGGKXAT';
+  static const _scope = 'http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content';
+  static const _tvClientVersion = '7.20250219.14.00';
+
+  static const _kClient = 'youtube_tv_client';
+  static const _kAccount = 'youtube_tv_account_name';
+
+  final SecureTokenStore _tokenStore = SecureTokenStore('youtube_tv_refresh_token');
+  final http.Client _http = http.Client();
+  SharedPreferences? _prefs;
+
+  String _refreshToken = '';
+  String clientId = defaultClientId;
+  String clientSecret = defaultClientSecret;
+  String? _accessToken;
+  DateTime _accessExpiry = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// The account's name, when YouTube reported one.
+  String? accountName;
+
+  bool get isSignedIn => _refreshToken.isNotEmpty;
+
+  /// Whether the account lists come from this sign-in: where the player's
+  /// youtube.com sign-in isn't available (Android) or isn't signed in.
+  bool get usedForLists =>
+      isSignedIn && (!YouTubeWebView.isSupported || YouTubeWebView.playerSignedIn.value != true);
+
+  /// The running sign-in: the code to enter and where.
+  final ValueNotifier<({String code, String url})?> pending = ValueNotifier(null);
+  bool _cancelled = false;
+
+  /// The refresh token, for signing in YouTube's TV web app as the player
+  /// later (with [clientId]).
+  String get refreshToken => _refreshToken;
+
+  Future<void> load() async {
+    if (_prefs != null) return;
+    _prefs = await SharedPreferences.getInstance();
+    _refreshToken = await _tokenStore.read() ?? '';
+    final client = _prefs!.getString(_kClient);
+    if (client != null && client.contains('|')) {
+      final parts = client.split('|');
+      clientId = parts[0];
+      clientSecret = parts[1];
+    }
+    accountName = _prefs!.getString(_kAccount);
+    notifyListeners();
+  }
+
+  /// Signs in with a code: [pending] shows the code until it was entered
+  /// (or it timed out). Returns null on success, else the reason.
+  Future<String?> signIn() async {
+    await load();
+    _cancelled = false;
+    try {
+      final r = await _http.post(
+        Uri.parse('https://oauth2.googleapis.com/device/code'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'client_id': clientId, 'scope': _scope, 'device_id': _deviceId(), 'device_model': 'ytlr::'}),
+      );
+      final code = jsonDecode(r.body) as Map<String, dynamic>;
+      final userCode = code['user_code'] as String?;
+      final deviceCode = code['device_code'] as String?;
+      if (r.statusCode != 200 || userCode == null || deviceCode == null) {
+        return 'Google: ${code['error_description'] ?? code['error'] ?? r.statusCode}';
+      }
+      pending.value = (code: userCode, url: code['verification_url'] as String? ?? 'https://www.google.com/device');
+      var interval = (code['interval'] as num?)?.toInt() ?? 5;
+      final until = DateTime.now().add(Duration(seconds: (code['expires_in'] as num?)?.toInt() ?? 1800));
+      while (DateTime.now().isBefore(until) && !_cancelled) {
+        await Future<void>.delayed(Duration(seconds: interval));
+        if (_cancelled) break;
+        final t = await _http.post(
+          Uri.parse('https://oauth2.googleapis.com/token'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'client_id': clientId,
+            'client_secret': clientSecret,
+            'device_code': deviceCode,
+            'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+          }),
+        );
+        final token = jsonDecode(t.body) as Map<String, dynamic>;
+        switch (token['error']) {
+          case null:
+            _accessToken = token['access_token'] as String?;
+            _accessExpiry = DateTime.now().add(Duration(seconds: ((token['expires_in'] as num?)?.toInt() ?? 3600) - 60));
+            _refreshToken = token['refresh_token'] as String? ?? '';
+            await _tokenStore.write(_refreshToken);
+            await _prefs!.setString(_kClient, '$clientId|$clientSecret');
+            unawaited(_loadAccountName());
+            notifyListeners();
+            return _refreshToken.isEmpty ? 'Google sent no refresh token' : null;
+          case 'authorization_pending':
+            continue;
+          case 'slow_down':
+            interval += 5;
+          case 'access_denied':
+            return 'Access was denied';
+          default:
+            return 'Google: ${token['error_description'] ?? token['error']}';
+        }
+      }
+      return _cancelled ? 'Cancelled' : 'The code expired';
+    } catch (e) {
+      appLogger.w('YouTube TV sign-in failed', error: e);
+      return '$e';
+    } finally {
+      pending.value = null;
+    }
+  }
+
+  void cancelSignIn() => _cancelled = true;
+
+  Future<void> signOut() async {
+    await load();
+    final token = _refreshToken;
+    _refreshToken = '';
+    _accessToken = null;
+    accountName = null;
+    await _tokenStore.write(null);
+    await _prefs!.remove(_kAccount);
+    notifyListeners();
+    if (token.isNotEmpty) {
+      unawaited(
+        _http
+            .post(Uri.parse('https://oauth2.googleapis.com/revoke'), body: {'token': token})
+            .then((_) {}, onError: (_) {}),
+      );
+    }
+  }
+
+  static String _deviceId() {
+    final r = Random.secure();
+    String hex(int n) => List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
+    return '${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}';
+  }
+
+  Future<String?> _token() async {
+    await load();
+    if (!isSignedIn) return null;
+    if (_accessToken != null && DateTime.now().isBefore(_accessExpiry)) return _accessToken;
+    final r = await _http.post(
+      Uri.parse('https://oauth2.googleapis.com/token'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'client_id': clientId,
+        'client_secret': clientSecret,
+        'refresh_token': _refreshToken,
+        'grant_type': 'refresh_token',
+      }),
+    );
+    final json = jsonDecode(r.body) as Map<String, dynamic>;
+    if (json['error'] == 'invalid_grant') {
+      appLogger.w('YouTube TV sign-in ended (invalid_grant)');
+      await signOut();
+      return null;
+    }
+    _accessToken = json['access_token'] as String?;
+    _accessExpiry = DateTime.now().add(Duration(seconds: ((json['expires_in'] as num?)?.toInt() ?? 3600) - 60));
+    return _accessToken;
+  }
+
+  /// InnerTube as YouTube's TV app, signed in.
+  Future<Map<String, dynamic>?> _innertube(String endpoint, Map<String, dynamic> body) async {
+    final token = await _token();
+    if (token == null) return null;
+    final r = await _http.post(
+      Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        'X-Youtube-Client-Name': '7',
+        'X-Youtube-Client-Version': _tvClientVersion,
+        'User-Agent': 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version',
+      },
+      body: jsonEncode({
+        'context': {
+          'client': {
+            'clientName': 'TVHTML5',
+            'clientVersion': _tvClientVersion,
+            'hl': PlatformDispatcher.instance.locale.languageCode,
+          },
+        },
+        ...body,
+      }),
+    );
+    if (r.statusCode != 200) {
+      appLogger.d('YouTube TV $endpoint: HTTP ${r.statusCode}');
+      return null;
+    }
+    return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  Future<void> _loadAccountName() async {
+    final r = await _innertube('account/accounts_list', const {});
+    String? name;
+    _walk(r, (o) {
+      if (name == null && o['accountName'] is Map) name = _text(o['accountName']);
+    });
+    if (name != null && name!.isNotEmpty) {
+      accountName = name;
+      await _prefs?.setString(_kAccount, name!);
+      notifyListeners();
+    }
+  }
+
+  /// A list of the account (History "FEhistory", Watch later "VLWL",
+  /// Recommended "FEwhat_to_watch"), up to [pages] pages: id, title,
+  /// channel, channel id, seconds and percent watched (-1 for none), the
+  /// same fields the youtube.com reading of Windows gives.
+  Future<List<Map<String, dynamic>>?> browse(String browseId, {int pages = 5}) async {
+    var page = await _innertube('browse', {'browseId': browseId});
+    if (page == null) return null;
+    final out = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (var i = 0; i < pages && page != null; i++) {
+      String? continuation;
+      _walk(page, (o) {
+        final tile = o['tileRenderer'];
+        if (tile is Map<String, dynamic>) {
+          final item = _tile(tile);
+          if (item != null && seen.add(item['id'] as String)) out.add(item);
+        }
+        final next = o['nextContinuationData'] ?? o['continuationCommand'];
+        if (continuation == null && next is Map && next['continuation'] is String) {
+          continuation = next['continuation'] as String;
+        } else if (continuation == null && next is Map && next['token'] is String) {
+          continuation = next['token'] as String;
+        }
+      });
+      if (continuation == null) break;
+      page = await _innertube('browse', {'continuation': continuation});
+    }
+    return out;
+  }
+
+  /// One video tile of the TV app's lists.
+  static Map<String, dynamic>? _tile(Map<String, dynamic> tile) {
+    String? id;
+    _walk(tile['onSelectCommand'], (o) {
+      if (id == null && o['watchEndpoint'] is Map && o['watchEndpoint']['videoId'] is String) {
+        id = o['watchEndpoint']['videoId'] as String;
+      }
+    });
+    if (id == null) return null;
+    final meta = tile['metadata']?['tileMetadataRenderer'];
+    final title = meta is Map ? _text(meta['title']) : '';
+    var channel = '';
+    var channelId = '';
+    if (meta is Map && meta['lines'] is List && (meta['lines'] as List).isNotEmpty) {
+      final first = (meta['lines'] as List).first;
+      final items = first is Map ? first['lineRenderer']?['items'] : null;
+      if (items is List && items.isNotEmpty) channel = _text(items.first['lineItemRenderer']?['text']);
+    }
+    _walk(tile['menu'], (o) {
+      if (channelId.isEmpty && o['browseEndpoint'] is Map) {
+        final b = o['browseEndpoint']['browseId'];
+        if (b is String && b.startsWith('UC')) channelId = b;
+      }
+    });
+    var percent = -1.0;
+    var seconds = 0;
+    _walk(tile['header'], (o) {
+      final resume = o['thumbnailOverlayResumePlaybackRenderer'];
+      if (percent < 0 && resume is Map) percent = (resume['percentDurationWatched'] as num?)?.toDouble() ?? 0;
+      final time = o['thumbnailOverlayTimeStatusRenderer'];
+      if (seconds == 0 && time is Map) seconds = _clock(_text(time['text']));
+    });
+    return {'id': id, 't': title, 'c': channel, 'ci': channelId, 's': seconds, 'p': percent};
+  }
+
+  /// Adds or removes a video in Watch later.
+  Future<bool> editWatchLater(String videoId, {required bool add}) async {
+    final r = await _innertube('browse/edit_playlist', {
+      'playlistId': 'WL',
+      'actions': [
+        add
+            ? {'addedVideoId': videoId, 'action': 'ACTION_ADD_VIDEO'}
+            : {'removedVideoId': videoId, 'action': 'ACTION_REMOVE_VIDEO_BY_VIDEO_ID'},
+      ],
+    });
+    return r != null && r['status'] == 'STATUS_SUCCEEDED';
+  }
+
+  /// The account's History as videos (newest first).
+  Future<List<YouTubeVideo>?> historyVideos() async {
+    final raw = await browse('FEhistory');
+    return raw?.map(videoOf).toList();
+  }
+
+  static YouTubeVideo videoOf(Map<String, dynamic> i) => YouTubeVideo(
+    id: i['id'] as String,
+    title: i['t'] as String? ?? '',
+    channelId: i['ci'] as String? ?? '',
+    channelTitle: i['c'] as String? ?? '',
+    thumbnailUrl: 'https://i.ytimg.com/vi/${i['id']}/hqdefault.jpg',
+    publishedAt: DateTime.now(),
+    viewCount: 0,
+    isShort: false,
+    duration: Duration(seconds: (i['s'] as num?)?.toInt() ?? 0),
+  );
+
+  static void _walk(Object? o, void Function(Map<String, dynamic>) fn) {
+    if (o is Map<String, dynamic>) {
+      fn(o);
+      for (final v in o.values) {
+        _walk(v, fn);
+      }
+    } else if (o is List) {
+      for (final v in o) {
+        _walk(v, fn);
+      }
+    }
+  }
+
+  static String _text(Object? t) {
+    if (t is! Map) return '';
+    if (t['simpleText'] is String) return t['simpleText'] as String;
+    if (t['runs'] is List) return (t['runs'] as List).map((r) => r is Map ? r['text'] ?? '' : '').join();
+    return '';
+  }
+
+  /// "1:02:03" or "4:05" in seconds.
+  static int _clock(String s) {
+    final parts = s.trim().split(':').map(int.tryParse).toList();
+    if (parts.isEmpty || parts.any((p) => p == null)) return 0;
+    return parts.fold<int>(0, (sum, p) => sum * 60 + p!);
+  }
+}

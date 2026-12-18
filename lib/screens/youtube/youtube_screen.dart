@@ -11,6 +11,7 @@ import '../../services/youtube/youtube_channels.dart';
 import '../../services/youtube/youtube_extras.dart';
 import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
+import '../../services/youtube/youtube_tv_account.dart';
 import '../../services/youtube/youtube_watchlist.dart';
 import '../../services/youtube/youtube_account_history.dart';
 import '../../services/youtube/youtube_account_watch_later.dart';
@@ -91,6 +92,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     unawaited(_watchlist.load());
     unawaited(_accountWatchLater.load());
     unawaited(_history.load());
+    unawaited(YouTubeTvAccount.instance.load());
     // Fork: markers compare against the previous visit; this visit is
     // stamped right away, as the feed screen may never be disposed.
     unawaited(_settings.load().then((_) {
@@ -268,6 +270,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           _watchlist,
           _accountWatchLater,
           _history,
+          YouTubeTvAccount.instance,
           YouTubeChannels.instance,
           DeArrow.instance,
         ]),
@@ -796,7 +799,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           child: Text(_watchlist.contains(video.id) ? YtStrings.removeFromWatchlist : YtStrings.addToWatchlist),
         ),
         // Fork: Watch later of the YouTube account.
-        if (YouTubeWebView.isSupported && !_accountWatchLater.contains(video.id))
+        if (_hasAccountLists && !_accountWatchLater.contains(video.id))
           PopupMenuItem(value: 'accountWatchLater', child: Text(YtStrings.addToAccountWatchLater)),
         // Fork: into the open player's queue.
         if (YouTubePlayerScreen.isOpen && !YouTubePlayerScreen.isPlaying(video.id)) ...[
@@ -874,13 +877,13 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
         ButtonSegment(value: _YtView.subscriptions, label: Text(YtStrings.subscriptions)),
         ButtonSegment(value: _YtView.watchlist, label: Text(YtStrings.watchlistCount(_watchlist.length))),
         // Fork: the YouTube account's own Watch later, kept apart.
-        if (YouTubeWebView.isSupported)
+        if (_hasAccountLists)
           ButtonSegment(
             value: _YtView.accountWatchLater,
             label: Text(YtStrings.accountWatchLaterCount(_accountWatchLater.length)),
           ),
         // Fork: the account's YouTube history.
-        if (YouTubeWebView.isSupported) ButtonSegment(value: _YtView.history, label: Text(YtStrings.history)),
+        if (_hasAccountLists) ButtonSegment(value: _YtView.history, label: Text(YtStrings.history)),
       ],
       selected: {_view},
       onSelectionChanged: (s) {
@@ -890,6 +893,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
       },
     );
   }
+
+  /// Fork: account lists come from the player's youtube.com sign-in
+  /// (Windows) or the TV sign-in with a code (any device).
+  bool get _hasAccountLists => YouTubeWebView.isSupported || YouTubeTvAccount.instance.isSignedIn;
 
   Widget _buildWatchlist(BuildContext context) {
     final theme = Theme.of(context);

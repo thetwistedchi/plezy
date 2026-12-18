@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'youtube_service.dart';
+import 'youtube_tv_account.dart';
 import 'youtube_webview.dart';
 
 /// Fork: the signed-in account's YouTube history (newest first), read from
@@ -76,7 +77,10 @@ class YouTubeAccountHistory extends ChangeNotifier {
     loading = true;
     notifyListeners();
     try {
-      final raw = await YouTubeWebView.history();
+      // Fork: from the TV sign-in where the player isn't signed in.
+      final tv = YouTubeTvAccount.instance;
+      await tv.load();
+      final raw = tv.usedForLists ? await tv.browse('FEhistory') : await YouTubeWebView.history();
       if (raw == null) return false;
       _apply(raw);
       updatedAt = DateTime.now();
