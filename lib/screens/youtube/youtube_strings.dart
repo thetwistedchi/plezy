@@ -338,6 +338,8 @@ class YtStrings {
       _t('Adding $n videos to the YouTube history in the background…', '$n Videos werden im Hintergrund zum YouTube-Verlauf hinzugefügt…');
   static String get sleepTimer => _t('Sleep timer', 'Sleep-Timer');
   static String get sleepOff => _t('Off', 'Aus');
+  static String resumedFromAccount(String at) =>
+      _t('Continued at $at, where you left off on another device', 'Fortgesetzt bei $at, wo du auf einem anderen Gerät aufgehört hast');
   static String sleepMinutes(int m) => _t('$m minutes', '$m Minuten');
   static String get sleepEndOfVideo => _t('End of this video', 'Ende dieses Videos');
   static String sleepActive(String left) => _t('Pauses in $left', 'Pausiert in $left');

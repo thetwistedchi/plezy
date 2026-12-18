@@ -328,6 +328,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         await _host.open(url);
       }
       if (mounted) setState(() => _webReady = true);
+      unawaited(_catchUpFromAccount());
       _scheduleHide();
     } catch (e, st) {
       appLogger.w('YouTube player failed to start', error: e, stackTrace: st);
@@ -619,6 +620,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         if (_playing && DateTime.now().difference(_lastProgressSave) > const Duration(seconds: 5)) {
           _saveProgress();
         }
+        // Fork: while it plays, the account hears every few minutes too.
+        if (_playing && DateTime.now().difference(_lastHistorySync) > const Duration(minutes: 3)) {
+          _syncHistory();
+        }
       case 'state':
         final state = (message['s'] as num?)?.toInt() ?? -1;
         setState(() => _state = state);
@@ -627,7 +632,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           Timer(const Duration(milliseconds: 250), _hidePoster);
         }
         _updateDiscord();
-        if (state == 2) _saveProgress(flush: true);
+        if (state == 2) {
+          _saveProgress(flush: true);
+          // Fork: a pause also tells the account how far it got, so
+          // another device can resume there.
+          _syncHistory();
+        }
         if (state == 0) {
           _onEnded();
         } else if (state == 1) {
@@ -1153,11 +1163,28 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   /// With the setting on, the video goes into the account's YouTube history
   /// once it was watched for at least 30 seconds (or to the end).
+  DateTime _lastHistorySync = DateTime.now();
+
   void _syncHistory({bool ended = false}) {
+    _lastHistorySync = DateTime.now();
     if (!_settings.syncHistory) return;
     if (!ended && _position < 30) return;
     final position = ended && _duration > 10 ? _duration - 5 : _position;
     YouTubeWebView.addToHistory(_video.id, position);
+  }
+
+  /// Fork: the video starts at once from the position kept here; if the
+  /// account (another device) got further, it jumps there when that answer
+  /// comes in, as long as little was watched here yet.
+  Future<void> _catchUpFromAccount() async {
+    final id = _video.id;
+    if (!_settings.syncHistory) return;
+    final changed = await YouTubeWebView.syncAccountProgress();
+    if (changed == 0 || !mounted || _video.id != id) return;
+    final at = _settings.resumePosition(id);
+    if (at == null || at < _position + 15 || _position > 90) return;
+    _seek(at);
+    _snack(YtStrings.resumedFromAccount(_formatTime(at)));
   }
 
   /// Remembers where the current video is, so it resumes there next time.
@@ -1201,6 +1228,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     unawaited(YouTubeSettings.instance.setLastVideo(_video.toJson()));
     _showPoster();
     _send({'cmd': 'load', 'id': _video.id, 't': _settings.resumePosition(_video.id) ?? 0});
+    unawaited(_catchUpFromAccount());
     _expectPlayback(const Duration(seconds: 8));
     unawaited(_loadMeta());
     _showControls();

@@ -739,18 +739,21 @@ class YouTubeWebView {
     });
   }
 
-  static bool _progressSynced = false;
+  static DateTime? _progressSyncedAt;
 
-  /// Once per app run with history sync on: positions reached on other
-  /// devices (the account's history, through the sign-in with a code) come
-  /// into Continue watching. A video is only moved forward, never back.
+  /// With history sync on: positions reached on other devices (the
+  /// account's history, through the sign-in with a code) come into Continue
+  /// watching. A video is only moved forward, never back. Fork: at most once
+  /// a minute (a TV app runs for days, so once per run missed later plays).
   static Future<int> syncAccountProgress({bool now = false}) async {
     final tv = YouTubeTvAccount.instance;
-    if (!tv.isSignedIn || (_progressSynced && !now)) return 0;
+    if (!tv.isSignedIn) return 0;
+    final last = _progressSyncedAt;
+    if (!now && last != null && DateTime.now().difference(last) < const Duration(minutes: 1)) return 0;
     final settings = YouTubeSettings.instance;
     await settings.load();
     if (!settings.syncHistory) return 0;
-    _progressSynced = true;
+    _progressSyncedAt = DateTime.now();
     final raw = await tv.browse('FEhistory');
     if (raw == null) return 0;
     final list = [
