@@ -107,7 +107,6 @@ class _YouTubePlaylistScreenState extends State<YouTubePlaylistScreen> {
                             );
                           },
                         ),
-                          ),
                       ],
                     ),
                   ),
