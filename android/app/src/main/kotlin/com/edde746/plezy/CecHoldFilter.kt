@@ -20,8 +20,14 @@ internal object CecHoldFilter {
 
   @Volatile var enabled = false
 
-  /** Longest pause between two presses that still counts as one hold. */
-  var gapMs = 350L
+  /**
+   * Longest pause between two presses that still counts as one hold. The
+   * TV waits longer before its first repeat (LG: about 430 ms after the
+   * first release, then about 180 ms between repeats), like a keyboard's
+   * repeat delay, so the first gap is longer than the later ones.
+   */
+  var firstGapMs = 520L
+  var gapMs = 280L
 
   private val keys = setOf(
     KeyEvent.KEYCODE_DPAD_CENTER,
@@ -77,7 +83,7 @@ internal object CecHoldFilter {
           send(up)
         }
         release = run
-        main.postDelayed(run, gapMs)
+        main.postDelayed(run, if (repeat == 0) firstGapMs else gapMs)
         return true
       }
     }
