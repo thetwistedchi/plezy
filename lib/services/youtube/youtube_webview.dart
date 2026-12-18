@@ -474,19 +474,50 @@ class YouTubeWebView {
   static final ValueNotifier<int> hiddenVisitBlockers = ValueNotifier(0);
 
   /// One user of the hidden view at a time (history visits, comment likes).
-  static Future<void> _hiddenViewQueue = Future<void>.value();
-  static int _likesWaiting = 0;
+  // Fork: jobs for the hidden view, one at a time. Ones the user waits for
+  // (opening History or Watch later) go before background work such as the
+  // history sync, which can take minutes.
+  static final List<Future<void> Function()> _hiddenJobs = [];
 
-  static Future<T> _withHiddenView<T>(Future<T> Function() body) {
+  /// Clicks waiting for the hidden view (likes, History, Watch later): a
+  /// history visit in progress stops early for them.
+  static int _likesWaiting = 0;
+  static int _urgentJobs = 0;
+  static bool _hiddenBusy = false;
+
+  static Future<T> _withHiddenView<T>(Future<T> Function() body, {bool urgent = false}) {
     final done = Completer<T>();
-    _hiddenViewQueue = _hiddenViewQueue.then((_) async {
+    if (urgent) _likesWaiting++;
+    Future<void> job() async {
+      if (urgent) _likesWaiting--;
       try {
         done.complete(await body());
       } catch (e, stackTrace) {
         done.completeError(e, stackTrace);
       }
-    });
+    }
+
+    if (urgent) {
+      _hiddenJobs.insert(_urgentJobs++, job);
+    } else {
+      _hiddenJobs.add(job);
+    }
+    unawaited(_pumpHiddenJobs());
     return done.future;
+  }
+
+  static Future<void> _pumpHiddenJobs() async {
+    if (_hiddenBusy) return;
+    _hiddenBusy = true;
+    try {
+      while (_hiddenJobs.isNotEmpty) {
+        final job = _hiddenJobs.removeAt(0);
+        if (_urgentJobs > 0) _urgentJobs--;
+        await job();
+      }
+    } finally {
+      _hiddenBusy = false;
+    }
   }
 
   /// Likes added (+1) or removed (-1) from the app this run, per comment, on
@@ -690,7 +721,7 @@ class YouTubeWebView {
     _likesWaiting++;
     appLogger.d('YouTube comment ${like ? 'like' : 'unlike'}: queued');
     try {
-      return await _withHiddenView(() async {
+      return await _withHiddenView(urgent: true, () async {
         if (_signInOpen) return false;
         var ok = false;
         final watch = Stopwatch()..start();
@@ -1039,8 +1070,8 @@ class YouTubeWebView {
 
   /// Fork: runs [_importScript] in the hidden view. Null when it failed;
   /// the result's `r` says why ("signedout", "error").
-  static Future<Map<String, dynamic>?> _import(String mode) =>
-      _runHidden(Uri.https('www.youtube.com', '/feed/channels'), _importScript(mode), mode);
+  static Future<Map<String, dynamic>?> _import(String mode, {bool urgent = false}) =>
+      _runHidden(Uri.https('www.youtube.com', '/feed/channels'), _importScript(mode), mode, urgent: urgent);
 
   /// Fork: whether the player's YouTube profile is signed in; null while
   /// unknown. Checked with [checkPlayerSignIn].
@@ -1058,9 +1089,9 @@ class YouTubeWebView {
     if (r != null && r['r'] == 'ok') playerSignedIn.value = r['in'] == true;
   }
 
-  static Future<Map<String, dynamic>?> _runHidden(Uri url, String script, String mode) async {
+  static Future<Map<String, dynamic>?> _runHidden(Uri url, String script, String mode, {bool urgent = false}) async {
     if (!isSupported) return null;
-    return _withHiddenView(() async {
+    return _withHiddenView(urgent: urgent, () async {
       if (_signInOpen) return null;
       final watch = Stopwatch()..start();
       try {
@@ -1085,7 +1116,7 @@ class YouTubeWebView {
 
   /// Fork: the account's Watch later videos (id, title, channel, seconds).
   static Future<List<Map<String, dynamic>>?> watchLater() async {
-    final r = await _import('wl');
+    final r = await _import('wl', urgent: true);
     if (r == null || r['r'] != 'ok') return null;
     return [for (final i in r['items'] as List) if (i is Map<String, dynamic>) i];
   }
@@ -1115,7 +1146,7 @@ class YouTubeWebView {
   /// Fork: the account's YouTube history, newest first (id, title, channel,
   /// channel id, seconds, percent watched or -1).
   static Future<List<Map<String, dynamic>>?> history() async {
-    final r = await _import('hist');
+    final r = await _import('hist', urgent: true);
     if (r == null || r['r'] != 'ok') return null;
     return [for (final i in r['items'] as List) if (i is Map<String, dynamic>) i];
   }
