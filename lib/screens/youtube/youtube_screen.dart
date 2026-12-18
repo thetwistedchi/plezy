@@ -414,39 +414,33 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   Future<void> _playWatchlist({int startIndex = 0}) =>
       YouTubePlayerScreen.open(context, _watchlist.items, startIndex: startIndex, fromWatchlist: true);
 
-  /// Segmented buttons in the theme's highlight: the selected segment is a
-  /// darker shade of it with light text, unselected ones stay light and muted.
-  /// The view / sort / filter switches. The active segment is drawn like
-  /// an active chip of the channel groups below (tinted fill, bright border,
-  /// white bold text); the others stay muted.
+  /// The view / sort / filter switches (Windows).
   static bool get _smallPills => Platform.isAndroid;
 
   ButtonStyle _segmentStyle(BuildContext context) {
     final mono = tokens(context);
     final retro = RetroColors.isActive(context);
     final accent = retro ? const Color(0xFFFF28C8) : playerActiveColor(context);
-    final selectedBg = retro ? const Color(0x59C10093) : Color.lerp(mono.surface, accent, 0.38)!;
-    final idleBg = Color.lerp(mono.surface, Colors.white, 0.04)!;
+    // Fork: calmer switches that sit with the page: no fill and one quiet
+    // outline (also between the segments); only the chosen segment gets a
+    // soft accent tint and bright text.
+    final selectedBg = accent.withValues(alpha: retro ? 0.24 : 0.2);
+    final outline = mono.outline.withValues(alpha: 0.55);
     return ButtonStyle(
       backgroundColor: WidgetStateProperty.resolveWith((s) {
         if (s.contains(WidgetState.selected)) return selectedBg;
-        if (s.contains(WidgetState.hovered) || s.contains(WidgetState.focused)) {
-          return Color.lerp(idleBg, accent, 0.12);
-        }
-        return idleBg;
+        if (s.contains(WidgetState.hovered) || s.contains(WidgetState.focused)) return accent.withValues(alpha: 0.08);
+        return Colors.transparent;
       }),
+      overlayColor: WidgetStatePropertyAll(accent.withValues(alpha: 0.08)),
       foregroundColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? Colors.white : mono.textMuted.withValues(alpha: 0.85),
+        (s) => s.contains(WidgetState.selected) ? Colors.white : mono.textMuted,
       ),
       iconColor: WidgetStatePropertyAll(retro ? const Color(0xFFFF8BE3) : Colors.white),
-      side: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected)
-            ? BorderSide(color: accent, width: 1.6)
-            : BorderSide(color: mono.outline.withValues(alpha: 0.6)),
-      ),
+      side: WidgetStatePropertyAll(BorderSide(color: outline)),
       textStyle: WidgetStateProperty.resolveWith(
         (s) => TextStyle(
-          fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
+          fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
           // Fork: smaller pills on Android, so all fit in one row.
           fontSize: _smallPills ? 12 : null,
         ),
