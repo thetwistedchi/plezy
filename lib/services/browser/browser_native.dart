@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show Rect;
 import 'package:path_provider/path_provider.dart';
 
 import '../../utils/app_logger.dart';
