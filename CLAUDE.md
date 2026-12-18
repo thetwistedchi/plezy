@@ -2,6 +2,13 @@
 
 Branch `retrowave`, repo thetwistedchi/plezy. Fork code is marked with `// Fork:` comments.
 
+## Usability first
+
+Think about usability whenever a new function or the view of a page is designed or changed, on every
+platform it runs on: few, clear steps; the right control for the input (mouse, touch, TV remote: one
+focus stop per item, visible selection, Back behaves as expected, nothing hidden that the remote can't
+reach); a consistent look with the rest of the page; sensible defaults; only options that apply there.
+
 ## Before every push
 
 1. `python3 tools/fork_check.py` must say OK. It catches the mistakes that broke releases before:
