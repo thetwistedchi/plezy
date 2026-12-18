@@ -1,4 +1,7 @@
 import 'dart:async';
+import '../../utils/platform_detector.dart';
+import '../../focus/key_event_utils.dart';
+import '../../focus/dpad_navigator.dart';
 import '../../services/settings_service.dart';
 import '../../widgets/mini_player/video_mini_player.dart';
 import '../../mpv/video.dart' show videoSurfaceDetached;
@@ -291,6 +294,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     unawaited(_messages?.cancel());
     unawaited(_host.release());
     _focusNode.dispose();
+    _playFocus.dispose();
     if (_enteredFullscreen) unawaited(FullscreenStateManager().exitFullscreen());
     super.dispose();
   }
@@ -1349,6 +1353,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _hideTimer = Timer(_hideDelay, () {
       if (!mounted || !_playing || _pointerOnControls) return;
       setState(() => _controlsVisible = false);
+      // Fork: a control selected with the remote hands focus back to the video.
+      if (_focusNode.hasFocus && !_focusNode.hasPrimaryFocus) _focusNode.requestFocus();
     });
   }
 
@@ -1362,7 +1368,49 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     return context.widget is EditableText || context.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
+  /// Fork: the remote on a TV. With the video alone in focus, Left/Right
+  /// seek, OK plays or pauses, Up/Down bring up the controls with the play
+  /// button selected. While a control is selected the arrows move between
+  /// the controls and Back hides them again.
+  static final bool _tv = PlatformDetector.isTV();
+  final _playFocus = FocusNode(debugLabel: 'youtube_play');
+
+  KeyEventResult? _onTvKey(FocusNode node, KeyEvent event) {
+    final key = event.logicalKey;
+    final onVideo = node.hasPrimaryFocus;
+    if (!onVideo) {
+      if (key.isBackKey) {
+        return handleBackKeyAction(event, () {
+          _hideTimer?.cancel();
+          setState(() => _controlsVisible = false);
+          _focusNode.requestFocus();
+        });
+      }
+      // Moving around the controls keeps them up.
+      if (event is KeyDownEvent || event is KeyRepeatEvent) _scheduleHide();
+      return KeyEventResult.ignored;
+    }
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return null;
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
+      _showControls();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _playFocus.context != null) _playFocus.requestFocus();
+      });
+      return KeyEventResult.handled;
+    }
+    if (key.isSelectKey && event is KeyDownEvent) {
+      _togglePlay();
+      _showControls();
+      return KeyEventResult.handled;
+    }
+    return null;
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (_tv && !_typing) {
+      final tv = _onTvKey(node, event);
+      if (tv != null) return tv;
+    }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
     if (_typing) return KeyEventResult.ignored;
     final character = event.character;
@@ -1713,7 +1761,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   Widget _fade(Widget child) {
-    return IgnorePointer(
+    // Fork: hidden controls can't be reached with the remote either.
+    return ExcludeFocus(
+      excluding: !_controlsVisible,
+      child: IgnorePointer(
       ignoring: !_controlsVisible,
       child: AnimatedOpacity(
         opacity: _controlsVisible ? 1 : 0,
@@ -1724,6 +1775,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           onExit: (_) => _pointerOnControls = false,
           child: child,
         ),
+      ),
       ),
     );
   }
@@ -1951,6 +2003,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 iconColor: style.playButtonIcon ?? Colors.black,
                 tooltip: _playing ? YtStrings.pause : YtStrings.play,
                 onPressed: _togglePlay,
+                focusNode: _playFocus,
               ),
               const SizedBox(width: 4),
               if (_show('forward10'))
@@ -2339,8 +2392,10 @@ class _PlayButton extends StatelessWidget {
     required this.iconColor,
     required this.tooltip,
     required this.onPressed,
+    this.focusNode,
   });
 
+  final FocusNode? focusNode;
   final bool playing;
   final Color fill;
   final Color iconColor;
@@ -2360,6 +2415,7 @@ class _PlayButton extends StatelessWidget {
           shape: retro ? CircleBorder(side: BorderSide(color: fill, width: 1.5)) : const CircleBorder(),
           elevation: 0,
           child: InkWell(
+            focusNode: focusNode,
             customBorder: const CircleBorder(),
             onTap: onPressed,
             child: SizedBox(
