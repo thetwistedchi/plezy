@@ -352,6 +352,34 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _buttonSegment = null;
     });
     final service = YouTubeService.instance;
+    // Fork: videos from the TV lists (Recommended, Watch later, History) can
+    // come without their channel; the watch page names it, so "More from",
+    // the channel button and the playlist lookup work for them too.
+    if (_video.channelId.isEmpty) {
+      final page = await service.watchPageInfo(videoId);
+      if (!mounted || generation != _metaGeneration) return;
+      final id = page?.channelId;
+      if (id != null && id.isNotEmpty && _video.id == videoId) {
+        final v = _video;
+        setState(
+          () => _queue[_index] = YouTubeVideo(
+            id: v.id,
+            title: v.title,
+            channelId: id,
+            channelTitle: v.channelTitle.isNotEmpty ? v.channelTitle : (page?.channelTitle ?? ''),
+            thumbnailUrl: v.thumbnailUrl,
+            publishedAt: page?.publishDate ?? v.publishedAt,
+            viewCount: page?.viewCount ?? v.viewCount,
+            isShort: v.isShort,
+            duration: v.duration,
+            isUpcoming: v.isUpcoming,
+            isLive: v.isLive,
+            hasDetails: v.hasDetails,
+            description: page?.description ?? v.description,
+          ),
+        );
+      }
+    }
     final channelId = _video.channelId;
     // Fork: is the video part of one of the channel's playlists? Its next
     // video then leads the "More from" row, and the Recommended row on the

@@ -543,6 +543,8 @@ class YouTubeService extends ChangeNotifier {
         viewCount: int.tryParse(details['viewCount']?.toString() ?? ''),
         publishDate: DateTime.tryParse(micro['publishDate'] as String? ?? ''),
         description: details['shortDescription'] as String?,
+        channelId: details['channelId'] as String?,
+        channelTitle: details['author'] as String?,
       );
     } catch (e) {
       appLogger.d('YouTube watch page failed for $videoId: $e');
@@ -1748,7 +1750,13 @@ class YtWatchInfo {
     required this.viewCount,
     required this.publishDate,
     required this.description,
+    this.channelId,
+    this.channelTitle,
   });
+
+  /// Fork: the uploader, for videos that came without it (TV lists).
+  final String? channelId;
+  final String? channelTitle;
 
   final List<({String code, String name, String kind})> captionTracks;
   final List<({String code, String name})> translationLanguages;
