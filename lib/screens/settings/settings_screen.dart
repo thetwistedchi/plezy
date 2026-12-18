@@ -116,6 +116,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   static const _kVideoPlayerControls = 'video_player_controls';
   static const _kVideoPlayerNavigation = 'video_player_navigation';
   static const _kGamepadInput = 'retro_gamepad_input';
+  static const _kCecOkHold = 'retro_cec_ok_hold';
   static const _kCompanionRemoteServer = 'companion_remote_server';
   static const _kCrashReporting = 'crash_reporting';
   static const _kDebugLogging = 'debug_logging';
@@ -135,6 +136,10 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
 
   KeyboardShortcutsService? _keyboardService;
   late final bool _keyboardShortcutsSupported = KeyboardShortcutsService.isPlatformSupported();
+
+  // Fork: the HDMI-CEC hold workaround only matters on an Android TV device
+  // (not a phone or tablet in the forced TV layout).
+  late final bool _cecHoldSupported = Platform.isAndroid && PlatformDetector.isTVDevice();
 
   // Update checking state
 
@@ -243,7 +248,9 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
 
                   if (!PlatformDetector.isAppleTV()) _buildDownloadsSection(),
 
-                  if (_keyboardShortcutsSupported || PlatformDetector.shouldActAsRemoteHost(sheetContext))
+                  if (_keyboardShortcutsSupported ||
+                      PlatformDetector.shouldActAsRemoteHost(sheetContext) ||
+                      _cecHoldSupported)
                     _buildControlsSection(sheetContext),
 
                   _buildAdvancedSection(),
@@ -581,8 +588,9 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
           subtitle: RetroStrings.gamepadInputDescription,
         ),
       // Fork: TVs that send a held OK over HDMI as many presses.
-      if (Platform.isAndroid && PlatformDetector.isTV())
+      if (_cecHoldSupported)
         SettingSwitchTile(
+          focusNode: _focusTracker.get(_kCecOkHold),
           pref: settings.SettingsService.cecOkHold,
           icon: Symbols.settings_remote_rounded,
           title: RetroStrings.cecOkHold,
