@@ -10,7 +10,6 @@ import '../../utils/app_logger.dart';
 import 'secure_token_store.dart';
 import 'youtube_channels.dart';
 import 'youtube_service.dart';
-import 'youtube_webview.dart';
 
 /// Fork: the YouTube account signed in the way YouTube's TV apps do it: the
 /// app shows a code that is entered at google.com/device on a phone or PC.
@@ -52,10 +51,11 @@ class YouTubeTvAccount extends ChangeNotifier {
 
   bool get isSignedIn => _refreshToken.isNotEmpty;
 
-  /// Whether the account lists come from this sign-in: where the player's
-  /// youtube.com sign-in isn't available (Android) or isn't signed in.
-  bool get usedForLists =>
-      isSignedIn && (!YouTubeWebView.isSupported || YouTubeWebView.playerSignedIn.value != true);
+  /// Whether the account lists come from this sign-in. Fork: always when
+  /// signed in, also next to the player's youtube.com sign-in on Windows:
+  /// direct requests are faster than the hidden page, which then only
+  /// serves playback (Premium), bell channels and comment likes.
+  bool get usedForLists => isSignedIn;
 
   /// The running sign-in: the code to enter and where.
   final ValueNotifier<({String code, String url})?> pending = ValueNotifier(null);

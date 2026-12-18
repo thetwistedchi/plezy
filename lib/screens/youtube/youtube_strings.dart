@@ -515,8 +515,8 @@ class YtStrings {
   static String accountWatchLaterCount(int n) => _t('YouTube Watch later ($n)', 'YouTube: Später ansehen ($n)');
   static String get tvSignIn => _t('Sign in with a code', 'Mit Code anmelden');
   static String get tvSignInSub => _t(
-    'Signs in to your YouTube account the way TV apps do: enter a code on your phone or PC. Gives History and Watch later where the player itself can\'t sign in.',
-    'Meldet dein YouTube-Konto an wie TV-Apps: Code am Handy oder PC eingeben. Für Verlauf und „Später ansehen“, wo sich der Player selbst nicht anmelden kann.',
+    'Signs in to your YouTube account the way TV apps do: enter a code on your phone or PC. Gives your subscriptions, Watch later, History, playlists, Recommended, likes and subscribing, without a Google Cloud project.',
+    'Meldet dein YouTube-Konto an wie TV-Apps: Code am Handy oder PC eingeben. Für Abos, „Später ansehen“, Verlauf, Playlists, Empfehlungen, Likes und Abonnieren, ohne Google-Cloud-Projekt.',
   );
   static String get tvImportSubs => _t('Import subscriptions', 'Abos importieren');
   static String get tvHistorySyncSub => _t(
@@ -607,6 +607,8 @@ class YtStrings {
   );
 
   static String get account => _t('Account', 'Konto');
+  static String get googleApiAccount =>
+      _t('Google account (optional, for comments)', 'Google-Konto (optional, für Kommentare)');
   static String get oauthClient => _t('Google OAuth client', 'Google-OAuth-Client');
   static String get oauthHelp => _t(
     'Create a free project at console.cloud.google.com, enable "YouTube Data API v3", '

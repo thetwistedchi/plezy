@@ -286,13 +286,14 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!YouTubeWebView.isSupported) ...[
-                        _SectionTitle(YtStrings.tvSignIn),
-                        _TvSignInCard(accent: accent, autofocus: true),
-                        const SizedBox(height: 24),
-                      ],
+                      // Fork: the sign-in with a code is the main account
+                      // (subscriptions, lists, likes, history); the Google
+                      // API sign-in below is only needed for comments.
+                      _SectionTitle(YtStrings.tvSignIn),
+                      _TvSignInCard(accent: accent, autofocus: !YouTubeWebView.isSupported),
+                      const SizedBox(height: 24),
                       if (googleSignIn) ...[
-                      _SectionTitle(YtStrings.account),
+                      _SectionTitle(YtStrings.googleApiAccount),
                       _Card(
                         children: [
                           ListTile(
@@ -664,11 +665,6 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                       // Fork: sign-in with a code (as on a TV): the
                       // account lists where the player can't sign in to
                       // youtube.com. On Android it sits at the top.
-                      if (YouTubeWebView.isSupported) ...[
-                        const SizedBox(height: 24),
-                        _SectionTitle(YtStrings.tvSignIn),
-                        _TvSignInCard(accent: accent),
-                      ],
                       if (YouTubeWebView.isSupported) ...[
                         const SizedBox(height: 24),
                         _SectionTitle(YtStrings.playerAccount),
