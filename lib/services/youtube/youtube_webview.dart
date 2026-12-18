@@ -34,6 +34,12 @@ class YouTubeWebView {
 
   static bool get isSupported => Platform.isWindows;
 
+  // Fork: the YouTube tab also runs on Android (beta): browsing, search and
+  // the TV sign-in lists work there; videos open in the YouTube app.
+  static bool get tabSupported => Platform.isWindows || Platform.isAndroid;
+
+  static String get tabLabel => Platform.isAndroid ? 'YouTube (beta)' : 'YouTube';
+
   /// Initializes the WebView2 environment once and writes the player page.
   /// Returns the folder the virtual host serves.
   static Future<String> ensureReady() => _ready ??= _init();

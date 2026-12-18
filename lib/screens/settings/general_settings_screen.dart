@@ -119,7 +119,7 @@ class GeneralSettingsScreen extends StatelessWidget {
     title: t.settings.startupSection,
     subtitleBuilder: _startupSectionLabel,
     options: startupSectionTabs
-        .where((id) => id != NavigationTabId.youtube || YouTubeWebView.isSupported)
+        .where((id) => id != NavigationTabId.youtube || YouTubeWebView.tabSupported)
         .map((id) => DialogOption(value: id, title: _startupSectionLabel(id)))
         .toList(),
   );

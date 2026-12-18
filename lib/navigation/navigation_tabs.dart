@@ -52,7 +52,7 @@ class NavigationTab {
       if (tab.id == NavigationTabId.liveTv && !hasLiveTv) return false;
       if (tab.id == NavigationTabId.explore && !hasExplore) return false;
       if (tab.id == NavigationTabId.downloads && PlatformDetector.isAppleTV()) return false;
-      if (tab.id == NavigationTabId.youtube && !YouTubeWebView.isSupported) return false;
+      if (tab.id == NavigationTabId.youtube && !YouTubeWebView.tabSupported) return false;
       return true;
     }).toList();
   }
@@ -99,7 +99,7 @@ String _getLiveTvLabel() => t.navigation.liveTv;
 String _getSearchLabel() => t.common.search;
 String _getDownloadsLabel() => t.navigation.downloads;
 String _getSettingsLabel() => t.common.settings;
-String _getYouTubeLabel() => 'YouTube';
+String _getYouTubeLabel() => YouTubeWebView.tabLabel;
 
 /// All navigation tabs in display order
 const allNavigationTabs = [

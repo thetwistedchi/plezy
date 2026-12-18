@@ -51,7 +51,7 @@ class ServicesSettingsScreen extends StatelessWidget {
               ),
             ),
             SettingsGroup(
-              children: [for (final info in TrackerServiceInfo.all) _TrackerHubRow(info), _seerr(), if (YouTubeWebView.isSupported) _youtube()],
+              children: [for (final info in TrackerServiceInfo.all) _TrackerHubRow(info), _seerr(), if (YouTubeWebView.tabSupported) _youtube()],
             ),
             SettingsGroup(
               title: _de ? 'Bewertungsquellen' : 'Rating sources',

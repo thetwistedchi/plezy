@@ -825,7 +825,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         if (hasLiveTv) 'liveTv',
         if (hasExplore) _kExplore,
         _kSearch,
-        if (YouTubeWebView.isSupported) _kYouTube,
+        if (YouTubeWebView.tabSupported) _kYouTube,
         if (BrowserNative.isSupported) _kBrowser,
       ],
       if (_showDownloads) _kDownloads,
@@ -1131,11 +1131,11 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                         isCollapsed: isCollapsed,
                                       ),
                                       const SizedBox(height: _itemGap),
-                                      if (YouTubeWebView.isSupported) ...[
+                                      if (YouTubeWebView.tabSupported) ...[
                                         _buildNavItem(
                                           icon: Symbols.smart_display_rounded,
                                           selectedIcon: Symbols.smart_display_rounded,
-                                          label: 'YouTube',
+                                          label: YouTubeWebView.tabLabel,
                                           isSelected: widget.selectedTab == NavigationTabId.youtube,
                                           onTap: () => widget.onDestinationSelected(NavigationTabId.youtube),
                                           focusNode: _focusTracker.get(_kYouTube),
