@@ -34,6 +34,9 @@ class YouTubeRecommended extends ChangeNotifier {
   /// At most this many from channels you don't follow.
   static const maxOthers = 4;
 
+  /// Fork: how many the row shows.
+  static const maxShown = 15;
+
   /// The kept list: only videos from the last week, mostly from subscribed
   /// channels, with a few others mixed in (one after every three); without
   /// watched and hidden videos, muted channels and (with the setting off)
@@ -41,6 +44,9 @@ class YouTubeRecommended extends ChangeNotifier {
   List<YouTubeVideo> get items {
     final settings = YouTubeSettings.instance;
     final since = DateTime.now().subtract(recentWindow);
+    final subscribedNames = <String>{
+      for (final c in YouTubeChannels.instance.channels) c.title.toLowerCase(),
+    };
     final subscribed = <String>{
       ...YouTubeChannels.instance.ids,
       for (final v in YouTubeService.instance.videos) v.channelId,
@@ -57,7 +63,11 @@ class YouTubeRecommended extends ChangeNotifier {
       if (settings.isWatched(v.id) && !settings.openedThisRun.contains(v.id)) continue;
       if (!settings.showShorts && v.isShort) continue;
       if (v.publishedAt.isBefore(since)) continue;
-      (subscribed.contains(v.channelId) ? fromSubscribed : others).add(v);
+      // Fork: the TV tiles don't always carry the channel id; the name
+      // tells too.
+      final isSubscribed = subscribed.contains(v.channelId) ||
+          (v.channelTitle.isNotEmpty && subscribedNames.contains(v.channelTitle.toLowerCase()));
+      (isSubscribed ? fromSubscribed : others).add(v);
     }
     if (settings.recommendedSubscribedOnly) others.clear();
     // Fork: the next video of a playlist being watched leads the row until
@@ -83,7 +93,12 @@ class YouTubeRecommended extends ChangeNotifier {
     while (otherIndex < others.length && otherIndex < maxOthers) {
       mixed.add(others[otherIndex++]);
     }
-    return [?upNext, ...mixed];
+    // Fork: too few from subscribed channels: the others fill the row.
+    final room = maxShown - (upNext == null ? 0 : 1);
+    while (mixed.length < room && otherIndex < others.length) {
+      mixed.add(others[otherIndex++]);
+    }
+    return [?upNext, ...mixed.take(room)];
   }
 
   static const _kUpNext = 'youtube_recommended_up_next';
