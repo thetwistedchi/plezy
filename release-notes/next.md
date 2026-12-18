@@ -1,0 +1,1 @@
+- Posters: quality and HDR always share one pill (e.g. "1080p HDR"), so the badges look the same on every poster.

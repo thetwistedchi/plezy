@@ -1769,9 +1769,10 @@ class _InfoPills extends StatelessWidget {
       pills.fold<double>(0, (sum, p) => sum + _pillWidth(p, direction)) + _gap * math.max(0, pills.length - 1);
 
   /// The most detailed left and right sets that fit [maxWidth] together.
-  /// When they would meet, the details give way in this order, so quality
-  /// and a language stay longest: the audio layout (`7.1`), quality and HDR
-  /// merge (`4K HDR`), the languages shorten to the first plus a count
+  /// Quality and HDR always share one pill (`4K HDR`), so posters next to
+  /// each other look alike. When the sets would meet, the details give way
+  /// in this order, so quality and a language stay longest: the audio
+  /// layout (`7.1`), the languages shorten to the first plus a count
   /// (`DE +2`), Atmos and the DTS variant go (`TrueHD`, `DTS`), then the
   /// audio pill, and last only the languages are kept.
   static (List<String>, List<String>) _fit(PosterInfo info, double maxWidth, ui.TextDirection direction) {
@@ -1786,11 +1787,12 @@ class _InfoPills extends StatelessWidget {
     final audioFull = codec == null ? null : [codec, ?info.audioChannels].join(' ');
     final audioBase = codec?.split(' ').first.replaceFirst(RegExp(r'^DTS.*'), 'DTS');
 
-    final separate = [?quality, if (info.hdr) 'HDR'];
+    // Fork: quality and HDR were split while there was room and merged
+    // only when tight, so one poster showed `1080p` `HDR` and the next
+    // `1080p HDR`; now always one pill.
     final mergedList = [if (merged.isNotEmpty) merged];
     final candidates = <(List<String>, List<String>)>[
-      ([...separate, ?audioFull], [?langsFull]),
-      ([...separate, ?codec], [?langsFull]),
+      ([...mergedList, ?audioFull], [?langsFull]),
       ([...mergedList, ?codec], [?langsFull]),
       ([...mergedList, ?codec], [?langsShort]),
       ([...mergedList, ?audioBase], [?langsShort]),
