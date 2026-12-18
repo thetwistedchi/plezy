@@ -176,6 +176,81 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     setState(() => _results = results.where((v) => !_settings.isMuted(v.channelId)).toList());
   }
 
+  /// Fork: search on Android: a dialog, opened from the top bar.
+  Future<void> _openSearchDialog() async {
+    final controller = TextEditingController(text: _query ?? '');
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(YtStrings.search),
+        content: SizedBox(
+          width: 420,
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: YtStrings.search,
+              prefixIcon: const AppIcon(Symbols.search_rounded, size: 20),
+            ),
+            onSubmitted: (v) => Navigator.of(context).pop(v),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: Text(MaterialLocalizations.of(context).searchFieldLabel),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (text == null || !mounted) return;
+    _searchController.text = text;
+    await _search(text);
+  }
+
+  /// Fork: one pill showing the current choice; OK opens the choices.
+  Widget _choiceButton<T>({
+    required IconData icon,
+    required T value,
+    required Map<T, String> options,
+    required ValueChanged<T> onSelected,
+  }) {
+    return OutlinedButton.icon(
+      style: _segmentStyle(context),
+      icon: AppIcon(icon, size: 16),
+      label: Text(options[value] ?? ''),
+      onPressed: () async {
+        final picked = await showDialog<T>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            children: [
+              for (final e in options.entries)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.of(context).pop(e.key),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        child: e.key == value ? const AppIcon(Symbols.check_rounded, size: 18) : null,
+                      ),
+                      Text(e.value),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+        if (picked != null && mounted) onSelected(picked);
+      },
+    );
+  }
+
   void _clearSearch() {
     _searchGeneration++;
     _searchController.clear();
@@ -456,6 +531,13 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    // Fork: on Android search opens a dialog from here.
+                    if (_smallPills)
+                      IconButton(
+                        tooltip: YtStrings.search,
+                        onPressed: () => unawaited(_openSearchDialog()),
+                        icon: const AppIcon.retro(Symbols.search_rounded),
+                      ),
                     if (!searching) ...[
                       // Fork: minimum length, also in the settings.
                       PopupMenuButton<int>(
@@ -529,7 +611,46 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           // Fork: narrow screens (Android, TV, small windows): one row with
           // the view switch, search and the sort / filter pills, scrolling
           // sideways when it doesn't fit.
-          if (compact) ...[
+          // Fork: Android (remote first): one row. The view switch, then
+          // the sort and filter as single buttons that open a short list;
+          // while searching, the query with a button to leave it.
+          if (_smallPills)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: 10,
+                children: [
+                  _viewSwitch(context),
+                  if (searching)
+                    InputChip(
+                      avatar: const AppIcon(Symbols.search_rounded, size: 16),
+                      label: Text(_query ?? ''),
+                      onPressed: () => unawaited(_openSearchDialog()),
+                      onDeleted: _clearSearch,
+                    )
+                  else ...[
+                    if (!latestPerChannel)
+                      _choiceButton<YouTubeSort>(
+                        icon: Symbols.sort_rounded,
+                        value: _sort,
+                        options: {YouTubeSort.newest: YtStrings.newest, YouTubeSort.relevant: YtStrings.mostRelevant},
+                        onSelected: (v) => setState(() => _sort = v),
+                      ),
+                    _choiceButton<YouTubeFilter>(
+                      icon: Symbols.filter_list_rounded,
+                      value: _filter,
+                      options: {
+                        YouTubeFilter.all: YtStrings.all,
+                        YouTubeFilter.unwatched: YtStrings.unwatched,
+                        YouTubeFilter.continueWatching: YtStrings.continueWatching,
+                      },
+                      onSelected: (v) => setState(() => _filter = v),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else if (compact) ...[
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
