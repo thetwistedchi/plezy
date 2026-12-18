@@ -152,6 +152,18 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   /// Fork: the playlist's next video, while the queue is a playlist.
   YouTubeVideo? get _nextInPlaylist => _fromPlaylist && _index < _queue.length - 1 ? _queue[_index + 1] : null;
+
+  /// Fork: else the next video of a channel playlist that holds this one.
+  ({String title, YouTubeVideo next})? _channelPlaylistNext;
+
+  /// What leads the "More from" row, with its badge.
+  ({YouTubeVideo video, String label})? get _stripFirst {
+    final queued = _nextInPlaylist;
+    if (queued != null) return (video: queued, label: YtStrings.nextInPlaylist);
+    final found = _channelPlaylistNext;
+    if (found != null) return (video: found.next, label: YtStrings.nextInNamedPlaylist(found.title));
+    return null;
+  }
   late int _index = widget.startIndex.clamp(0, widget.queue.length - 1);
   YouTubeVideo get _video => _queue[_index];
 
@@ -326,6 +338,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _description = null;
       _segments = const [];
       _channelVideos = const [];
+      _channelPlaylistNext = null;
       _rating = 'none';
       _initialRating = 'none';
       _handled.clear();
@@ -333,6 +346,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     });
     final service = YouTubeService.instance;
     final channelId = _video.channelId;
+    // Fork: is the video part of one of the channel's playlists? Its next
+    // video then leads the "More from" row.
+    if (!_fromPlaylist && _settings.showChannelStrip) {
+      unawaited(
+        service.nextInChannelPlaylist(channelId, videoId).then((found) {
+          if (found == null || !mounted || generation != _metaGeneration) return;
+          setState(() => _channelPlaylistNext = (title: found.title, next: found.next));
+        }).catchError((_) {}),
+      );
+    }
     _votes = null;
     _storyboard = null;
     _views = _video.viewCount > 0 ? _video.viewCount : null;
@@ -1632,7 +1655,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               ),
             if ((_state == 2 || _state == 0) &&
                 _controlsVisible &&
-                (_channelVideos.isNotEmpty || _nextInPlaylist != null) &&
+                (_channelVideos.isNotEmpty || _stripFirst != null) &&
                 _settings.showChannelStrip &&
                 _panel != _SidePanel.channel)
               Positioned(
@@ -1643,11 +1666,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   title: YtStrings.moreFrom(_video.channelTitle),
                   // Fork: from a playlist, its next video comes first.
                   videos: [
-                    ?_nextInPlaylist,
+                    ?_stripFirst?.video,
                     for (final v in _channelVideos)
-                      if (v.id != _nextInPlaylist?.id) v,
+                      if (v.id != _stripFirst?.video.id) v,
                   ],
-                  firstLabel: _nextInPlaylist == null ? null : YtStrings.nextInPlaylist,
+                  firstLabel: _stripFirst?.label,
                   accent: accent,
                   onPlay: _playNow,
                   onOpenChannel: () => unawaited(_openChannel()),
@@ -2914,15 +2937,21 @@ class _ChannelStrip extends StatelessWidget {
                                 Positioned(
                                   left: 6,
                                   top: 6,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: accent.withValues(alpha: 0.9),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      firstLabel!,
-                                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                                  right: 6,
+                                  child: Align(
+                                    alignment: Alignment.topLeft,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: accent.withValues(alpha: 0.9),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        firstLabel!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                                      ),
                                     ),
                                   ),
                                 ),

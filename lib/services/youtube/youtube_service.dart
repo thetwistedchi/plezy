@@ -913,6 +913,15 @@ class YouTubeService extends ChangeNotifier {
         if ((item as Map)['contentDetails']?['videoId'] case final String id) id,
     ];
     if (ids.isEmpty) return (items: const <YouTubeVideo>[], nextPageToken: null);
+    final byId = await _detailsOf(ids, channelId: channelId, fromPlaylist: playlistId != null);
+    return (
+      items: [for (final id in ids) ?byId[id]],
+      nextPageToken: page['nextPageToken'] as String?,
+    );
+  }
+
+  /// Details of up to 50 videos by id (1 unit).
+  Future<Map<String, YouTubeVideo>> _detailsOf(List<String> ids, {String channelId = '', bool fromPlaylist = true}) async {
     final json = await _get('videos', {
       'part': 'snippet,contentDetails,statistics,liveStreamingDetails',
       'id': ids.join(','),
@@ -930,7 +939,7 @@ class YouTubeService extends ChangeNotifier {
       byId[id] = YouTubeVideo(
         id: id,
         title: snippet['title'] as String? ?? '',
-        channelId: playlistId == null ? channelId : (snippet['channelId'] as String? ?? channelId),
+        channelId: !fromPlaylist ? channelId : (snippet['channelId'] as String? ?? channelId),
         channelTitle: snippet['channelTitle'] as String? ?? '',
         thumbnailUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
         publishedAt: DateTime.tryParse(snippet['publishedAt'] as String? ?? '') ?? DateTime.now(),
@@ -942,10 +951,51 @@ class YouTubeService extends ChangeNotifier {
         hasDetails: true,
       );
     }
-    return (
-      items: [for (final id in ids) ?byId[id]],
-      nextPageToken: page['nextPageToken'] as String?,
-    );
+    return byId;
+  }
+
+  // Fork: per channel, its playlists' video ids (read once per run).
+  final Map<String, List<({String id, String title, List<String> ids})>> _channelPlaylistIds = {};
+
+  /// Fork: a playlist of [channelId] that holds [videoId], with the video
+  /// after it there; null when none does. Reads up to 20 playlists of the
+  /// channel (200 videos each) once per run, about 1 unit per 50 videos.
+  Future<({String playlistId, String title, YouTubeVideo next})?> nextInChannelPlaylist(
+    String channelId,
+    String videoId,
+  ) async {
+    if (!channelId.startsWith('UC') || videoId.isEmpty) return null;
+    var lists = _channelPlaylistIds[channelId];
+    if (lists == null) {
+      lists = [];
+      final playlists = (await channelPlaylists(channelId)).where((p) => p.count > 1).take(20);
+      for (final p in playlists) {
+        final ids = <String>[];
+        String? token;
+        do {
+          final page = await _get('playlistItems', {
+            'part': 'contentDetails',
+            'playlistId': p.id,
+            'maxResults': '50',
+            'pageToken': ?token,
+          });
+          for (final item in (page['items'] as List? ?? const [])) {
+            if ((item as Map)['contentDetails']?['videoId'] case final String id) ids.add(id);
+          }
+          token = page['nextPageToken'] as String?;
+        } while (token != null && ids.length < 200);
+        lists.add((id: p.id, title: p.title, ids: ids));
+      }
+      _channelPlaylistIds[channelId] = lists;
+    }
+    for (final list in lists) {
+      final i = list.ids.indexOf(videoId);
+      if (i < 0 || i >= list.ids.length - 1) continue;
+      final nextId = list.ids[i + 1];
+      final next = (await _detailsOf([nextId], channelId: channelId))[nextId];
+      if (next != null) return (playlistId: list.id, title: list.title, next: next);
+    }
+    return null;
   }
 
   /// 'like', 'dislike' or 'none'.
