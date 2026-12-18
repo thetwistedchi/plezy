@@ -377,6 +377,48 @@ class YouTubeTvAccount extends ChangeNotifier {
     return r != null;
   }
 
+  /// Fork: marks a video as watched up to [position] seconds in the
+  /// account's history, the way YouTube's own players report a play: the
+  /// video's tracking addresses from the player request, then a playback
+  /// and a watch-time report.
+  Future<bool> reportWatched(String videoId, double position) async {
+    final player = await _innertube('player', {'videoId': videoId, 'contentCheckOk': true, 'racyCheckOk': true});
+    final tracking = player?['playbackTracking'];
+    if (tracking is! Map) return false;
+    String? base(String key) {
+      final node = tracking[key];
+      return node is Map ? node['baseUrl'] as String? : null;
+    }
+
+    final playback = base('videostatsPlaybackUrl');
+    final watchtime = base('videostatsWatchtimeUrl');
+    if (playback == null) return false;
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    final random = Random.secure();
+    final cpn = String.fromCharCodes(List.generate(16, (_) => alphabet.codeUnitAt(random.nextInt(64))));
+    final token = await _token();
+    if (token == null) return false;
+    final seconds = position.toStringAsFixed(3);
+    Future<bool> ping(String url, Map<String, String> extra) async {
+      final uri = Uri.parse(url);
+      final r = await _http.get(
+        uri.replace(queryParameters: {...uri.queryParameters, 'ver': '2', 'cpn': cpn, ...extra}),
+        headers: {'Authorization': 'Bearer $token', 'User-Agent': 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version'},
+      );
+      return r.statusCode >= 200 && r.statusCode < 300;
+    }
+
+    try {
+      final ok = await ping(playback, {'cmt': '0', 'fs': '0'});
+      if (watchtime != null) await ping(watchtime, {'cmt': seconds, 'st': '0', 'et': seconds, 'state': 'paused'});
+      appLogger.d('YouTube TV: $videoId reported at $seconds s (${ok ? 'ok' : 'failed'})');
+      return ok;
+    } catch (e) {
+      appLogger.d('YouTube TV report failed: $e');
+      return false;
+    }
+  }
+
   /// What YouTube recommends to the account (its home page).
   Future<List<Map<String, dynamic>>?> recommended() => browse('FEwhat_to_watch', pages: 2);
 

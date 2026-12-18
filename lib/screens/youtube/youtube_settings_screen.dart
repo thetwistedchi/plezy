@@ -1005,6 +1005,18 @@ class _TvSignInCardState extends State<_TvSignInCard> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
               ),
+            // Fork: where the player can't sign in itself (Android), the
+            // history goes through this account.
+            if (_account.isSignedIn && !YouTubeWebView.isSupported)
+              ListenableBuilder(
+                listenable: YouTubeSettings.instance,
+                builder: (context, _) => SwitchListTile(
+                  title: Text(YtStrings.historySync),
+                  subtitle: Text(YtStrings.tvHistorySyncSub),
+                  value: YouTubeSettings.instance.syncHistory,
+                  onChanged: (v) => unawaited(YouTubeSettings.instance.setSyncHistory(v)),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Wrap(

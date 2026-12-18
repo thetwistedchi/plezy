@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../utils/app_logger.dart';
 import 'youtube_settings.dart';
+import 'youtube_tv_account.dart';
 
 /// Shared WebView2 setup for the YouTube player and the YouTube web sign-in.
 ///
@@ -155,7 +156,7 @@ class YouTubeWebView {
   /// before (at least 30 seconds) go into the YouTube history too, one
   /// after another in the background.
   static Future<int> backfillHistory({bool now = false}) async {
-    if (!isSupported || (_backfillStarted && !now)) return 0;
+    if (!(isSupported || YouTubeTvAccount.instance.usedForLists) || (_backfillStarted && !now)) return 0;
     final settings = YouTubeSettings.instance;
     await settings.load();
     if (!settings.syncHistory) return 0;
@@ -181,12 +182,24 @@ class YouTubeWebView {
   /// [position] seconds, and closed again after a few seconds. One video at
   /// a time; skipped while the sign-in page is open.
   static void addToHistory(String videoId, double position) {
-    if (!isSupported || videoId.isEmpty) return;
+    final tv = YouTubeTvAccount.instance;
+    if (!(isSupported || tv.usedForLists) || videoId.isEmpty) return;
     // Fork: once per video, unless it was watched a minute further since
     // (left at a third, finished later: YouTube gets the end too).
     final sent = _historyDone[videoId];
     if (sent != null && position < sent + 60) return;
     _historyDone[videoId] = position;
+    // Fork: with the sign-in with a code, a direct report instead of a
+    // hidden visit of the watch page.
+    if (tv.usedForLists) {
+      _historyChain = _historyChain.then((_) async {
+        if (!YouTubeSettings.instance.syncHistory) return;
+        if (await tv.reportWatched(videoId, position)) {
+          await YouTubeSettings.instance.markHistorySynced(videoId, position);
+        }
+      });
+      return;
+    }
     _historyQueued++;
     _roundTotal++;
     _publishProgress();

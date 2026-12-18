@@ -519,6 +519,10 @@ class YtStrings {
     'Meldet dein YouTube-Konto an wie TV-Apps: Code am Handy oder PC eingeben. Für Verlauf und „Später ansehen“, wo sich der Player selbst nicht anmelden kann.',
   );
   static String get tvImportSubs => _t('Import subscriptions', 'Abos importieren');
+  static String get tvHistorySyncSub => _t(
+    'Videos watched in the app for at least 30 seconds go into your YouTube history.',
+    'Videos, die in der App mindestens 30 Sekunden liefen, kommen in deinen YouTube-Verlauf.',
+  );
   static String get tvImportSubsFailed =>
       _t('Could not read the subscriptions. Try again later.', 'Die Abos konnten nicht gelesen werden. Versuch es später nochmal.');
   static String tvImportSubsDone(int added) =>

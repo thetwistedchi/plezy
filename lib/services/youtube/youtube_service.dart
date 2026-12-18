@@ -13,6 +13,7 @@ import 'youtube_auth.dart';
 import 'youtube_channels.dart';
 import 'youtube_extras.dart';
 import 'youtube_settings.dart';
+import 'youtube_tv_account.dart';
 import 'youtube_notification_history.dart';
 
 class YouTubeApiException implements Exception {
@@ -1260,6 +1261,12 @@ class YouTubeService extends ChangeNotifier {
   /// Fork: the signed-in account's own playlists (not Watch later, which the
   /// API no longer hands out).
   Future<List<({String id, String title, int count, String? thumbnail})>> myPlaylists() async {
+    // Fork: from the sign-in with a code when there is one (no quota).
+    final tv = YouTubeTvAccount.instance;
+    if (tv.isSignedIn) {
+      final lists = await tv.playlists();
+      if (lists != null) return lists;
+    }
     final result = <({String id, String title, int count, String? thumbnail})>[];
     String? token;
     do {
