@@ -28,6 +28,7 @@ import 'youtube_player_screen.dart';
 import 'youtube_playlist_screen.dart';
 import 'youtube_resume.dart';
 import 'youtube_settings_screen.dart';
+import 'youtube_tv_sign_in_dialog.dart';
 import 'youtube_strings.dart';
 import 'youtube_watch_later_action.dart';
 import 'youtube_channel_groups_bar.dart';
@@ -278,8 +279,14 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           if (!_settings.isLoaded || !YouTubeChannels.instance.isLoaded) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (!YouTubeService.isAvailable) {
-            return _ConnectPrompt(onAddChannels: _openChannels, onSignIn: _openSettings, onGuide: _openGuide);
+          // Fork: the code sign-in alone (Android) is enough to leave the prompt.
+          if (!YouTubeService.isAvailable && !YouTubeTvAccount.instance.isSignedIn) {
+            return _ConnectPrompt(
+              onAddChannels: _openChannels,
+              // Fork: where the player can't sign in, go straight to the code.
+              onSignIn: YouTubeWebView.isSupported ? _openSettings : () => unawaited(showYouTubeTvSignIn(context)),
+              onGuide: _openGuide,
+            );
           }
           if (_view == _YtView.watchlist) return _buildWatchlist(context);
           if (_view == _YtView.accountWatchLater) return _buildAccountWatchLater(context);
@@ -1778,7 +1785,7 @@ class _ConnectPrompt extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: onSignIn,
                     icon: const AppIcon(Symbols.account_circle_rounded, size: 18),
-                    label: Text(YtStrings.signInOptional),
+                    label: Text(YouTubeWebView.isSupported ? YtStrings.signInOptional : YtStrings.tvSignIn),
                   ),
                 ],
               ),
