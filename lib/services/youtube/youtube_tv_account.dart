@@ -267,6 +267,7 @@ class YouTubeTvAccount extends ChangeNotifier {
       if (continuation == null) break;
       page = await _innertube('browse', {'continuation': continuation});
     }
+    appLogger.d('YouTube TV browse $browseId: ${out.length} videos');
     return out;
   }
 
@@ -479,38 +480,118 @@ class YouTubeTvAccount extends ChangeNotifier {
   /// Fork: the subscribed channels, from the TV app's Subscriptions page:
   /// its channel list on the side, plus the channels of the videos shown.
   Future<List<LocalChannel>?> subscriptions() async {
-    final page = await _innertube('browse', {'browseId': 'FEsubscriptions'});
-    if (page == null) return null;
     final found = <String, String>{};
-    _walk(page, (o) {
-      final tab = o['tabRenderer'];
-      if (tab is! Map) return;
+    var anyPage = false;
+    // The channel list of the Subscriptions page, and the TV app's
+    // channel page where it has one.
+    for (final browseId in const ['FEsubscriptions', 'FEchannels']) {
+      var page = await _innertube('browse', {'browseId': browseId});
+      for (var i = 0; i < 5 && page != null; i++) {
+        anyPage = true;
+        final before = found.length;
+        _collectChannels(page, found);
+        String? continuation;
+        _walk(page, (o) {
+          final next = o['nextContinuationData'] ?? o['continuationCommand'];
+          if (continuation == null && next is Map) {
+            continuation = (next['continuation'] ?? next['token']) as String?;
+          }
+        });
+        appLogger.d('YouTube TV subscriptions: $browseId page ${i + 1}, ${found.length - before} channels');
+        if (continuation == null) break;
+        page = await _innertube('browse', {'continuation': continuation});
+      }
+    }
+    if (!anyPage) return null;
+    return [for (final e in found.entries) LocalChannel(e.key, e.value.isEmpty ? e.key : e.value)];
+  }
+
+  /// Every channel id in a reply, with the best name found for it: a
+  /// channel tile's or tab's title, else the channel line of a video tile.
+  static void _collectChannels(Object? node, Map<String, String> found) {
+    String? channelOf(Object? sub) {
       String? id;
-      _walk(tab['endpoint'], (e) {
+      _walk(sub, (e) {
         final b = e['browseEndpoint'];
         if (id == null && b is Map && b['browseId'] is String && (b['browseId'] as String).startsWith('UC')) {
           id = b['browseId'] as String;
         }
       });
-      final channelId = id;
-      if (channelId != null) found.putIfAbsent(channelId, () => _text(tab['title']));
-    });
-    final videos = await browse('FEsubscriptions', pages: 3) ?? const [];
-    for (final v in videos) {
-      final id = v['ci'] as String? ?? '';
-      if (id.startsWith('UC')) found.putIfAbsent(id, () => v['c'] as String? ?? '');
+      return id;
     }
-    return [for (final e in found.entries) LocalChannel(e.key, e.value.isEmpty ? e.key : e.value)];
+
+    void put(String id, String title) {
+      final known = found[id];
+      if (known == null || known.isEmpty) found[id] = title;
+    }
+
+    _walk(node, (o) {
+      final tab = o['tabRenderer'];
+      if (tab is Map) {
+        final id = channelOf(tab['endpoint']);
+        if (id != null) put(id, _text(tab['title']));
+      }
+      final tile = o['tileRenderer'];
+      if (tile is Map<String, dynamic>) {
+        final meta = tile['metadata'];
+        final tileMeta = meta is Map ? meta['tileMetadataRenderer'] : null;
+        if (tile['contentType'] == 'TILE_CONTENT_TYPE_CHANNEL') {
+          final id = channelOf(tile['onSelectCommand']);
+          if (id != null) put(id, tileMeta is Map ? _text(tileMeta['title']) : '');
+        } else {
+          final video = _tile(tile);
+          final id = video?['ci'] as String? ?? '';
+          if (id.startsWith('UC')) put(id, video?['c'] as String? ?? '');
+        }
+      }
+      // Anything else that leads to a channel; named later.
+      final b = o['browseEndpoint'];
+      if (b is Map && b['browseId'] is String && (b['browseId'] as String).startsWith('UC')) {
+        put(b['browseId'] as String, '');
+      }
+    });
   }
 
   /// Fork: adds the account's subscriptions to the followed channels, whose
   /// uploads then fill the feed. The number added, null when it failed.
   Future<int?> importSubscriptions() async {
     final channels = await subscriptions();
-    if (channels == null) return null;
-    final added = await YouTubeChannels.instance.addAll(channels);
+    if (channels == null) {
+      appLogger.w('YouTube TV: subscriptions could not be read');
+      return null;
+    }
+    // Names that weren't in the reply come from the channel's feed.
+    final named = <LocalChannel>[];
+    final queue = [...channels];
+    Future<void> worker() async {
+      while (queue.isNotEmpty) {
+        final c = queue.removeLast();
+        if (c.title != c.id) {
+          named.add(c);
+          continue;
+        }
+        final feed = await YouTubeService.instance.channelFeed(c.id);
+        final title = feed.isEmpty ? '' : feed.first.channelTitle;
+        named.add(LocalChannel(c.id, title.isEmpty ? c.id : title));
+      }
+    }
+
+    await Future.wait(List.generate(8, (_) => worker()));
+    final added = await YouTubeChannels.instance.addAll(named);
+    _lastImport = DateTime.now();
     appLogger.i('YouTube TV: ${channels.length} subscriptions, $added new');
     return added;
+  }
+
+  DateTime? _lastImport;
+
+  /// Fork: keeps the followed channels in step with the account: new
+  /// subscriptions are added at most every [every].
+  Future<void> syncSubscriptions({Duration every = const Duration(hours: 12), bool force = false}) async {
+    if (!isSignedIn) return;
+    final last = _lastImport;
+    if (!force && last != null && DateTime.now().difference(last) < every) return;
+    await importSubscriptions();
   }
 
   /// The account's History as videos (newest first).

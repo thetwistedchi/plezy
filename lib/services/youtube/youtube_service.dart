@@ -250,6 +250,8 @@ class YouTubeService extends ChangeNotifier {
     notifyListeners();
     try {
       final signedIn = YouTubeSettings.instance.isSignedIn;
+      // Fork: new subscriptions of the sign-in with a code join the feed.
+      await YouTubeTvAccount.instance.syncSubscriptions(force: reloadSubscriptions);
       await YouTubeChannels.instance.load();
       if (signedIn) {
         final subsAge = _subscriptionsFetchedAt == null

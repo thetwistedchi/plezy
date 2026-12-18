@@ -28,6 +28,7 @@ class YtStrings {
   );
   static String updatedAgo(String age) => _t('updated $age', 'aktualisiert $age');
   static String get newest => _t('Newest', 'Neueste');
+  static String get more => _t('More', 'Mehr');
   static String get mostRelevant => _t('Most relevant', 'Relevanteste');
   static String get all => _t('All', 'Alle');
   static String get unwatched => _t('Unwatched', 'Ungesehen');
@@ -346,7 +347,7 @@ class YtStrings {
       _t('Recommended: subscribed channels only', 'Empfohlen: nur abonnierte Kanäle');
   static String get recommendedLoading => _t('Loading recommendations…', 'Empfehlungen werden geladen…');
   static String get recommendedEmpty =>
-      _t('No recommendations yet: the player needs to be signed in to YouTube.', 'Noch keine Empfehlungen: Der Player muss bei YouTube angemeldet sein.');
+      _t('No recommendations yet. Refresh to try again.', 'Noch keine Empfehlungen. Zum erneuten Versuch aktualisieren.');
   static String get showChannelStrip =>
       _t('"More from this channel" row when paused', '„Mehr von diesem Kanal“-Leiste bei Pause');
   static String get moreOptions => _t('More options', 'Weitere Optionen');

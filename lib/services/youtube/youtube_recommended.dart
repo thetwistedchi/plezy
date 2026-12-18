@@ -104,6 +104,7 @@ class YouTubeRecommended extends ChangeNotifier {
     try {
       final tv = YouTubeTvAccount.instance;
       final raw = tv.usedForLists ? await tv.recommended() : await YouTubeWebView.recommended();
+      appLogger.d('YouTube recommendations: ${raw?.length ?? 'no'} items read (${tv.usedForLists ? 'code sign-in' : 'player'})');
       if (raw == null) {
         appLogger.d('YouTube recommendations could not be read');
         return false;
@@ -118,9 +119,10 @@ class YouTubeRecommended extends ChangeNotifier {
               channelId: i['ci'] as String? ?? '',
               channelTitle: i['c'] as String? ?? '',
               thumbnailUrl: 'https://i.ytimg.com/vi/${i['id']}/hqdefault.jpg',
-              // No age found: treated as old, so it is left out.
+              // No age found: treated as old and left out; from the sign-in
+              // with a code (whose tiles may not say) it stays.
               publishedAt: ((i['a'] as num?)?.toInt() ?? -1) < 0
-                  ? DateTime.fromMillisecondsSinceEpoch(0)
+                  ? (tv.usedForLists ? now : DateTime.fromMillisecondsSinceEpoch(0))
                   : now.subtract(Duration(seconds: (i['a'] as num).toInt())),
               viewCount: (i['v'] as num?)?.toInt() ?? 0,
               isShort: false,

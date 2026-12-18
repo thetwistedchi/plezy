@@ -91,9 +91,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
         // Fork: signed in with a code but nothing followed yet: take the
         // account's subscriptions (once per app run).
         final tv = YouTubeTvAccount.instance;
-        if (tv.isSignedIn && !_settings.isSignedIn && YouTubeChannels.instance.isEmpty && !_tvImportTried) {
+        if (tv.isSignedIn && YouTubeChannels.instance.isEmpty && !_tvImportTried) {
           _tvImportTried = true;
-          unawaited(tv.importSubscriptions());
+          unawaited(tv.syncSubscriptions(force: true));
         }
         unawaited(YouTubeWebView.backfillHistory());
         unawaited(YouTubeWebView.syncAccountProgress());
@@ -214,40 +214,100 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     await _search(text);
   }
 
-  /// Fork: one pill showing the current choice; OK opens the choices.
-  Widget _choiceButton<T>({
+  /// Fork: a chip showing the current choice; OK opens the choices.
+  Widget _choiceChip<T>({
     required IconData icon,
     required T value,
     required Map<T, String> options,
     required ValueChanged<T> onSelected,
   }) {
-    return OutlinedButton.icon(
-      style: _segmentStyle(context),
-      icon: AppIcon(icon, size: 16),
+    return ActionChip(
+      avatar: AppIcon(icon, size: 18),
       label: Text(options[value] ?? ''),
       onPressed: () async {
-        final picked = await showDialog<T>(
-          context: context,
-          builder: (context) => SimpleDialog(
-            children: [
-              for (final e in options.entries)
-                SimpleDialogOption(
-                  onPressed: () => Navigator.of(context).pop(e.key),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 28,
-                        child: e.key == value ? const AppIcon(Symbols.check_rounded, size: 18) : null,
-                      ),
-                      Text(e.value),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        );
+        final picked = await _pickFrom(options, value);
         if (picked != null && mounted) onSelected(picked);
       },
+    );
+  }
+
+  Future<T?> _pickFrom<T>(Map<T, String> options, T current, {String? title}) => showDialog<T>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: title == null ? null : Text(title),
+      children: [
+        for (final e in options.entries)
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(e.key),
+            child: Row(
+              children: [
+                SizedBox(width: 28, child: e.key == current ? const AppIcon(Symbols.check_rounded, size: 18) : null),
+                Text(e.value),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+
+  /// The views shown in the switch.
+  List<_YtView> get _views => [
+    _YtView.subscriptions,
+    _YtView.watchlist,
+    if (_hasAccountLists) ...[_YtView.accountWatchLater, _YtView.history],
+  ];
+
+  String _viewLabel(_YtView view) => switch (view) {
+    _YtView.subscriptions => YtStrings.subscriptions,
+    _YtView.watchlist => YtStrings.watchlistCount(_watchlist.length),
+    _YtView.accountWatchLater => YtStrings.accountWatchLaterCount(_accountWatchLater.length),
+    _YtView.history => YtStrings.history,
+  };
+
+  void _selectView(_YtView view) {
+    setState(() => _view = view);
+    // Read again when opened and older than a few minutes.
+    if (view == _YtView.history && _history.stale) unawaited(_refreshHistory());
+  }
+
+  /// Fork: Android's "more" menu for the top bar's less used actions.
+  Widget _moreMenu() {
+    return PopupMenuButton<String>(
+      tooltip: YtStrings.more,
+      icon: const AppIcon.retro(Symbols.more_vert_rounded),
+      onSelected: (action) async {
+        switch (action) {
+          case 'length':
+            final picked = await _pickFrom(
+              {for (final m in YouTubeSettings.minMinutesChoices) m: YtStrings.minLengthLabel(m)},
+              _settings.minMinutes,
+              title: YtStrings.minLength,
+            );
+            if (picked != null) unawaited(_settings.setMinMinutes(picked));
+          case 'history':
+            await _syncHistoryNow();
+          case 'playlists':
+            await _showMyPlaylists();
+          case 'channels':
+            _openChannels();
+          case 'guide':
+            _openGuide();
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'length',
+          child: Text(
+            _settings.minMinutes == 0
+                ? YtStrings.minLength
+                : '${YtStrings.minLength}: ${YtStrings.minLengthLabel(_settings.minMinutes)}',
+          ),
+        ),
+        if (_settings.syncHistory) PopupMenuItem(value: 'history', child: Text(YtStrings.syncHistoryButton)),
+        PopupMenuItem(value: 'playlists', child: Text(YtStrings.myPlaylists)),
+        PopupMenuItem(value: 'channels', child: Text(YtStrings.addChannels)),
+        PopupMenuItem(value: 'guide', child: Text(YtStrings.guide)),
+      ],
     );
   }
 
@@ -540,6 +600,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                       ),
                     if (!searching) ...[
                       // Fork: minimum length, also in the settings.
+                      if (!_smallPills)
                       PopupMenuButton<int>(
                         tooltip: _settings.minMinutes == 0
                             ? YtStrings.minLength
@@ -570,7 +631,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                             : const AppIcon.retro(Symbols.refresh_rounded),
                       ),
                       // Fork: send watched videos to the YouTube history now.
-                      if (_settings.syncHistory)
+                      if (_settings.syncHistory && !_smallPills)
                         IconButton(
                           tooltip: YtStrings.syncHistoryButton,
                           onPressed: _syncHistoryNow,
@@ -578,6 +639,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                         ),
                       // Fork: history of new videos from favourite channels.
                       const YouTubeNotificationsButton(),
+                      if (!_smallPills) ...[
                       IconButton(
                         tooltip: YtStrings.myPlaylists,
                         onPressed: () => unawaited(_showMyPlaylists()),
@@ -593,11 +655,14 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                         onPressed: _openGuide,
                         icon: const AppIcon.retro(Symbols.help_rounded),
                       ),
+                      ],
                       IconButton(
                         tooltip: YtStrings.settings,
                         onPressed: _openSettings,
                         icon: const AppIcon.retro(Symbols.settings_rounded),
                       ),
+                      // Fork: Android keeps one row of icons; the rest is here.
+                      if (_smallPills) _moreMenu(),
                   ],
                 ),
                 ),
@@ -615,28 +680,37 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           // the sort and filter as single buttons that open a short list;
           // while searching, the query with a button to leave it.
           if (_smallPills)
+            // Fork: Android (remote first): one row of chips like the channel
+            // groups below: the views, then sort and filter, each opening a
+            // short list; while searching, the query to change or leave.
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                spacing: 10,
+                spacing: 8,
                 children: [
-                  _viewSwitch(context),
+                  for (final view in _views)
+                    ChoiceChip(
+                      label: Text(_viewLabel(view)),
+                      selected: _view == view,
+                      onSelected: (_) => _selectView(view),
+                    ),
+                  const SizedBox(height: 24, child: VerticalDivider(width: 16)),
                   if (searching)
                     InputChip(
-                      avatar: const AppIcon(Symbols.search_rounded, size: 16),
+                      avatar: const AppIcon(Symbols.search_rounded, size: 18),
                       label: Text(_query ?? ''),
                       onPressed: () => unawaited(_openSearchDialog()),
                       onDeleted: _clearSearch,
                     )
                   else ...[
                     if (!latestPerChannel)
-                      _choiceButton<YouTubeSort>(
+                      _choiceChip<YouTubeSort>(
                         icon: Symbols.sort_rounded,
                         value: _sort,
                         options: {YouTubeSort.newest: YtStrings.newest, YouTubeSort.relevant: YtStrings.mostRelevant},
                         onSelected: (v) => setState(() => _sort = v),
                       ),
-                    _choiceButton<YouTubeFilter>(
+                    _choiceChip<YouTubeFilter>(
                       icon: Symbols.filter_list_rounded,
                       value: _filter,
                       options: {
@@ -1094,11 +1168,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
         if (_hasAccountLists) ButtonSegment(value: _YtView.history, label: Text(YtStrings.history)),
       ],
       selected: {_view},
-      onSelectionChanged: (s) {
-        setState(() => _view = s.first);
-        // Read again when opened and older than a few minutes.
-        if (s.first == _YtView.history && _history.stale) unawaited(_refreshHistory());
-      },
+      onSelectionChanged: (s) => _selectView(s.first),
     );
   }
 
