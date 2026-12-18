@@ -190,9 +190,35 @@ class YouTubeTvAccount extends ChangeNotifier {
   }
 
   /// InnerTube as YouTube's TV app, signed in.
-  Future<Map<String, dynamic>?> _innertube(String endpoint, Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>?> _innertube(String endpoint, Map<String, dynamic> body, {bool web = false}) async {
     final token = await _token();
     if (token == null) return null;
+    // Fork: the same sign-in as the web client, for pages the TV app shows
+    // with less (the bell's choices).
+    if (web) {
+      const version = '2.20251210.01.00';
+      final r = await _http.post(
+        Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+          'X-Youtube-Client-Name': '1',
+          'X-Youtube-Client-Version': version,
+          'Origin': 'https://www.youtube.com',
+        },
+        body: jsonEncode({
+          'context': {
+            'client': {'clientName': 'WEB', 'clientVersion': version, 'hl': 'en'},
+          },
+          ...body,
+        }),
+      );
+      if (r.statusCode != 200) {
+        appLogger.d('YouTube web $endpoint: HTTP ${r.statusCode}');
+        return null;
+      }
+      return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    }
     final r = await _http.post(
       Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
       headers: {
@@ -362,6 +388,41 @@ class YouTubeTvAccount extends ChangeNotifier {
       'target': {'videoId': videoId},
     });
     return r != null;
+  }
+
+  /// Fork: whether the account follows [channelId] and its bell setting
+  /// ('all', 'personalized', 'none'), with what changing the bell takes.
+  /// Null when the channel page couldn't be read.
+  Future<YtChannelSubscription?> channelSubscription(String channelId) async {
+    final page = await _innertube('browse', {'browseId': channelId});
+    if (page == null) return null;
+    final result = YtChannelSubscription._read(page);
+    // The TV page may leave out the bell's choices; the web page has them.
+    if (result.subscribed && result.bellParams.isEmpty) {
+      final web = await _innertube('browse', {'browseId': channelId}, web: true);
+      if (web != null) {
+        final more = YtChannelSubscription._read(web);
+        result.bellParams.addAll(more.bellParams);
+        result.bell ??= more.bell;
+      }
+    }
+    appLogger.d(
+      'YouTube TV channel $channelId: subscribed ${result.subscribed}, bell ${result.bell}, '
+      'choices ${result.bellParams.keys.join(',')}',
+    );
+    return result;
+  }
+
+  /// Sets the bell of a subscribed channel ([params] from
+  /// [YtChannelSubscription.bellParams]).
+  Future<bool> setBell(String params) async {
+    final r = await _innertube('notification/modify_channel_preference', {'params': params});
+    if (r == null) return false;
+    var failed = false;
+    _walk(r, (o) {
+      if (o['status'] == 'STATUS_FAILED') failed = true;
+    });
+    return !failed;
   }
 
   /// Subscribes to or unsubscribes from a channel on the account.
@@ -631,5 +692,99 @@ class YouTubeTvAccount extends ChangeNotifier {
     final parts = s.trim().split(':').map(int.tryParse).toList();
     if (parts.isEmpty || parts.any((p) => p == null)) return 0;
     return parts.fold<int>(0, (sum, p) => sum * 60 + p!);
+  }
+}
+
+/// Fork: a channel's subscription on the account and its bell.
+class YtChannelSubscription {
+  YtChannelSubscription({required this.subscribed, this.bell, Map<String, String>? bellParams})
+    : bellParams = bellParams ?? {};
+
+  bool subscribed;
+
+  /// 'all', 'personalized' or 'none'; null when unknown.
+  String? bell;
+
+  /// Each bell choice ('all', 'personalized', 'none') with the request
+  /// parameters that set it.
+  final Map<String, String> bellParams;
+
+  static String? _bellOf(String? iconType) => switch (iconType) {
+    'NOTIFICATIONS_ACTIVE' => 'all',
+    'NOTIFICATIONS_NONE' => 'personalized',
+    'NOTIFICATIONS_OFF' => 'none',
+    _ => null,
+  };
+
+  static YtChannelSubscription _read(Map<String, dynamic> page) {
+    final result = YtChannelSubscription(subscribed: false);
+    var foundButton = false;
+    void walk(Object? o) {
+      if (o is Map) {
+        final sub = o['subscribeButtonRenderer'];
+        if (sub is Map && sub['subscribed'] is bool && !foundButton) {
+          foundButton = true;
+          result.subscribed = sub['subscribed'] as bool;
+        }
+        // Newer pages: a view model with the state.
+        final model = o['subscribeButtonViewModel'];
+        if (model is Map && !foundButton) {
+          final state = model['subscribeButtonContent'] ?? model['stateEntityStoreKey'];
+          if (state is Map && state['isSubscribed'] is bool) {
+            foundButton = true;
+            result.subscribed = state['isSubscribed'] as bool;
+          }
+        }
+        // The bell button: its current state's icon.
+        final toggle = o['subscriptionNotificationToggleButtonRenderer'];
+        if (toggle is Map && result.bell == null) {
+          final current = toggle['currentStateId'];
+          for (final state in (toggle['states'] as List? ?? const [])) {
+            if (state is! Map || state['stateId'] != current) continue;
+            String? icon;
+            void findIcon(Object? n) {
+              if (n is Map) {
+                if (icon == null && n['iconType'] is String) icon = n['iconType'] as String;
+                n.values.forEach(findIcon);
+              } else if (n is List) {
+                n.forEach(findIcon);
+              }
+            }
+
+            findIcon(state);
+            result.bell = _bellOf(icon);
+          }
+        }
+        // A bell choice: an item with an icon and the request that sets it.
+        final icon = o['icon'];
+        final iconType = icon is Map ? icon['iconType'] as String? : null;
+        final choice = _bellOf(iconType);
+        if (choice != null) {
+          String? params;
+          void findParams(Object? n) {
+            if (n is Map) {
+              final endpoint = n['modifyChannelNotificationPreferenceEndpoint'];
+              if (params == null && endpoint is Map && endpoint['params'] is String) params = endpoint['params'] as String;
+              n.values.forEach(findParams);
+            } else if (n is List) {
+              n.forEach(findParams);
+            }
+          }
+
+          findParams(o['serviceEndpoint'] ?? o['command'] ?? o['navigationEndpoint']);
+          final found = params;
+          if (found != null) {
+            result.bellParams.putIfAbsent(choice, () => found);
+            if (o['isSelected'] == true) result.bell = choice;
+          }
+        }
+        o.values.forEach(walk);
+      } else if (o is List) {
+        o.forEach(walk);
+      }
+    }
+
+    walk(page);
+    return result;
   }
 }

@@ -46,6 +46,15 @@ class YtStrings {
   static String get nothingToPlay => _t('Nothing to play.', 'Nichts zum Abspielen.');
   static String get playAllShuffle => _t('All, shuffled', 'Alle, gemischt');
   static String get notifications => _t('Notifications', 'Benachrichtigungen');
+  // Fork: subscription and bell on a channel page.
+  static String get subscribe => _t('Subscribe', 'Abonnieren');
+  static String get subscribed => _t('Subscribed', 'Abonniert');
+  static String get unsubscribe => _t('Unsubscribe', 'Abo beenden');
+  static String get bellAll => _t('All', 'Alle');
+  static String get bellPersonalized => _t('Personalized', 'Personalisiert');
+  static String get bellNone => _t('None', 'Keine');
+  static String get subscriptionFailed =>
+      _t('YouTube did not take the change. Try again later.', 'YouTube hat die Änderung nicht übernommen. Versuch es später nochmal.');
   static String notificationsUnread(int n) => _t('Notifications ($n new)', 'Benachrichtigungen ($n neu)');
   static String get notificationsNone => _t(
     'New videos from favourite channels are listed here.',

@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../services/youtube/youtube_channels.dart';
 import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
+import '../../services/youtube/youtube_tv_account.dart';
 import '../../services/youtube/youtube_watchlist.dart';
 import '../../theme/mono_tokens.dart';
 import '../../theme/player_style.dart';
@@ -61,6 +63,119 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
     });
     unawaited(_loadInfo());
     unawaited(_loadMore());
+    unawaited(_loadSubscription());
+  }
+
+  // ---- Fork: subscription and bell (sign-in with a code) ----
+
+  YtChannelSubscription? _sub;
+  bool _subBusy = false;
+
+  Future<void> _loadSubscription() async {
+    final tv = YouTubeTvAccount.instance;
+    await tv.load();
+    if (!tv.isSignedIn) return;
+    final sub = await tv.channelSubscription(widget.channelId);
+    if (mounted && sub != null) setState(() => _sub = sub);
+  }
+
+  void _subSnack(String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _setSubscribed(bool on) async {
+    if (_subBusy) return;
+    setState(() => _subBusy = true);
+    final tv = YouTubeTvAccount.instance;
+    final ok = await tv.setSubscribed(widget.channelId, on);
+    if (ok) {
+      // The feed follows the account.
+      if (on) {
+        await YouTubeChannels.instance.add(LocalChannel(widget.channelId, _info?.title ?? widget.channelTitle));
+      } else {
+        await YouTubeChannels.instance.remove(widget.channelId);
+      }
+      await _loadSubscription();
+    } else {
+      _subSnack(YtStrings.subscriptionFailed);
+    }
+    if (mounted) setState(() => _subBusy = false);
+  }
+
+  Future<void> _openBellMenu() async {
+    final sub = _sub;
+    if (sub == null) return;
+    final choices = {'all': YtStrings.bellAll, 'personalized': YtStrings.bellPersonalized, 'none': YtStrings.bellNone};
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(YtStrings.notifications),
+        children: [
+          for (final e in choices.entries)
+            if (sub.bellParams.containsKey(e.key))
+              SimpleDialogOption(
+                onPressed: () => Navigator.of(context).pop(e.key),
+                child: Row(
+                  children: [
+                    SizedBox(width: 28, child: sub.bell == e.key ? const AppIcon(Symbols.check_rounded, size: 18) : null),
+                    AppIcon(_bellIcon(e.key), size: 20),
+                    const SizedBox(width: 10),
+                    Text(e.value),
+                  ],
+                ),
+              ),
+          if (sub.bellParams.isNotEmpty) const Divider(),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop('unsubscribe'),
+            child: Row(
+              children: [
+                const SizedBox(width: 28),
+                const AppIcon(Symbols.person_remove_rounded, size: 20),
+                const SizedBox(width: 10),
+                Text(YtStrings.unsubscribe),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked == 'unsubscribe') return _setSubscribed(false);
+    final params = sub.bellParams[picked];
+    if (params == null || picked == sub.bell) return;
+    setState(() => _subBusy = true);
+    final ok = await YouTubeTvAccount.instance.setBell(params);
+    if (!mounted) return;
+    setState(() {
+      _subBusy = false;
+      if (ok) sub.bell = picked;
+    });
+    if (!ok) _subSnack(YtStrings.subscriptionFailed);
+  }
+
+  static IconData _bellIcon(String? bell) => switch (bell) {
+    'all' => Symbols.notifications_active_rounded,
+    'none' => Symbols.notifications_off_rounded,
+    _ => Symbols.notifications_rounded,
+  };
+
+  /// The Subscribe button, or Subscribed with the bell (like on YouTube).
+  Widget _subscriptionButton() {
+    final sub = _sub;
+    if (sub == null) return const SizedBox.shrink();
+    final busy = _subBusy
+        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+        : null;
+    if (!sub.subscribed) {
+      return FilledButton.icon(
+        onPressed: _subBusy ? null : () => unawaited(_setSubscribed(true)),
+        icon: busy ?? const AppIcon(Symbols.add_rounded, size: 18),
+        label: Text(YtStrings.subscribe),
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: _subBusy ? null : () => unawaited(_openBellMenu()),
+      icon: busy ?? AppIcon(_bellIcon(sub.bell), size: 18),
+      label: Text(YtStrings.subscribed),
+    );
   }
 
   @override
@@ -209,6 +324,11 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
                           if (stats.isNotEmpty) ...[
                             const SizedBox(height: 4),
                             Text(stats, style: theme.textTheme.bodyMedium?.copyWith(color: mono.textMuted)),
+                          ],
+                          // Fork: subscription and bell, like on YouTube.
+                          if (_sub != null) ...[
+                            const SizedBox(height: 8),
+                            _subscriptionButton(),
                           ],
                           if (info != null && info.description.isNotEmpty) ...[
                             const SizedBox(height: 6),
