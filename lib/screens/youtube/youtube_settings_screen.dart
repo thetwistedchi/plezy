@@ -274,7 +274,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
           // Fork: show only what applies here. Without the in-app player
           // (Android for now) its settings are left out, and Google's
           // browser sign-in can't be finished on Android TV.
-          final hasPlayer = YouTubeWebView.isSupported;
+          final hasPlayer = YouTubeWebView.hasPlayer;
           final googleSignIn = !(Platform.isAndroid && PlatformDetector.isTV());
           return ListView(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),

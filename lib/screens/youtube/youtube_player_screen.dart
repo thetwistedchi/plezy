@@ -3,6 +3,7 @@ import '../../services/settings_service.dart';
 import '../../widgets/mini_player/video_mini_player.dart';
 import '../../mpv/video.dart' show videoSurfaceDetached;
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -95,7 +96,7 @@ class YouTubePlayerScreen extends StatefulWidget {
     final video = queue[startIndex];
     unawaited(YouTubeSettings.instance.markOpened(video.id, video.channelId));
     unawaited(YouTubeSettings.instance.setLastVideo(video.toJson()));
-    if (!YouTubeWebView.isSupported) {
+    if (!YouTubeWebView.hasPlayer) {
       await launchUrl(video.watchUrl, mode: LaunchMode.externalApplication);
       return;
     }
@@ -3166,6 +3167,16 @@ class _VideoSurfaceState extends State<_VideoSurface> {
 
   @override
   Widget build(BuildContext context) {
+    // Fork: on Android the WebView shows inside this platform view; the
+    // controls above take every touch and key.
+    if (Platform.isAndroid) {
+      return const IgnorePointer(
+        child: AndroidView(
+          viewType: 'com.plezy.retrowave/youtube_player_view',
+          creationParamsCodec: StandardMessageCodec(),
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _report());

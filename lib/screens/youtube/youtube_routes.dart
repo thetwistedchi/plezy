@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -12,7 +14,9 @@ const String _ytRoutePrefix = 'yt/';
 
 /// The player route is [NoPageBackdropRoute]: its video is the native WebView
 /// beneath the Flutter view, which a painted backdrop would cover.
-MaterialPageRoute<T> ytRoute<T>(String name, WidgetBuilder builder) => name == 'player'
+/// Fork: on Android the video is a platform view inside the page, and there
+/// is no mini-player: a normal page.
+MaterialPageRoute<T> ytRoute<T>(String name, WidgetBuilder builder) => name == 'player' && !Platform.isAndroid
     ? YouTubePlayerRoute<T>(settings: RouteSettings(name: '$_ytRoutePrefix$name'), builder: builder)
     : name == 'signin'
     // The sign-in page is a native WebView beneath the Flutter view too.

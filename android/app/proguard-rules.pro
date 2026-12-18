@@ -35,3 +35,8 @@
   private androidx.media3.extractor.ExtractorOutput extractorOutput;
   private androidx.media3.common.util.ParsableByteArray subtitleSample;
 }
+
+# Fork: methods the WebView pages call (browser bridge, YouTube player).
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}

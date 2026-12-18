@@ -909,6 +909,8 @@ class PlezyActivity : FlutterActivity() {
     flutterEngine.plugins.add(MpvAudioPlayerPlugin())
     // Fork: the in-app browser (Android WebView + the adblock-rust engine).
     flutterEngine.plugins.add(com.edde746.plezy.browser.BrowserPlugin())
+    // Fork: the YouTube player's WebView.
+    flutterEngine.plugins.add(com.edde746.plezy.youtube.YouTubeWebPlugin())
 
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL).setMethodCallHandler { call, result ->
       when (call.method) {

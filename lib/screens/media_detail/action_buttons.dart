@@ -52,7 +52,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         .whenComplete(() => _trailerSearching = false);
     if (!context.mounted || !_canUseDetail) return;
     if (video != null) {
-      if (YouTubeWebView.isSupported) {
+      if (YouTubeWebView.hasPlayer) {
         await YouTubePlayerScreen.open(context, [video]);
         return;
       }

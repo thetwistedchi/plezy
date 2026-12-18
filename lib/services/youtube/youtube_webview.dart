@@ -32,10 +32,15 @@ class YouTubeWebView {
   static const _cacheFolders = {'Cache', 'Code Cache', 'GPUCache', 'Service Worker', 'DawnCache', 'ShaderCache'};
   static Future<String>? _ready;
 
+  /// The hidden youtube.com views (player sign-in, history, likes): Windows.
   static bool get isSupported => Platform.isWindows;
 
-  // Fork: the YouTube tab also runs on Android (beta): browsing, search and
-  // the TV sign-in lists work there; videos open in the YouTube app.
+  /// Fork: the in-app player: WebView2 on Windows, the Android WebView
+  /// (android/.../youtube/YouTubeWebPlugin.kt) on Android.
+  static bool get hasPlayer => Platform.isWindows || Platform.isAndroid;
+
+  // Fork: the YouTube tab also runs on Android (beta); the account lists
+  // come from the sign-in with a code there.
   static bool get tabSupported => Platform.isWindows || Platform.isAndroid;
 
   static String get tabLabel => Platform.isAndroid ? 'YouTube (beta)' : 'YouTube';

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -187,10 +188,11 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
   Widget _searchField(BuildContext context) {
     final mono = tokens(context);
     return SizedBox(
-      width: 280,
-      height: 40,
+      width: _smallPills ? 200 : 280,
+      height: _smallPills ? 30 : 40,
       child: TextField(
         controller: _searchController,
+        style: _smallPills ? const TextStyle(fontSize: 13) : null,
         textInputAction: TextInputAction.search,
         onSubmitted: (q) => unawaited(_search(q)),
         decoration: InputDecoration(
@@ -234,6 +236,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
   /// The view / sort / filter switches. The active segment is drawn like
   /// an active chip of the channel groups below (tinted fill, bright border,
   /// white bold text); the others stay muted.
+  static bool get _smallPills => Platform.isAndroid;
+
   ButtonStyle _segmentStyle(BuildContext context) {
     final mono = tokens(context);
     final retro = RetroColors.isActive(context);
@@ -258,12 +262,17 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
             : BorderSide(color: mono.outline.withValues(alpha: 0.6)),
       ),
       textStyle: WidgetStateProperty.resolveWith(
-        (s) => TextStyle(fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500),
+        (s) => TextStyle(
+          fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
+          // Fork: smaller pills on Android, so all fit in one row.
+          fontSize: _smallPills ? 12 : null,
+        ),
       ),
       // Same height as the search field beside them.
-      minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
-      maximumSize: const WidgetStatePropertyAll(Size(double.infinity, 40)),
-      visualDensity: VisualDensity.standard,
+      minimumSize: WidgetStatePropertyAll(Size(0, _smallPills ? 30 : 40)),
+      maximumSize: WidgetStatePropertyAll(Size(double.infinity, _smallPills ? 30 : 40)),
+      padding: _smallPills ? const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)) : null,
+      visualDensity: _smallPills ? VisualDensity.compact : VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
@@ -517,15 +526,17 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           // Fork: narrow screens (TV, Android, small windows): the view
           // switch gets its own line, search and the sort/filter pills the
           // next, so no label has to wrap.
+          // Fork: narrow screens (Android, TV, small windows): one row with
+          // the view switch, search and the sort / filter pills, scrolling
+          // sideways when it doesn't fit.
           if (compact) ...[
-            SingleChildScrollView(scrollDirection: Axis.horizontal, child: _viewSwitch(context)),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _searchField(context),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: 10,
+                children: [
+                  _viewSwitch(context),
+                  _searchField(context),
                       if (!searching) ...[
                       if (!latestPerChannel)
                       SegmentedButton<YouTubeSort>(
@@ -550,7 +561,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                         onSelectionChanged: (s) => setState(() => _filter = s.first),
                       ),
                     ],
-              ],
+                ],
+              ),
             ),
           ] else
           Row(

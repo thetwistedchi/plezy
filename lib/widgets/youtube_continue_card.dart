@@ -27,7 +27,7 @@ class YouTubeContinueCard extends StatelessWidget {
 
   /// The hub's leading-card builder, where the in-app YouTube player exists.
   static Widget Function(BuildContext, double, double)? builderIfAvailable() {
-    if (!YouTubeWebView.isSupported) return null;
+    if (!YouTubeWebView.hasPlayer) return null;
     unawaited(YouTubeSettings.instance.load());
     return (context, width, posterHeight) => YouTubeContinueCard(width: width, posterHeight: posterHeight);
   }
