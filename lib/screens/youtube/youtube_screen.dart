@@ -12,6 +12,7 @@ import '../../services/youtube/youtube_extras.dart';
 import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
 import '../../services/youtube/youtube_watchlist.dart';
+import '../../services/youtube/youtube_account_history.dart';
 import '../../services/youtube/youtube_account_watch_later.dart';
 import '../../services/youtube/youtube_recommended.dart';
 import '../../services/youtube/youtube_webview.dart';
@@ -46,12 +47,13 @@ class YouTubeScreen extends StatefulWidget {
   State<YouTubeScreen> createState() => _YouTubeScreenState();
 }
 
-enum _YtView { subscriptions, watchlist, accountWatchLater }
+enum _YtView { subscriptions, watchlist, accountWatchLater, history }
 
 class _YouTubeScreenState extends State<YouTubeScreen> {
   final _settings = YouTubeSettings.instance;
   final _service = YouTubeService.instance;
   final _accountWatchLater = YouTubeAccountWatchLater.instance;
+  final _history = YouTubeAccountHistory.instance;
   final _watchlist = YouTubeWatchlist.instance;
   _YtView _view = _YtView.subscriptions;
   YouTubeSort _sort = YouTubeSort.newest;
@@ -88,6 +90,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     );
     unawaited(_watchlist.load());
     unawaited(_accountWatchLater.load());
+    unawaited(_history.load());
     // Fork: markers compare against the previous visit; this visit is
     // stamped right away, as the feed screen may never be disposed.
     unawaited(_settings.load().then((_) {
@@ -264,6 +267,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           _service,
           _watchlist,
           _accountWatchLater,
+          _history,
           YouTubeChannels.instance,
           DeArrow.instance,
         ]),
@@ -276,6 +280,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
           }
           if (_view == _YtView.watchlist) return _buildWatchlist(context);
           if (_view == _YtView.accountWatchLater) return _buildAccountWatchLater(context);
+          if (_view == _YtView.history) return _buildHistory(context);
           // Fork: system back (Android, mouse back button) leaves the search.
           return PopScope(
             canPop: _query == null,
@@ -874,9 +879,15 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
             value: _YtView.accountWatchLater,
             label: Text(YtStrings.accountWatchLaterCount(_accountWatchLater.length)),
           ),
+        // Fork: the account's YouTube history.
+        if (YouTubeWebView.isSupported) ButtonSegment(value: _YtView.history, label: Text(YtStrings.history)),
       ],
       selected: {_view},
-      onSelectionChanged: (s) => setState(() => _view = s.first),
+      onSelectionChanged: (s) {
+        setState(() => _view = s.first);
+        // Read again when opened and older than a few minutes.
+        if (s.first == _YtView.history && _history.stale) unawaited(_refreshHistory());
+      },
     );
   }
 
@@ -983,6 +994,105 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     }
   }
 
+  // Fork: the account's YouTube history view.
+  Future<void> _refreshHistory() async {
+    final ok = await _history.refresh();
+    if (!ok && mounted && !_history.loading) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(YtStrings.importFailed)));
+    }
+  }
+
+  Widget _buildHistory(BuildContext context) {
+    final theme = Theme.of(context);
+    final mono = tokens(context);
+    final items = _history.items;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
+          sliver: SliverToBoxAdapter(
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: YtStrings.back,
+                      onPressed: () => setState(() => _view = _YtView.subscriptions),
+                      icon: const AppIcon(Symbols.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          YtStrings.history,
+                          style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          YtStrings.historySubtitle,
+                          style: theme.textTheme.bodyMedium?.copyWith(color: mono.textMuted),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _viewSwitch(context),
+                    IconButton(
+                      tooltip: YtStrings.refresh,
+                      onPressed: _history.loading ? null : () => unawaited(_refreshHistory()),
+                      icon: _history.loading
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const AppIcon.retro(Symbols.refresh_rounded),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (items.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: _history.loading
+                  ? const CircularProgressIndicator()
+                  : Text(YtStrings.historyEmpty, style: theme.textTheme.bodyLarge?.copyWith(color: mono.textMuted)),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(32, 24, 32, 40),
+            sliver: SliverList.builder(
+              itemCount: items.length,
+              itemBuilder: (context, i) {
+                final video = items[i];
+                // The app's own progress when it has one, else YouTube's bar.
+                final progress = _settings.isWatched(video.id) ? 1.0 : (_settings.progressOf(video.id) ?? _history.progressOf(video.id));
+                return _HistoryRow(
+                  video: video,
+                  progress: progress,
+                  onTap: () => unawaited(YouTubePlayerScreen.open(context, _history.items, startIndex: i)),
+                  onChannel: video.channelId.isEmpty ? null : () => unawaited(_openChannel(video)),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildAccountWatchLater(BuildContext context) {
     final theme = Theme.of(context);
     final mono = tokens(context);
@@ -1076,6 +1186,100 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Fork: one video of the history: thumbnail with how far it was watched,
+/// title and channel.
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({required this.video, required this.progress, required this.onTap, this.onChannel});
+
+  final YouTubeVideo video;
+  final double? progress;
+  final VoidCallback onTap;
+  final VoidCallback? onChannel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mono = tokens(context);
+    final p = progress;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: mono.surface,
+        borderRadius: BorderRadius.circular(mono.radiusMd),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(mono.radiusMd),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(mono.radiusSm),
+                  child: SizedBox(
+                    width: 160,
+                    height: 90,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(color: RetroColors.isActive(context) ? RetroColors.dusk : mono.surface),
+                        if (video.thumbnailUrl != null)
+                          CachedNetworkImage(
+                            imageUrl: video.thumbnailUrl!,
+                            fit: BoxFit.cover,
+                            memCacheWidth: 480,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                        if (video.duration > Duration.zero)
+                          Positioned(right: 6, bottom: 8, child: _Chip(text: YtStrings.duration(video.duration))),
+                        if (p != null && p > 0)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: LinearProgressIndicator(
+                              value: p.clamp(0.0, 1.0),
+                              minHeight: 3,
+                              backgroundColor: Colors.black45,
+                              color: playerActiveColor(context),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        video.title.isEmpty ? video.id : video.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      if (video.channelTitle.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        InkWell(
+                          onTap: onChannel,
+                          child: Text(
+                            video.channelTitle,
+                            style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

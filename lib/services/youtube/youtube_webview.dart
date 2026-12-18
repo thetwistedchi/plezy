@@ -941,7 +941,11 @@ class YouTubeWebView {
           seen.add(v.videoId);
           let p = -1;
           walk(v, (x) => { if (p < 0 && x.thumbnailOverlayResumePlaybackRenderer) p = Number(x.thumbnailOverlayResumePlaybackRenderer.percentDurationWatched || 0); });
-          if (p >= 0) out.push({ id: v.videoId, p, s: clock(text(v.lengthText)) });
+          // Fork: every entry (also without a progress bar) with its title
+          // and channel, for the History view; p -1 = no bar.
+          const by = ((v.ownerText || v.shortBylineText || v.longBylineText || {}).runs || [])[0] || {};
+          const ep = by.navigationEndpoint && by.navigationEndpoint.browseEndpoint;
+          out.push({ id: v.videoId, p, s: clock(text(v.lengthText)), t: text(v.title), c: by.text || '', ci: (ep && ep.browseId) || '' });
         }
         if (mode === 'hist' && o.lockupViewModel && o.lockupViewModel.contentId) {
           const l = o.lockupViewModel;
@@ -949,11 +953,21 @@ class YouTubeWebView {
           seen.add(l.contentId);
           let p = -1;
           let len = 0;
+          let title = '';
+          let channel = '';
+          let channelId = '';
           walk(l, (x) => {
             if (p < 0 && x.thumbnailOverlayProgressBarViewModel) p = Number(x.thumbnailOverlayProgressBarViewModel.startPercent || 0);
             if (!len && x.thumbnailBadgeViewModel) len = clock(x.thumbnailBadgeViewModel.text);
+            if (!title && x.lockupMetadataViewModel) title = text(x.lockupMetadataViewModel.title);
+            if (!channel && x.contentMetadataViewModel) {
+              const row = (x.contentMetadataViewModel.metadataRows || [])[0];
+              const part = row && (row.metadataParts || [])[0];
+              if (part) channel = text(part.text);
+            }
+            if (!channelId && x.browseEndpoint && /^UC/.test(x.browseEndpoint.browseId || '')) channelId = x.browseEndpoint.browseId;
           });
-          if (p >= 0) out.push({ id: l.contentId, p, s: len });
+          out.push({ id: l.contentId, p, s: len, t: title, c: channel, ci: channelId });
         }
         if (mode === 'rec' && o.videoRenderer && o.videoRenderer.videoId) {
           const v = o.videoRenderer;
@@ -1093,9 +1107,17 @@ class YouTubeWebView {
     if (r == null || r['r'] != 'ok') return null;
     return [
       for (final i in r['items'] as List)
-        if (i is Map<String, dynamic> && i['id'] is String)
+        if (i is Map<String, dynamic> && i['id'] is String && ((i['p'] as num?) ?? -1) >= 0)
           (id: i['id'] as String, percent: (i['p'] as num?)?.toDouble() ?? 0, seconds: (i['s'] as num?)?.toInt() ?? 0),
     ];
+  }
+
+  /// Fork: the account's YouTube history, newest first (id, title, channel,
+  /// channel id, seconds, percent watched or -1).
+  static Future<List<Map<String, dynamic>>?> history() async {
+    final r = await _import('hist');
+    if (r == null || r['r'] != 'ok') return null;
+    return [for (final i in r['items'] as List) if (i is Map<String, dynamic>) i];
   }
 
   static bool _progressSynced = false;

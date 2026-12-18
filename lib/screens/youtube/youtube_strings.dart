@@ -513,6 +513,15 @@ class YtStrings {
   static String importWatchLaterDone(int total) =>
       _t('$total videos in YouTube Watch later', '$total Videos in YouTube: Später ansehen');
   static String accountWatchLaterCount(int n) => _t('YouTube Watch later ($n)', 'YouTube: Später ansehen ($n)');
+  static String get history => _t('History', 'Verlauf');
+  static String get historySubtitle => _t(
+    'Your YouTube watch history, newest first (also from other devices).',
+    'Dein YouTube-Verlauf, neueste zuerst (auch von anderen Geräten).',
+  );
+  static String get historyEmpty => _t(
+    'No history yet, or it could not be read. Sign in to the YouTube player in the settings.',
+    'Noch kein Verlauf, oder er konnte nicht gelesen werden. Melde den YouTube-Player in den Einstellungen an.',
+  );
   static String get accountWatchLater => _t('YouTube Watch later', 'YouTube: Später ansehen');
   static String get addToAccountWatchLater => _t('Add to YouTube Watch later', 'Zu „Später ansehen“ auf YouTube hinzufügen');
   static String get inAccountWatchLater => _t('In YouTube Watch later', 'In „Später ansehen“ auf YouTube');
