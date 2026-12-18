@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../i18n/strings.g.dart';
 import '../../theme/mono_tokens.dart';
 import '../../theme/player_style.dart';
+import '../../utils/platform_detector.dart';
 import '../../widgets/app_icon.dart';
 import 'youtube_strings.dart';
 import 'youtube_routes.dart';
@@ -182,8 +183,9 @@ class YouTubeGuideScreen extends StatelessWidget {
               'Leertaste oder K: Play/Pause · Klick aufs Video: Play/Pause'),
           _t('J / L or ← / →: 10 seconds back / forward', 'J / L oder ← / →: 10 Sekunden zurück / vor'),
           _t('↑ / ↓: volume · M: mute', '↑ / ↓: Lautstärke · M: stumm'),
-          _t('F or double-click: fullscreen · Esc: leave fullscreen / player',
-              'F oder Doppelklick: Vollbild · Esc: Vollbild / Player verlassen'),
+          if (PlatformDetector.isDesktopOS())
+            _t('F or double-click: fullscreen · Esc: leave fullscreen / player',
+                'F oder Doppelklick: Vollbild · Esc: Vollbild / Player verlassen'),
           _t('C: comments · N / Shift+N: next / previous video', 'C: Kommentare · N / Umschalt+N: nächstes / vorheriges Video'),
           _t('0–9: jump to 0–90 % · < / >: slower / faster', '0–9: zu 0–90 % springen · < / >: langsamer / schneller'),
           _t(', / . while paused: one frame back / forward', ', / . bei Pause: ein Bild zurück / vor'),

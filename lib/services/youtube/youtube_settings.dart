@@ -91,7 +91,7 @@ class YouTubeSettings extends ChangeNotifier {
   static const List<int> minMinutesChoices = [0, 1, 3, 5, 10, 20];
 
   /// Player controls that can be hidden in the settings, in display order.
-  static const List<String> playerButtons = [
+  static final List<String> playerButtons = [
     'watchlist',
     'accountWatchLater',
     'comments',
@@ -113,7 +113,8 @@ class YouTubeSettings extends ChangeNotifier {
     'sleep',
     'chapters',
     'description',
-    'fullscreen',
+    // Fork: no window to switch to fullscreen there.
+    if (!Platform.isAndroid) 'fullscreen',
   ];
 
   static const List<double> speedChoices = [0.25, 0.5, 0.75, 1.0, 1.1, 1.2, 1.25, 1.5, 1.75, 2.0];
@@ -225,7 +226,6 @@ class YouTubeSettings extends ChangeNotifier {
     'sleep',
     'chapters',
     'description',
-    'fullscreen',
   ];
 
   List<String> get _hiddenButtons =>
