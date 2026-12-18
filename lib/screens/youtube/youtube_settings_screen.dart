@@ -25,9 +25,24 @@ import 'youtube_strings.dart';
 import 'youtube_web_sign_in_screen.dart';
 import 'youtube_routes.dart';
 
+/// Fork: the YouTube settings' pages. The settings open on a short list of
+/// them, each a page of its own, so the remote never has to scroll through
+/// everything.
+enum YouTubeSettingsPage { account, feed, player, channels, community, advanced }
+
+typedef _Page = YouTubeSettingsPage;
+
 /// Sign-in and library options for the YouTube tab.
 class YouTubeSettingsScreen extends StatefulWidget {
-  const YouTubeSettingsScreen({super.key});
+  const YouTubeSettingsScreen({super.key, this.page});
+
+  /// The page to show; null for the list of pages.
+  final YouTubeSettingsPage? page;
+
+  /// Opens the settings, at [page] when given.
+  static Future<void> open(BuildContext context, [YouTubeSettingsPage? page]) => Navigator.of(context).push(
+    ytRoute<void>(page == null ? 'settings' : 'settings-${page.name}', (_) => YouTubeSettingsScreen(page: page)),
+  );
 
   @override
   State<YouTubeSettingsScreen> createState() => _YouTubeSettingsScreenState();
@@ -234,7 +249,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(YtStrings.tab),
+        title: Text(widget.page == null ? YtStrings.settings : _pageTitle(widget.page!)),
         actions: [
           const YouTubeHomeButton(),
           IconButton(
@@ -264,6 +279,8 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
           // browser sign-in can't be finished on Android TV.
           final hasPlayer = YouTubeWebView.hasPlayer;
           final googleSignIn = !(Platform.isAndroid && PlatformDetector.isTV());
+          final p = widget.page;
+          if (p == null) return _buildHub(context, hasPlayer: hasPlayer, googleSignIn: googleSignIn);
           return ListView(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
             children: [
@@ -273,7 +290,8 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Fork: the sign-in with a code is the main account
+if (p == _Page.account) ...[
+                                            // Fork: the sign-in with a code is the main account
                       // (subscriptions, lists, likes, history); the Google
                       // API sign-in below is only needed for comments.
                       _SectionTitle(YtStrings.tvSignIn),
@@ -365,6 +383,8 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                                 ],
                               ),
                       ),
+                      ],
+                      if (p == _Page.advanced) ...[
                       if (googleSignIn) ...[
                       _SectionTitle(YtStrings.googleApiAccount),
                       _Card(
@@ -459,6 +479,8 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                       ),
                       const SizedBox(height: 24),
                       ],
+                      ],
+                      if (p == _Page.feed) ...[
                       _SectionTitle(YtStrings.library),
                       _Card(
                         children: [
@@ -517,24 +539,6 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                             trailing: const AppIcon(Symbols.edit_rounded, fill: 0),
                             onTap: () => unawaited(_editTitleFilters()),
                           ),
-                          if (hasPlayer)
-                          ListTile(
-                            title: Text(YtStrings.defaultSpeed),
-                            subtitle: Text(YtStrings.defaultSpeedSub),
-                            trailing: DropdownButton<double>(
-                              value: YouTubeSettings.speedChoices.contains(_settings.playbackSpeed)
-                                  ? _settings.playbackSpeed
-                                  : 1.0,
-                              underline: const SizedBox.shrink(),
-                              items: [
-                                for (final s in YouTubeSettings.speedChoices)
-                                  DropdownMenuItem(value: s, child: Text(YtStrings.speedLabel(s))),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) unawaited(_settings.setPlaybackSpeed(v));
-                              },
-                            ),
-                          ),
                           ListTile(
                             title: Text(YtStrings.refreshEvery),
                             trailing: DropdownButton<int>(
@@ -553,7 +557,33 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                           ),
                         ],
                       ),
-                      if (hasPlayer) ...[
+                      ],
+                      if (p == _Page.player) ...[
+                      // Fork: the player's start speed, from the feed card.
+                      _SectionTitle(YtStrings.playback),
+                      _Card(
+                        children: [
+                          ListTile(
+                            title: Text(YtStrings.defaultSpeed),
+                            subtitle: Text(YtStrings.defaultSpeedSub),
+                            trailing: DropdownButton<double>(
+                              value: YouTubeSettings.speedChoices.contains(_settings.playbackSpeed)
+                                  ? _settings.playbackSpeed
+                                  : 1.0,
+                              underline: const SizedBox.shrink(),
+                              items: [
+                                for (final s in YouTubeSettings.speedChoices)
+                                  DropdownMenuItem(value: s, child: Text(YtStrings.speedLabel(s))),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) unawaited(_settings.setPlaybackSpeed(v));
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      ],
+                      if (p == _Page.player && hasPlayer) ...[
                       const SizedBox(height: 24),
                       _SectionTitle(YtStrings.playerButtons),
                       _Card(
@@ -573,6 +603,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                         ],
                       ),
                       ],
+                      if (p == _Page.community) ...[
                       const SizedBox(height: 24),
                       _SectionTitle(YtStrings.communityFeatures),
                       _Card(
@@ -598,6 +629,8 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                           ),
                         ],
                       ),
+                      ],
+                      if (p == _Page.channels) ...[
                       const SizedBox(height: 24),
                       _SectionTitle(YtStrings.hiddenAndMuted),
                       _Card(
@@ -674,7 +707,8 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                           ),
                         ],
                       ),
-                      if (hasPlayer) ...[
+                      ],
+                      if (p == _Page.player && hasPlayer) ...[
                       const SizedBox(height: 24),
                       _SectionTitle(YtStrings.captionsAndAudio),
                       _Card(
@@ -735,10 +769,9 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                         ],
                       ),
                       ],
-                      // Fork: sign-in with a code (as on a TV): the
-                      // account lists where the player can't sign in to
-                      // youtube.com. On Android it sits at the top.
-                      if (YouTubeWebView.isSupported) ...[
+                      // Fork: the player's own youtube.com sign-in (Windows):
+                      // Premium and bell channels.
+                      if (p == _Page.account && YouTubeWebView.isSupported) ...[
                         const SizedBox(height: 24),
                         _SectionTitle(YtStrings.playerAccount),
                         _Card(
@@ -801,6 +834,15 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                               subtitle: Text(YtStrings.importBellsSub),
                               onTap: () => unawaited(_importBells()),
                             ),
+                          ],
+                        ),
+                      ],
+                      // Fork: the player's browser cache (Windows).
+                      if (p == _Page.advanced && YouTubeWebView.isSupported) ...[
+                        const SizedBox(height: 24),
+                        _SectionTitle(YtStrings.playerCacheSection),
+                        _Card(
+                          children: [
                             ListTile(
                               leading: AppIcon(Symbols.storage_rounded, color: mono.textMuted),
                               title: Text(YtStrings.cacheLimit),
@@ -836,7 +878,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                           ],
                         ),
                       ],
-                      if (hasPlayer) ...[
+                      if (p == _Page.community && hasPlayer) ...[
                       const SizedBox(height: 24),
                       _SectionTitle(YtStrings.sponsorBlock),
                       _Card(
@@ -892,6 +934,68 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
           );
         },
       ),
+      ),
+    );
+  }
+}
+
+extension on _YouTubeSettingsScreenState {
+  String _pageTitle(YouTubeSettingsPage page) => switch (page) {
+    YouTubeSettingsPage.account => YtStrings.settingsAccount,
+    YouTubeSettingsPage.feed => YtStrings.settingsFeed,
+    YouTubeSettingsPage.player => YtStrings.settingsPlayer,
+    YouTubeSettingsPage.channels => YtStrings.settingsChannels,
+    YouTubeSettingsPage.community => YtStrings.settingsCommunity,
+    YouTubeSettingsPage.advanced => YtStrings.settingsAdvanced,
+  };
+
+  /// Fork: the settings' first page: one row per page, account first.
+  Widget _buildHub(BuildContext context, {required bool hasPlayer, required bool googleSignIn}) {
+    final mono = tokens(context);
+    final accent = playerActiveColor(context);
+    final tv = YouTubeTvAccount.instance;
+    Widget row(YouTubeSettingsPage page, IconData icon, String subtitle, {bool autofocus = false}) => ListTile(
+      autofocus: autofocus,
+      leading: AppIcon(icon, color: accent),
+      title: Text(_pageTitle(page)),
+      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: AppIcon(Symbols.chevron_right_rounded, color: mono.textMuted),
+      onTap: () => unawaited(YouTubeSettingsScreen.open(context, page)),
+    );
+
+    return ListenableBuilder(
+      listenable: tv,
+      builder: (context, _) => ListView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: _Card(
+                children: [
+                  row(
+                    YouTubeSettingsPage.account,
+                    Symbols.account_circle_rounded,
+                    tv.isSignedIn
+                        ? YtStrings.tvSignedInAs(tv.accountName ?? YtStrings.tvSignedIn)
+                        : YtStrings.settingsAccountSignedOut,
+                    autofocus: true,
+                  ),
+                  row(YouTubeSettingsPage.feed, Symbols.dynamic_feed_rounded, YtStrings.settingsFeedSub),
+                  if (hasPlayer) row(YouTubeSettingsPage.player, Symbols.smart_display_rounded, YtStrings.settingsPlayerSub),
+                  row(YouTubeSettingsPage.channels, Symbols.star_rounded, YtStrings.settingsChannelsSub),
+                  row(
+                    YouTubeSettingsPage.community,
+                    Symbols.groups_rounded,
+                    hasPlayer ? YtStrings.settingsCommunitySub : YtStrings.settingsCommunitySubNoPlayer,
+                  ),
+                  if (googleSignIn || YouTubeWebView.isSupported)
+                    row(YouTubeSettingsPage.advanced, Symbols.tune_rounded, YtStrings.settingsAdvancedSub),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

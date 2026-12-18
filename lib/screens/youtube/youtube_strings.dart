@@ -626,6 +626,28 @@ class YtStrings {
   static String get needClientId => _t('Enter the client ID first.', 'Gib zuerst die Client ID ein.');
 
   static String get library => _t('Library', 'Mediathek');
+  // Fork: the settings' pages.
+  static String get playback => _t('Playback', 'Wiedergabe');
+  static String get playerCacheSection => _t('Player storage', 'Player-Speicher');
+  static String get settingsAccount => _t('Account and history', 'Konto und Verlauf');
+  static String get settingsAccountSignedOut =>
+      _t('Sign in with a code for your subscriptions and lists', 'Mit Code anmelden für deine Abos und Listen');
+  static String get settingsFeed => _t('Feed', 'Feed');
+  static String get settingsFeedSub =>
+      _t('Shorts, premieres, Recommended, length and word filters', 'Shorts, Premieren, Empfehlungen, Längen- und Wortfilter');
+  static String get settingsPlayer => _t('Player', 'Player');
+  static String get settingsPlayerSub =>
+      _t('Speed, captions and audio, player buttons', 'Tempo, Untertitel und Audio, Player-Buttons');
+  static String get settingsChannels => _t('Favourites and hidden', 'Favoriten und Ausgeblendetes');
+  static String get settingsChannelsSub =>
+      _t('Favourite and muted channels, hidden videos and comments', 'Favoriten, stummgeschaltete Kanäle, ausgeblendete Videos und Kommentare');
+  static String get settingsCommunity => _t('Community', 'Community');
+  static String get settingsCommunitySub =>
+      _t('SponsorBlock, DeArrow, dislike counts', 'SponsorBlock, DeArrow, Dislike-Zahlen');
+  static String get settingsCommunitySubNoPlayer => _t('DeArrow titles and thumbnails', 'DeArrow-Titel und -Vorschaubilder');
+  static String get settingsAdvanced => _t('Advanced', 'Erweitert');
+  static String get settingsAdvancedSub =>
+      _t('Google sign-in for comments, player storage', 'Google-Anmeldung für Kommentare, Player-Speicher');
   static String get playlists => _t('Playlists', 'Playlists');
   static String get minLength => _t('Minimum length', 'Mindestlänge');
   static String get minLengthSub =>

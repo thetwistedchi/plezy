@@ -192,9 +192,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     Navigator.of(context).push(ytRoute<void>('settings', (_) => const YouTubeGuideScreen()));
   }
 
-  void _openSettings() {
-    Navigator.of(context).push(ytRoute<void>('settings', (_) => const YouTubeSettingsScreen()));
-  }
+  /// Fork: opens the settings, at [page] when given.
+  void _openSettings([YouTubeSettingsPage? page]) => unawaited(YouTubeSettingsScreen.open(context, page));
 
   Future<void> _search(String text) async {
     final query = text.trim();
@@ -925,7 +924,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                       const SizedBox(width: 10),
                       Flexible(child: Text(banner)),
                       const SizedBox(width: 8),
-                      TextButton(onPressed: _openSettings, child: Text(YtStrings.changeInSettings)),
+                      TextButton(onPressed: () => _openSettings(YouTubeSettingsPage.feed), child: Text(YtStrings.changeInSettings)),
                       const Spacer(),
                       IconButton(
                         tooltip: YtStrings.dismiss,
@@ -968,7 +967,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      FilledButton(onPressed: _openSettings, child: Text(YtStrings.signInAgain)),
+                      FilledButton(onPressed: () => _openSettings(YouTubeSettingsPage.advanced), child: Text(YtStrings.signInAgain)),
                     ],
                   ),
                 ),
@@ -981,7 +980,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                 child: _ErrorCard(
                   error: error,
                   onRetry: error is YouTubeAuthException && error.signedOut
-                      ? _openSettings
+                      ? () => _openSettings(YouTubeSettingsPage.advanced)
                       : () => unawaited(_service.refresh()),
                 ),
               ),
