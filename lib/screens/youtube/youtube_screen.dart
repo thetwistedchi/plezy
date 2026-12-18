@@ -2517,11 +2517,43 @@ class _WatchlistRow extends StatelessWidget {
 }
 
 /// One click back into the last unfinished video, where it stopped.
-class _ResumeCard extends StatelessWidget {
+/// Fork: one stop for the remote (the card; OK resumes), clearly lit when
+/// selected. The Resume button is for the mouse and touch.
+class _ResumeCard extends StatefulWidget {
   const _ResumeCard({required this.video, required this.progress});
 
   final YouTubeVideo video;
   final ({double position, double duration}) progress;
+
+  @override
+  State<_ResumeCard> createState() => _ResumeCardState();
+}
+
+class _ResumeCardState extends State<_ResumeCard> {
+  final _focus = FocusNode(debugLabel: 'youtube_resume_card');
+  bool _focused = false;
+
+  YouTubeVideo get video => widget.video;
+  ({double position, double duration}) get progress => widget.progress;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocus);
+  }
+
+  void _onFocus() {
+    // Only the card itself, not its ✕.
+    final focused = _focus.hasPrimaryFocus;
+    if (focused != _focused) setState(() => _focused = focused);
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_onFocus);
+    _focus.dispose();
+    super.dispose();
+  }
 
   static String _clock(double seconds) {
     final d = Duration(seconds: seconds.round());
@@ -2540,15 +2572,26 @@ class _ResumeCard extends StatelessWidget {
     final title = YouTubeSettings.instance.deArrowTitles ? DeArrow.instance.titleFor(video) : video.title;
     void resume() => unawaited(YouTubePlayerScreen.open(context, [video]));
 
-    return _RemoveOnRight(child: Material(
-      color: mono.surface,
+    final accent = playerActiveColor(context);
+    return _RemoveOnRight(child: AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(mono.radiusMd),
+        boxShadow: _focused ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 16)] : null,
+      ),
+      child: Material(
+      color: _focused ? Color.lerp(mono.surface, accent, 0.12) : mono.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(mono.radiusMd),
-        side: BorderSide(color: playerActiveColor(context).withValues(alpha: 0.6)),
+        side: _focused
+            ? BorderSide(color: accent, width: 3)
+            : BorderSide(color: accent.withValues(alpha: 0.6)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        focusNode: _focus,
         onTap: resume,
+        focusColor: Colors.transparent,
         child: Padding(
           // Fork: compact, one line of text less.
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -2607,10 +2650,15 @@ class _ResumeCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: resume,
-                icon: const AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 20),
-                label: Text(YtStrings.resumeAt(_clock(progress.position))),
+              ExcludeFocus(
+                child: FilledButton.icon(
+                  onPressed: resume,
+                  style: _focused
+                      ? FilledButton.styleFrom(side: const BorderSide(color: Colors.white, width: 2))
+                      : null,
+                  icon: const AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 20),
+                  label: Text(YtStrings.resumeAt(_clock(progress.position))),
+                ),
               ),
               _RemoveButton(
                 tooltip: YtStrings.dismiss,
@@ -2620,7 +2668,7 @@ class _ResumeCard extends StatelessWidget {
           ),
         ),
       ),
-    ));
+    )));
   }
 }
 

@@ -263,6 +263,66 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   /// Minimized into the bottom bar ([VideoMiniPlayer]).
   bool _minimized = false;
+
+  // ---- Fork: resource log (Android) ----
+  // Every 30 s while the player is open: the app's CPU use and busiest
+  // threads (native side), how many frames Flutter drew and how long they
+  // took, and what the player was doing, to find what keeps a TV busy.
+
+  static const _inputChannel = MethodChannel('com.plezy.retrowave/input');
+  Timer? _resourceTimer;
+  int _frames = 0;
+  int _buildMicros = 0;
+  int _rasterMicros = 0;
+  int _slowFrames = 0;
+
+  void _onTimings(List<ui.FrameTiming> timings) {
+    for (final t in timings) {
+      _frames++;
+      _buildMicros += t.buildDuration.inMicroseconds;
+      _rasterMicros += t.rasterDuration.inMicroseconds;
+      if (t.totalSpan > const Duration(milliseconds: 17)) _slowFrames++;
+    }
+  }
+
+  void _startResourceLog() {
+    if (!Platform.isAndroid) return;
+    WidgetsBinding.instance.addTimingsCallback(_onTimings);
+    unawaited(_logResources()); // first sample: the base for the next one
+    _resourceTimer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_logResources()));
+  }
+
+  void _stopResourceLog() {
+    _resourceTimer?.cancel();
+    if (Platform.isAndroid) WidgetsBinding.instance.removeTimingsCallback(_onTimings);
+  }
+
+  Future<void> _logResources() async {
+    String? native;
+    try {
+      native = await _inputChannel.invokeMethod<String>('resources');
+    } catch (_) {}
+    final frames = _frames;
+    final flutter = frames == 0
+        ? 'flutter 0 frames'
+        : 'flutter $frames frames (${(frames / 30).toStringAsFixed(1)}/s, build ${(_buildMicros / frames / 1000).toStringAsFixed(1)} ms, '
+              'raster ${(_rasterMicros / frames / 1000).toStringAsFixed(1)} ms, $_slowFrames slow)';
+    _frames = 0;
+    _buildMicros = 0;
+    _rasterMicros = 0;
+    _slowFrames = 0;
+    if (!mounted) return;
+    final player = [
+      'state $_state',
+      if (_currentQualityLabel.isNotEmpty) 'quality $_currentQualityLabel' else 'quality $_quality',
+      if (_audioOnly) 'audio only',
+      if (_rate != 1) 'speed ${_trim(_rate)}',
+      if (_controlsVisible) 'controls shown',
+      if (_minimized) 'minimized',
+      if (_panel != _SidePanel.none) 'panel ${_panel.name}',
+    ].join(', ');
+    appLogger.i('YouTube resources: ${native ?? 'n/a'} | $flutter | $player');
+  }
   _YouTubeMiniSession? _mini;
 
   @override
@@ -271,6 +331,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     VideoMiniPlayer.instance.stopOtherThan('youtube');
     _current = this;
     _watchdog = Timer.periodic(const Duration(seconds: 4), (_) => _checkHealth());
+    _startResourceLog();
     _posterTimer = Timer(const Duration(seconds: 12), _hidePoster);
     _volume = _settings.playerVolume;
     _rate = _settings.playbackSpeed;
@@ -288,6 +349,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _saveProgress(flush: true);
     _sleepTimer?.cancel();
     _watchdog?.cancel();
+    _stopResourceLog();
     _posterTimer?.cancel();
     _playCheck?.cancel();
     if (DiscordRPCService.isAvailable) unawaited(DiscordRPCService.instance.stopPlayback());
@@ -2148,6 +2210,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -2700,7 +2763,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     return current;
   }
 
-  static String _trim(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString());
+  static String _trim(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 }
 
 String _formatTime(double seconds) {

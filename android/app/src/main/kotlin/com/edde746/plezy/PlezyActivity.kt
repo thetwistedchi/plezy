@@ -938,6 +938,8 @@ class PlezyActivity : FlutterActivity() {
           CecHoldFilter.enabled = call.argument<Boolean>("enabled") ?: false
           result.success(null)
         }
+        // Fork: what the app costs right now (YouTube playback log).
+        "resources" -> result.success(ResourceProbe.sample(this))
         else -> result.notImplemented()
       }
     }
