@@ -128,7 +128,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     YouTubeChannels.instance.removeListener(_onSettingsChanged);
     YouTubeChannelGroups.instance.removeListener(_onGroupsChanged);
     _bodyFocus.dispose();
-    _firstViewFocus.dispose();
+    for (final node in _viewFocus.values) {
+      node.dispose();
+    }
     _searchController.dispose();
     super.dispose();
   }
@@ -139,7 +141,23 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   // (TV): the first video (Recommended first), else the first button of
   // the page, else the Subscriptions chip.
   final _bodyFocus = FocusNode(skipTraversal: true, canRequestFocus: false, debugLabel: 'yt-body');
-  final _firstViewFocus = FocusNode(debugLabel: 'yt-view');
+  /// Fork: one focus node per view chip, so Back from a view returns the
+  /// selection to the chip that opened it.
+  final Map<_YtView, FocusNode> _viewFocus = {
+    for (final view in _YtView.values) view: FocusNode(debugLabel: 'yt-view-${view.name}'),
+  };
+  FocusNode get _firstViewFocus => _viewFocus[_YtView.subscriptions]!;
+
+  /// Back from Watchlist, Watch later or History: Subscriptions again, with
+  /// the selection on the chip of the view that was open.
+  void _backToSubscriptions() {
+    final from = _view;
+    setState(() => _view = _YtView.subscriptions);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final node = _viewFocus[from];
+      if (mounted && node != null && node.context != null) node.requestFocus();
+    });
+  }
 
   @override
   void focusActiveTabIfReady() => _focusInto(attempt: 0, from: FocusManager.instance.primaryFocus);
@@ -318,9 +336,33 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   };
 
   void _selectView(_YtView view) {
+    final hadFocus = _bodyFocus.hasFocus;
     setState(() => _view = view);
     // Read again when opened and older than a few minutes.
     if (view == _YtView.history && _history.stale) unawaited(_refreshHistory());
+    // Fork: the chip that was selected is gone with the view switch; the
+    // selection moves to the view's first entry (else its first button), so
+    // the remote's Back still comes back here.
+    if (hadFocus && view != _YtView.subscriptions) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _view != view) return;
+        FocusNode? firstEntry;
+        FocusNode? firstAny;
+        for (final node in _bodyFocus.descendants) {
+          final context = node.context;
+          if (!node.canRequestFocus || node.skipTraversal || context == null || node is FocusScopeNode) continue;
+          firstAny ??= node;
+          if (context.findAncestorWidgetOfExactType<_HistoryRow>() != null ||
+              context.findAncestorWidgetOfExactType<_WatchlistRow>() != null ||
+              context.findAncestorWidgetOfExactType<_SavedPlaylistRow>() != null ||
+              context.findAncestorWidgetOfExactType<_VideoCard>() != null) {
+            firstEntry = node;
+            break;
+          }
+        }
+        (firstEntry ?? firstAny)?.requestFocus();
+      });
+    }
   }
 
   /// Fork: Android's "more" menu for the top bar's less used actions.
@@ -495,7 +537,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
             return PopScope(
               canPop: false,
               onPopInvokedWithResult: (didPop, _) {
-                if (!didPop) setState(() => _view = _YtView.subscriptions);
+                if (!didPop) _backToSubscriptions();
               },
               // The TV remote's Back arrives as a key, before the main screen
               // moves focus to the sidebar.
@@ -503,7 +545,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                 canRequestFocus: false,
                 skipTraversal: true,
                 onKeyEvent: (_, event) =>
-                    handleBackKeyAction(event, () => setState(() => _view = _YtView.subscriptions)),
+                    handleBackKeyAction(event, _backToSubscriptions),
                 child: switch (_view) {
                   _YtView.watchlist => _buildWatchlist(context),
                   _YtView.accountWatchLater => _buildAccountWatchLater(context),
@@ -750,7 +792,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                 children: [
                   for (final view in _views)
                     ChoiceChip(
-                      focusNode: view == _YtView.subscriptions ? _firstViewFocus : null,
+                      focusNode: _viewFocus[view],
                       label: Text(_viewLabel(view)),
                       selected: _view == view,
                       onSelected: (_) => _selectView(view),
@@ -1273,7 +1315,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                   children: [
                     IconButton(
                       tooltip: YtStrings.back,
-                      onPressed: () => setState(() => _view = _YtView.subscriptions),
+                      onPressed: _backToSubscriptions,
                       icon: const AppIcon(Symbols.arrow_back_rounded),
                     ),
                     const SizedBox(width: 8),
@@ -1409,7 +1451,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                   children: [
                     IconButton(
                       tooltip: YtStrings.back,
-                      onPressed: () => setState(() => _view = _YtView.subscriptions),
+                      onPressed: _backToSubscriptions,
                       icon: const AppIcon(Symbols.arrow_back_rounded),
                     ),
                     const SizedBox(width: 8),
@@ -1505,7 +1547,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                   children: [
                     IconButton(
                       tooltip: YtStrings.back,
-                      onPressed: () => setState(() => _view = _YtView.subscriptions),
+                      onPressed: _backToSubscriptions,
                       icon: const AppIcon(Symbols.arrow_back_rounded),
                     ),
                     const SizedBox(width: 8),
