@@ -21,6 +21,32 @@ class YouTubeWatchlist extends ChangeNotifier {
   SharedPreferences? _prefs;
   List<YouTubeVideo> _items = [];
 
+  // Fork: playlists saved to the watchlist, as entries that open the
+  // playlist (id, title, thumbnail, video count).
+  static const _kPlaylists = 'youtube_watchlist_playlists';
+  List<Map<String, dynamic>> _playlists = [];
+
+  List<Map<String, dynamic>> get playlists => List.unmodifiable(_playlists);
+  bool hasPlaylist(String id) => _playlists.any((p) => p['id'] == id);
+
+  Future<void> togglePlaylist({required String id, required String title, String? thumbnail, int count = 0}) async {
+    await load();
+    if (hasPlaylist(id)) {
+      _playlists.removeWhere((p) => p['id'] == id);
+    } else {
+      _playlists.insert(0, {'id': id, 'title': title, 'thumb': ?thumbnail, 'count': count});
+    }
+    await _prefs!.setString(_kPlaylists, jsonEncode(_playlists));
+    notifyListeners();
+  }
+
+  Future<void> removePlaylist(String id) async {
+    await load();
+    _playlists.removeWhere((p) => p['id'] == id);
+    await _prefs!.setString(_kPlaylists, jsonEncode(_playlists));
+    notifyListeners();
+  }
+
   List<YouTubeVideo> get items => List.unmodifiable(_items);
   int get length => _items.length;
   bool contains(String videoId) => _items.any((v) => v.id == videoId);
@@ -37,6 +63,12 @@ class YouTubeWatchlist extends ChangeNotifier {
       ];
     } catch (_) {
       _items = [];
+    }
+    try {
+      final raw = jsonDecode(_prefs!.getString(_kPlaylists) ?? '[]');
+      _playlists = [for (final e in raw as List) if (e is Map<String, dynamic> && e['id'] is String) e];
+    } catch (_) {
+      _playlists = [];
     }
     notifyListeners();
   }

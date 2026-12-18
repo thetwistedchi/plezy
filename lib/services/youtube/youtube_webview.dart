@@ -1177,25 +1177,6 @@ class YouTubeWebView {
   /// Fork: removes [videoId] from the account's Watch later on youtube.com.
   static Future<bool> removeFromAccountWatchLater(String videoId) => _editWatchLater(videoId, add: false);
 
-  /// Fork: adds [videoIds] to the account's Watch later in one request per
-  /// 50 (a whole playlist). Returns how many were added.
-  static Future<int> addManyToAccountWatchLater(List<String> videoIds) async {
-    final ids = [for (final id in videoIds) if (RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(id)) id];
-    var added = 0;
-    for (var i = 0; i < ids.length; i += 50) {
-      final chunk = ids.sublist(i, (i + 50).clamp(0, ids.length));
-      final actions = chunk.map((id) => "{ addedVideoId: '$id', action: 'ACTION_ADD_VIDEO' }").join(', ');
-      final r = await _runHidden(
-        Uri.https('www.youtube.com', '/'),
-        _watchLaterEditScript.replaceAll('__ACTION__', actions),
-        'watch later add ${chunk.length}',
-        urgent: true,
-      );
-      if (r != null && r['r'] == 'ok') added += chunk.length;
-    }
-    return added;
-  }
-
   static Future<bool> _editWatchLater(String videoId, {required bool add}) async {
     // Goes into the script as text: only a plain video id.
     if (!RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(videoId)) return false;

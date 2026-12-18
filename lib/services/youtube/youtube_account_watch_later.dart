@@ -90,19 +90,6 @@ class YouTubeAccountWatchLater extends ChangeNotifier {
     return true;
   }
 
-  /// Fork: adds several videos (a playlist) at once; returns how many.
-  Future<int> addAll(List<YouTubeVideo> videos) async {
-    await load();
-    final fresh = [for (final v in videos) if (!_items.any((i) => i.id == v.id)) v];
-    if (fresh.isEmpty) return 0;
-    final added = await YouTubeWebView.addManyToAccountWatchLater([for (final v in fresh) v.id]);
-    if (added == 0) return 0;
-    _items.insertAll(0, fresh.take(added));
-    await _prefs!.setString(_kKey, jsonEncode([for (final v in _items) v.toJson()]));
-    notifyListeners();
-    return added;
-  }
-
   /// Removes [videoId] from Watch later on youtube.com and, when that
   /// worked, here. False when youtube.com could not be changed.
   Future<bool> remove(String videoId) async {

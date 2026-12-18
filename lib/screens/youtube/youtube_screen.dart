@@ -950,7 +950,32 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
             ),
           ),
         ),
-        if (items.isEmpty)
+        // Fork: saved playlists, each opening the playlist.
+        if (_watchlist.playlists.isNotEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(32, 24, 32, 0),
+            sliver: SliverList.list(
+              children: [
+                Text(YtStrings.playlists, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                for (final p in _watchlist.playlists)
+                  _SavedPlaylistRow(
+                    title: p['title'] as String? ?? '',
+                    thumbnail: p['thumb'] as String?,
+                    count: (p['count'] as num?)?.toInt() ?? 0,
+                    onTap: () => unawaited(
+                      YouTubePlaylistScreen.open(context, playlistId: p['id'] as String, title: p['title'] as String? ?? ''),
+                    ),
+                    onRemove: () => unawaited(_watchlist.removePlaylist(p['id'] as String)),
+                  ),
+                if (items.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text(YtStrings.videos, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                ],
+              ],
+            ),
+          ),
+        if (items.isEmpty && _watchlist.playlists.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
@@ -960,9 +985,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
               ),
             ),
           )
-        else
+        else if (items.isNotEmpty)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(32, 24, 32, 40),
+            padding: EdgeInsets.fromLTRB(32, _watchlist.playlists.isEmpty ? 24 : 10, 32, 40),
             sliver: SliverReorderableList(
               itemCount: items.length,
               onReorderItem: (a, b) => unawaited(_watchlist.reorder(a, b)),
@@ -1786,6 +1811,109 @@ class _WatchlistButton extends StatelessWidget {
             height: 34,
             child: Center(
               child: AppIcon(active ? Symbols.check_rounded : Symbols.add_rounded, size: 20, color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fork: a playlist saved to the watchlist; opens the playlist.
+class _SavedPlaylistRow extends StatelessWidget {
+  const _SavedPlaylistRow({
+    required this.title,
+    required this.thumbnail,
+    required this.count,
+    required this.onTap,
+    required this.onRemove,
+  });
+
+  final String title;
+  final String? thumbnail;
+  final int count;
+  final VoidCallback onTap;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mono = tokens(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: mono.surface,
+        borderRadius: BorderRadius.circular(mono.radiusMd),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(mono.radiusMd),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(mono.radiusSm),
+                  child: SizedBox(
+                    width: 160,
+                    height: 90,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(color: RetroColors.isActive(context) ? RetroColors.dusk : mono.surface),
+                        if (thumbnail != null)
+                          CachedNetworkImage(
+                            imageUrl: thumbnail!,
+                            fit: BoxFit.cover,
+                            memCacheWidth: 480,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                        // The playlist mark: a dark band with the count.
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: 64,
+                          child: ColoredBox(
+                            color: Colors.black.withValues(alpha: 0.7),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const AppIcon(Symbols.playlist_play_rounded, color: Colors.white, size: 22),
+                                if (count > 0)
+                                  Text('$count', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        [YtStrings.playlist, if (count > 0) YtStrings.videoCount(count)].join(' · '),
+                        style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: YtStrings.removeFromWatchlist,
+                  onPressed: onRemove,
+                  icon: const AppIcon(Symbols.close_rounded),
+                ),
+              ],
             ),
           ),
         ),
