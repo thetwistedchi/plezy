@@ -70,7 +70,7 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
   }
 
   Future<void> _loadInfo() async {
-    if (!_settings.isSignedIn) return;
+    // Fork: from the channel page without an account (API when signed in).
     try {
       final info = await _service.channelInfo(widget.channelId);
       if (mounted) setState(() => _info = info);
@@ -88,16 +88,8 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
       _error = null;
     });
     try {
-      if (!_settings.isSignedIn) {
-        // Without the API only the feed's newest 15 videos are available.
-        final feed = await _service.channelFeed(widget.channelId);
-        if (!mounted) return;
-        setState(() {
-          _videos.addAll(feed);
-          _done = true;
-        });
-        return;
-      }
+      // Fork: every upload page by page, from the channel page without an
+      // account; only the feed's newest 15 when that can't be read either.
       final page = await _service.channelUploads(widget.channelId, pageToken: _nextPage);
       if (!mounted) return;
       setState(() {

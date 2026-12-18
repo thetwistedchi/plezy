@@ -323,7 +323,11 @@ class YouTubeService extends ChangeNotifier {
         unawaited(YouTubeNotificationHistory.instance.add(fresh));
         unawaited(YouTubeNotifier.notifyNew(fresh));
       }
-      if (signedIn) await _fetchDetails();
+      if (signedIn) {
+        await _fetchDetails();
+      } else {
+        await _fetchDetailsInnerTube();
+      }
       _lastUpdated = DateTime.now();
       _publish();
       unawaited(_saveCache());
@@ -698,6 +702,401 @@ class YouTubeService extends ChangeNotifier {
     return null;
   }
 
+
+  // ---- InnerTube (youtube.com's own interface; no quota, no account) ----
+  // Fork: channel pages, playlists and video lengths without the Data API.
+  // Each caller falls back to the API (when signed in) if a reply can't be
+  // read, since YouTube can change this interface without notice.
+
+  static const String _itVersion = '2.20251210.01.00';
+
+  Future<Map<String, dynamic>?> _innertube(String endpoint, Map<String, dynamic> body) async {
+    try {
+      final r = await _client
+          .post(
+            Uri.https('www.youtube.com', '/youtubei/v1/$endpoint', {'prettyPrint': 'false'}),
+            headers: {
+              'Content-Type': 'application/json',
+              'X-YouTube-Client-Name': '1',
+              'X-YouTube-Client-Version': _itVersion,
+              'Origin': 'https://www.youtube.com',
+              'Cookie': 'SOCS=CAI; CONSENT=YES+cb',
+            },
+            body: jsonEncode({
+              'context': {
+                'client': {'clientName': 'WEB', 'clientVersion': _itVersion, 'hl': 'en', 'gl': 'US'},
+              },
+              ...body,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (r.statusCode != 200) {
+        appLogger.d('InnerTube $endpoint: HTTP ${r.statusCode}');
+        return null;
+      }
+      return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    } catch (e) {
+      appLogger.d('InnerTube $endpoint failed: $e');
+      return null;
+    }
+  }
+
+  /// Visits every map below [node]; [visit] returns false to skip a map's
+  /// children.
+  static void _walkJson(Object? node, bool Function(Map<String, dynamic>) visit) {
+    if (node is Map<String, dynamic>) {
+      if (!visit(node)) return;
+      for (final value in node.values) {
+        _walkJson(value, visit);
+      }
+    } else if (node is List) {
+      for (final value in node) {
+        _walkJson(value, visit);
+      }
+    }
+  }
+
+  /// "12:34" or "1:02:03"; null for anything else.
+  static Duration? _clockDuration(String text) {
+    final parts = text.trim().split(':');
+    if (parts.length < 2 || parts.length > 3) return null;
+    var seconds = 0;
+    for (final p in parts) {
+      final n = int.tryParse(p);
+      if (n == null) return null;
+      seconds = seconds * 60 + n;
+    }
+    return Duration(seconds: seconds);
+  }
+
+  /// "1.2M views", "12K subscribers", "1,234 videos" to a number.
+  static int? _countOf(String text) {
+    final m = RegExp(r'([\d.,]+)\s*([KMB])?', caseSensitive: false).firstMatch(text);
+    if (m == null) return null;
+    final suffix = m.group(2)?.toUpperCase();
+    final raw = m.group(1)!;
+    if (suffix == null) return int.tryParse(raw.replaceAll(RegExp(r'[.,]'), ''));
+    final value = double.tryParse(raw.replaceAll(',', '.'));
+    if (value == null) return null;
+    final factor = switch (suffix) { 'K' => 1e3, 'M' => 1e6, _ => 1e9 };
+    return (value * factor).round();
+  }
+
+  String _knownChannelTitle(String channelId) {
+    for (final v in _byId.values) {
+      if (v.channelId == channelId && v.channelTitle.isNotEmpty) return v.channelTitle;
+    }
+    for (final c in YouTubeChannels.instance.channels) {
+      if (c.id == channelId) return c.title;
+    }
+    return '';
+  }
+
+  /// A video of the newer page layout ("lockup").
+  static YouTubeVideo? _videoFromLockup(Map<String, dynamic> lockup, {String channelId = '', String channelTitle = ''}) {
+    if (lockup['contentType'] != 'LOCKUP_CONTENT_TYPE_VIDEO') return null;
+    final id = lockup['contentId'];
+    if (id is! String) return null;
+    final meta = lockup['metadata'];
+    final lockupMeta = meta is Map ? meta['lockupMetadataViewModel'] : null;
+    final titleNode = lockupMeta is Map ? lockupMeta['title'] : null;
+    final title = titleNode is Map ? titleNode['content'] as String? ?? '' : '';
+    var duration = Duration.zero;
+    var live = false;
+    _walkJson(lockup['contentImage'], (o) {
+      final badge = o['thumbnailBadgeViewModel'];
+      if (badge is Map && badge['text'] is String) {
+        final text = badge['text'] as String;
+        final d = _clockDuration(text);
+        if (d != null) {
+          duration = d;
+        } else if (text.toUpperCase().contains('LIVE')) {
+          live = true;
+        }
+      }
+      return true;
+    });
+    final parts = <String>[];
+    _walkJson(lockupMeta is Map ? lockupMeta['metadata'] : null, (o) {
+      final text = o['text'];
+      if (text is Map && text['content'] is String) parts.add(text['content'] as String);
+      return true;
+    });
+    final viewsText = parts.firstWhere((p) => p.contains('view') || p.contains('watching'), orElse: () => '');
+    final agoText = parts.firstWhere((p) => p.contains('ago'), orElse: () => '');
+    final upcoming = parts.any((p) => p.startsWith('Scheduled') || p.contains('Premieres'));
+    return YouTubeVideo(
+      id: id,
+      title: title,
+      channelId: channelId,
+      channelTitle: channelTitle.isNotEmpty
+          ? channelTitle
+          : parts.firstWhere((p) => p != viewsText && p != agoText, orElse: () => ''),
+      thumbnailUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
+      publishedAt: _fromRelative(agoText),
+      viewCount: _countOf(viewsText) ?? 0,
+      isShort: false,
+      duration: duration,
+      isUpcoming: upcoming,
+      isLive: live || viewsText.contains('watching'),
+      hasDetails: duration > Duration.zero || upcoming || live,
+    );
+  }
+
+  /// Videos and the next page's token of a browse reply.
+  ({List<YouTubeVideo> items, String? next}) _itVideos(
+    Map<String, dynamic> page, {
+    String channelId = '',
+    String channelTitle = '',
+  }) {
+    final items = <YouTubeVideo>[];
+    final seen = <String>{};
+    String? next;
+    YouTubeVideo withChannel(YouTubeVideo v) {
+      if (v.channelId.isNotEmpty || channelId.isEmpty) return v;
+      return YouTubeVideo(
+        id: v.id,
+        title: v.title,
+        channelId: channelId,
+        channelTitle: v.channelTitle.isEmpty ? channelTitle : v.channelTitle,
+        thumbnailUrl: v.thumbnailUrl,
+        publishedAt: v.publishedAt,
+        viewCount: v.viewCount,
+        isShort: v.isShort,
+        duration: v.duration,
+        isUpcoming: v.isUpcoming,
+        isLive: v.isLive,
+        hasDetails: v.hasDetails,
+      );
+    }
+
+    _walkJson(page, (o) {
+      final renderer = o['videoRenderer'] ?? o['gridVideoRenderer'];
+      if (renderer is Map<String, dynamic> && renderer['videoId'] is String) {
+        if (seen.add(renderer['videoId'] as String)) items.add(withChannel(_videoFromRenderer(renderer)));
+        return false;
+      }
+      final entry = o['playlistVideoRenderer'];
+      if (entry is Map<String, dynamic> && entry['videoId'] is String) {
+        final id = entry['videoId'] as String;
+        if (seen.add(id)) {
+          final byline = entry['shortBylineText'];
+          final runs = byline is Map ? byline['runs'] : null;
+          final Object? owner = runs is List && runs.isNotEmpty ? runs.first : null;
+          var ownerId = '';
+          _walkJson(owner, (n) {
+            final b = n['browseEndpoint'];
+            if (ownerId.isEmpty && b is Map && b['browseId'] is String) ownerId = b['browseId'] as String;
+            return true;
+          });
+          final seconds = int.tryParse(entry['lengthSeconds']?.toString() ?? '') ?? 0;
+          final known = _byId[id];
+          items.add(
+            YouTubeVideo(
+              id: id,
+              title: _rendererText(entry['title']),
+              channelId: ownerId.isNotEmpty ? ownerId : channelId,
+              channelTitle: owner is Map && owner['text'] is String ? owner['text'] as String : channelTitle,
+              thumbnailUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
+              publishedAt: known?.publishedAt ?? DateTime.now(),
+              viewCount: known?.viewCount ?? 0,
+              isShort: known?.isShort ?? false,
+              duration: Duration(seconds: seconds),
+              hasDetails: seconds > 0,
+            ),
+          );
+        }
+        return false;
+      }
+      final lockup = o['lockupViewModel'];
+      if (lockup is Map<String, dynamic>) {
+        final v = _videoFromLockup(lockup, channelId: channelId, channelTitle: channelTitle);
+        if (v != null && seen.add(v.id)) items.add(v);
+        return false;
+      }
+      final command = o['continuationCommand'];
+      if (next == null && command is Map && command['token'] is String) next = command['token'] as String;
+      return true;
+    });
+    return (items: items, next: next);
+  }
+
+  /// One page of a channel's videos tab, newest first.
+  Future<({List<YouTubeVideo> items, String? next})?> _itChannelVideos(String channelId, {String? continuation}) async {
+    final page = await _innertube(
+      'browse',
+      continuation != null ? {'continuation': continuation} : {'browseId': channelId, 'params': 'EgZ2aWRlb3PyBgQKAjoA'},
+    );
+    if (page == null) return null;
+    final meta = page['metadata'];
+    final channelMeta = meta is Map ? meta['channelMetadataRenderer'] : null;
+    final title = channelMeta is Map && channelMeta['title'] is String
+        ? channelMeta['title'] as String
+        : _knownChannelTitle(channelId);
+    final result = _itVideos(page, channelId: channelId, channelTitle: title);
+    if (result.items.isEmpty && result.next == null && continuation == null) return null;
+    return result;
+  }
+
+  /// One page of a playlist, in its order.
+  Future<({List<YouTubeVideo> items, String? next})?> _itPlaylist(String playlistId, {String? continuation}) async {
+    final page = await _innertube(
+      'browse',
+      continuation != null ? {'continuation': continuation} : {'browseId': 'VL$playlistId'},
+    );
+    if (page == null) return null;
+    final result = _itVideos(page);
+    if (result.items.isEmpty && continuation == null) return null;
+    return result;
+  }
+
+  /// A channel's public playlists.
+  Future<List<({String id, String title, int count, String? thumbnail})>?> _itChannelPlaylists(String channelId) async {
+    final page = await _innertube('browse', {'browseId': channelId, 'params': 'EglwbGF5bGlzdHPyBgQKAkIA'});
+    if (page == null) return null;
+    final lists = <({String id, String title, int count, String? thumbnail})>[];
+    final seen = <String>{};
+    _walkJson(page, (o) {
+      final grid = o['gridPlaylistRenderer'];
+      if (grid is Map<String, dynamic> && grid['playlistId'] is String) {
+        final id = grid['playlistId'] as String;
+        if (seen.add(id)) {
+          String? thumb;
+          _walkJson(grid['thumbnail'], (t) {
+            if (thumb == null && t['url'] is String) thumb = t['url'] as String;
+            return true;
+          });
+          lists.add((
+            id: id,
+            title: _rendererText(grid['title']),
+            count: _countOf(_rendererText(grid['videoCountShortText'] ?? grid['videoCountText'])) ?? 0,
+            thumbnail: thumb,
+          ));
+        }
+        return false;
+      }
+      final lockup = o['lockupViewModel'];
+      if (lockup is Map<String, dynamic>) {
+        final id = lockup['contentId'];
+        if (lockup['contentType'] == 'LOCKUP_CONTENT_TYPE_PLAYLIST' && id is String && seen.add(id)) {
+          final meta = lockup['metadata'];
+          final lockupMeta = meta is Map ? meta['lockupMetadataViewModel'] : null;
+          final titleNode = lockupMeta is Map ? lockupMeta['title'] : null;
+          var count = 0;
+          String? thumb;
+          _walkJson(lockup['contentImage'], (n) {
+            final badge = n['thumbnailBadgeViewModel'];
+            if (badge is Map && badge['text'] is String && (badge['text'] as String).contains('video')) {
+              count = _countOf(badge['text'] as String) ?? 0;
+            }
+            if (thumb == null && n['url'] is String) thumb = n['url'] as String;
+            return true;
+          });
+          lists.add((
+            id: id,
+            title: titleNode is Map ? titleNode['content'] as String? ?? '' : '',
+            count: count,
+            thumbnail: thumb,
+          ));
+        }
+        return false;
+      }
+      return true;
+    });
+    return lists;
+  }
+
+  /// Name, picture, banner and counts from a channel's page.
+  Future<YtChannelInfo?> _itChannelInfo(String channelId) async {
+    final page = await _innertube('browse', {'browseId': channelId});
+    if (page == null) return null;
+    final meta = page['metadata'];
+    final channelMeta = meta is Map ? meta['channelMetadataRenderer'] : null;
+    if (channelMeta is! Map) return null;
+    String? lastUrl(Object? node) {
+      String? url;
+      _walkJson(node, (o) {
+        if (o['url'] is String) url = o['url'] as String;
+        return true;
+      });
+      return url;
+    }
+
+    String? banner;
+    String? handle;
+    int? subscribers;
+    int? videos;
+    final header = page['header'];
+    _walkJson(header, (o) {
+      final b = o['imageBannerViewModel'] ?? o['banner'];
+      if (banner == null && b is Map) banner = lastUrl(b);
+      final text = o['content'];
+      if (text is String) {
+        if (handle == null && text.startsWith('@')) handle = text;
+        if (subscribers == null && text.contains('subscriber')) subscribers = _countOf(text);
+        if (videos == null && text.contains('video')) videos = _countOf(text);
+      }
+      final simple = o['simpleText'];
+      if (simple is String) {
+        if (subscribers == null && simple.contains('subscriber')) subscribers = _countOf(simple);
+        if (videos == null && simple.contains('video')) videos = _countOf(simple);
+      }
+      return true;
+    });
+    final url = channelMeta['vanityChannelUrl'];
+    if (handle == null && url is String && url.contains('/@')) handle = url.substring(url.indexOf('/@') + 1);
+    return YtChannelInfo(
+      id: channelId,
+      title: channelMeta['title'] as String? ?? '',
+      handle: handle,
+      description: channelMeta['description'] as String? ?? '',
+      avatarUrl: lastUrl(channelMeta['avatar']),
+      bannerUrl: banner,
+      subscriberCount: subscribers,
+      videoCount: videos,
+    );
+  }
+
+  final Map<String, DateTime> _itDetailsTried = {};
+
+  /// Fork: without the API, the length and live state of new feed videos
+  /// come from each channel's videos tab (one request per channel, at most
+  /// every few hours).
+  Future<void> _fetchDetailsInnerTube() async {
+    final cutoff = DateTime.now().subtract(const Duration(days: 14));
+    final now = DateTime.now();
+    final channels = <String>{
+      for (final v in _videos)
+        if (!v.hasDetails && !v.isShort && v.publishedAt.isAfter(cutoff)) v.channelId,
+    }..removeWhere((id) {
+        final tried = _itDetailsTried[id];
+        return tried != null && now.difference(tried) < const Duration(hours: 3);
+      });
+    final queue = channels.toList();
+    var changed = 0;
+    Future<void> worker() async {
+      while (queue.isNotEmpty) {
+        final channelId = queue.removeLast();
+        _itDetailsTried[channelId] = DateTime.now();
+        final page = await _itChannelVideos(channelId);
+        for (final item in page?.items ?? const <YouTubeVideo>[]) {
+          final video = _byId[item.id];
+          if (video == null || video.hasDetails) continue;
+          video
+            ..duration = item.duration
+            ..isUpcoming = item.isUpcoming
+            ..isLive = item.isLive
+            ..hasDetails = item.hasDetails;
+          if (item.viewCount > 0) video.viewCount = item.viewCount;
+          changed++;
+        }
+      }
+    }
+
+    await Future.wait(List.generate(min(8, queue.length), (_) => worker()));
+    if (changed > 0) appLogger.d('YouTube: lengths of $changed videos from channel pages');
+  }
+
   // ---- API ----
 
   Future<Map<String, dynamic>> _get(String path, Map<String, String> query) => _request('GET', path, query);
@@ -811,6 +1210,9 @@ class YouTubeService extends ChangeNotifier {
 
   /// Name, avatar, banner and counts of a channel (1 unit).
   Future<YtChannelInfo?> channelInfo(String channelId) async {
+    // Fork: the channel page first (no quota); the API when signed in.
+    final page = await _itChannelInfo(channelId);
+    if (page != null || !YouTubeSettings.instance.isSignedIn) return page;
     final json = await _get('channels', {'part': 'snippet,statistics,brandingSettings', 'id': channelId});
     final items = json['items'] as List? ?? const [];
     if (items.isEmpty) return null;
@@ -834,8 +1236,10 @@ class YouTubeService extends ChangeNotifier {
     );
   }
 
-  /// Fork: a channel's public playlists (signed in; Data API).
+  /// Fork: a channel's public playlists: its page (no quota), else the API.
   Future<List<({String id, String title, int count, String? thumbnail})>> channelPlaylists(String channelId) async {
+    final lists = await _itChannelPlaylists(channelId);
+    if (lists != null || !YouTubeSettings.instance.isSignedIn) return lists ?? const [];
     final page = await _get('playlists', {
       'part': 'snippet,contentDetails',
       'channelId': channelId,
@@ -883,6 +1287,17 @@ class YouTubeService extends ChangeNotifier {
   /// Fork: the videos of a playlist in its order (up to [limit]).
   Future<List<YouTubeVideo>> playlistVideos(String playlistId, {int limit = 200}) async {
     final videos = <YouTubeVideo>[];
+    // Fork: the playlist page first (no quota, no account).
+    var page = await _itPlaylist(playlistId);
+    if (page != null) {
+      videos.addAll(page.items);
+      while (page != null && page.next != null && videos.length < limit) {
+        page = await _itPlaylist(playlistId, continuation: page.next);
+        videos.addAll(page?.items ?? const []);
+      }
+      return videos;
+    }
+    if (!YouTubeSettings.instance.isSignedIn) return videos;
     String? token;
     do {
       final page = await channelUploads('', playlistId: playlistId, pageToken: token);
@@ -901,6 +1316,17 @@ class YouTubeService extends ChangeNotifier {
   }) async {
     if (playlistId == null && !channelId.startsWith('UC')) {
       return (items: const <YouTubeVideo>[], nextPageToken: null);
+    }
+    // Fork: the channel's videos tab first (no quota, no account); its page
+    // tokens are marked "it:".
+    if (playlistId == null && (pageToken == null || pageToken.startsWith('it:'))) {
+      final page = await _itChannelVideos(channelId, continuation: pageToken?.substring(3));
+      if (page != null) return (items: page.items, nextPageToken: page.next == null ? null : 'it:${page.next}');
+      if (pageToken != null) return (items: const <YouTubeVideo>[], nextPageToken: null);
+      // Without an account: the feed's newest 15.
+      if (!YouTubeSettings.instance.isSignedIn) {
+        return (items: await channelFeed(channelId), nextPageToken: null);
+      }
     }
     final page = await _get('playlistItems', {
       'part': 'contentDetails',
@@ -956,6 +1382,7 @@ class YouTubeService extends ChangeNotifier {
 
   // Fork: per channel, its playlists' video ids (read once per run).
   final Map<String, List<({String id, String title, List<String> ids})>> _channelPlaylistIds = {};
+  final Map<String, List<({String id, String title, List<YouTubeVideo> videos})>> _channelPlaylistVideos = {};
 
   /// Fork: a playlist of [channelId] that holds [videoId], with the video
   /// after it there; null when none does. Reads up to 20 playlists of the
@@ -965,6 +1392,35 @@ class YouTubeService extends ChangeNotifier {
     String videoId,
   ) async {
     if (!channelId.startsWith('UC') || videoId.isEmpty) return null;
+    // Fork: from the channel's pages first (no quota, no account).
+    var videoLists = _channelPlaylistVideos[channelId];
+    if (videoLists == null) {
+      final playlists = await _itChannelPlaylists(channelId);
+      if (playlists != null) {
+        videoLists = [];
+        for (final p in playlists.where((p) => p.count != 1).take(12)) {
+          final items = <YouTubeVideo>[];
+          var page = await _itPlaylist(p.id);
+          items.addAll(page?.items ?? const []);
+          if (page?.next != null && items.length < 200) {
+            page = await _itPlaylist(p.id, continuation: page!.next);
+            items.addAll(page?.items ?? const []);
+          }
+          videoLists.add((id: p.id, title: p.title, videos: items));
+        }
+        _channelPlaylistVideos[channelId] = videoLists;
+      }
+    }
+    if (videoLists != null) {
+      for (final list in videoLists) {
+        final i = list.videos.indexWhere((v) => v.id == videoId);
+        if (i >= 0 && i < list.videos.length - 1) {
+          return (playlistId: list.id, title: list.title, next: list.videos[i + 1]);
+        }
+      }
+      return null;
+    }
+    if (!YouTubeSettings.instance.isSignedIn) return null;
     var lists = _channelPlaylistIds[channelId];
     if (lists == null) {
       lists = [];
