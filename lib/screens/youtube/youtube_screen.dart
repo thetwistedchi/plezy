@@ -1030,11 +1030,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
               sliver: SliverLayoutBuilder(
                 builder: (context, constraints) {
                   // Fork: smaller thumbnails on Android (TV).
-                  final spacing = _smallPills ? 12.0 : 24.0;
-                  final target = _smallPills ? 230.0 : 360.0;
-                  final width = constraints.crossAxisExtent;
-                  final columns = ((width + spacing) / (target + spacing)).ceil().clamp(1, 12);
-                  final cardWidth = (width - spacing * (columns - 1)) / columns;
+                  final layout = _cardLayout(constraints.crossAxisExtent);
+                  final spacing = layout.spacing;
+                  final columns = layout.columns;
+                  final cardWidth = layout.width;
                   final textScale = MediaQuery.textScalerOf(context).scale(1);
                   return SliverGrid(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -1686,8 +1685,6 @@ class _RecommendedRow extends StatefulWidget {
 
 class _RecommendedRowState extends State<_RecommendedRow> {
   // Fork: smaller cards on Android (TV), so more fit on the screen.
-  static final double _cardWidth = Platform.isAndroid ? 220.0 : 300.0;
-  static final double _gap = Platform.isAndroid ? 12.0 : 20.0;
   final _scroll = ScrollController();
 
   @override
@@ -1760,17 +1757,20 @@ class _RecommendedRowState extends State<_RecommendedRow> {
                 ),
               )
             else
-              SizedBox(
-                height: _cardWidth * 9 / 16 + 86 * textScale,
+              // Fork: the same card size as the feed below.
+              LayoutBuilder(builder: (context, constraints) {
+                final layout = _cardLayout(constraints.maxWidth);
+                return SizedBox(
+                height: layout.width * 9 / 16 + 86 * textScale,
                 child: ListView.separated(
                   controller: _scroll,
                   scrollDirection: Axis.horizontal,
                   itemCount: videos.length,
-                  separatorBuilder: (context, index) => SizedBox(width: _gap),
+                  separatorBuilder: (context, index) => SizedBox(width: layout.spacing),
                   itemBuilder: (context, i) {
                     final v = videos[i];
                     return SizedBox(
-                      width: _cardWidth,
+                      width: layout.width,
                       child: _VideoCard(
                         video: v,
                         watched: widget.isWatched(v.id),
@@ -1786,7 +1786,8 @@ class _RecommendedRowState extends State<_RecommendedRow> {
                     );
                   },
                 ),
-              ),
+              );
+              }),
             SizedBox(height: Platform.isAndroid ? 4 : 12),
             Divider(height: 1, thickness: 1, color: frostedBarEdge(context)),
           ],
@@ -1794,6 +1795,16 @@ class _RecommendedRowState extends State<_RecommendedRow> {
       },
     );
   }
+}
+
+/// Fork: one card size for the feed grid and the Recommended row: as many
+/// columns as fit at about the target width (smaller on Android / TV).
+({double width, double spacing, int columns}) _cardLayout(double available) {
+  final small = Platform.isAndroid;
+  final spacing = small ? 12.0 : 24.0;
+  final target = small ? 230.0 : 360.0;
+  final columns = ((available + spacing) / (target + spacing)).ceil().clamp(1, 12);
+  return (width: (available - spacing * (columns - 1)) / columns, spacing: spacing, columns: columns);
 }
 
 class _VideoCard extends StatefulWidget {
