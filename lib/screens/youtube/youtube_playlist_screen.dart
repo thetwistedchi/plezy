@@ -4,7 +4,10 @@ import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../services/youtube/youtube_account_watch_later.dart';
 import '../../services/youtube/youtube_service.dart';
+import '../../services/youtube/youtube_watchlist.dart';
+import '../../services/youtube/youtube_webview.dart';
 import '../../theme/mono_tokens.dart';
 import '../../widgets/app_icon.dart';
 import 'youtube_player_screen.dart';
@@ -49,7 +52,28 @@ class _YouTubePlaylistScreenState extends State<YouTubePlaylistScreen> {
   void _play(int index) {
     final videos = _videos;
     if (videos == null || videos.isEmpty) return;
-    unawaited(YouTubePlayerScreen.open(context, videos, startIndex: index));
+    unawaited(YouTubePlayerScreen.open(context, videos, startIndex: index, fromPlaylist: true));
+  }
+
+  Future<void> _saveToYouTube(List<YouTubeVideo> videos) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(content: Text(YtStrings.playlistSaving)));
+    final added = await YouTubeAccountWatchLater.instance.addAll(videos);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(added > 0 ? YtStrings.playlistSaved(added) : YtStrings.accountWatchLaterFailed)));
+  }
+
+  Future<void> _saveToWatchlist(List<YouTubeVideo> videos) async {
+    var added = 0;
+    for (final v in videos) {
+      if (YouTubeWatchlist.instance.contains(v.id)) continue;
+      await YouTubeWatchlist.instance.add(v);
+      added++;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(YtStrings.playlistSaved(added))));
+    }
   }
 
   @override
@@ -86,6 +110,27 @@ class _YouTubePlaylistScreenState extends State<YouTubePlaylistScreen> {
                           icon: const AppIcon(Symbols.play_arrow_rounded, fill: 1),
                           label: Text(YtStrings.playAll),
                         ),
+                        // Fork: the whole playlist to Watch later (YouTube's,
+                        // or the app's watchlist).
+                        if (videos.isNotEmpty)
+                          MenuAnchor(
+                            menuChildren: [
+                              if (YouTubeWebView.isSupported)
+                                MenuItemButton(
+                                  onPressed: () => unawaited(_saveToYouTube(videos)),
+                                  child: Text(YtStrings.accountWatchLater),
+                                ),
+                              MenuItemButton(
+                                onPressed: () => unawaited(_saveToWatchlist(videos)),
+                                child: Text(YtStrings.watchlist),
+                              ),
+                            ],
+                            builder: (context, menu, _) => OutlinedButton.icon(
+                              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                              icon: const AppIcon(Symbols.schedule_rounded),
+                              label: Text(YtStrings.saveToWatchLater),
+                            ),
+                          ),
                       ],
                     ),
                   ),

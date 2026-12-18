@@ -43,7 +43,13 @@ import '../../theme/retrowave_colors.dart';
 /// WebView2 with YouTube's own controls hidden, and the retrowave player
 /// controls drawn over it. Plays [queue] in order from [startIndex].
 class YouTubePlayerScreen extends StatefulWidget {
-  const YouTubePlayerScreen({super.key, required this.queue, this.startIndex = 0, this.fromWatchlist = false});
+  const YouTubePlayerScreen({
+    super.key,
+    required this.queue,
+    this.startIndex = 0,
+    this.fromWatchlist = false,
+    this.fromPlaylist = false,
+  });
 
   final List<YouTubeVideo> queue;
   final int startIndex;
@@ -51,6 +57,10 @@ class YouTubePlayerScreen extends StatefulWidget {
   /// Started from the watchlist. (Finished videos leave the watchlist
   /// wherever they were started.)
   final bool fromWatchlist;
+
+  /// Fork: the queue is a YouTube playlist: its next video leads the "More
+  /// from" row.
+  final bool fromPlaylist;
 
   /// Opens the player, or the browser where the in-app player isn't available.
   /// Whether [videoId] is the video in the open player (full or minimized).
@@ -79,6 +89,7 @@ class YouTubePlayerScreen extends StatefulWidget {
     List<YouTubeVideo> queue, {
     int startIndex = 0,
     bool fromWatchlist = false,
+    bool fromPlaylist = false,
   }) async {
     if (queue.isEmpty) return;
     final video = queue[startIndex];
@@ -95,7 +106,7 @@ class YouTubePlayerScreen extends StatefulWidget {
       // player's queue; before, only its first video was slipped in and the
       // rest never played.
       if (queue.length > 1) {
-        current._replaceQueue(queue, startIndex, fromWatchlist: fromWatchlist);
+        current._replaceQueue(queue, startIndex, fromWatchlist: fromWatchlist, fromPlaylist: fromPlaylist);
       } else {
         current._playNow(video);
       }
@@ -103,7 +114,14 @@ class YouTubePlayerScreen extends StatefulWidget {
       return;
     }
     await Navigator.of(context).push(
-      ytRoute<void>('player', (_) => YouTubePlayerScreen(queue: queue, startIndex: startIndex, fromWatchlist: fromWatchlist),
+      ytRoute<void>(
+        'player',
+        (_) => YouTubePlayerScreen(
+          queue: queue,
+          startIndex: startIndex,
+          fromWatchlist: fromWatchlist,
+          fromPlaylist: fromPlaylist,
+        ),
       ),
     );
   }
@@ -130,6 +148,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   /// Whether the queue is the watchlist (set again when a new list replaces it).
   late bool _fromWatchlist = widget.fromWatchlist;
+  late bool _fromPlaylist = widget.fromPlaylist;
+
+  /// Fork: the playlist's next video, while the queue is a playlist.
+  YouTubeVideo? get _nextInPlaylist => _fromPlaylist && _index < _queue.length - 1 ? _queue[_index + 1] : null;
   late int _index = widget.startIndex.clamp(0, widget.queue.length - 1);
   YouTubeVideo get _video => _queue[_index];
 
@@ -958,7 +980,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   /// Plays [video] right after the current one in the queue.
   /// Fork: plays [queue] from [startIndex] in the open player.
-  void _replaceQueue(List<YouTubeVideo> queue, int startIndex, {required bool fromWatchlist}) {
+  void _replaceQueue(List<YouTubeVideo> queue, int startIndex, {required bool fromWatchlist, bool fromPlaylist = false}) {
     _syncHistory();
     _saveProgress(flush: true);
     // No rebuild between the two: the screen never sees the new queue with
@@ -967,6 +989,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       ..clear()
       ..addAll(queue);
     _fromWatchlist = fromWatchlist;
+    _fromPlaylist = fromPlaylist;
     _playIndex(startIndex.clamp(0, queue.length - 1), saveCurrent: false);
   }
 
@@ -1609,7 +1632,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               ),
             if ((_state == 2 || _state == 0) &&
                 _controlsVisible &&
-                _channelVideos.isNotEmpty &&
+                (_channelVideos.isNotEmpty || _nextInPlaylist != null) &&
                 _settings.showChannelStrip &&
                 _panel != _SidePanel.channel)
               Positioned(
@@ -1618,7 +1641,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 bottom: 150,
                 child: _ChannelStrip(
                   title: YtStrings.moreFrom(_video.channelTitle),
-                  videos: _channelVideos,
+                  // Fork: from a playlist, its next video comes first.
+                  videos: [
+                    ?_nextInPlaylist,
+                    for (final v in _channelVideos)
+                      if (v.id != _nextInPlaylist?.id) v,
+                  ],
+                  firstLabel: _nextInPlaylist == null ? null : YtStrings.nextInPlaylist,
                   accent: accent,
                   onPlay: _playNow,
                   onOpenChannel: () => unawaited(_openChannel()),
@@ -2819,10 +2848,14 @@ class _ChannelStrip extends StatelessWidget {
     required this.accent,
     required this.onPlay,
     required this.onOpenChannel,
+    this.firstLabel,
   });
 
   final String title;
   final List<YouTubeVideo> videos;
+
+  /// Fork: a badge on the first video ("Next in playlist").
+  final String? firstLabel;
   final Color accent;
   final ValueChanged<YouTubeVideo> onPlay;
   final VoidCallback onOpenChannel;
@@ -2876,6 +2909,22 @@ class _ChannelStrip extends StatelessWidget {
                                   fit: BoxFit.cover,
                           memCacheWidth: 480,
                                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                ),
+                              if (i == 0 && firstLabel != null)
+                                Positioned(
+                                  left: 6,
+                                  top: 6,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(alpha: 0.9),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      firstLabel!,
+                                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
                                 ),
                               if (video.duration > Duration.zero)
                                 Positioned(

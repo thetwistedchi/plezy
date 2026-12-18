@@ -522,6 +522,10 @@ class YtStrings {
     'No history yet, or it could not be read. Sign in to the YouTube player in the settings.',
     'Noch kein Verlauf, oder er konnte nicht gelesen werden. Melde den YouTube-Player in den Einstellungen an.',
   );
+  static String get saveToWatchLater => _t('Save to Watch later', 'Für später speichern');
+  static String playlistSaved(int n) => _t('$n videos saved', '$n Videos gespeichert');
+  static String get playlistSaving => _t('Saving the playlist…', 'Playlist wird gespeichert…');
+  static String get nextInPlaylist => _t('Next in playlist', 'Weiter in der Playlist');
   static String get accountWatchLater => _t('YouTube Watch later', 'YouTube: Später ansehen');
   static String get addToAccountWatchLater => _t('Add to YouTube Watch later', 'Zu „Später ansehen“ auf YouTube hinzufügen');
   static String get inAccountWatchLater => _t('In YouTube Watch later', 'In „Später ansehen“ auf YouTube');
