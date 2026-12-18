@@ -602,8 +602,22 @@ class PlezyActivity : FlutterActivity() {
   }
 
   private var backHomeSent = false
+  private var cecBypass = false
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    // Fork: a held OK (or Back) that arrives over HDMI-CEC as many presses
+    // becomes one held button (see CecHoldFilter; off unless switched on).
+    if (!cecBypass && CecHoldFilter.filter(event) { e ->
+        cecBypass = true
+        try {
+          dispatchKeyEvent(e)
+        } finally {
+          cecBypass = false
+        }
+      }
+    ) {
+      return true
+    }
     if (isDpadKeyCode(event.keyCode)) {
       logTextInputDiag { "activity.dispatchKeyEvent before ${describeKeyEvent(event)} ${describeImeState()}" }
     }
@@ -912,6 +926,16 @@ class PlezyActivity : FlutterActivity() {
     // Fork: the YouTube player's WebView.
     flutterEngine.plugins.add(com.edde746.plezy.youtube.YouTubeWebPlugin())
 
+    // Fork: the CEC hold filter, switched from the app's controls settings.
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.plezy.retrowave/input").setMethodCallHandler { call, result ->
+      when (call.method) {
+        "setCecHold" -> {
+          CecHoldFilter.enabled = call.argument<Boolean>("enabled") ?: false
+          result.success(null)
+        }
+        else -> result.notImplemented()
+      }
+    }
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL).setMethodCallHandler { call, result ->
       when (call.method) {
         "getTvDetection" -> result.success(getAndroidTvDetection())

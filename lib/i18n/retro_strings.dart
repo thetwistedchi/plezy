@@ -452,6 +452,11 @@ class RetroStrings {
   static String get logsSavedTvHint =>
       _t('Copy the file to a computer with this command:', 'Die Datei mit diesem Befehl auf einen Computer kopieren:');
   static String get gamepadInput => _t('Game controller input', 'Controller-Eingaben');
+  static String get cecOkHold => _t('Remote repeats OK when held', 'Fernbedienung wiederholt OK beim Halten');
+  static String get cecOkHoldDescription => _t(
+    'For TVs that pass their remote to this device over HDMI (e.g. LG Magic Remote): holding OK or Back counts as one held button instead of many presses. A short press reacts a moment later.',
+    'Für Fernseher, die ihre Fernbedienung per HDMI an dieses Gerät weitergeben (z. B. LG Magic Remote): Halten von OK oder Zurück zählt als ein gehaltener Knopf statt vieler Drücke. Ein kurzer Druck reagiert einen Moment später.',
+  );
   static String get gamepadInputDescription =>
       _t('Navigate with a connected game controller', 'Mit einem angeschlossenen Controller navigieren');
   static String get showHiddenLibrariesEntry =>

@@ -1131,6 +1131,10 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Per-title memory of audio/subtitle track and zoom mode (desktop mpv).
   static const rememberTitleTracks = BoolPref('remember_title_tracks', defaultValue: true);
 
+  /// Fork: remotes passed over HDMI-CEC that send a held OK as many presses
+  /// (LG Magic Remote): those count as one held button (Android).
+  static const cecOkHold = BoolPref('cec_ok_hold');
+
   static const playbackBufferTier = EnumPref<PlaybackBufferTier>(
     'playback_buffer_tier',
     values: PlaybackBufferTier.values,
@@ -1784,6 +1788,7 @@ class SettingsService extends BaseSharedPreferencesService {
     hoverPreview,
     hoverPreviewDelayMs,
     rememberTitleTracks,
+    cecOkHold,
   ];
 
   /// Group three: reset but *not* exported — device-local paths, endpoints and

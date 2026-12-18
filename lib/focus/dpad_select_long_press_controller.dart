@@ -12,6 +12,11 @@ import 'dpad_navigator.dart';
 class DpadSelectLongPressController {
   static const defaultDuration = Duration(milliseconds: 500);
 
+  /// Fork: the HDMI-CEC hold workaround is on (lib/services/retrowave/
+  /// cec_hold.dart): a short press is let go a moment later, so a hold
+  /// takes a little longer to count.
+  static bool cecHold = false;
+
   Timer? _timer;
   bool _isKeyDown = false;
 
@@ -30,7 +35,8 @@ class DpadSelectLongPressController {
       if (!_isKeyDown) {
         _isKeyDown = true;
         _timer?.cancel();
-        _timer = Timer(duration, () {
+        final wait = cecHold && duration == defaultDuration ? const Duration(milliseconds: 800) : duration;
+        _timer = Timer(wait, () {
           if (!isOwnerActive() || !_isKeyDown) return;
           SelectKeyUpSuppressor.suppressSelectUntilKeyUp();
           onLongPress();

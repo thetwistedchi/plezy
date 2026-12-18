@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../services/retrowave/cec_hold.dart';
 import '../../services/retrowave/retrowave_updater.dart';
 import '../../widgets/retrowave_update_dialog.dart';
 import 'dart:io';
@@ -578,6 +579,15 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
           icon: Symbols.sports_esports_rounded,
           title: RetroStrings.gamepadInput,
           subtitle: RetroStrings.gamepadInputDescription,
+        ),
+      // Fork: TVs that send a held OK over HDMI as many presses.
+      if (Platform.isAndroid && PlatformDetector.isTV())
+        SettingSwitchTile(
+          pref: settings.SettingsService.cecOkHold,
+          icon: Symbols.settings_remote_rounded,
+          title: RetroStrings.cecOkHold,
+          subtitle: RetroStrings.cecOkHoldDescription,
+          onAfterWrite: (on) => CecHold.apply(on),
         ),
       if (PlatformDetector.shouldActAsRemoteHost(context))
         SettingSwitchTile(
