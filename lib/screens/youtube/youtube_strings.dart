@@ -253,6 +253,8 @@ class YtStrings {
   static String get copyLink => _t('Copy link', 'Link kopieren');
   static String copyLinkAt(String time) => _t('Copy link at $time', 'Link bei $time kopieren');
   static String get linkCopied => _t('Link copied.', 'Link kopiert.');
+  static String get copyCode => _t('Copy code', 'Code kopieren');
+  static String get codeCopied => _t('Code copied.', 'Code kopiert.');
   static String get continueWatching => _t('Continue', 'Weiterschauen');
   static String get notInterested => _t('Not interested (hide video)', 'Kein Interesse (Video ausblenden)');
   static String get removeFromContinue => _t('Remove from Continue watching', 'Aus „Weiterschauen“ entfernen');

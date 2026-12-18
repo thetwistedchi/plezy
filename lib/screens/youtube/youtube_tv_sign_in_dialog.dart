@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -80,14 +81,7 @@ class _TvSignInDialogState extends State<_TvSignInDialog> {
               Text(YtStrings.tvSignInEnterAt(pending.url), style: theme.textTheme.bodyMedium),
               YouTubeTvSignInLink(url: pending.url, code: pending.code),
               const SizedBox(height: 12),
-              SelectableText(
-                pending.code,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 4,
-                  color: accent,
-                ),
-              ),
+              YouTubeTvSignInCode(code: pending.code, color: accent),
               const SizedBox(height: 8),
               Text(YtStrings.tvSignInWaiting, style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted)),
             ],
@@ -123,6 +117,45 @@ class YouTubeTvSignInLink extends StatelessWidget {
         onPressed: () => unawaited(launchUrl(link, mode: LaunchMode.externalApplication)),
         icon: const AppIcon(Symbols.open_in_new_rounded, size: 18),
         label: Text(url),
+      ),
+    );
+  }
+}
+
+/// Fork: the sign-in code; a click (or OK) copies it to the clipboard.
+class YouTubeTvSignInCode extends StatelessWidget {
+  const YouTubeTvSignInCode({super.key, required this.code, required this.color});
+
+  final String code;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: YtStrings.copyCode,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () async {
+          await Clipboard.setData(ClipboardData(text: code));
+          if (context.mounted) {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(YtStrings.codeCopied)));
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                code,
+                style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 4, color: color),
+              ),
+              const SizedBox(width: 10),
+              AppIcon(Symbols.content_copy_rounded, size: 20, color: color),
+            ],
+          ),
+        ),
       ),
     );
   }

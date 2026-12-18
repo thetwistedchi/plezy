@@ -1084,14 +1084,7 @@ class _TvSignInCardState extends State<_TvSignInCard> {
                     Text(YtStrings.tvSignInEnterAt(pending.url), style: theme.textTheme.bodyMedium),
                     YouTubeTvSignInLink(url: pending.url, code: pending.code),
                     const SizedBox(height: 8),
-                    SelectableText(
-                      pending.code,
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 4,
-                        color: widget.accent,
-                      ),
-                    ),
+                    YouTubeTvSignInCode(code: pending.code, color: widget.accent),
                     const SizedBox(height: 4),
                     Text(YtStrings.tvSignInWaiting, style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted)),
                   ],
