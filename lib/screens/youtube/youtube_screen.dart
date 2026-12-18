@@ -1079,7 +1079,12 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
               itemBuilder: (context, i) {
                 final video = items[i];
                 // The app's own progress when it has one, else YouTube's bar.
-                final progress = _settings.isWatched(video.id) ? 1.0 : (_settings.progressOf(video.id) ?? _history.progressOf(video.id));
+                final own = _settings.progressOf(video.id);
+                final double? progress = _settings.isWatched(video.id)
+                    ? 1.0
+                    : own != null && own.duration > 0
+                    ? own.position / own.duration
+                    : _history.progressOf(video.id);
                 return _HistoryRow(
                   video: video,
                   progress: progress,
