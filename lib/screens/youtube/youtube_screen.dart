@@ -142,13 +142,16 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   final _firstViewFocus = FocusNode(debugLabel: 'yt-view');
 
   @override
-  void focusActiveTabIfReady() => _focusInto(attempt: 0);
+  void focusActiveTabIfReady() => _focusInto(attempt: 0, from: FocusManager.instance.primaryFocus);
 
   /// Fork: tries again for a few seconds while the page is still loading
   /// (nothing to select yet on the first visit).
-  void _focusInto({required int attempt}) {
+  void _focusInto({required int attempt, FocusNode? from}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Already inside, or the user moved on meanwhile: leave the focus be.
+      final now = FocusManager.instance.primaryFocus;
+      if (_bodyFocus.hasFocus || (attempt > 0 && now != from)) return;
       FocusNode? first({bool videoOnly = false}) {
         for (final node in _bodyFocus.descendants) {
           final context = node.context;
@@ -164,12 +167,14 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
       // While the feed loads, wait a little for a video before settling for
       // the Subscriptions chip.
       if (video == null && attempt < 8 && (_service.isLoading || !_settings.isLoaded)) {
-        Future<void>.delayed(const Duration(milliseconds: 250), () => _focusInto(attempt: attempt + 1));
+        Future<void>.delayed(const Duration(milliseconds: 250), () => _focusInto(attempt: attempt + 1, from: now));
         return;
       }
       final target = video ?? (_firstViewFocus.context != null ? _firstViewFocus : null) ?? first();
       if (target == null) {
-        if (attempt < 12) Future<void>.delayed(const Duration(milliseconds: 250), () => _focusInto(attempt: attempt + 1));
+        if (attempt < 12) {
+          Future<void>.delayed(const Duration(milliseconds: 250), () => _focusInto(attempt: attempt + 1, from: now));
+        }
         return;
       }
       target.requestFocus();

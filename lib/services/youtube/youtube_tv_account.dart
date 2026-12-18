@@ -615,9 +615,14 @@ class YouTubeTvAccount extends ChangeNotifier {
       appLogger.w('YouTube TV: subscriptions could not be read');
       return null;
     }
-    // Names that weren't in the reply come from the channel's feed.
+    // Names that weren't in the reply come from the channel's feed (only
+    // for channels not followed yet).
+    await YouTubeChannels.instance.load();
     final named = <LocalChannel>[];
-    final queue = [...channels];
+    final queue = [
+      for (final c in channels)
+        if (!YouTubeChannels.instance.contains(c.id)) c,
+    ];
     Future<void> worker() async {
       while (queue.isNotEmpty) {
         final c = queue.removeLast();
@@ -649,23 +654,6 @@ class YouTubeTvAccount extends ChangeNotifier {
     await importSubscriptions();
   }
 
-  /// The account's History as videos (newest first).
-  Future<List<YouTubeVideo>?> historyVideos() async {
-    final raw = await browse('FEhistory');
-    return raw?.map(videoOf).toList();
-  }
-
-  static YouTubeVideo videoOf(Map<String, dynamic> i) => YouTubeVideo(
-    id: i['id'] as String,
-    title: i['t'] as String? ?? '',
-    channelId: i['ci'] as String? ?? '',
-    channelTitle: i['c'] as String? ?? '',
-    thumbnailUrl: 'https://i.ytimg.com/vi/${i['id']}/hqdefault.jpg',
-    publishedAt: DateTime.now(),
-    viewCount: 0,
-    isShort: false,
-    duration: Duration(seconds: (i['s'] as num?)?.toInt() ?? 0),
-  );
 
   static void _walk(Object? o, void Function(Map<String, dynamic>) fn) {
     if (o is Map<String, dynamic>) {

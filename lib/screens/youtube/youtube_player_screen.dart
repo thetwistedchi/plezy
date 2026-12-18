@@ -355,8 +355,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     // Fork: videos from the TV lists (Recommended, Watch later, History) can
     // come without their channel; the watch page names it, so "More from",
     // the channel button and the playlist lookup work for them too.
+    // One read of the watch page serves both this and the captions below.
+    final watchPage = service.watchPageInfo(videoId);
     if (_video.channelId.isEmpty) {
-      final page = await service.watchPageInfo(videoId);
+      final page = await watchPage;
       if (!mounted || generation != _metaGeneration) return;
       final id = page?.channelId;
       if (id != null && id.isNotEmpty && _video.id == videoId) {
@@ -400,7 +402,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _views = _video.viewCount > 0 ? _video.viewCount : null;
     _published = _video.publishedAt;
     unawaited(
-      service.watchPageInfo(videoId).then((page) {
+      watchPage.then((page) {
         if (page == null || !mounted || generation != _metaGeneration) return;
         setState(() {
           if (_ccTracks.isEmpty) _ccTracks = page.captionTracks;

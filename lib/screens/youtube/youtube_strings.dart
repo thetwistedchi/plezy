@@ -9,7 +9,6 @@ class YtStrings {
   static bool get _de => LocaleSettings.currentLocale == AppLocale.de;
   static String _t(String en, String de) => _de ? de : en;
 
-  static String get tab => 'YouTube';
   static String get subscriptions => _t('Subscriptions', 'Abos');
   static String get search => _t('Search YouTube', 'YouTube durchsuchen');
   static String get latestPerChannel => _t('Latest per channel', 'Neuestes pro Kanal');
