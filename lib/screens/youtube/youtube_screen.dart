@@ -2637,10 +2637,10 @@ class _RemoveOnRight extends StatelessWidget {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
     if (event.logicalKey != LogicalKeyboardKey.arrowRight) return KeyEventResult.ignored;
     final current = FocusManager.instance.primaryFocus;
-    if (current == null || current.debugLabel == _RemoveButton.label) return KeyEventResult.ignored;
+    if (current == null || _RemoveButton.nodes.contains(current)) return KeyEventResult.ignored;
     FocusNode? remove;
     for (final n in row.descendants) {
-      if (n.debugLabel == _RemoveButton.label && n.canRequestFocus && n.context != null) {
+      if (_RemoveButton.nodes.contains(n) && n.canRequestFocus && n.context != null) {
         remove = n;
         break;
       }
@@ -2672,7 +2672,8 @@ class _RemoveOnRight extends StatelessWidget {
 class _RemoveButton extends StatefulWidget {
   const _RemoveButton({required this.tooltip, required this.onPressed});
 
-  static const label = 'youtube_remove_entry';
+  /// The buttons' focus nodes (a debug label is empty in release builds).
+  static final Set<FocusNode> nodes = {};
 
   final String tooltip;
   final VoidCallback onPressed;
@@ -2682,11 +2683,18 @@ class _RemoveButton extends StatefulWidget {
 }
 
 class _RemoveButtonState extends State<_RemoveButton> {
-  final _focus = FocusNode(debugLabel: _RemoveButton.label, skipTraversal: true);
+  final _focus = FocusNode(debugLabel: 'youtube_remove_entry', skipTraversal: true);
   bool _focused = false;
 
   @override
+  void initState() {
+    super.initState();
+    _RemoveButton.nodes.add(_focus);
+  }
+
+  @override
   void dispose() {
+    _RemoveButton.nodes.remove(_focus);
     _focus.dispose();
     super.dispose();
   }
