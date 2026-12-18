@@ -1450,6 +1450,30 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     return null;
   }
 
+  /// Fork: Left/Right in the bottom bar go to the next control in the row.
+  KeyEventResult _onBarKey(FocusNode bar, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final step = key == LogicalKeyboardKey.arrowRight
+        ? 1
+        : key == LogicalKeyboardKey.arrowLeft
+        ? -1
+        : 0;
+    if (step == 0) return KeyEventResult.ignored;
+    final current = FocusManager.instance.primaryFocus;
+    if (current == null) return KeyEventResult.ignored;
+    final controls =
+        bar.traversalDescendants.where((n) => n.canRequestFocus && n.context != null && n.rect.width > 0).toList()
+          ..sort((a, b) => a.rect.left.compareTo(b.rect.left));
+    final at = controls.indexWhere((n) => n == current || current.ancestors.contains(n));
+    if (at < 0) return KeyEventResult.ignored;
+    _scheduleHide();
+    final next = at + step;
+    // At either end the selection stays put.
+    if (next >= 0 && next < controls.length) controls[next].requestFocus();
+    return KeyEventResult.handled;
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (_tv && !_typing) {
       final tv = _onTvKey(node, event);
@@ -2070,7 +2094,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             onHoverChanged: (hovering) => _pointerOnControls = hovering,
           ),
           const SizedBox(height: 6),
-          Row(
+          // Fork: Left/Right walk the bar one control at a time (the
+          // default search jumped or stuck on the wide gap in the middle).
+          Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _onBarKey,
+            child: Row(
             children: [
               if (_show('back10'))
                 _PlayerButton(icon: Symbols.replay_10_rounded, tooltip: YtStrings.back10, onPressed: () => _seekBy(-10)),
@@ -2408,6 +2438,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               // Fork: every function switched off for the bar is here.
               ?_moreMenu(chapter),
             ],
+          ),
           ),
         ],
       ),
