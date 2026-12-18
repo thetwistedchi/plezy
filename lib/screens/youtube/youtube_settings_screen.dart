@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/youtube/youtube_auth.dart';
 import '../../services/youtube/youtube_service.dart';
+import '../../services/youtube/youtube_recommended.dart';
 import '../../services/youtube/youtube_settings.dart';
 import '../../services/youtube/youtube_account_history.dart';
 import '../../services/youtube/youtube_tv_account.dart';
@@ -393,15 +394,15 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                             value: _settings.showShorts,
                             onChanged: (v) => unawaited(_settings.setShowShorts(v)),
                           ),
-                          // Fork: the Recommended row comes from the player's sign-in.
-                          if (hasPlayer)
+                          // Fork: the Recommended row needs an account sign-in.
+                          if (YouTubeRecommended.available)
                           SwitchListTile(
                             title: Text(YtStrings.showRecommended),
                             subtitle: Text(YtStrings.showRecommendedSub),
                             value: _settings.showRecommended,
                             onChanged: (v) => unawaited(_settings.setShowRecommended(v)),
                           ),
-                          if (hasPlayer && _settings.showRecommended)
+                          if (YouTubeRecommended.available && _settings.showRecommended)
                             SwitchListTile(
                               title: Text(YtStrings.recommendedSubscribedOnly),
                               value: _settings.recommendedSubscribedOnly,

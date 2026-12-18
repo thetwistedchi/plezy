@@ -738,7 +738,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
               !latestPerChannel &&
               group == null &&
               _settings.showRecommended &&
-              YouTubeWebView.isSupported)
+              YouTubeRecommended.available)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(32, 20, 32, 0),
               sliver: SliverToBoxAdapter(

@@ -213,7 +213,8 @@ class YouTubeTvAccount extends ChangeNotifier {
           'client': {
             'clientName': 'TVHTML5',
             'clientVersion': _tvClientVersion,
-            'hl': PlatformDispatcher.instance.locale.languageCode,
+            // Fork: English, so counts and ages ("3 days ago") can be read.
+            'hl': 'en',
           },
         },
         ...body,
@@ -271,6 +272,9 @@ class YouTubeTvAccount extends ChangeNotifier {
 
   /// One video tile of the TV app's lists.
   static Map<String, dynamic>? _tile(Map<String, dynamic> tile) {
+    // Playlists and channels have tiles of their own.
+    final type = tile['contentType'];
+    if (type is String && type != 'TILE_CONTENT_TYPE_VIDEO') return null;
     String? id;
     _walk(tile['onSelectCommand'], (o) {
       if (id == null && o['watchEndpoint'] is Map && o['watchEndpoint']['videoId'] is String) {
@@ -303,13 +307,121 @@ class YouTubeTvAccount extends ChangeNotifier {
       final time = o['thumbnailOverlayTimeStatusRenderer'];
       if (seconds == 0 && time is Map) seconds = _clock(_text(time['text']));
     });
-    return {'id': id, 't': title, 'c': channel, 'ci': channelId, 's': seconds, 'p': percent};
+    // Fork: views and age ("1.2M views", "3 days ago") from the other lines.
+    var views = 0;
+    var age = -1;
+    _walk(meta is Map ? meta['lines'] : null, (o) {
+      final item = o['lineItemRenderer'];
+      if (item is! Map) return;
+      final text = _text(item['text']);
+      if (text.contains('view')) views = _count(text) ?? views;
+      if (text.contains('ago')) age = _ageSeconds(text);
+    });
+    return {'id': id, 't': title, 'c': channel, 'ci': channelId, 's': seconds, 'p': percent, 'v': views, 'a': age};
   }
 
-  /// Adds or removes a video in Watch later.
-  Future<bool> editWatchLater(String videoId, {required bool add}) async {
+  static int? _count(String text) {
+    final m = RegExp(r'([\d.,]+)\s*([KMB])?\b').firstMatch(text);
+    if (m == null) return null;
+    final raw = m.group(1)!;
+    final suffix = m.group(2);
+    if (suffix == null) return int.tryParse(raw.replaceAll(RegExp(r'[.,]'), ''));
+    final value = double.tryParse(raw.replaceAll(',', '.')) ?? 0;
+    return (value * switch (suffix) { 'K' => 1e3, 'M' => 1e6, _ => 1e9 }).round();
+  }
+
+  static int _ageSeconds(String text) {
+    final m = RegExp(r'(\d+)\s+(second|minute|hour|day|week|month|year)').firstMatch(text);
+    if (m == null) return -1;
+    final n = int.parse(m.group(1)!);
+    return n *
+        switch (m.group(2)) {
+          'second' => 1,
+          'minute' => 60,
+          'hour' => 3600,
+          'day' => 86400,
+          'week' => 604800,
+          'month' => 2592000,
+          _ => 31536000,
+        };
+  }
+
+  // ---- Fork: likes, subscriptions, playlists, recommendations ----
+
+  /// The account's rating of a video: 'like', 'dislike' or 'none'.
+  Future<String?> myRating(String videoId) async {
+    final page = await _innertube('next', {'videoId': videoId});
+    if (page == null) return null;
+    String? status;
+    _walk(page, (o) {
+      final s = o['likeStatus'];
+      if (status == null && s is String) status = s;
+    });
+    return switch (status) { 'LIKE' => 'like', 'DISLIKE' => 'dislike', _ => 'none' };
+  }
+
+  /// Likes, dislikes ('like', 'dislike') or clears ('none') the rating.
+  Future<bool> rate(String videoId, String rating) async {
+    final endpoint = switch (rating) { 'like' => 'like/like', 'dislike' => 'like/dislike', _ => 'like/removelike' };
+    final r = await _innertube(endpoint, {
+      'target': {'videoId': videoId},
+    });
+    return r != null;
+  }
+
+  /// Subscribes to or unsubscribes from a channel on the account.
+  Future<bool> setSubscribed(String channelId, bool on) async {
+    final r = await _innertube(on ? 'subscription/subscribe' : 'subscription/unsubscribe', {
+      'channelIds': [channelId],
+    });
+    return r != null;
+  }
+
+  /// What YouTube recommends to the account (its home page).
+  Future<List<Map<String, dynamic>>?> recommended() => browse('FEwhat_to_watch', pages: 2);
+
+  /// The account's own playlists (without Watch later and Liked videos).
+  Future<List<({String id, String title, int count, String? thumbnail})>?> playlists() async {
+    final page = await _innertube('browse', {'browseId': 'FEplaylist_aggregation'});
+    if (page == null) return null;
+    final out = <({String id, String title, int count, String? thumbnail})>[];
+    final seen = <String>{};
+    _walk(page, (o) {
+      final tile = o['tileRenderer'];
+      if (tile is! Map || tile['contentType'] != 'TILE_CONTENT_TYPE_PLAYLIST') return;
+      String? id;
+      _walk(tile['onSelectCommand'], (c) {
+        final b = c['browseEndpoint'];
+        final w = c['watchEndpoint'];
+        if (id == null && b is Map && b['browseId'] is String && (b['browseId'] as String).startsWith('VL')) {
+          id = (b['browseId'] as String).substring(2);
+        } else if (id == null && w is Map && w['playlistId'] is String) {
+          id = w['playlistId'] as String;
+        }
+      });
+      final playlistId = id;
+      if (playlistId == null || playlistId == 'WL' || playlistId == 'LL' || !seen.add(playlistId)) return;
+      final meta = tile['metadata'];
+      final tileMeta = meta is Map ? meta['tileMetadataRenderer'] : null;
+      var count = 0;
+      String? thumb;
+      _walk(tile, (n) {
+        final t = n['text'];
+        if (t != null) {
+          final text = _text(t);
+          if (text.contains('video')) count = _count(text) ?? count;
+        }
+        if (n['url'] is String && (n['url'] as String).contains('ytimg')) thumb = n['url'] as String;
+      });
+      out.add((id: playlistId, title: tileMeta is Map ? _text(tileMeta['title']) : '', count: count, thumbnail: thumb));
+    });
+    return out;
+  }
+
+  /// Adds or removes a video in one of the account's playlists.
+  Future<bool> editPlaylist(String playlistId, String videoId, {required bool add}) async {
     final r = await _innertube('browse/edit_playlist', {
-      'playlistId': 'WL',
+      'playlistId': playlistId,
       'actions': [
         add
             ? {'addedVideoId': videoId, 'action': 'ACTION_ADD_VIDEO'}
@@ -319,7 +431,9 @@ class YouTubeTvAccount extends ChangeNotifier {
     return r != null && r['status'] == 'STATUS_SUCCEEDED';
   }
 
-  /// The account's History as videos (newest first).
+  /// Adds or removes a video in Watch later.
+  Future<bool> editWatchLater(String videoId, {required bool add}) => editPlaylist('WL', videoId, add: add);
+
   /// Fork: the subscribed channels, from the TV app's Subscriptions page:
   /// its channel list on the side, plus the channels of the videos shown.
   Future<List<LocalChannel>?> subscriptions() async {
@@ -357,6 +471,7 @@ class YouTubeTvAccount extends ChangeNotifier {
     return added;
   }
 
+  /// The account's History as videos (newest first).
   Future<List<YouTubeVideo>?> historyVideos() async {
     final raw = await browse('FEhistory');
     return raw?.map(videoOf).toList();

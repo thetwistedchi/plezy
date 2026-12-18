@@ -24,6 +24,7 @@ import '../../services/youtube/youtube_settings.dart';
 import '../../services/browser/browser_native.dart';
 import '../../services/youtube/youtube_account_watch_later.dart';
 import '../../services/youtube/youtube_watchlist.dart';
+import '../../services/youtube/youtube_tv_account.dart';
 import '../../services/youtube/youtube_webview.dart';
 import '../../theme/gapped_track_shape.dart';
 import '../../theme/player_style.dart';
@@ -438,9 +439,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         setState(() => _description ??= '');
       }
     }
-    if (_settings.canWrite) {
+    if (_canRate) {
       try {
-        final rating = await service.myRating(videoId);
+        // Fork: the sign-in with a code rates without the API.
+        final tv = YouTubeTvAccount.instance;
+        final rating = tv.isSignedIn ? (await tv.myRating(videoId) ?? 'none') : await service.myRating(videoId);
         if (mounted && generation == _metaGeneration) {
           setState(() => _rating = _initialRating = rating);
         }
@@ -1290,8 +1293,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   // ---- Rating ----
 
+  /// Fork: rating works with the sign-in with a code or the API with
+  /// write access.
+  bool get _canRate => YouTubeTvAccount.instance.isSignedIn || _settings.canWrite;
+
   Future<void> _rateVideo(String rating) async {
-    if (!_settings.canWrite) {
+    if (!_canRate) {
       _snack(YtStrings.needWriteAccess);
       return;
     }
@@ -1299,7 +1306,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     final next = previous == rating ? 'none' : rating;
     setState(() => _rating = next);
     try {
-      await YouTubeService.instance.rate(_video.id, next);
+      final tv = YouTubeTvAccount.instance;
+      if (tv.isSignedIn) {
+        if (!await tv.rate(_video.id, next)) throw StateError('TV rating failed');
+      } else {
+        await YouTubeService.instance.rate(_video.id, next);
+      }
     } catch (e) {
       appLogger.w('YouTube rating failed', error: e);
       if (mounted) setState(() => _rating = previous);
@@ -1907,7 +1919,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             child: _RatingPill(
               likes: _likeCount,
               dislikes: _votes?.dislikes,
-              enabled: _settings.canWrite,
+              enabled: _canRate,
               rating: _rating,
               accent: accent,
               onLike: () => unawaited(_rateVideo('like')),

@@ -8,6 +8,7 @@ import '../../utils/app_logger.dart';
 import 'youtube_channels.dart';
 import 'youtube_service.dart';
 import 'youtube_settings.dart';
+import 'youtube_tv_account.dart';
 import 'youtube_webview.dart';
 
 /// Fork: the videos youtube.com recommends to the signed-in account, read
@@ -92,12 +93,17 @@ class YouTubeRecommended extends ChangeNotifier {
     return _running ??= _refresh().whenComplete(() => _running = null);
   }
 
+  /// Fork: from the sign-in with a code (any device) or the player's
+  /// youtube.com sign-in (Windows).
+  static bool get available => YouTubeWebView.isSupported || YouTubeTvAccount.instance.isSignedIn;
+
   Future<bool> _refresh() async {
-    if (!YouTubeWebView.isSupported) return false;
+    if (!available) return false;
     loading = true;
     notifyListeners();
     try {
-      final raw = await YouTubeWebView.recommended();
+      final tv = YouTubeTvAccount.instance;
+      final raw = tv.usedForLists ? await tv.recommended() : await YouTubeWebView.recommended();
       if (raw == null) {
         appLogger.d('YouTube recommendations could not be read');
         return false;

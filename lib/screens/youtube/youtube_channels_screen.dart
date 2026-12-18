@@ -10,6 +10,7 @@ import '../../services/file_picker_service.dart';
 import '../../services/youtube/youtube_channels.dart';
 import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
+import '../../services/youtube/youtube_tv_account.dart';
 import '../../theme/mono_tokens.dart';
 import '../../theme/player_style.dart';
 import '../../widgets/app_icon.dart';
@@ -61,6 +62,10 @@ class _YouTubeChannelsScreenState extends State<YouTubeChannelsScreen> {
       final added = await _channels.add(channel);
       _snack(added ? YtStrings.added(channel.title) : YtStrings.alreadyFollowed);
       if (added) _input.clear();
+      // Fork: signed in with a code, the channel is subscribed on YouTube too.
+      if (added && YouTubeTvAccount.instance.isSignedIn) {
+        unawaited(YouTubeTvAccount.instance.setSubscribed(channel.id, true));
+      }
     } catch (e) {
       _snack('${YtStrings.channelNotFound}\n$e');
     } finally {
@@ -223,7 +228,13 @@ class _YouTubeChannelsScreenState extends State<YouTubeChannelsScreen> {
                                   ),
                                   trailing: IconButton(
                                     tooltip: YtStrings.removeChannel,
-                                    onPressed: () => unawaited(_channels.remove(channel.id)),
+                                    onPressed: () {
+                                      unawaited(_channels.remove(channel.id));
+                                      // Fork: and unsubscribed on YouTube.
+                                      if (YouTubeTvAccount.instance.isSignedIn) {
+                                        unawaited(YouTubeTvAccount.instance.setSubscribed(channel.id, false));
+                                      }
+                                    },
                                     icon: const AppIcon(Symbols.close_rounded),
                                   ),
                                 ),
