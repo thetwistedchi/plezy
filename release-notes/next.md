@@ -4,3 +4,5 @@
 - YouTube player: the speed, quality, captions, audio and other menu buttons now show clearly when selected with the remote.
 - YouTube: Back from Watchlist, Watch later or History puts the selection on the button of that view again, and opening one of them selects its first entry.
 - YouTube settings: the player buttons are one entry on the Player page that opens their own page with all the switches.
+- YouTube: hovering a shortened video title shows the full title, in the YouTube tab, on channel and playlist pages, in the player and on the Continue card on Home.
+- Home: the YouTube Continue card shows the video picture without black bars and from its left side, where numbers and titles often are.

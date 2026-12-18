@@ -1690,12 +1690,12 @@ class _HistoryRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      Tooltip(message: video.title.isEmpty ? video.id : video.title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
                         video.title.isEmpty ? video.id : video.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                      ),
+                      )),
                       if (video.channelTitle.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         InkWell(
@@ -2107,11 +2107,17 @@ class _VideoCardState extends State<_VideoCard> {
                 ),
               ),
               const SizedBox(height: 10),
-              Text(
-                DeArrow.instance.titleFor(video),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
+              // Fork: the full title on hover.
+              Tooltip(
+                message: DeArrow.instance.titleFor(video),
+                triggerMode: TooltipTriggerMode.manual,
+                waitDuration: const Duration(milliseconds: 400),
+                child: Text(
+                  DeArrow.instance.titleFor(video),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
+                ),
               ),
               const SizedBox(height: 4),
               Row(
@@ -2382,12 +2388,12 @@ class _SavedPlaylistRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      Tooltip(message: title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                      ),
+                      )),
                       const SizedBox(height: 4),
                       Text(
                         [YtStrings.playlist, if (count > 0) YtStrings.videoCount(count)].join(' · '),
@@ -2486,12 +2492,12 @@ class _WatchlistRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      Tooltip(message: video.title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
                         video.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                      ),
+                      )),
                       const SizedBox(height: 4),
                       Text(
                         [
@@ -2592,12 +2598,12 @@ class _ResumeCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
+                    Tooltip(message: title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                    ),
+                    )),
                     const SizedBox(height: 2),
                     Text(
                       '${YtStrings.resumeWatching} · ${video.channelTitle} · ${_clock(progress.position)} / ${_clock(progress.duration)}',

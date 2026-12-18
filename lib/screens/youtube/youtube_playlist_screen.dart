@@ -205,12 +205,12 @@ class _YouTubePlaylistScreenState extends State<YouTubePlaylistScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
+                                    Tooltip(message: v.title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
                                       v.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                                    ),
+                                    )),
                                     const SizedBox(height: 4),
                                     Text(
                                       [

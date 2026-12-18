@@ -538,12 +538,12 @@ class _ChannelCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Text(
+            Tooltip(message: video.title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
               video.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
-            ),
+            )),
             const SizedBox(height: 4),
             Text(
               [

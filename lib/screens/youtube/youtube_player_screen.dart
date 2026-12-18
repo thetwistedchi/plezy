@@ -1890,12 +1890,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                Tooltip(message: _settings.deArrowTitles ? DeArrow.instance.titleFor(_video) : (_info?.title ?? _video.title), triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
                   _settings.deArrowTitles ? DeArrow.instance.titleFor(_video) : (_info?.title ?? _video.title),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
-                ),
+                )),
                 // Fork: the channel name opens the channel page.
                 Row(
                   children: [
@@ -3288,12 +3288,12 @@ class _ChannelStrip extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(
+                      Tooltip(message: video.title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
                         video.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
+                      )),
                     ],
                   ),
                 ),

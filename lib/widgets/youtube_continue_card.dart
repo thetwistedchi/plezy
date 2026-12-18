@@ -70,8 +70,20 @@ class YouTubeContinueCard extends StatelessWidget {
                           fit: StackFit.expand,
                           children: [
                             ColoredBox(color: retro ? RetroColors.dusk : mono.surface),
-                            if (video.thumbnailUrl != null)
-                              CachedNetworkImage(imageUrl: video.thumbnailUrl!, fit: BoxFit.cover),
+                            // Fork: the wide picture without black bars, from the
+                            // left (episode numbers and the like often sit there).
+                            CachedNetworkImage(
+                              imageUrl: 'https://i.ytimg.com/vi/${video.id}/hq720.jpg',
+                              fit: BoxFit.cover,
+                              alignment: Alignment.centerLeft,
+                              errorBuilder: (_, _, _) => video.thumbnailUrl == null
+                                  ? const SizedBox.shrink()
+                                  : CachedNetworkImage(
+                                      imageUrl: video.thumbnailUrl!,
+                                      fit: BoxFit.cover,
+                                      alignment: Alignment.centerLeft,
+                                    ),
+                            ),
                             Positioned(
                               top: 6,
                               left: 6,
@@ -117,15 +129,21 @@ class YouTubeContinueCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        height: 1.1,
-                        color: retro ? retroHeadingColor : null,
+                    // Fork: the full title on hover.
+                    Tooltip(
+                      message: title,
+                      triggerMode: TooltipTriggerMode.manual,
+                      waitDuration: const Duration(milliseconds: 400),
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          height: 1.1,
+                          color: retro ? retroHeadingColor : null,
+                        ),
                       ),
                     ),
                     Text(
