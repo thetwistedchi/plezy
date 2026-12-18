@@ -995,11 +995,22 @@ function onYouTubeIframeAPIReady(){
     }
   });
 }
+var lastTime = '';
 setInterval(function(){
   if (!ready) return;
   try {
-    post({t: 'time', cur: player.getCurrentTime(), dur: player.getDuration(), buf: player.getVideoLoadedFraction(),
-      vol: player.getVolume(), muted: player.isMuted()});
+    var m = {t: 'time', cur: player.getCurrentTime(), dur: player.getDuration(), buf: player.getVideoLoadedFraction(),
+      vol: player.getVolume(), muted: player.isMuted()};
+    // Fork: while nothing plays (paused, or the kept page without a video)
+    // only changes are sent, not four messages a second.
+    if (player.getPlayerState() !== 1) {
+      var key = JSON.stringify(m);
+      if (key === lastTime) return;
+      lastTime = key;
+    } else {
+      lastTime = '';
+    }
+    post(m);
   } catch (e) {}
 }, 250);
 window.chrome.webview.addEventListener('message', function(e){

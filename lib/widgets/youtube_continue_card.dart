@@ -75,6 +75,8 @@ class YouTubeContinueCard extends StatelessWidget {
                             CachedNetworkImage(
                               imageUrl: 'https://i.ytimg.com/vi/${video.id}/hq720.jpg',
                               fit: BoxFit.cover,
+                              // Decoded at the size it is shown, not 1280 px.
+                              memCacheHeight: 480,
                               alignment: Alignment.centerLeft,
                               errorBuilder: (_, _, _) => video.thumbnailUrl == null
                                   ? const SizedBox.shrink()

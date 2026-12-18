@@ -122,6 +122,10 @@ class YouTubePlayerHost {
     if (_warm && !reload && _ready != null) {
       final id = url.queryParameters['v'] ?? '';
       final start = double.tryParse(url.queryParameters['t'] ?? '') ?? 0;
+      if (_suspended) {
+        await _channel.invokeMethod<void>('resume');
+        _suspended = false;
+      }
       await setVisible(true);
       await _channel.invokeMethod<void>('postWebMessage', {
         'json': jsonEncode({'cmd': 'load', 'id': id, 't': start}),
@@ -201,6 +205,9 @@ class YouTubePlayerHost {
       try {
         await _channel.invokeMethod<void>('postWebMessage', {'json': jsonEncode({'cmd': 'pause'})});
         await _channel.invokeMethod<void>('setVisible', {'visible': false});
+        // Animations and the like stop while no video is open.
+        await _channel.invokeMethod<void>('suspend');
+        _suspended = true;
       } catch (_) {}
       _idleTimer?.cancel();
       _idleTimer = Timer(idleDispose, () {

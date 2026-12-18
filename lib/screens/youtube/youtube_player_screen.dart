@@ -3476,11 +3476,31 @@ class _VideoSurfaceState extends State<_VideoSurface> {
   Widget build(BuildContext context) {
     // Fork: on Android the WebView shows inside this platform view; the
     // controls above take every touch and key.
+    // Hybrid composition: the WebView (and its video) is drawn by Android
+    // itself, not copied into a Flutter texture every frame, which kept the
+    // GPU busy and made playback stutter on TV boxes.
     if (Platform.isAndroid) {
-      return const IgnorePointer(
-        child: AndroidView(
-          viewType: 'com.plezy.retrowave/youtube_player_view',
-          creationParamsCodec: StandardMessageCodec(),
+      const viewType = 'com.plezy.retrowave/youtube_player_view';
+      return IgnorePointer(
+        child: PlatformViewLink(
+          viewType: viewType,
+          surfaceFactory: (context, controller) => AndroidViewSurface(
+            controller: controller as AndroidViewController,
+            gestureRecognizers: const {},
+            hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+          ),
+          onCreatePlatformView: (params) {
+            final controller = PlatformViewsService.initExpensiveAndroidView(
+              id: params.id,
+              viewType: viewType,
+              layoutDirection: TextDirection.ltr,
+              creationParamsCodec: const StandardMessageCodec(),
+              onFocus: () => params.onFocusChanged(true),
+            );
+            controller.addOnPlatformViewCreatedListener(params.onPlatformViewCreated);
+            unawaited(controller.create());
+            return controller;
+          },
         ),
       );
     }
