@@ -841,10 +841,15 @@ class YouTubeSettings extends ChangeNotifier {
 
   bool isWatched(String videoId) => _watched?.contains(videoId) ?? false;
 
+  /// Fork: videos opened since the app started (Recommended keeps them until
+  /// they ran for a while).
+  final Set<String> openedThisRun = {};
+
   int channelOpens(String channelId) => _channelOpens?[channelId] ?? 0;
 
   /// Records that [videoId] from [channelId] was opened.
   Future<void> markOpened(String videoId, String channelId) async {
+    openedThisRun.add(videoId);
     await load();
     final watched = _watched!;
     if (watched.add(videoId)) {
