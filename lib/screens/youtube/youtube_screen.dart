@@ -424,7 +424,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     // Fork: calmer switches that sit with the page: no fill and one quiet
     // outline (also between the segments); only the chosen segment gets a
     // soft accent tint and bright text.
-    final selectedBg = accent.withValues(alpha: retro ? 0.24 : 0.2);
+    final selectedBg = accent.withValues(alpha: retro ? 0.42 : 0.36);
     final outline = mono.outline.withValues(alpha: 0.55);
     return ButtonStyle(
       backgroundColor: WidgetStateProperty.resolveWith((s) {
