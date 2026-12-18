@@ -12,6 +12,7 @@ import 'dart:ui' as ui;
 
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -3487,6 +3488,7 @@ class _VideoSurfaceState extends State<_VideoSurface> {
           surfaceFactory: (context, controller) => AndroidViewSurface(
             controller: controller as AndroidViewController,
             gestureRecognizers: const {},
+            hitTestBehavior: PlatformViewHitTestBehavior.transparent,
           ),
           onCreatePlatformView: (params) {
             final controller = PlatformViewsService.initExpensiveAndroidView(
