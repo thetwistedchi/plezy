@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../mixins/refreshable.dart';
 import '../../focus/dpad_select_long_press_controller.dart';
 import '../../utils/platform_detector.dart';
 import '../../focus/key_event_utils.dart';
@@ -56,7 +57,7 @@ class YouTubeScreen extends StatefulWidget {
 
 enum _YtView { subscriptions, watchlist, accountWatchLater, history }
 
-class _YouTubeScreenState extends State<YouTubeScreen> {
+class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   final _settings = YouTubeSettings.instance;
   final _service = YouTubeService.instance;
   final _accountWatchLater = YouTubeAccountWatchLater.instance;
@@ -126,11 +127,38 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
     _pinTopBar.removeListener(_onPinTopBarChanged);
     YouTubeChannels.instance.removeListener(_onSettingsChanged);
     YouTubeChannelGroups.instance.removeListener(_onGroupsChanged);
+    _bodyFocus.dispose();
+    _firstViewFocus.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
   int _channelCount = 0;
+
+  // Fork: where focus lands when the tab is entered from the side menu
+  // (TV): the first video (Recommended first), else the first button of
+  // the page, else the Subscriptions chip.
+  final _bodyFocus = FocusNode(skipTraversal: true, canRequestFocus: false, debugLabel: 'yt-body');
+  final _firstViewFocus = FocusNode(debugLabel: 'yt-view');
+
+  @override
+  void focusActiveTabIfReady() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      FocusNode? first({bool videoOnly = false}) {
+        for (final node in _bodyFocus.traversalDescendants) {
+          final context = node.context;
+          if (!node.canRequestFocus || context == null) continue;
+          if (videoOnly && context.findAncestorWidgetOfExactType<_VideoCard>() == null) continue;
+          return node;
+        }
+        return null;
+      }
+
+      final target = first(videoOnly: true) ?? (_firstViewFocus.context != null ? _firstViewFocus : null) ?? first();
+      target?.requestFocus();
+    });
+  }
   static bool _tvImportTried = false;
 
   void _onGroupsChanged() {
@@ -421,7 +449,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: ListenableBuilder(
+      body: Focus(
+        focusNode: _bodyFocus,
+        child: ListenableBuilder(
         listenable: Listenable.merge([
           _settings,
           _service,
@@ -477,6 +507,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
             child: _buildFeed(context),
           );
         },
+      ),
       ),
     );
   }
@@ -705,6 +736,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
                 children: [
                   for (final view in _views)
                     ChoiceChip(
+                      focusNode: view == _YtView.subscriptions ? _firstViewFocus : null,
                       label: Text(_viewLabel(view)),
                       selected: _view == view,
                       onSelected: (_) => _selectView(view),
@@ -997,9 +1029,11 @@ class _YouTubeScreenState extends State<YouTubeScreen> {
               // title lines), not a fixed ratio that left a gap under them.
               sliver: SliverLayoutBuilder(
                 builder: (context, constraints) {
-                  const spacing = 24.0;
+                  // Fork: smaller thumbnails on Android (TV).
+                  final spacing = _smallPills ? 16.0 : 24.0;
+                  final target = _smallPills ? 230.0 : 360.0;
                   final width = constraints.crossAxisExtent;
-                  final columns = ((width + spacing) / (360 + spacing)).ceil().clamp(1, 12);
+                  final columns = ((width + spacing) / (target + spacing)).ceil().clamp(1, 12);
                   final cardWidth = (width - spacing * (columns - 1)) / columns;
                   final textScale = MediaQuery.textScalerOf(context).scale(1);
                   return SliverGrid(
@@ -1652,7 +1686,8 @@ class _RecommendedRow extends StatefulWidget {
 }
 
 class _RecommendedRowState extends State<_RecommendedRow> {
-  static const _cardWidth = 300.0;
+  // Fork: smaller cards on Android (TV), so more fit on the screen.
+  static final double _cardWidth = Platform.isAndroid ? 220.0 : 300.0;
   static const _gap = 20.0;
   final _scroll = ScrollController();
 
