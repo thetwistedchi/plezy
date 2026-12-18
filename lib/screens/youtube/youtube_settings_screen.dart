@@ -165,19 +165,6 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(YtStrings.historySyncStarted(started))));
   }
 
-  Future<void> _importWatchLater() async {
-    if (_importing) return;
-    _importing = true;
-    _say(YtStrings.importRunning);
-    try {
-      final ok = await YouTubeAccountWatchLater.instance.refresh();
-      if (!mounted) return;
-      _say(ok ? YtStrings.importWatchLaterDone(YouTubeAccountWatchLater.instance.length) : YtStrings.importFailed);
-    } finally {
-      _importing = false;
-    }
-  }
-
   /// Fork: channels with the bell on "All" become favourites.
   Future<void> _importBells() async {
     if (_importing) return;
@@ -292,6 +279,92 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                       _SectionTitle(YtStrings.tvSignIn),
                       _TvSignInCard(accent: accent, autofocus: !YouTubeWebView.isSupported),
                       const SizedBox(height: 24),
+                      // Fork: the YouTube history, through the sign-in with a code.
+                      ListenableBuilder(
+                        listenable: YouTubeTvAccount.instance,
+                        builder: (context, _) => !YouTubeTvAccount.instance.isSignedIn
+                            ? const SizedBox.shrink()
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _SectionTitle(YtStrings.history),
+                                  _Card(
+                                    children: [
+                            SwitchListTile(
+                              title: Text(YtStrings.historySync),
+                              subtitle: Text(YtStrings.historySyncSub),
+                              isThreeLine: true,
+                              value: _settings.syncHistory,
+                              onChanged: (v) async {
+                                await _settings.setSyncHistory(v);
+                                if (v) {
+                                  unawaited(YouTubeWebView.backfillHistory());
+                                  unawaited(YouTubeWebView.syncAccountProgress(now: true));
+                                }
+                              },
+                            ),
+                            if (_settings.syncHistory)
+                              FutureBuilder<List<(String, double)>>(
+                                future: _settings.historyBacklog(),
+                                builder: (context, snapshot) {
+                                  final count = snapshot.data?.length ?? 0;
+                                  return ListTile(
+                                    leading: AppIcon(Symbols.sync_rounded, color: mono.textMuted),
+                                    title: Text(YtStrings.historySyncNow),
+                                    subtitle: Text(YtStrings.historySyncNowSub(count)),
+                                    enabled: count > 0,
+                                    onTap: () async {
+                                      final started = await YouTubeWebView.backfillHistory(now: true);
+                                      if (!context.mounted || started == 0) return;
+                                      ScaffoldMessenger.maybeOf(context)
+                                          ?.showSnackBar(SnackBar(content: Text(YtStrings.historySyncStarted(started))));
+                                    },
+                                  );
+                                },
+                              ),
+                            // Fork: a running sync, with how far it got.
+                            ValueListenableBuilder(
+                              valueListenable: YouTubeWebView.historySyncProgress,
+                              builder: (context, progress, _) {
+                                if (progress == null) return const SizedBox.shrink();
+                                final total = progress.total;
+                                final done = progress.done.clamp(0, total);
+                                return Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        YtStrings.historySyncProgress(done, total),
+                                        style: Theme.of(context).textTheme.bodyMedium,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(3),
+                                        child: LinearProgressIndicator(
+                                          value: total == 0 ? null : done / total,
+                                          minHeight: 5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                            if (_settings.syncHistory)
+                              ListTile(
+                                leading: AppIcon(Symbols.restart_alt_rounded, color: mono.textMuted),
+                                title: Text(YtStrings.historyResyncAll),
+                                subtitle: Text(YtStrings.historyResyncAllSub(_settings.watchedForHistoryCount)),
+                                enabled: _settings.watchedForHistoryCount > 0,
+                                onTap: () => unawaited(_resyncAllHistory()),
+                              ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 24),
+                                ],
+                              ),
+                      ),
                       if (googleSignIn) ...[
                       _SectionTitle(YtStrings.googleApiAccount),
                       _Card(
@@ -721,85 +794,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                                 ],
                               ),
                             ),
-                            SwitchListTile(
-                              title: Text(YtStrings.historySync),
-                              subtitle: Text(YtStrings.historySyncSub),
-                              isThreeLine: true,
-                              value: _settings.syncHistory,
-                              onChanged: (v) async {
-                                await _settings.setSyncHistory(v);
-                                if (v) {
-                                  unawaited(YouTubeWebView.backfillHistory());
-                                  unawaited(YouTubeWebView.syncAccountProgress(now: true));
-                                }
-                              },
-                            ),
-                            if (_settings.syncHistory)
-                              FutureBuilder<List<(String, double)>>(
-                                future: _settings.historyBacklog(),
-                                builder: (context, snapshot) {
-                                  final count = snapshot.data?.length ?? 0;
-                                  return ListTile(
-                                    leading: AppIcon(Symbols.sync_rounded, color: mono.textMuted),
-                                    title: Text(YtStrings.historySyncNow),
-                                    subtitle: Text(YtStrings.historySyncNowSub(count)),
-                                    enabled: count > 0,
-                                    onTap: () async {
-                                      final started = await YouTubeWebView.backfillHistory(now: true);
-                                      if (!context.mounted || started == 0) return;
-                                      ScaffoldMessenger.maybeOf(context)
-                                          ?.showSnackBar(SnackBar(content: Text(YtStrings.historySyncStarted(started))));
-                                    },
-                                  );
-                                },
-                              ),
-                            // Fork: a running sync, with how far it got.
-                            ValueListenableBuilder(
-                              valueListenable: YouTubeWebView.historySyncProgress,
-                              builder: (context, progress, _) {
-                                if (progress == null) return const SizedBox.shrink();
-                                final total = progress.total;
-                                final done = progress.done.clamp(0, total);
-                                return Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        progress.checking
-                                            ? YtStrings.historySyncChecking
-                                            : YtStrings.historySyncProgress(done, total),
-                                        style: Theme.of(context).textTheme.bodyMedium,
-                                      ),
-                                      const SizedBox(height: 6),
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(3),
-                                        child: LinearProgressIndicator(
-                                          // Indeterminate while YouTube's history is read back.
-                                          value: progress.checking || total == 0 ? null : done / total,
-                                          minHeight: 5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                            if (_settings.syncHistory)
-                              ListTile(
-                                leading: AppIcon(Symbols.restart_alt_rounded, color: mono.textMuted),
-                                title: Text(YtStrings.historyResyncAll),
-                                subtitle: Text(YtStrings.historyResyncAllSub(_settings.watchedForHistoryCount)),
-                                enabled: _settings.watchedForHistoryCount > 0,
-                                onTap: () => unawaited(_resyncAllHistory()),
-                              ),
-                            // Fork: imports from the signed-in YouTube account.
-                            ListTile(
-                              leading: AppIcon(Symbols.watch_later_rounded, color: mono.textMuted),
-                              title: Text(YtStrings.importWatchLater),
-                              subtitle: Text(YtStrings.importWatchLaterSub),
-                              onTap: () => unawaited(_importWatchLater()),
-                            ),
+                            // Fork: bells can only be read with the player's sign-in.
                             ListTile(
                               leading: AppIcon(Symbols.notifications_active_rounded, color: mono.textMuted),
                               title: Text(YtStrings.importBells),
@@ -1001,18 +996,7 @@ class _TvSignInCardState extends State<_TvSignInCard> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
               ),
-            // Fork: where the player can't sign in itself (Android), the
-            // history goes through this account.
-            if (_account.isSignedIn && !YouTubeWebView.isSupported)
-              ListenableBuilder(
-                listenable: YouTubeSettings.instance,
-                builder: (context, _) => SwitchListTile(
-                  title: Text(YtStrings.historySync),
-                  subtitle: Text(YtStrings.tvHistorySyncSub),
-                  value: YouTubeSettings.instance.syncHistory,
-                  onChanged: (v) => unawaited(YouTubeSettings.instance.setSyncHistory(v)),
-                ),
-              ),
+
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Wrap(

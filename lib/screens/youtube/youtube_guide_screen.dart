@@ -32,8 +32,8 @@ class YouTubeGuideScreen extends StatelessWidget {
             'Öffne YouTube › Kanäle und füge einen Kanal-Link, Video-Link oder ein @Handle ein, dann Hinzufügen.',
           ),
           _t(
-            'Or import all your subscriptions at once with Google Takeout (next section).',
-            'Oder importiere alle Abos auf einmal mit Google Takeout (nächster Abschnitt).',
+            'Or sign in with a code (next section) to take over all your subscriptions.',
+            'Oder melde dich mit einem Code an (nächster Abschnitt), um alle Abos zu übernehmen.',
           ),
           _t(
             'The newest videos of these channels appear in the Subscriptions view. They come from YouTube\'s '
@@ -43,10 +43,29 @@ class YouTubeGuideScreen extends StatelessWidget {
           ),
         ],
         note: _t(
-          'Without a Google sign-in, video lengths, comments, likes and full channel pages (beyond the newest 15 '
-              'videos) are not available.',
-          'Ohne Google-Anmeldung fehlen Videolängen, Kommentare, Likes und vollständige Kanalseiten (über die '
-              'neuesten 15 Videos hinaus).',
+          'Video lengths, full channel pages and playlists work without any account too.',
+          'Videolängen, vollständige Kanalseiten und Playlists gehen auch ohne Konto.',
+        ),
+      ),
+      _Section(
+        icon: Symbols.tv_rounded,
+        title: _t('Sign in with a code (your YouTube account)', 'Mit Code anmelden (dein YouTube-Konto)'),
+        steps: [
+          _t('Open YouTube settings › Sign in with a code › Show code.',
+              'Öffne die YouTube-Einstellungen › Mit Code anmelden › Code anzeigen.'),
+          _t('On your phone or PC, open the address shown and enter the code.',
+              'Öffne am Handy oder PC die angezeigte Adresse und gib den Code ein.'),
+          _t(
+            'Your subscriptions join the feed, and Watch later, History, your playlists, Recommended, likes and '
+                'subscribing work. With "Add watched videos to my YouTube history" on, videos watched here go into your history.',
+            'Deine Abos kommen in den Feed, und „Später ansehen“, Verlauf, deine Playlists, Empfehlungen, Likes '
+                'und Abonnieren funktionieren. Mit „Gesehene Videos zu meinem YouTube-Verlauf hinzufügen“ landen hier geschaute Videos '
+                'in deinem Verlauf.',
+          ),
+        ],
+        note: _t(
+          'No Google Cloud project is needed. Comments still need the optional Google sign-in below.',
+          'Kein Google-Cloud-Projekt nötig. Kommentare brauchen weiterhin die optionale Google-Anmeldung unten.',
         ),
       ),
       _Section(
@@ -78,19 +97,19 @@ class YouTubeGuideScreen extends StatelessWidget {
           _t('Sign in with your Premium account and click Done.',
               'Melde dich mit deinem Premium-Konto an und klicke Fertig.'),
           _t(
-            'The player now plays without ads. This works with or without the Google sign-in below.',
-            'Der Player spielt jetzt ohne Werbung. Das klappt mit und ohne die Google-Anmeldung unten.',
+            'The player now plays without ads (Windows). Bell channels can be imported from there too.',
+            'Der Player spielt jetzt ohne Werbung (Windows). Von dort lassen sich auch Glocken-Kanäle übernehmen.',
           ),
         ],
       ),
       _Section(
         icon: Symbols.account_circle_rounded,
-        title: _t('Optional: sign in with Google', 'Optional: mit Google anmelden'),
+        title: _t('Optional: sign in with Google (comments)', 'Optional: mit Google anmelden (Kommentare)'),
         intro: _t(
-          'Adds automatic import of your subscriptions, video lengths, comments (read and write), likes and full '
-              'channel pages. Each user needs their own free Google Cloud project:',
-          'Bringt automatischen Import deiner Abos, Videolängen, Kommentare (lesen und schreiben), Likes und '
-              'vollständige Kanalseiten. Jeder Nutzer braucht ein eigenes, kostenloses Google-Cloud-Projekt:',
+          'Only needed for comments (read, write, moderate on your own videos). Each user needs their own free '
+              'Google Cloud project:',
+          'Nur für Kommentare nötig (lesen, schreiben, auf eigenen Videos moderieren). Jeder Nutzer braucht ein '
+              'eigenes, kostenloses Google-Cloud-Projekt:',
         ),
         steps: [
           _t('Open console.cloud.google.com and create a new project.',

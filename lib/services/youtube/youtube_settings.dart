@@ -249,8 +249,8 @@ class YouTubeSettings extends ChangeNotifier {
   Future<void> setDeArrowThumbnails(bool v) => _setBool(_kDeArrowThumbs, v);
   Future<void> setReturnDislikes(bool v) => _setBool(_kRyd, v);
 
-  /// Adds watched videos to the account's YouTube history (a hidden visit
-  /// of the watch page, see YouTubeWebView.addToHistory). Off by default.
+  /// Adds watched videos to the account's YouTube history (a report through
+  /// the sign-in with a code, see YouTubeWebView.addToHistory). Off by default.
   bool get syncHistory => _prefs?.getBool(_kHistorySync) ?? false;
   Future<void> setSyncHistory(bool v) => _setBool(_kHistorySync, v);
 

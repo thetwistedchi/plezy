@@ -470,8 +470,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
           if (!YouTubeService.isAvailable && !YouTubeTvAccount.instance.isSignedIn) {
             return _ConnectPrompt(
               onAddChannels: _openChannels,
-              // Fork: where the player can't sign in, go straight to the code.
-              onSignIn: YouTubeWebView.isSupported ? _openSettings : () => unawaited(showYouTubeTvSignIn(context)),
+              // Fork: straight to the sign-in with a code.
+              onSignIn: () => unawaited(showYouTubeTvSignIn(context)),
               onGuide: _openGuide,
             );
           }
@@ -993,7 +993,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
               _settings.showRecommended &&
               YouTubeRecommended.available)
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(32, 20, 32, 0),
+              // Fork: tighter on Android (TV).
+              padding: EdgeInsets.fromLTRB(32, _smallPills ? 8 : 20, 32, 0),
               sliver: SliverToBoxAdapter(
                 child: _RecommendedRow(
                   isWatched: _settings.isWatched,
@@ -1024,13 +1025,13 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(32, 24, 32, 40),
+              padding: EdgeInsets.fromLTRB(32, _smallPills ? 12 : 24, 32, 40),
               // Fork: each row as tall as its cards need (thumbnail plus
               // title lines), not a fixed ratio that left a gap under them.
               sliver: SliverLayoutBuilder(
                 builder: (context, constraints) {
                   // Fork: smaller thumbnails on Android (TV).
-                  final spacing = _smallPills ? 16.0 : 24.0;
+                  final spacing = _smallPills ? 12.0 : 24.0;
                   final target = _smallPills ? 230.0 : 360.0;
                   final width = constraints.crossAxisExtent;
                   final columns = ((width + spacing) / (target + spacing)).ceil().clamp(1, 12);
@@ -1232,9 +1233,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     );
   }
 
-  /// Fork: account lists come from the player's youtube.com sign-in
-  /// (Windows) or the TV sign-in with a code (any device).
-  bool get _hasAccountLists => YouTubeWebView.isSupported || YouTubeTvAccount.instance.isSignedIn;
+  /// Fork: account lists come from the sign-in with a code.
+  bool get _hasAccountLists => YouTubeTvAccount.instance.isSignedIn;
 
   Widget _buildWatchlist(BuildContext context) {
     final theme = Theme.of(context);
@@ -1688,7 +1688,7 @@ class _RecommendedRow extends StatefulWidget {
 class _RecommendedRowState extends State<_RecommendedRow> {
   // Fork: smaller cards on Android (TV), so more fit on the screen.
   static final double _cardWidth = Platform.isAndroid ? 220.0 : 300.0;
-  static const _gap = 20.0;
+  static final double _gap = Platform.isAndroid ? 12.0 : 20.0;
   final _scroll = ScrollController();
 
   @override
@@ -1751,7 +1751,7 @@ class _RecommendedRowState extends State<_RecommendedRow> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: Platform.isAndroid ? 2 : 8),
             if (videos.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -1767,7 +1767,7 @@ class _RecommendedRowState extends State<_RecommendedRow> {
                   controller: _scroll,
                   scrollDirection: Axis.horizontal,
                   itemCount: videos.length,
-                  separatorBuilder: (context, index) => const SizedBox(width: _gap),
+                  separatorBuilder: (context, index) => SizedBox(width: _gap),
                   itemBuilder: (context, i) {
                     final v = videos[i];
                     return SizedBox(
@@ -1788,7 +1788,7 @@ class _RecommendedRowState extends State<_RecommendedRow> {
                   },
                 ),
               ),
-            const SizedBox(height: 12),
+            SizedBox(height: Platform.isAndroid ? 4 : 12),
             Divider(height: 1, thickness: 1, color: frostedBarEdge(context)),
           ],
         );
@@ -2162,7 +2162,7 @@ class _ConnectPrompt extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: onSignIn,
                     icon: const AppIcon(Symbols.account_circle_rounded, size: 18),
-                    label: Text(YouTubeWebView.isSupported ? YtStrings.signInOptional : YtStrings.tvSignIn),
+                    label: Text(YtStrings.tvSignIn),
                   ),
                 ],
               ),

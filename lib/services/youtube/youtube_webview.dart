@@ -156,14 +156,13 @@ class YouTubeWebView {
   /// before (at least 30 seconds) go into the YouTube history too, one
   /// after another in the background.
   static Future<int> backfillHistory({bool now = false}) async {
-    if (!(isSupported || YouTubeTvAccount.instance.usedForLists) || (_backfillStarted && !now)) return 0;
+    if (!YouTubeTvAccount.instance.isSignedIn || (_backfillStarted && !now)) return 0;
     final settings = YouTubeSettings.instance;
     await settings.load();
     if (!settings.syncHistory) return 0;
     _backfillStarted = true;
     final backlog = await settings.historyBacklog();
     if (backlog.isEmpty) return 0;
-    // A visit that failed before may be tried again.
     if (now) {
       for (final (id, _) in backlog) {
         _historyDone.remove(id);
@@ -176,335 +175,60 @@ class YouTubeWebView {
     return backlog.length;
   }
 
-  /// Adds [videoId] to the signed-in account's YouTube history: YouTube does
-  /// not count plays in the embedded player, so the watch page is opened
-  /// once in a hidden, muted WebView on the player's profile, at
-  /// [position] seconds, and closed again after a few seconds. One video at
-  /// a time; skipped while the sign-in page is open.
+  /// Adds [videoId] at [position] seconds to the account's YouTube history.
+  /// Fork: through the sign-in with a code, as a direct report (YouTube does
+  /// not count plays in the embedded player); one video at a time.
   static void addToHistory(String videoId, double position) {
     final tv = YouTubeTvAccount.instance;
-    if (!(isSupported || tv.usedForLists) || videoId.isEmpty) return;
-    // Fork: once per video, unless it was watched a minute further since
-    // (left at a third, finished later: YouTube gets the end too).
+    if (!tv.isSignedIn || videoId.isEmpty) return;
+    // Once per video, unless it was watched a minute further since (left at
+    // a third, finished later: YouTube gets the end too).
     final sent = _historyDone[videoId];
     if (sent != null && position < sent + 60) return;
     _historyDone[videoId] = position;
-    // Fork: with the sign-in with a code, a direct report instead of a
-    // hidden visit of the watch page.
-    if (tv.usedForLists) {
-      _historyChain = _historyChain.then((_) async {
-        if (!YouTubeSettings.instance.syncHistory) return;
-        if (await tv.reportWatched(videoId, position)) {
-          await YouTubeSettings.instance.markHistorySynced(videoId, position);
-        }
-      });
-      return;
-    }
     _historyQueued++;
     _roundTotal++;
     _publishProgress();
     _historyChain = _historyChain.then((_) async {
-      // Likes go first: the history can wait, a click should not.
-      while (_likesWaiting > 0) {
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!YouTubeSettings.instance.syncHistory) return;
+      if (await tv.reportWatched(videoId, position)) {
+        await YouTubeSettings.instance.markHistorySynced(videoId, position);
+      } else {
+        // Tried again on the next backfill.
+        _historyDone.remove(videoId);
       }
-      if (_signInOpen || !YouTubeSettings.instance.syncHistory) return;
-      while (hiddenVisitBlockers.value > 0) {
-        await Future<void>.delayed(const Duration(seconds: 1));
-      }
-      await _withHiddenView(() async {
-        var interrupted = false;
-        try {
-          final url = Uri.https('www.youtube.com', '/watch', {
-            'v': videoId,
-            if (position >= 1) 't': '${position.floor()}s',
-          });
-          await _channel.invokeMethod<void>('authVisit', {...await _profileArgs(), 'url': url.toString()});
-          Future<String?> run(String script) async {
-            final raw = await _channel.invokeMethod<String>('authScript', {'script': script}).catchError((_) => null);
-            final value = raw == null ? null : jsonDecode(raw);
-            return value is String ? value : null;
-          }
-
-          var reported = false;
-          String? last;
-          // Fork: first the way yt-dlp marks videos watched: the page's own
-          // tracking links (from the player response) are called with the
-          // position, signed in, without playing anything. The page player
-          // is moved to the same position and paused first, so its own
-          // reports (also the one when the page closes) can't send an early
-          // position after ours.
-          var trackingMissing = false;
-          for (var i = 0; i < 40; i++) {
-            if (_likesWaiting > 0 || hiddenVisitBlockers.value > 0) {
-              interrupted = true;
-              break;
-            }
-            await Future<void>.delayed(const Duration(milliseconds: 500));
-            last = await run(_historyTrackingScript(videoId, position));
-            if (last == 'sent') {
-              // Give the requests a moment before the page closes.
-              await Future<void>.delayed(const Duration(seconds: 2));
-              reported = true;
-              break;
-            }
-            if (last == 'none' || last == 'error') {
-              trackingMissing = true;
-              break;
-            }
-          }
-          // Fallback: play the page player at the position and let it report.
-          if (!interrupted && !reported) {
-            appLogger.d(
-              'YouTube history: tracking links ${trackingMissing ? last : 'timed out'}, playing the page instead',
-            );
-            var playing = false;
-            var nearEnd = false;
-            var playingTicks = 0;
-            for (var i = 0; i < 150; i++) {
-              if (_likesWaiting > 0 || hiddenVisitBlockers.value > 0) {
-                interrupted = true;
-                break;
-              }
-              await Future<void>.delayed(const Duration(milliseconds: 500));
-              if (!playing) {
-                last = await run(_historySeekScript(position));
-                if (last == 'playing' || last == 'playing-end') {
-                  playing = true;
-                  nearEnd = last == 'playing-end';
-                }
-                continue;
-              }
-              playingTicks++;
-              final state = await run(_historyStateScript);
-              if (state == 'ended') {
-                await Future<void>.delayed(const Duration(seconds: 3));
-                reported = true;
-                break;
-              }
-              if (playingTicks >= 30) {
-                if (!nearEnd) {
-                  await run(_historyPauseScript);
-                  await Future<void>.delayed(const Duration(seconds: 3));
-                }
-                reported = true;
-                break;
-              }
-            }
-          }
-          if (interrupted || !reported) {
-            // Tried again on the next backfill.
-            _historyDone.remove(videoId);
-            appLogger.d(
-              interrupted
-                  ? 'YouTube history: visit cut short'
-                  : 'YouTube history: page player did not get there (last state: ${last ?? 'none'})',
-            );
-          } else {
-            await YouTubeSettings.instance.markHistorySynced(videoId, position);
-            _historyToVerify[videoId] = position;
-            appLogger.d('YouTube history: position ${position.floor()} s sent');
-          }
-        } catch (e) {
-          appLogger.d('YouTube history visit failed', error: e);
-        } finally {
-          if (!_signInOpen) await closeSignIn().catchError((_) {});
-        }
-      });
+    }).catchError((Object e) {
+      appLogger.d('YouTube history report failed', error: e);
     }).whenComplete(() {
       _historyQueued--;
       _roundDone++;
-      // The round is done: check what YouTube stored.
-      if (_historyQueued == 0 && _historyToVerify.isNotEmpty) {
-        _checking = true;
-        _scheduleHistoryCheck();
-      }
       _publishProgress();
     });
   }
 
   /// Fork: progress of the running history sync for the settings page;
   /// null while none runs.
-  static final ValueNotifier<({int done, int total, bool checking})?> historySyncProgress = ValueNotifier(null);
+  static final ValueNotifier<({int done, int total})?> historySyncProgress = ValueNotifier(null);
   static int _roundTotal = 0;
   static int _roundDone = 0;
-  static bool _checking = false;
+
+  /// Reports queued or running.
+  static int _historyQueued = 0;
 
   static void _publishProgress() {
-    if (_historyQueued == 0 && !_checking) {
+    if (_historyQueued == 0) {
       _roundTotal = 0;
       _roundDone = 0;
       historySyncProgress.value = null;
       return;
     }
-    historySyncProgress.value = (done: _roundDone, total: _roundTotal, checking: _checking);
+    historySyncProgress.value = (done: _roundDone, total: _roundTotal);
   }
 
-  /// Visits queued or running.
-  static int _historyQueued = 0;
-
-  /// Fork: videos visited this round, with the position sent, until the
-  /// YouTube history has been read back.
-  static final Map<String, double> _historyToVerify = {};
-
-  /// Videos already sent a second time after a mismatch.
-  static final Set<String> _historyRetried = {};
-
-  static void _scheduleHistoryCheck() {
-    _historyChain = _historyChain
-        .then((_) => _verifyHistory())
-        .catchError((Object e) {
-          appLogger.d('YouTube history check failed', error: e);
-        })
-        .whenComplete(() {
-          _checking = false;
-          _publishProgress();
-        });
-  }
-
-  /// Fork: reads the account's YouTube history and compares each video
-  /// visited this round with how far it was watched in the app (10 points of
-  /// difference allowed). A video YouTube shows less of is sent once more;
-  /// after that it stays as it is.
-  /// Videos not on the history page (too far down) are accepted unchecked.
-  static Future<void> _verifyHistory() async {
-    if (_historyToVerify.isEmpty || _signInOpen) return;
-    final sent = Map<String, double>.of(_historyToVerify);
-    _historyToVerify.clear();
-    final list = await accountProgress();
-    if (list == null) {
-      appLogger.d('YouTube history check: history could not be read, ${sent.length} videos left unchecked');
-      return;
-    }
-    final onYouTube = {for (final i in list) i.id: i};
-    final settings = YouTubeSettings.instance;
-    var ok = 0;
-    var unchecked = 0;
-    final retry = <String, double>{};
-    for (final MapEntry(key: id, value: position) in sent.entries) {
-      final yt = onYouTube[id];
-      if (yt == null) {
-        unchecked++;
-        continue;
-      }
-      final double duration = settings.progressOf(id)?.duration ?? yt.seconds.toDouble();
-      if (duration <= 0) {
-        unchecked++;
-        continue;
-      }
-      final expected = (position / duration * 100).clamp(0.0, 100.0);
-      // A video played to its end may show as a full bar or as 95+ %.
-      if (yt.percent >= expected - 10 || yt.percent >= 95) {
-        ok++;
-        continue;
-      }
-      appLogger.d(
-        'YouTube history check: $id shows ${yt.percent.round()} % on YouTube, ${expected.round()} % in the app',
-      );
-      // Sent once more; a second miss is left as it is. YouTube only takes
-      // the full position from real playback (watching in the app), so a
-      // video sent without playing may stay at its "started" mark, and
-      // sending it again on every launch would not change that.
-      if (_historyRetried.add(id)) {
-        await settings.unmarkHistorySynced(id);
-        _historyDone.remove(id);
-        retry[id] = position;
-      }
-    }
-    appLogger.i(
-      'YouTube history check: $ok match, ${sent.length - ok - unchecked} behind'
-      '${retry.isEmpty ? '' : ' (${retry.length} sent again)'}, $unchecked not checked',
-    );
-    for (final MapEntry(key: id, value: position) in retry.entries) {
-      addToHistory(id, position);
-    }
-  }
-
-  /// Fork: on the watch page of [videoId], calls the player response's
-  /// playback and watch-time tracking links with [position] (as yt-dlp's
-  /// --mark-watched does), signed in through the page's cookies. Before that
-  /// the page player is moved to the position and paused. Returns 'wait',
-  /// 'sending', 'sent', 'none' (no tracking links) or 'error'.
-  static String _historyTrackingScript(String videoId, double position) => '''(function(){
-  var w=window,k='__plezyHist_${videoId.replaceAll("'", '')}';
-  if(w[k])return w[k];
-  var p=document.getElementById('movie_player');
-  var r=(p&&p.getPlayerResponse&&p.getPlayerResponse())||w.ytInitialPlayerResponse;
-  if(!r||!r.videoDetails||r.videoDetails.videoId!=='${videoId.replaceAll("'", '')}')return 'wait';
-  var t=r.playbackTracking;
-  if(!t||!t.videostatsWatchtimeUrl||!t.videostatsPlaybackUrl)return 'none';
-  var len=parseFloat(r.videoDetails.lengthSeconds)||0;
-  var pos=Math.max(0,${position.toStringAsFixed(1)});
-  if(len>2)pos=Math.min(pos,len-1);
-  try{if(p.mute)p.mute();if(p.seekTo)p.seekTo(pos,true);if(p.pauseVideo)p.pauseVideo();}catch(e){}
-  w[k]='sending';
-  var a='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_',cpn='';
-  for(var i=0;i<16;i++)cpn+=a.charAt(Math.floor(Math.random()*64));
-  function link(base,full){
-    var x=new URL(base,location.href);
-    x.searchParams.set('ver','2');
-    x.searchParams.set('cpn',cpn);
-    x.searchParams.set('cmt',pos.toFixed(3));
-    x.searchParams.set('el','detailpage');
-    if(len>0&&!x.searchParams.get('len'))x.searchParams.set('len',String(len));
-    if(full){x.searchParams.set('st','0');x.searchParams.set('et',pos.toFixed(3));}
-    return x.toString();
-  }
-  setTimeout(function(){
-    try{if(p&&p.pauseVideo)p.pauseVideo();}catch(e){}
-    fetch(link(t.videostatsPlaybackUrl.baseUrl,false),{credentials:'include',mode:'no-cors'})
-      .then(function(){return fetch(link(t.videostatsWatchtimeUrl.baseUrl,true),{credentials:'include',mode:'no-cors'});})
-      .then(function(){w[k]='sent';},function(){w[k]='error';});
-  },1500);
-  return 'sending';
-})()''';
-
-  /// Fork: on the watch page, skips or waits out an ad, then seeks the
-  /// page's player to [position] (3 s before the end at most) and plays it
-  /// muted. 'playing', or 'playing-end' when that is the last few seconds.
-  static String _historySeekScript(double position) => '''(function(){
-  var p=document.getElementById('movie_player');
-  if(!p||!p.getDuration||!p.getPlayerState)return 'wait';
-  if(p.classList.contains('ad-showing')||p.classList.contains('ad-interrupting')){
-    var b=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern');
-    if(b)b.click();
-    return 'ad';
-  }
-  var d=p.getDuration();
-  if(!(d>0))return 'wait';
-  if(p.mute)p.mute();
-  var target=Math.max(0,Math.min(${position.toStringAsFixed(1)},d-3));
-  if(Math.abs(p.getCurrentTime()-target)>4){p.seekTo(target,true);return 'seek';}
-  if(p.getPlayerState()!==1){p.playVideo();return 'start';}
-  return target>=d-10?'playing-end':'playing';
-})()''';
-
-  static const String _historyStateScript = '''(function(){
-  var p=document.getElementById('movie_player');
-  if(!p||!p.getPlayerState)return 'gone';
-  var s=p.getPlayerState();
-  return s===0?'ended':(s===1?'playing':'other');
-})()''';
-
-  static const String _historyPauseScript = '''(function(){
-  var p=document.getElementById('movie_player');
-  if(p&&p.pauseVideo)p.pauseVideo();
-  return 'paused';
-})()''';
-
-  /// Fork: screens that show a native view where the hidden history view
-  /// would show through (the in-app browser, the browser's video player).
-  /// Visits wait while one is open and stop when one opens.
-  static final ValueNotifier<int> hiddenVisitBlockers = ValueNotifier(0);
-
-  /// One user of the hidden view at a time (history visits, comment likes).
-  // Fork: jobs for the hidden view, one at a time. Ones the user waits for
-  // (opening History or Watch later) go before background work such as the
-  // history sync, which can take minutes.
+  /// One user of the hidden view at a time (comment likes, bell channels,
+  /// the sign-in check). Fork: clicks (likes) go before background work.
   static final List<Future<void> Function()> _hiddenJobs = [];
 
-  /// Clicks waiting for the hidden view (likes, History, Watch later): a
-  /// history visit in progress stops early for them.
   static int _likesWaiting = 0;
   static int _urgentJobs = 0;
   static bool _hiddenBusy = false;
@@ -886,9 +610,10 @@ class YouTubeWebView {
 })()
 '''.replaceAll('__PAGES__', '$pages');
 
-  /// Fork: reads the account's Watch later list ('wl') or its subscriptions
-  /// with their bell setting ('bells') through youtube.com's own requests,
-  /// with the page's sign-in. Answers "wait" until done, then a JSON object.
+  /// Fork: reads the account's subscriptions with their bell setting
+  /// through youtube.com's own requests, with the page's sign-in (the
+  /// sign-in with a code can't see bells). Answers "wait" until done, then
+  /// a JSON object.
   static String _importScript(String mode) => r'''
 (() => {
   const S = window.__plezyImport || (window.__plezyImport = { state: 'idle' });
@@ -938,126 +663,10 @@ class YouTubeWebView {
     };
     const out = [];
     const seen = new Set();
-    const clock = (t) => {
-      const m = /^(?:(\d+):)?(\d+):(\d\d)$/.exec((t || '').trim());
-      return m ? (Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3])) : 0;
-    };
-    // Fork: recommendations: view counts and ages from the shown texts
-    // (English or German), shorts and ads left out.
-    const views = (t) => {
-      const m = /([\d.,]+)\s*(K|M|B|Mio\.?|Mrd\.?|Tsd\.?)?/i.exec(t || '');
-      if (!m) return 0;
-      const unit = (m[2] || '').toLowerCase();
-      const mult = unit.startsWith('k') || unit.startsWith('tsd') ? 1e3 : unit.startsWith('m') && !unit.startsWith('mrd') ? 1e6 : unit.startsWith('b') || unit.startsWith('mrd') ? 1e9 : 1;
-      return mult === 1 ? Number(m[1].replace(/[.,]/g, '')) || 0 : Math.round(parseFloat(m[1].replace(',', '.')) * mult) || 0;
-    };
-    // Seconds since posting, -1 when no age is found. Units by word start,
-    // so 'mo'/'Monat' (months) never read as minutes.
-    const age = (t) => {
-      const re = /(\d+)\s*([a-zA-ZäöüÄÖÜ]+)/g;
-      let m;
-      while ((m = re.exec(t || ''))) {
-        const u = m[2].toLowerCase();
-        const n = Number(m[1]);
-        if (u.startsWith('mo')) return n * 2592000;
-        if (u.startsWith('min')) return n * 60;
-        if (u.startsWith('sec') || u.startsWith('sek')) return n;
-        if (u.startsWith('hour') || u === 'h' || u.startsWith('std') || u.startsWith('stund')) return n * 3600;
-        if (u.startsWith('day') || u === 'd' || u.startsWith('tag')) return n * 86400;
-        if (u.startsWith('week') || u === 'w' || u.startsWith('woche')) return n * 604800;
-        if (u.startsWith('year') || u === 'y' || u.startsWith('jahr')) return n * 31536000;
-      }
-      return -1;
-    };
-    const browseIdFor = (m) => m === 'wl' ? 'VLWL' : m === 'hist' ? 'FEhistory' : m === 'rec' ? 'FEwhat_to_watch' : 'FEchannels';
-    let data = await browse({ browseId: browseIdFor(mode) });
-    for (let page = 0; page < (mode === 'hist' ? 6 : mode === 'rec' ? 6 : 60) && data; page++) {
+    let data = await browse({ browseId: 'FEchannels' });
+    for (let page = 0; page < 60 && data; page++) {
       let next = null;
       walk(data, (o) => {
-        if (mode === 'wl' && o.playlistVideoRenderer) {
-          const v = o.playlistVideoRenderer;
-          if (!v.videoId || seen.has(v.videoId)) return;
-          seen.add(v.videoId);
-          const by = (v.shortBylineText && v.shortBylineText.runs && v.shortBylineText.runs[0]) || {};
-          const ep = by.navigationEndpoint && by.navigationEndpoint.browseEndpoint;
-          out.push({ id: v.videoId, t: text(v.title), c: by.text || '', ci: (ep && ep.browseId) || '', s: Number(v.lengthSeconds || 0) });
-        }
-        if (mode === 'wl' && o.lockupViewModel && o.lockupViewModel.contentId) {
-          const l = o.lockupViewModel;
-          if (l.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO' || seen.has(l.contentId)) return;
-          seen.add(l.contentId);
-          let title = '';
-          walk(l, (x) => { if (!title && x.lockupMetadataViewModel) title = text(x.lockupMetadataViewModel.title); });
-          out.push({ id: l.contentId, t: title, c: '', ci: '', s: 0 });
-        }
-        if (mode === 'hist' && o.videoRenderer && o.videoRenderer.videoId) {
-          const v = o.videoRenderer;
-          if (seen.has(v.videoId)) return;
-          seen.add(v.videoId);
-          let p = -1;
-          walk(v, (x) => { if (p < 0 && x.thumbnailOverlayResumePlaybackRenderer) p = Number(x.thumbnailOverlayResumePlaybackRenderer.percentDurationWatched || 0); });
-          // Fork: every entry (also without a progress bar) with its title
-          // and channel, for the History view; p -1 = no bar.
-          const by = ((v.ownerText || v.shortBylineText || v.longBylineText || {}).runs || [])[0] || {};
-          const ep = by.navigationEndpoint && by.navigationEndpoint.browseEndpoint;
-          out.push({ id: v.videoId, p, s: clock(text(v.lengthText)), t: text(v.title), c: by.text || '', ci: (ep && ep.browseId) || '' });
-        }
-        if (mode === 'hist' && o.lockupViewModel && o.lockupViewModel.contentId) {
-          const l = o.lockupViewModel;
-          if (l.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO' || seen.has(l.contentId)) return;
-          seen.add(l.contentId);
-          let p = -1;
-          let len = 0;
-          let title = '';
-          let channel = '';
-          let channelId = '';
-          walk(l, (x) => {
-            if (p < 0 && x.thumbnailOverlayProgressBarViewModel) p = Number(x.thumbnailOverlayProgressBarViewModel.startPercent || 0);
-            if (!len && x.thumbnailBadgeViewModel) len = clock(x.thumbnailBadgeViewModel.text);
-            if (!title && x.lockupMetadataViewModel) title = text(x.lockupMetadataViewModel.title);
-            if (!channel && x.contentMetadataViewModel) {
-              const row = (x.contentMetadataViewModel.metadataRows || [])[0];
-              const part = row && (row.metadataParts || [])[0];
-              if (part) channel = text(part.text);
-            }
-            if (!channelId && x.browseEndpoint && /^UC/.test(x.browseEndpoint.browseId || '')) channelId = x.browseEndpoint.browseId;
-          });
-          out.push({ id: l.contentId, p, s: len, t: title, c: channel, ci: channelId });
-        }
-        if (mode === 'rec' && o.videoRenderer && o.videoRenderer.videoId) {
-          const v = o.videoRenderer;
-          if (seen.has(v.videoId)) return;
-          seen.add(v.videoId);
-          const by = ((v.ownerText || v.shortBylineText || {}).runs || [])[0] || {};
-          const ep = by.navigationEndpoint && by.navigationEndpoint.browseEndpoint;
-          out.push({
-            id: v.videoId, t: text(v.title), c: by.text || '', ci: (ep && ep.browseId) || '',
-            s: clock(text(v.lengthText)), v: views(text(v.viewCountText)), a: age(text(v.publishedTimeText)),
-          });
-        }
-        if (mode === 'rec' && o.lockupViewModel && o.lockupViewModel.contentId) {
-          const l = o.lockupViewModel;
-          if (l.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO' || seen.has(l.contentId)) return;
-          seen.add(l.contentId);
-          let title = '';
-          let channel = '';
-          let channelId = '';
-          let len = 0;
-          const parts = [];
-          walk(l, (x) => {
-            if (!title && x.lockupMetadataViewModel) title = text(x.lockupMetadataViewModel.title);
-            if (x.contentMetadataViewModel && !parts.length) {
-              for (const row of (x.contentMetadataViewModel.metadataRows || [])) {
-                for (const part of (row.metadataParts || [])) parts.push(text(part.text));
-              }
-            }
-            if (!len && x.thumbnailBadgeViewModel) len = clock(x.thumbnailBadgeViewModel.text);
-            if (!channelId && x.browseEndpoint && /^UC/.test(x.browseEndpoint.browseId || '')) channelId = x.browseEndpoint.browseId;
-          });
-          channel = parts[0] || '';
-          const rest = parts.slice(1).join(' ');
-          out.push({ id: l.contentId, t: title, c: channel, ci: channelId, s: len, v: views(parts[1] || ''), a: age(rest) });
-        }
         if (mode === 'bells' && o.channelRenderer) {
           const c = o.channelRenderer;
           if (!c.channelId || seen.has(c.channelId)) return;
@@ -1094,8 +703,8 @@ class YouTubeWebView {
 
   /// Fork: runs [_importScript] in the hidden view. Null when it failed;
   /// the result's `r` says why ("signedout", "error").
-  static Future<Map<String, dynamic>?> _import(String mode, {bool urgent = false}) =>
-      _runHidden(Uri.https('www.youtube.com', '/feed/channels'), _importScript(mode), mode, urgent: urgent);
+  static Future<Map<String, dynamic>?> _import(String mode) =>
+      _runHidden(Uri.https('www.youtube.com', '/feed/channels'), _importScript(mode), mode);
 
   /// Fork: whether the player's YouTube profile is signed in; null while
   /// unknown. Checked with [checkPlayerSignIn].
@@ -1138,134 +747,29 @@ class YouTubeWebView {
     });
   }
 
-  /// Fork: the account's Watch later videos (id, title, channel, seconds).
-  static Future<List<Map<String, dynamic>>?> watchLater() async {
-    final r = await _import('wl', urgent: true);
-    if (r == null || r['r'] != 'ok') return null;
-    return [for (final i in r['items'] as List) if (i is Map<String, dynamic>) i];
-  }
-
-  /// Fork: the videos youtube.com recommends to the signed-in account on its
-  /// home page (id, title, channel, channel id, seconds, views, age in
-  /// seconds). Shorts and ads are not included.
-  static Future<List<Map<String, dynamic>>?> recommended() async {
-    final r = await _import('rec');
-    if (r == null || r['r'] != 'ok') return null;
-    return [for (final i in r['items'] as List) if (i is Map<String, dynamic>) i];
-  }
-
-  /// Fork: how far the account got in recently watched videos (its YouTube
-  /// history, newest first): id, percent watched, length in seconds (0 when
-  /// unknown).
-  static Future<List<({String id, double percent, int seconds})>?> accountProgress() async {
-    final r = await _import('hist');
-    if (r == null || r['r'] != 'ok') return null;
-    return [
-      for (final i in r['items'] as List)
-        if (i is Map<String, dynamic> && i['id'] is String && ((i['p'] as num?) ?? -1) >= 0)
-          (id: i['id'] as String, percent: (i['p'] as num?)?.toDouble() ?? 0, seconds: (i['s'] as num?)?.toInt() ?? 0),
-    ];
-  }
-
-  /// Fork: the account's YouTube history, newest first (id, title, channel,
-  /// channel id, seconds, percent watched or -1).
-  static Future<List<Map<String, dynamic>>?> history() async {
-    final r = await _import('hist', urgent: true);
-    if (r == null || r['r'] != 'ok') return null;
-    return [for (final i in r['items'] as List) if (i is Map<String, dynamic>) i];
-  }
-
   static bool _progressSynced = false;
 
   /// Once per app run with history sync on: positions reached on other
-  /// devices (the account's history) come into Continue watching. A video
-  /// is only moved forward, never back.
+  /// devices (the account's history, through the sign-in with a code) come
+  /// into Continue watching. A video is only moved forward, never back.
   static Future<int> syncAccountProgress({bool now = false}) async {
-    if (!isSupported || (_progressSynced && !now)) return 0;
+    final tv = YouTubeTvAccount.instance;
+    if (!tv.isSignedIn || (_progressSynced && !now)) return 0;
     final settings = YouTubeSettings.instance;
     await settings.load();
     if (!settings.syncHistory) return 0;
     _progressSynced = true;
-    final list = await accountProgress();
-    if (list == null) return 0;
+    final raw = await tv.browse('FEhistory');
+    if (raw == null) return 0;
+    final list = [
+      for (final i in raw)
+        if (((i['p'] as num?) ?? -1) >= 0)
+          (id: i['id'] as String, percent: (i['p'] as num).toDouble(), seconds: (i['s'] as num?)?.toInt() ?? 0),
+    ];
     final changed = await settings.mergeAccountProgress(list);
     appLogger.d('YouTube account progress: ${list.length} videos, $changed taken over');
     return changed;
   }
-
-  /// Fork: adds [videoId] to the signed-in account's Watch later on
-  /// youtube.com (the API may not change that list). Runs in the hidden view
-  /// like the comment likes; false when it could not be done.
-  static Future<bool> addToAccountWatchLater(String videoId) => _editWatchLater(videoId, add: true);
-
-  /// Fork: removes [videoId] from the account's Watch later on youtube.com.
-  static Future<bool> removeFromAccountWatchLater(String videoId) => _editWatchLater(videoId, add: false);
-
-  static Future<bool> _editWatchLater(String videoId, {required bool add}) async {
-    // Goes into the script as text: only a plain video id.
-    if (!RegExp(r'^[A-Za-z0-9_-]{6,20}$').hasMatch(videoId)) return false;
-    final action = add
-        ? "{ addedVideoId: '$videoId', action: 'ACTION_ADD_VIDEO' }"
-        : "{ removedVideoId: '$videoId', action: 'ACTION_REMOVE_VIDEO_BY_VIDEO_ID' }";
-    final r = await _runHidden(
-      Uri.https('www.youtube.com', '/'),
-      _watchLaterEditScript.replaceAll('__ACTION__', action),
-      add ? 'watch later add' : 'watch later remove',
-    );
-    return r != null && r['r'] == 'ok';
-  }
-
-  static const _watchLaterEditScript = r'''
-(() => {
-  const S = window.__plezyWl || (window.__plezyWl = { state: 'idle' });
-  if (S.state === 'running') return 'wait';
-  if (S.state === 'done') return S.result;
-  if (!window.ytcfg || !window.ytcfg.get || !window.ytcfg.get('INNERTUBE_API_KEY')) return 'wait';
-  S.state = 'running';
-  const run = async () => {
-    const cfg = window.ytcfg;
-    const cookie = (n) => {
-      const c = document.cookie.split('; ').find((x) => x.startsWith(n + '='));
-      return c ? c.substring(n.length + 1) : '';
-    };
-    const sapisid = cookie('SAPISID') || cookie('__Secure-3PAPISID');
-    if (!sapisid) return JSON.stringify({ r: 'signedout' });
-    const ts = Math.floor(Date.now() / 1000);
-    const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(ts + ' ' + sapisid + ' ' + location.origin));
-    const hex = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
-    const headers = {
-      'Content-Type': 'application/json',
-      'Authorization': 'SAPISIDHASH ' + ts + '_' + hex,
-      'X-Origin': location.origin,
-      'X-Goog-AuthUser': String(cfg.get('SESSION_INDEX') || 0),
-      'X-Youtube-Client-Name': String(cfg.get('INNERTUBE_CONTEXT_CLIENT_NAME') || 1),
-      'X-Youtube-Client-Version': String(cfg.get('INNERTUBE_CLIENT_VERSION') || ''),
-    };
-    const pageId = cfg.get('DELEGATED_SESSION_ID');
-    if (pageId) headers['X-Goog-PageId'] = String(pageId);
-    const visitor = cfg.get('VISITOR_DATA');
-    if (visitor) headers['X-Goog-Visitor-Id'] = String(visitor);
-    const res = await fetch('/youtubei/v1/browse/edit_playlist?key=' + cfg.get('INNERTUBE_API_KEY') + '&prettyPrint=false', {
-      method: 'POST',
-      credentials: 'include',
-      headers,
-      body: JSON.stringify({
-        context: cfg.get('INNERTUBE_CONTEXT'),
-        playlistId: 'WL',
-        actions: [__ACTION__],
-      }),
-    });
-    if (!res.ok) return JSON.stringify({ r: 'http', s: res.status });
-    const data = await res.json();
-    return JSON.stringify({ r: data.status === 'STATUS_SUCCEEDED' ? 'ok' : 'failed', s: data.status || '' });
-  };
-  run()
-    .then((v) => { S.result = v; })
-    .catch((e) => { S.result = JSON.stringify({ r: 'error', e: String(e) }); })
-    .finally(() => { S.state = 'done'; });
-  return 'wait';
-})()
-''';
 
   /// Fork: subscribed channels whose bell is set to "All".
   static Future<List<({String id, String title})>?> bellChannels() async {

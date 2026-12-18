@@ -9,11 +9,10 @@ import 'youtube_channels.dart';
 import 'youtube_service.dart';
 import 'youtube_settings.dart';
 import 'youtube_tv_account.dart';
-import 'youtube_webview.dart';
 
-/// Fork: the videos youtube.com recommends to the signed-in account, read
-/// from its home page in the hidden view and kept, so the row shows at once
-/// and is refreshed at most every [maxAge].
+/// Fork: the videos YouTube recommends to the account (sign-in with a
+/// code), kept so the row shows at once and is refreshed at most every
+/// [maxAge].
 class YouTubeRecommended extends ChangeNotifier {
   YouTubeRecommended._();
 
@@ -96,9 +95,8 @@ class YouTubeRecommended extends ChangeNotifier {
     return _running ??= _refresh().whenComplete(() => _running = null);
   }
 
-  /// Fork: from the sign-in with a code (any device) or the player's
-  /// youtube.com sign-in (Windows).
-  static bool get available => YouTubeWebView.isSupported || YouTubeTvAccount.instance.isSignedIn;
+  /// Fork: from the sign-in with a code.
+  static bool get available => YouTubeTvAccount.instance.isSignedIn;
 
   Future<bool> _refresh() async {
     if (!available) return false;
@@ -106,8 +104,8 @@ class YouTubeRecommended extends ChangeNotifier {
     notifyListeners();
     try {
       final tv = YouTubeTvAccount.instance;
-      final raw = tv.usedForLists ? await tv.recommended() : await YouTubeWebView.recommended();
-      appLogger.d('YouTube recommendations: ${raw?.length ?? 'no'} items read (${tv.usedForLists ? 'code sign-in' : 'player'})');
+      final raw = await tv.recommended();
+      appLogger.d('YouTube recommendations: ${raw?.length ?? 'no'} items read');
       if (raw == null) {
         appLogger.d('YouTube recommendations could not be read');
         return false;
@@ -122,10 +120,9 @@ class YouTubeRecommended extends ChangeNotifier {
               channelId: i['ci'] as String? ?? '',
               channelTitle: i['c'] as String? ?? '',
               thumbnailUrl: 'https://i.ytimg.com/vi/${i['id']}/hqdefault.jpg',
-              // No age found: treated as old and left out; from the sign-in
-              // with a code (whose tiles may not say) it stays.
+              // No age found (the TV tiles may not say): kept.
               publishedAt: ((i['a'] as num?)?.toInt() ?? -1) < 0
-                  ? (tv.usedForLists ? now : DateTime.fromMillisecondsSinceEpoch(0))
+                  ? now
                   : now.subtract(Duration(seconds: (i['a'] as num).toInt())),
               viewCount: (i['v'] as num?)?.toInt() ?? 0,
               isShort: false,

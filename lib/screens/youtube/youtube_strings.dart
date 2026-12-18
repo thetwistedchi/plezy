@@ -304,8 +304,8 @@ class YtStrings {
       _t('Estimated dislike counts (returnyoutubedislike.com)', 'Geschätzte Dislikes (returnyoutubedislike.com)');
   static String get historySync => _t('Add watched videos to my YouTube history', 'Gesehene Videos zu meinem YouTube-Verlauf hinzufügen');
   static String get historySyncSub => _t(
-    'YouTube does not record videos played here. With this on, after each video you watched for at least 30 seconds the app opens its YouTube page in the background with the signed-in player account, muted at the point where you stopped, for about 15 seconds. That adds it to your history and shows your progress on youtube.com. It uses a few MB of data per video, counts as one more view, may load an ad without YouTube Premium, and is not an official YouTube feature, so it can stop working when YouTube changes its pages. When switched on, the videos watched in the app before are added too, one after another in the background while the app runs (about 15 seconds and a few MB each). It also works the other way: where you got further on another device (your YouTube history), Continue watching picks up from there. Needs "Sign in for the player".',
-    'YouTube zeichnet hier abgespielte Videos nicht auf. Ist dies an, öffnet die App nach jedem Video, das du mindestens 30 Sekunden geschaut hast, dessen YouTube-Seite im Hintergrund mit dem angemeldeten Player-Konto, stumm an der Stelle, an der du aufgehört hast, für etwa 15 Sekunden. So landet es in deinem Verlauf und dein Fortschritt erscheint auf youtube.com. Das braucht ein paar MB Daten pro Video, zählt als ein weiterer Aufruf, kann ohne YouTube Premium Werbung laden und ist keine offizielle YouTube-Funktion, kann also aufhören zu funktionieren, wenn YouTube seine Seiten ändert. Beim Einschalten werden auch die zuvor in der App geschauten Videos hinzugefügt, nacheinander im Hintergrund, solange die App läuft (etwa 15 Sekunden und ein paar MB pro Video). Das geht auch umgekehrt: Wo du auf einem anderen Gerät weiter gekommen bist (dein YouTube-Verlauf), setzt „Weiterschauen" dort an. Setzt „Für den Player anmelden" voraus.',
+    'YouTube does not record videos played in the app. With this on, every video you watched for at least 30 seconds is reported to your YouTube history through the sign-in with a code, with the point where you stopped. Videos watched in the app before are added too. It also works the other way: where you got further on another device, Continue watching picks up from there.',
+    'YouTube zeichnet in der App abgespielte Videos nicht auf. Ist dies an, wird jedes Video, das du mindestens 30 Sekunden geschaut hast, über die Anmeldung mit Code an deinen YouTube-Verlauf gemeldet, mit der Stelle, an der du aufgehört hast. Zuvor in der App geschaute Videos kommen auch dazu. Das geht auch umgekehrt: Wo du auf einem anderen Gerät weiter gekommen bist, setzt „Weiterschauen“ dort an.',
   );
   // Fork: send every watched video to the YouTube history again.
   static String get historyResyncAll => _t('Sync all watched videos again', 'Alle geschauten Videos neu abgleichen');
@@ -319,8 +319,6 @@ class YtStrings {
   );
   static String historySyncProgress(int done, int total) =>
       _t('Syncing watched videos: $done of $total', 'Geschaute Videos werden abgeglichen: $done von $total');
-  static String get historySyncChecking =>
-      _t('Checking the YouTube history…', 'YouTube-Verlauf wird geprüft…');
   static String get historyResyncStart => _t('Sync again', 'Neu abgleichen');
   static String get historySyncNow => _t('Sync watched videos now', 'Geschaute Videos jetzt abgleichen');
   static String historySyncNowSub(int n) => n == 0
@@ -494,13 +492,7 @@ class YtStrings {
         'Takeout importieren. Die Google-Anmeldung ist optional und bringt automatischen Import, Likes und Kommentare.',
   );
   static String get addChannelsNoAccount => _t('Add channels', 'Kanäle hinzufügen');
-  static String get signInOptional => _t('Sign in with Google (optional)', 'Mit Google anmelden (optional)');
   static String get channels => _t('Channels', 'Kanäle');
-  static String get importWatchLater => _t('Load Watch later from YouTube', 'Später ansehen von YouTube laden');
-  static String get importWatchLaterSub => _t(
-    'Shows your Watch later list from youtube.com as its own list next to the app\'s (signed-in player needed)',
-    'Zeigt deine Später-ansehen-Liste von youtube.com als eigene Liste neben der der App (angemeldeter Player nötig)',
-  );
   static String get importBells => _t('Import bell channels as favourites', 'Glocken-Kanäle als Favoriten übernehmen');
   static String get importBellsSub => _t(
     'Channels whose bell is set to "All" on youtube.com become favourites (with notifications)',
@@ -508,11 +500,9 @@ class YtStrings {
   );
   static String get importRunning => _t('Reading your YouTube account…', 'Lese dein YouTube-Konto…');
   static String get importFailed => _t(
-    'Could not read your YouTube account. Is the player signed in (YouTube settings)?',
-    'Dein YouTube-Konto konnte nicht gelesen werden. Ist der Player angemeldet (YouTube-Einstellungen)?',
+    'Could not read your YouTube account. Is the player signed in (YouTube settings, player account)?',
+    'Dein YouTube-Konto konnte nicht gelesen werden. Ist der Player angemeldet (YouTube-Einstellungen, Player-Konto)?',
   );
-  static String importWatchLaterDone(int total) =>
-      _t('$total videos in YouTube Watch later', '$total Videos in YouTube: Später ansehen');
   static String accountWatchLaterCount(int n) => _t('YouTube Watch later ($n)', 'YouTube: Später ansehen ($n)');
   static String get tvSignIn => _t('Sign in with a code', 'Mit Code anmelden');
   static String get tvSignInSub => _t(
@@ -520,10 +510,6 @@ class YtStrings {
     'Meldet dein YouTube-Konto an wie TV-Apps: Code am Handy oder PC eingeben. Für Abos, „Später ansehen“, Verlauf, Playlists, Empfehlungen, Likes und Abonnieren, ohne Google-Cloud-Projekt.',
   );
   static String get tvImportSubs => _t('Import subscriptions', 'Abos importieren');
-  static String get tvHistorySyncSub => _t(
-    'Videos watched in the app for at least 30 seconds go into your YouTube history.',
-    'Videos, die in der App mindestens 30 Sekunden liefen, kommen in deinen YouTube-Verlauf.',
-  );
   static String get tvImportSubsFailed =>
       _t('Could not read the subscriptions. Try again later.', 'Die Abos konnten nicht gelesen werden. Versuch es später nochmal.');
   static String tvImportSubsDone(int added) =>

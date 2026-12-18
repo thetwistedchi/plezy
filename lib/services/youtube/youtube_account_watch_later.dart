@@ -5,11 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'youtube_service.dart';
 import 'youtube_tv_account.dart';
-import 'youtube_webview.dart';
 
-/// Fork: the Watch later list of the signed-in YouTube account, read from
-/// youtube.com (the API no longer hands it out) and kept apart from the
-/// app's own watch list.
+/// Fork: the Watch later list of the YouTube account (sign-in with a code;
+/// the API no longer hands it out), kept apart from the app's own watch list.
 class YouTubeAccountWatchLater extends ChangeNotifier {
   YouTubeAccountWatchLater._();
 
@@ -41,17 +39,17 @@ class YouTubeAccountWatchLater extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Reads the list from youtube.com again. False when it could not be read
-  /// (player not signed in, page changed).
+  /// Reads the list again. False when it could not be read (not signed in
+  /// with a code, interface changed).
   Future<bool> refresh() async {
     await load();
     loading = true;
     notifyListeners();
     try {
-      // Fork: from the TV sign-in where the player isn't signed in.
+      // Fork: through the sign-in with a code.
       final tv = YouTubeTvAccount.instance;
       await tv.load();
-      final raw = tv.usedForLists ? await tv.browse('VLWL', pages: 10) : await YouTubeWebView.watchLater();
+      final raw = await tv.browse('VLWL', pages: 10);
       if (raw == null) return false;
       _items = [
         for (final i in raw)
@@ -86,9 +84,7 @@ class YouTubeAccountWatchLater extends ChangeNotifier {
     await load();
     final tv = YouTubeTvAccount.instance;
     await tv.load();
-    final ok = tv.usedForLists
-        ? await tv.editWatchLater(video.id, add: true)
-        : await YouTubeWebView.addToAccountWatchLater(video.id);
+    final ok = await tv.editWatchLater(video.id, add: true);
     if (!ok) return false;
     _items
       ..removeWhere((v) => v.id == video.id)
@@ -104,9 +100,7 @@ class YouTubeAccountWatchLater extends ChangeNotifier {
     await load();
     final tv = YouTubeTvAccount.instance;
     await tv.load();
-    final ok = tv.usedForLists
-        ? await tv.editWatchLater(videoId, add: false)
-        : await YouTubeWebView.removeFromAccountWatchLater(videoId);
+    final ok = await tv.editWatchLater(videoId, add: false);
     if (!ok) return false;
     _items.removeWhere((v) => v.id == videoId);
     await _prefs!.setString(_kKey, jsonEncode([for (final v in _items) v.toJson()]));

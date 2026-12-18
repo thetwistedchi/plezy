@@ -51,12 +51,6 @@ class YouTubeTvAccount extends ChangeNotifier {
 
   bool get isSignedIn => _refreshToken.isNotEmpty;
 
-  /// Whether the account lists come from this sign-in. Fork: always when
-  /// signed in, also next to the player's youtube.com sign-in on Windows:
-  /// direct requests are faster than the hidden page, which then only
-  /// serves playback (Premium), bell channels and comment likes.
-  bool get usedForLists => isSignedIn;
-
   /// The running sign-in: the code to enter and where.
   final ValueNotifier<({String code, String url})?> pending = ValueNotifier(null);
   bool _cancelled = false;

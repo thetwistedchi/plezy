@@ -14,7 +14,6 @@ import 'browser_history.dart';
 import 'browser_native.dart';
 import 'video_download/video_downloader.dart';
 import 'browser_settings.dart';
-import '../youtube/youtube_webview.dart';
 
 class BrowserTabState {
   BrowserTabState(this.id, {this.url, this.title = '', this.isPrivate = false});
@@ -358,8 +357,6 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setShown(bool shown) async {
     if (_shown == shown) return;
     _shown = shown;
-    // Fork: YouTube's hidden history view would show through the page.
-    YouTubeWebView.hiddenVisitBlockers.value += shown ? 1 : -1;
     appLogger.d('Browser: ${shown ? 'shown' : 'hidden'} (${tabs.length} tabs, ${tabs.where((t) => t.live).length} running)');
     if (shown) {
       _hiddenSince = null;

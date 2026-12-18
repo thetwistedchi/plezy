@@ -1832,7 +1832,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             onPressed: () => _togglePanel(_SidePanel.queue),
           ),
           // Fork: Watch later of the YouTube account.
-          if (YouTubeWebView.isSupported && _show('accountWatchLater'))
+          if (YouTubeTvAccount.instance.isSignedIn && _show('accountWatchLater'))
             ListenableBuilder(
               listenable: YouTubeAccountWatchLater.instance,
               builder: (context, _) {

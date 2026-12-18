@@ -8,7 +8,6 @@ import '../../i18n/retro_strings.dart';
 import '../../mpv/mpv.dart';
 import '../../services/playback_coordinator.dart';
 import '../../utils/app_logger.dart';
-import '../../services/youtube/youtube_webview.dart';
 import '../../widgets/app_icon.dart';
 
 /// Fork: plays a video found on a web page in the app's own player (mpv),
@@ -48,9 +47,6 @@ class _WebVideoPlayerScreenState extends State<WebVideoPlayerScreen> {
   @override
   void initState() {
     super.initState();
-    // The video plane sits beneath Flutter, where YouTube's hidden history
-    // view would show through.
-    YouTubeWebView.hiddenVisitBlockers.value++;
     unawaited(_start());
     _poke();
   }
@@ -104,7 +100,6 @@ class _WebVideoPlayerScreenState extends State<WebVideoPlayerScreen> {
   @override
   void dispose() {
     _disposed = true;
-    YouTubeWebView.hiddenVisitBlockers.value--;
     _hide?.cancel();
     for (final s in _subs) {
       unawaited(s.cancel());
