@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../services/youtube/youtube_service.dart';
+import '../../services/youtube/youtube_settings.dart';
 import '../../services/youtube/youtube_watchlist.dart';
 import '../../theme/mono_tokens.dart';
+import '../../theme/player_style.dart';
 import '../../widgets/app_icon.dart';
 import 'youtube_player_screen.dart';
 import 'youtube_routes.dart';
@@ -111,12 +113,21 @@ class _YouTubePlaylistScreenState extends State<YouTubePlaylistScreen> {
                     ),
                   ),
                 ),
-                SliverPadding(
+                // Fork: watch state per video (progress bar, Watched).
+                ListenableBuilder(
+                  listenable: YouTubeSettings.instance,
+                  builder: (context, _) => SliverPadding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
                   sliver: SliverList.builder(
                     itemCount: videos.length,
                     itemBuilder: (context, i) {
                       final v = videos[i];
+                      final settings = YouTubeSettings.instance;
+                      final fraction = settings.progressFraction(v.id);
+                      final done = (fraction ?? 0) >= 0.95;
+                      final started = fraction != null && fraction > 0;
+                      final accent = playerActiveColor(context);
+                      final gradient = PlayerStyle.of(context).progressGradient;
                       return InkWell(
                         borderRadius: BorderRadius.circular(mono.radiusMd),
                         onTap: () => _play(i),
@@ -140,16 +151,48 @@ class _YouTubePlaylistScreenState extends State<YouTubePlaylistScreen> {
                                         CachedNetworkImage(imageUrl: url, fit: BoxFit.cover)
                                       else
                                         ColoredBox(color: mono.surface),
+                                      if (done || (settings.isWatched(v.id) && !started))
+                                        Positioned(
+                                          left: 4,
+                                          bottom: 7,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                            color: Colors.black.withValues(alpha: 0.75),
+                                            child: Text(
+                                              YtStrings.watched,
+                                              style: const TextStyle(color: Colors.white, fontSize: 11),
+                                            ),
+                                          ),
+                                        ),
                                       if (v.duration > Duration.zero)
                                         Positioned(
                                           right: 4,
-                                          bottom: 4,
+                                          bottom: 7,
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                                             color: Colors.black.withValues(alpha: 0.75),
                                             child: Text(
                                               YtStrings.duration(v.duration),
                                               style: const TextStyle(color: Colors.white, fontSize: 11),
+                                            ),
+                                          ),
+                                        ),
+                                      if (started)
+                                        Positioned(
+                                          left: 0,
+                                          right: 0,
+                                          bottom: 0,
+                                          height: 4,
+                                          child: FractionallySizedBox(
+                                            alignment: Alignment.centerLeft,
+                                            widthFactor: (fraction ?? 0).clamp(0.02, 1.0),
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                gradient: gradient != null && gradient.length >= 2
+                                                    ? LinearGradient(colors: gradient)
+                                                    : null,
+                                                color: gradient == null || gradient.length < 2 ? accent : null,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -185,6 +228,7 @@ class _YouTubePlaylistScreenState extends State<YouTubePlaylistScreen> {
                       );
                     },
                   ),
+                ),
                 ),
               ],
             ),
