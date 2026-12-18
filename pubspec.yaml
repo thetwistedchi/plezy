@@ -134,6 +134,10 @@ dev_dependencies:
   analyzer: 10.2.0
 
 dependency_overrides:
+  # Fork: vendored 1.2.1 with the pending-read fix of 1.2.2 (which needs
+  # win32 6); without it Discord's new desktop client was never found.
+  dart_discord_presence:
+    path: packages/dart_discord_presence
   # background_downloader 9.6.2 requires hosted connectivity_plus; keep the
   # pinned git source for every consumer.
   connectivity_plus:
