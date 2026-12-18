@@ -385,7 +385,7 @@ class _ProfileSessionNavigatorState extends State<_ProfileSessionNavigator> {
     profileNavigationRegistry.detachNavigator(_navigatorKey);
     profileNavigationRegistry.detachMainScaffoldMessenger(_mainScaffoldMessengerKey);
     _miniPlayerInsets.dispose();
-    _musicRouteObserver.suppress.dispose();
+    _musicRouteObserver.dispose();
     super.dispose();
   }
 

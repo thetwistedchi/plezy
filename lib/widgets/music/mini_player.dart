@@ -10,6 +10,7 @@ import '../../i18n/strings.g.dart';
 import '../../media/ids.dart';
 import '../../media/media_item.dart';
 import '../../mixins/context_menu_tap_mixin.dart';
+import '../../screens/youtube/youtube_routes.dart' show kYouTubePlayerRouteName;
 import '../../services/music/music_playback_service.dart';
 import '../../theme/mono_motion.dart';
 import '../../theme/mono_tokens.dart';
@@ -19,20 +20,30 @@ import '../../utils/platform_detector.dart';
 import '../../utils/provider_extensions.dart';
 import '../../utils/video_player_navigation.dart';
 import '../media_context_menu.dart';
+import '../mini_player/video_mini_player.dart' show MinimizableRoute;
 import '../optimized_media_image.dart';
 import '../overlay_sheet.dart';
 import '../../theme/player_style.dart';
 import '../app_icon.dart';
 
 /// Suppresses the mini-player while the top PAGE route of the profile
-/// navigator is a full-screen playback surface (the video player or the
-/// now-playing screen). Popup routes (dialogs, menus) riding on top are
+/// navigator is a full-screen playback surface (the video player, the YouTube
+/// player or the now-playing screen). Popup routes (dialogs, menus) riding on top are
 /// skipped when resolving the "top" — a menu over now-playing must not
 /// resurface the mini-player, while a detail screen pushed above it must.
 ///
 /// Registered on the profile navigator's `observers` list by
 /// `profile_session_screen.dart` and provided to [MusicMiniPlayerOverlay].
 class MusicUiRouteObserver extends NavigatorObserver {
+  MusicUiRouteObserver() {
+    MinimizableRoute.minimizedRevision.addListener(_recompute);
+  }
+
+  void dispose() {
+    MinimizableRoute.minimizedRevision.removeListener(_recompute);
+    suppress.dispose();
+  }
+
   /// True while the mini-player should stay hidden for route reasons.
   final ValueNotifier<bool> suppress = ValueNotifier<bool>(false);
 
@@ -40,7 +51,7 @@ class MusicUiRouteObserver extends NavigatorObserver {
 
   static bool _isSuppressingRoute(Route<dynamic> route) {
     final name = route.settings.name;
-    return name == kVideoPlayerRouteName || name == kNowPlayingRouteName;
+    return name == kVideoPlayerRouteName || name == kNowPlayingRouteName || name == kYouTubePlayerRouteName;
   }
 
   void _recompute() {
@@ -48,6 +59,8 @@ class MusicUiRouteObserver extends NavigatorObserver {
     for (var i = _stack.length - 1; i >= 0; i--) {
       final route = _stack[i];
       if (route is PopupRoute) continue;
+      // Fork: a player minimized into its own bar covers nothing.
+      if (route is MinimizableRoute && route.minimized) continue;
       suppressing = _isSuppressingRoute(route);
       break;
     }
@@ -385,14 +398,13 @@ class _MiniPlayerCardState extends State<_MiniPlayerCard> with ContextMenuTapMix
                           tooltip: t.music.nextTrack,
                           onPressed: () => unawaited(service.next()),
                         ),
-                        if (widget.desktop)
-                          FocusableAction(
-                            icon: Symbols.close_rounded,
-                            iconColor: tk.textMuted,
-                            iconSize: 20,
-                            tooltip: t.music.stopPlayback,
-                            onPressed: widget.onDismissed,
-                          ),
+                        // Fork: on touch too, where only a swipe closed it.
+                        FocusableAction(
+                          icon: Symbols.stop_rounded,
+                          iconColor: tk.text,
+                          tooltip: t.music.stopPlayback,
+                          onPressed: widget.onDismissed,
+                        ),
                       ],
                     ),
                   ],

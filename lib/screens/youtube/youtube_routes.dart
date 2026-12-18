@@ -12,6 +12,9 @@ import 'youtube_strings.dart';
 /// [YouTubeHomeButton] can pop back to the tab in one step.
 const String _ytRoutePrefix = 'yt/';
 
+/// The player's route name; the music mini-player hides while it is on top.
+const String kYouTubePlayerRouteName = '${_ytRoutePrefix}player';
+
 /// The player route is [NoPageBackdropRoute]: its video is the native WebView
 /// beneath the Flutter view, which a painted backdrop would cover.
 /// Fork: on Android the video is a platform view inside the page, and there

@@ -15,11 +15,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../i18n/strings.g.dart';
 import '../../services/fullscreen_state_manager.dart';
 import '../../services/discord_rpc_service.dart';
+import '../../services/music/music_playback_service.dart';
 import '../../services/youtube/sponsorblock.dart';
 import '../../services/youtube/youtube_extras.dart';
 import '../../services/youtube/youtube_player_host.dart';
@@ -106,6 +108,10 @@ class YouTubePlayerScreen extends StatefulWidget {
       await launchUrl(video.watchUrl, mode: LaunchMode.externalApplication);
       return;
     }
+    // Fork: the music card is hidden over the player, so music must not keep
+    // playing under the video. Paused, not stopped: it is back afterwards.
+    final music = context.read<MusicPlaybackService?>();
+    if (music != null && music.isPlaying) unawaited(music.pause());
     // One player at a time: they share a single WebView.
     final current = _YouTubePlayerScreenState._current;
     if (current != null && current.mounted) {

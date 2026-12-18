@@ -14,6 +14,7 @@ import 'package:plezy/models/download_models.dart';
 import 'package:plezy/profiles/active_profile_provider.dart';
 import 'package:plezy/providers/download_provider.dart';
 import 'package:plezy/providers/multi_server_provider.dart';
+import 'package:plezy/screens/youtube/youtube_routes.dart';
 import 'package:plezy/services/music/music_playback_service.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/theme/mono_theme.dart';
@@ -159,7 +160,7 @@ void main() {
     TextDirection textDirection = TextDirection.ltr,
   }) {
     addTearDown(service.dispose);
-    addTearDown(observer.suppress.dispose);
+    addTearDown(observer.dispose);
     final multiServerProvider = testMultiServer().provider;
 
     return TranslationProvider(
@@ -200,7 +201,7 @@ void main() {
 
     expect(find.text('Dawn'), findsOneWidget);
     expect(find.text('Test Artist'), findsOneWidget);
-    expect(find.byType(IconButton), findsNWidgets(2)); // play/pause + next (mobile layout)
+    expect(find.byType(IconButton), findsNWidgets(3)); // play/pause + next + stop (mobile layout)
   });
 
   testWidgets('floats above the bottom bar in portrait and beside the rail in landscape', (tester) async {
@@ -388,7 +389,19 @@ void main() {
     expect(navigatorObserver.pushedRoutes.where((route) => route.settings.name == kNowPlayingRouteName), isEmpty);
   });
 
-  testWidgets('desktop close icon alone is 20px while transport icons remain 24px', (tester) async {
+  testWidgets('touch layout has a stop button that closes the card', (tester) async {
+    final service = _FakeMusicService(track: _track);
+
+    await tester.pumpWidget(wrap(service: service, observer: MusicUiRouteObserver()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(t.music.stopPlayback));
+    await tester.pumpAndSettle();
+
+    expect(service.stopCalls, 1);
+    expect(find.text('Dawn'), findsNothing);
+  });
+
+  testWidgets('desktop transport icons are all 24px', (tester) async {
     final service = _FakeMusicService(track: _track);
     final observer = MusicUiRouteObserver();
 
@@ -400,8 +413,8 @@ void main() {
         .toList();
 
     expect(icons, hasLength(4));
-    expect(icons.singleWhere((icon) => icon.icon == Symbols.close_rounded).size, 20);
-    expect(icons.where((icon) => icon.icon != Symbols.close_rounded).map((icon) => icon.size), everyElement(24));
+    expect(icons.last.icon, Symbols.stop_rounded);
+    expect(icons.map((icon) => icon.size), everyElement(24));
   });
 
   testWidgets('keyboard long-press anchors the context menu to the focused card instead of a stale pointer', (
@@ -452,26 +465,28 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('stays hidden while a named suppressing route is active', (tester) async {
-    final service = _FakeMusicService(track: _track);
-    final observer = MusicUiRouteObserver();
+  for (final name in [kNowPlayingRouteName, kYouTubePlayerRouteName]) {
+    testWidgets('stays hidden while $name is active', (tester) async {
+      final service = _FakeMusicService(track: _track);
+      final observer = MusicUiRouteObserver();
 
-    await tester.pumpWidget(wrap(service: service, observer: observer));
-    await tester.pumpAndSettle();
-    expect(find.text('Dawn'), findsOneWidget);
+      await tester.pumpWidget(wrap(service: service, observer: observer));
+      await tester.pumpAndSettle();
+      expect(find.text('Dawn'), findsOneWidget);
 
-    final route = MaterialPageRoute<void>(
-      settings: const RouteSettings(name: kNowPlayingRouteName),
-      builder: (_) => const SizedBox.shrink(),
-    );
-    observer.didPush(route, null);
-    await tester.pumpAndSettle();
-    expect(find.text('Dawn'), findsNothing);
+      final route = MaterialPageRoute<void>(
+        settings: RouteSettings(name: name),
+        builder: (_) => const SizedBox.shrink(),
+      );
+      observer.didPush(route, null);
+      await tester.pumpAndSettle();
+      expect(find.text('Dawn'), findsNothing);
 
-    observer.didRemove(route, null);
-    await tester.pumpAndSettle();
-    expect(find.text('Dawn'), findsOneWidget);
-  });
+      observer.didRemove(route, null);
+      await tester.pumpAndSettle();
+      expect(find.text('Dawn'), findsOneWidget);
+    });
+  }
 
   testWidgets('renders nothing without a current track', (tester) async {
     final service = _FakeMusicService();
