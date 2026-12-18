@@ -219,6 +219,15 @@ def check_getter_arrow() -> None:
                 report(path, i, "getter with '=' instead of '=>'")
 
 
+def check_conditional_null_index() -> None:
+    """`c ? a?['x'] : b` doesn't parse: the `?[` reads as a second `? :`."""
+    pattern = re.compile(r" \? [^;:]*\?\[[^;]*\s:\s")
+    for path in dart_files("lib"):
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if pattern.search(line) and not line.lstrip().startswith("//"):
+                report(path, i, "null-aware index `?[` inside a `? :`; use a variable")
+
+
 def check_release_notes() -> None:
     version_file = LIB / "retrowave_version.dart"
     if not version_file.exists():
@@ -237,6 +246,7 @@ def main() -> int:
     check_if_case_and()
     check_settings_backup()
     check_getter_arrow()
+    check_conditional_null_index()
     check_release_notes()
     if problems:
         print("Fork check found problems:")

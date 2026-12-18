@@ -281,7 +281,9 @@ class YouTubeTvAccount extends ChangeNotifier {
     var channelId = '';
     if (meta is Map && meta['lines'] is List && (meta['lines'] as List).isNotEmpty) {
       final first = (meta['lines'] as List).first;
-      final items = first is Map ? first['lineRenderer']?['items'] : null;
+      // No `?[` inside a conditional: it reads as a second `? :`.
+      final line = first is Map ? first['lineRenderer'] : null;
+      final items = line is Map ? line['items'] : null;
       if (items is List && items.isNotEmpty) channel = _text(items.first['lineItemRenderer']?['text']);
     }
     _walk(tile['menu'], (o) {
