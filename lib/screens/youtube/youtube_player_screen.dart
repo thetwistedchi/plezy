@@ -297,6 +297,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     unawaited(_host.release());
     _focusNode.dispose();
     _playFocus.dispose();
+    _topZone.dispose();
+    _ratingZone.dispose();
+    _timelineFocus.dispose();
+    _barZone.dispose();
     if (_enteredFullscreen) unawaited(FullscreenStateManager().exitFullscreen());
     super.dispose();
   }
@@ -1447,6 +1451,63 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   static final bool _tv = PlatformDetector.isTV();
   final _playFocus = FocusNode(debugLabel: 'youtube_play');
 
+  // Fork: the rows of the controls for Up/Down on a TV, top to bottom.
+  final _topZone = FocusNode(debugLabel: 'youtube_top_zone', canRequestFocus: false, skipTraversal: true);
+  final _ratingZone = FocusNode(debugLabel: 'youtube_rating_zone', canRequestFocus: false, skipTraversal: true);
+  final _timelineFocus = FocusNode(debugLabel: 'youtube_timeline');
+  final _barZone = FocusNode(debugLabel: 'youtube_bar_zone', canRequestFocus: false, skipTraversal: true);
+
+  /// Up goes bottom bar, timeline, like/dislike, top bar; Down back.
+  KeyEventResult _moveRow(int step) {
+    final current = FocusManager.instance.primaryFocus;
+    if (current == null) return KeyEventResult.ignored;
+    bool inZone(FocusNode zone) => current == zone || current.ancestors.contains(zone);
+    final zones = [_topZone, _ratingZone, _timelineFocus, _barZone];
+    final at = zones.indexWhere(inZone);
+    if (at < 0) return KeyEventResult.ignored;
+    for (var i = at + step; i >= 0 && i < zones.length; i += step) {
+      final zone = zones[i];
+      if (zone.context == null) continue;
+      if (zone == _timelineFocus) {
+        if (!_timelineFocus.canRequestFocus) continue;
+        _timelineFocus.requestFocus();
+        return KeyEventResult.handled;
+      }
+      if (zone == _barZone && _playFocus.context != null) {
+        _playFocus.requestFocus();
+        return KeyEventResult.handled;
+      }
+      // The control straight above or below.
+      final x = current.rect.center.dx;
+      FocusNode? best;
+      for (final n in zone.traversalDescendants) {
+        if (!n.canRequestFocus || n.context == null) continue;
+        if (best == null || (n.rect.center.dx - x).abs() < (best.rect.center.dx - x).abs()) best = n;
+      }
+      if (best == null) continue;
+      best.requestFocus();
+      return KeyEventResult.handled;
+    }
+    // Already at the top or bottom row: stay.
+    return KeyEventResult.handled;
+  }
+
+  /// Left/Right on the selected timeline seek 10 seconds.
+  KeyEventResult _onTimelineKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
+      _seekBy(key == LogicalKeyboardKey.arrowRight ? 10 : -10);
+      _scheduleHide();
+      return KeyEventResult.handled;
+    }
+    if (key.isSelectKey && event is KeyDownEvent) {
+      _togglePlay();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   KeyEventResult? _onTvKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
     final onVideo = node.hasPrimaryFocus;
@@ -1459,7 +1520,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         });
       }
       // Moving around the controls keeps them up.
-      if (event is KeyDownEvent || event is KeyRepeatEvent) _scheduleHide();
+      if (event is KeyDownEvent || event is KeyRepeatEvent) {
+        _scheduleHide();
+        if (key == LogicalKeyboardKey.arrowUp) return _moveRow(-1);
+        if (key == LogicalKeyboardKey.arrowDown) return _moveRow(1);
+      }
       return KeyEventResult.ignored;
     }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return null;
@@ -1942,7 +2007,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   Widget _buildTopBar(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
+    return Focus(
+      focusNode: _topZone,
+      canRequestFocus: false,
+      skipTraversal: true,
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: Row(
         children: [
@@ -2090,6 +2159,24 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     final visibleSegments = _settings.showSegmentsOnTimeline ? _segments : const <SponsorSegment>[];
     final hasNext = _index < _queue.length - 1;
     final hasPrevious = _index > 0;
+    final timeline = Focus(
+      focusNode: _timelineFocus,
+      canRequestFocus: _tv && _duration > 0,
+      skipTraversal: !_tv,
+      onKeyEvent: _onTimelineKey,
+      child: _Timeline(
+        position: _position,
+        duration: _duration,
+        buffered: _buffered,
+        chapters: _chapters,
+        segments: visibleSegments,
+        gradient: style.progressGradient ?? [accent, accent],
+        thumbGlow: style.progressGlow ?? accent,
+        storyboard: _storyboard,
+        onSeek: _seek,
+        onHoverChanged: (hovering) => _pointerOnControls = hovering,
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 0, 28, 18),
@@ -2099,7 +2186,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           if (_show('rating'))
             Align(
             alignment: Alignment.centerRight,
-            child: _RatingPill(
+            child: Focus(
+              focusNode: _ratingZone,
+              canRequestFocus: false,
+              skipTraversal: true,
+              child: _RatingPill(
               likes: _likeCount,
               dislikes: _votes?.dislikes,
               enabled: _canRate,
@@ -2108,23 +2199,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               onLike: () => unawaited(_rateVideo('like')),
               onDislike: () => unawaited(_rateVideo('dislike')),
             ),
+            ),
           ),
-          _Timeline(
-            position: _position,
-            duration: _duration,
-            buffered: _buffered,
-            chapters: _chapters,
-            segments: visibleSegments,
-            gradient: style.progressGradient ?? [accent, accent],
-            thumbGlow: style.progressGlow ?? accent,
-            storyboard: _storyboard,
-            onSeek: _seek,
-            onHoverChanged: (hovering) => _pointerOnControls = hovering,
-          ),
+          // Fork: selectable with the remote on a TV (Left/Right seek).
+          if (_tv) _FocusRing(child: timeline) else timeline,
           const SizedBox(height: 6),
           // Fork: Left/Right walk the bar one control at a time (the
           // default search jumped or stuck on the wide gap in the middle).
           Focus(
+            focusNode: _barZone,
             canRequestFocus: false,
             skipTraversal: true,
             onKeyEvent: _onBarKey,
@@ -2617,7 +2700,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     return current;
   }
 
-  static String _trim(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+  static String _trim(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString());
 }
 
 String _formatTime(double seconds) {
