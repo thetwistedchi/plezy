@@ -8,7 +8,7 @@
 
 An unofficial fork of [Plezy](https://github.com/edde746/plezy) for Windows and Android / Android TV. It keeps everything Plezy does and adds a retrowave look, ratings from the major movie sites, Plex's free movies and shows, a YouTube tab and a built-in browser.
 
-Current version: **1.4.6.3**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
+Current version: **1.5**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
 
 ## Download
 
@@ -76,14 +76,14 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - Podcasts: ad chapters are skipped, a fixed intro and outro can be cut per podcast, and each episode shows its release date.
 - Volume levelling (ReplayGain or automatic), fading between albums, an equalizer, night mode, lyrics from LRCLIB when the server has none, scrobbling to ListenBrainz and Last.fm, music statistics, and Plex radio stations and "Sonically similar".
 
-**YouTube** (Windows only)
+**YouTube** (Windows; Android as a beta)
 - A tab with the newest videos of the channels you follow, channel groups, your own playlists, YouTube Watch later (adding and removing videos with a signed-in account) and bell subscriptions imported from your account, **Continue where you left off**, search, a minimum length filter, a word filter, NEW markers, a notification history, Play all in different orders, audio only, speed and captions per channel, channel playlists, played with the retrowave controls, SponsorBlock, DeArrow, chapters, captions, audio tracks, a watchlist, comments (liking them with a signed-in account), a **Recommended** row from the signed-in account (last week, mostly subscribed channels), Play next / Play later, watch progress taken over from your YouTube history and Return YouTube Dislike counts. No account is needed; Google sign-in is optional, and YouTube Premium works through the player's own sign-in.
 
 **Android and Android TV**
 - Free on plex.tv is controlled with the remote.
 - The browser works with the remote: it selects links and buttons, offers an optional pointer, and a phone can be used as remote through a QR code.
 - Holding Back goes to the home screen, and **Remote shortcuts** under Settings lists what each button does.
-- No YouTube tab.
+- YouTube tab as a beta: browsing, search and History / Watch later through sign-in with a code; videos open in the YouTube app.
 
 **Your viewing**
 - **Kids library**: the kids, family and animation movies and shows of all servers up to an age limit you choose, with filters, as an entry in the libraries list and a Home row, with a "New in Kids" row for titles added lately.
@@ -104,7 +104,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 ## Known limitations
 
 - Windows is the main platform. Android gets less testing, and the macOS build is experimental (no YouTube tab, no browser).
-- The YouTube tab is Windows only.
+- The YouTube tab on Android is a beta and has no built-in player yet.
 - The browser on Android is a beta: file downloads can't be paused (video downloads can), websites get no camera, microphone or location access, and private tabs need a recent Android System WebView.
 - Free on plex.tv plays in Plex Web with Plex's ads, not in the app's own player.
 - Upcoming movies and Upcoming on disc use Trakt's dates, which are mostly the US release.
