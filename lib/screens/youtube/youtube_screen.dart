@@ -887,7 +887,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
       },
       child: CustomScrollView(
         slivers: [
-          if (!pinHeader) SliverToBoxAdapter(child: header),
+          // Fork: anything in the header (or the Continue card) selected with
+          // the remote scrolls the page fully up, so the title isn't cut off.
+          if (!pinHeader) SliverToBoxAdapter(child: _ScrollTopOnFocus(child: header)),
           // Fork: on Android the group is a chip in the header row.
           if (!searching && !_smallPills)
           SliverPadding(
@@ -906,7 +908,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
           if (_resumeVideo() case final resume? when !searching)
             SliverPadding(
               padding: EdgeInsets.fromLTRB(32, _smallPills ? 8 : 16, 32, 0),
-              sliver: SliverToBoxAdapter(child: _ResumeCard(video: resume.video, progress: resume.progress)),
+              sliver: SliverToBoxAdapter(
+                child: _ScrollTopOnFocus(child: _ResumeCard(video: resume.video, progress: resume.progress)),
+              ),
             ),
           if (_service.isLoading && !searching)
             SliverPadding(
@@ -1821,6 +1825,32 @@ class _RecommendedRowState extends State<_RecommendedRow> {
   final target = small ? 230.0 : 360.0;
   final columns = ((available + spacing) / (target + spacing)).ceil().clamp(1, 12);
   return (width: (available - spacing * (columns - 1)) / columns, spacing: spacing, columns: columns);
+}
+
+/// Fork: scrolls the enclosing list back to its top when something inside
+/// [child] gets the focus.
+class _ScrollTopOnFocus extends StatelessWidget {
+  const _ScrollTopOnFocus({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) {
+        if (!focused) return;
+        // After the default scroll into view, which would stop at the item.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final position = Scrollable.maybeOf(context)?.position;
+          if (position == null || position.pixels <= 0) return;
+          unawaited(position.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut));
+        });
+      },
+      child: child,
+    );
+  }
 }
 
 class _VideoCard extends StatefulWidget {
