@@ -261,7 +261,10 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
           ),
         ],
       ),
-      body: ListenableBuilder(
+      // Fork: a clearly visible focus on TV remotes (rows and buttons).
+      body: Theme(
+        data: _focusTheme(theme, accent),
+        child: ListenableBuilder(
         listenable: _settings,
         builder: (context, _) {
           if (!_settings.isLoaded) return const Center(child: CircularProgressIndicator());
@@ -275,6 +278,11 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (!YouTubeWebView.isSupported) ...[
+                        _SectionTitle(YtStrings.tvSignIn),
+                        _TvSignInCard(accent: accent, autofocus: true),
+                        const SizedBox(height: 24),
+                      ],
                       _SectionTitle(YtStrings.account),
                       _Card(
                         children: [
@@ -634,11 +642,13 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
                         ],
                       ),
                       // Fork: sign-in with a code (as on a TV): the
-                      // account lists on devices whose player can't sign in
-                      // to youtube.com (Android).
-                      const SizedBox(height: 24),
-                      _SectionTitle(YtStrings.tvSignIn),
-                      _TvSignInCard(accent: accent),
+                      // account lists where the player can't sign in to
+                      // youtube.com. On Android it sits at the top.
+                      if (YouTubeWebView.isSupported) ...[
+                        const SizedBox(height: 24),
+                        _SectionTitle(YtStrings.tvSignIn),
+                        _TvSignInCard(accent: accent),
+                      ],
                       if (YouTubeWebView.isSupported) ...[
                         const SizedBox(height: 24),
                         _SectionTitle(YtStrings.playerAccount),
@@ -869,6 +879,7 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
           );
         },
       ),
+      ),
     );
   }
 }
@@ -876,9 +887,10 @@ class _YouTubeSettingsScreenState extends State<YouTubeSettingsScreen> {
 /// Fork: the TV-style sign-in: shows the code to enter at google.com/device
 /// while it waits, then the account and a sign-out.
 class _TvSignInCard extends StatefulWidget {
-  const _TvSignInCard({required this.accent});
+  const _TvSignInCard({required this.accent, this.autofocus = false});
 
   final Color accent;
+  final bool autofocus;
 
   @override
   State<_TvSignInCard> createState() => _TvSignInCardState();
@@ -922,6 +934,9 @@ class _TvSignInCardState extends State<_TvSignInCard> {
         return _Card(
           children: [
             ListTile(
+              // Fork: the whole row starts the sign-in, so the remote reaches it.
+              autofocus: widget.autofocus && !_account.isSignedIn,
+              onTap: pending != null || _account.isSignedIn ? null : () => unawaited(_signIn()),
               leading: AppIcon(Symbols.tv_rounded, color: widget.accent),
               title: Text(YtStrings.tvSignIn),
               subtitle: Text(
@@ -1020,6 +1035,30 @@ class _Card extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
+}
+
+/// Fork: rows and buttons show a bold outline and tint when focused, so the
+/// TV remote's position is easy to see.
+ThemeData _focusTheme(ThemeData theme, Color accent) {
+  final focusFill = accent.withValues(alpha: 0.28);
+  WidgetStateProperty<BorderSide?> side(BorderSide? idle) =>
+      WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.focused) ? BorderSide(color: accent, width: 3) : idle);
+  final overlay = WidgetStateProperty.resolveWith<Color?>((s) => s.contains(WidgetState.focused) ? focusFill : null);
+  return theme.copyWith(
+    focusColor: focusFill,
+    filledButtonTheme: FilledButtonThemeData(
+      style: (theme.filledButtonTheme.style ?? const ButtonStyle()).copyWith(side: side(null), overlayColor: overlay),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: (theme.outlinedButtonTheme.style ?? const ButtonStyle()).copyWith(
+        side: side(BorderSide(color: theme.colorScheme.outline)),
+        overlayColor: overlay,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: (theme.textButtonTheme.style ?? const ButtonStyle()).copyWith(side: side(null), overlayColor: overlay),
+    ),
+  );
 }
 
 ButtonStyle _segmentStyle(BuildContext context) {
