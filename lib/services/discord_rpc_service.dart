@@ -400,6 +400,17 @@ class DiscordRPCService {
         if (name.toLowerCase().startsWith('discord-ipc')) names.add(name);
       }
       appLogger.d('Discord RPC: pipes found: ${names.isEmpty ? 'none' : names.join(', ')}');
+      // Opening it ourselves gives Windows' reason (access denied: Discord
+      // runs as administrator; busy: all its connections are taken).
+      for (final name in names) {
+        try {
+          final pipe = await File('\\\\.\\pipe\\$name').open(mode: FileMode.append);
+          await pipe.close();
+          appLogger.d('Discord RPC: $name opens fine');
+        } on FileSystemException catch (e) {
+          appLogger.d('Discord RPC: $name cannot be opened: ${e.osError?.message} (${e.osError?.errorCode})');
+        }
+      }
     } catch (e) {
       appLogger.d('Discord RPC: could not list pipes', error: e);
     }
