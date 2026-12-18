@@ -29,7 +29,17 @@ import 'youtube_routes.dart';
 /// Fork: the YouTube settings' pages. The settings open on a short list of
 /// them, each a page of its own, so the remote never has to scroll through
 /// everything.
-enum YouTubeSettingsPage { account, feed, player, channels, community, advanced }
+enum YouTubeSettingsPage {
+  account,
+  feed,
+  player,
+  channels,
+  community,
+  advanced,
+
+  /// Fork: the player's button switches, opened from the Player page.
+  playerButtons,
+}
 
 typedef _Page = YouTubeSettingsPage;
 
@@ -584,9 +594,27 @@ if (p == _Page.account) ...[
                         ],
                       ),
                       ],
+                      // Fork: one row on the Player page opens the switches.
                       if (p == _Page.player && hasPlayer) ...[
                       const SizedBox(height: 24),
-                      _SectionTitle(YtStrings.playerButtons),
+                      _Card(
+                        children: [
+                          ListTile(
+                            leading: AppIcon(Symbols.smart_button_rounded, color: accent),
+                            title: Text(YtStrings.playerButtons),
+                            subtitle: Text(
+                              YtStrings.playerButtonsCount(
+                                YouTubeSettings.playerButtons.where(_settings.showButton).length,
+                                YouTubeSettings.playerButtons.length,
+                              ),
+                            ),
+                            trailing: AppIcon(Symbols.chevron_right_rounded, color: mono.textMuted),
+                            onTap: () => unawaited(YouTubeSettingsScreen.open(context, YouTubeSettingsPage.playerButtons)),
+                          ),
+                        ],
+                      ),
+                      ],
+                      if (p == _Page.playerButtons && hasPlayer) ...[
                       _Card(
                         children: [
                           // Fork: off means "in the ⋮ menu", not gone.
@@ -954,6 +982,7 @@ extension on _YouTubeSettingsScreenState {
     YouTubeSettingsPage.channels => YtStrings.settingsChannels,
     YouTubeSettingsPage.community => YtStrings.settingsCommunity,
     YouTubeSettingsPage.advanced => YtStrings.settingsAdvanced,
+    YouTubeSettingsPage.playerButtons => YtStrings.playerButtons,
   };
 
   /// Fork: the settings' first page: one row per page, account first.

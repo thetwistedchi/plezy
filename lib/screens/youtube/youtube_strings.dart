@@ -344,6 +344,8 @@ class YtStrings {
   static String get sleepActiveEnd => _t('Stops after this video', 'Stoppt nach diesem Video');
   static String get sleepDone => _t('Sleep timer: paused.', 'Sleep-Timer: pausiert.');
   static String get playerButtons => _t('Player buttons', 'Player-Buttons');
+  static String playerButtonsCount(int shown, int total) =>
+      _t('$shown of $total in the bar, the rest in the ⋮ menu', '$shown von $total in der Leiste, der Rest im ⋮-Menü');
   static String get playerButtonsHint => _t(
     'Switched on: a button in the player\'s bar. Switched off: in the player\'s ⋮ menu.',
     'An: ein Button in der Leiste des Players. Aus: im ⋮-Menü des Players.',
