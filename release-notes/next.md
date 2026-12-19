@@ -1,1 +1,2 @@
 - YouTube player on TV: Back closes an open side panel (description, comments, queue, channel) and returns to the controls; the description can be scrolled with Up and Down.
+- Android phones and tablets: swiping from the top or bottom edge to bring up the system bars no longer scrolls the page behind them.

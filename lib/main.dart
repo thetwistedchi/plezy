@@ -46,6 +46,7 @@ import 'services/fullscreen_state_manager.dart';
 import 'services/settings_service.dart';
 import 'services/title_track_memory.dart';
 import 'services/agent_control_service.dart';
+import 'widgets/edge_swipe_guard.dart';
 import 'widgets/agent_control_scope.dart';
 import 'widgets/settings_builder.dart';
 import 'utils/iphone_duo.dart';
@@ -2085,7 +2086,9 @@ class _AppShell extends StatelessWidget {
 /// below would leave global snackbars at the car's native density while the rest of the
 /// interface grew.
 Widget rootShell(Widget? child) {
-  return AppSystemUiStyle(
+  // Fork: edge swipes for the system bars don't scroll the page.
+  return EdgeSwipeGuard(
+    child: AppSystemUiStyle(
     child: IphoneDuoScope(
       child: FormFactorScale(
         child: ScaffoldMessenger(
@@ -2099,6 +2102,7 @@ Widget rootShell(Widget? child) {
           ),
         ),
       ),
+    ),
     ),
   );
 }
