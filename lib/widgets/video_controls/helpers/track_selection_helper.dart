@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../i18n/strings.g.dart';
-import '../../../theme/mono_tokens.dart';
+import '../../../theme/player_style.dart';
 import '../../../utils/track_label_builder.dart';
 import '../../../widgets/focusable_list_tile.dart';
 
@@ -82,12 +82,17 @@ class TrackSelectionHelper {
     VoidCallback? onSecondaryTap,
     Widget? badge,
   }) {
-    final primaryColor = Theme.of(context).colorScheme.primary;
+    // Fork: the chosen track was drawn in the theme's primary colour, which
+    // was hard to read on the sheet (magenta on purple). Now it stays light
+    // and bold, marked by the player's active colour on the check; the
+    // details line is lighter too.
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final accent = playerActiveColor(context);
     Widget? trailing;
     if (badge != null) {
       trailing = badge;
     } else if (isSelected) {
-      trailing = AppIcon(Symbols.check_rounded, fill: 1, color: primaryColor);
+      trailing = AppIcon(Symbols.check_rounded, fill: 1, color: accent);
     }
 
     Widget tile = FocusableListTile(
@@ -96,7 +101,7 @@ class TrackSelectionHelper {
       selected: isSelected,
       title: Text(
         label,
-        style: TextStyle(color: isSelected ? primaryColor : null),
+        style: TextStyle(color: onSurface, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500),
         maxLines: 1,
         overflow: .ellipsis,
       ),
@@ -105,7 +110,7 @@ class TrackSelectionHelper {
           : Text(
               secondaryLabel,
               style: TextStyle(
-                color: isSelected ? primaryColor.withValues(alpha: 0.7) : tokens(context).textMuted,
+                color: onSurface.withValues(alpha: isSelected ? 0.85 : 0.7),
                 fontSize: 12,
               ),
               maxLines: 1,

@@ -1,0 +1,1 @@
+- Video player: the audio and subtitle lists are easier to read. The chosen track stays light and bold with a check mark instead of turning dark pink, and the details under each track are brighter.
