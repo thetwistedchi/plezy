@@ -204,9 +204,16 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
       override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
         if (request.url.host == hostName) serve(request.url) else null
 
-      override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+      override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         // Links out of the player (YouTube logo, end cards) don't navigate it.
-        request.isForMainFrame && request.url.host != hostName && request.url.toString() != "about:blank"
+        if (!request.isForMainFrame) return false
+        val url = request.url
+        if (url.host == hostName || url.toString() == "about:blank") return false
+        // Fork: the fallback watch page and YouTube's consent step on the
+        // way there (both carry the plezy=1 marker).
+        val youtube = url.host == "www.youtube.com" || url.host == "m.youtube.com" || url.host == "consent.youtube.com"
+        return !(youtube && url.toString().contains("plezy"))
+      }
 
       override fun onPageFinished(view: WebView, url: String?) = send("navigated", "ok")
 

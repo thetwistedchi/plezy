@@ -823,6 +823,15 @@ class YouTubeWebView {
     return _channel.invokeMethod<void>('authClose');
   }
 
+  /// Fork: YouTube's own watch page, for videos whose creator blocks the
+  /// embedded player. The frame script shows only the video there and
+  /// connects it like the player page (it acts only with plezy=1).
+  static Uri watchUrl(String videoId, {double start = 0}) => Uri.https('www.youtube.com', '/watch', {
+    'v': videoId,
+    if (start > 0) 't': '${start.floor()}s',
+    'plezy': '1',
+  });
+
   static Uri playerUrl(String videoId, {double start = 0, String language = 'en'}) =>
       Uri.https(host, '/player.html', {
         'v': videoId,
@@ -836,7 +845,22 @@ class YouTubeWebView {
   /// selection, which the IFrame API no longer offers. Talks to the host page
   /// with window.postMessage.
   static const String frameScript = r'''(function(){
-  if (location.hostname.indexOf('youtube.com') < 0 || location.pathname.indexOf('/embed/') !== 0) return;
+  // Fork: YouTube's consent step on the way to the fallback watch page
+  // (EU, no cookie yet): answer "reject all" and go on.
+  if (window.top === window && location.hostname === 'consent.youtube.com') {
+    var cont = '';
+    try { cont = new URLSearchParams(location.search).get('continue') || ''; } catch (e) {}
+    if (cont.indexOf('plezy=1') >= 0) {
+      document.cookie = 'SOCS=CAI; domain=.youtube.com; path=/; max-age=33696000; secure; samesite=lax';
+      location.replace(cont);
+    }
+    return;
+  }
+  // Fork: the watch page is the fallback for videos whose creator blocks
+  // the embedded player (see watchUrl).
+  var watch = window.top === window && (location.hostname === 'www.youtube.com' || location.hostname === 'm.youtube.com') &&
+    location.pathname === '/watch' && location.search.indexOf('plezy=1') >= 0;
+  if (!watch && (location.hostname.indexOf('youtube.com') < 0 || location.pathname.indexOf('/embed/') !== 0)) return;
   var desiredRate = null;
   // Hide YouTube's own overlays: the "More videos" shelf, end screen cards
   // and the title bar. The player shows its own channel videos instead. The
@@ -969,6 +993,102 @@ class YouTubeWebView {
       window.parent.postMessage(payload, '*');
     } catch (err) {}
   }, 1000);
+  if (watch) watchPage();
+
+  // Fork: the watch page shows only the video, and talks to Flutter the
+  // way the player page does (same messages, same commands).
+  function watchPage(){
+    var wcss = 'html,body{background:#000!important;overflow:hidden!important}' +
+      '#masthead-container,ytd-masthead,#guide,tp-yt-app-drawer,ytd-mini-guide-renderer,#secondary,#below,#chat,' +
+      'ytd-watch-metadata,#related,#comments,#panels,ytd-popup-container,tp-yt-iron-overlay-backdrop,' +
+      'ytm-mobile-topbar-renderer,ytm-pivot-bar-renderer,#header-bar{display:none!important}' +
+      'ytd-app,ytd-page-manager,ytd-watch-flexy,#columns,#primary,#primary-inner,#player,#player-container-outer,' +
+      '#player-container-inner,#player-container,#ytd-player,#container{transform:none!important;contain:none!important;filter:none!important}' +
+      '#movie_player{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;' +
+      'z-index:2147483646!important;background:#000!important}' +
+      '#movie_player .ytp-chrome-bottom,#movie_player .ytp-gradient-bottom,.ytp-large-play-button,.ytp-bezel,' +
+      '.ytp-autonav-endscreen,.ytp-autonav-endscreen-countdown-overlay,.ytp-contextmenu,.ytp-tooltip{display:none!important}' +
+      '#movie_player video{width:100vw!important;height:100vh!important;left:0!important;top:0!important;object-fit:contain!important}';
+    function addWatchStyle(){
+      if (document.getElementById('plezy-watch-style')) return;
+      var s = document.createElement('style');
+      s.id = 'plezy-watch-style';
+      s.textContent = wcss;
+      (document.head || document.documentElement).appendChild(s);
+    }
+    addWatchStyle();
+    document.addEventListener('DOMContentLoaded', addWatchStyle);
+
+    var bridge = window.chrome && window.chrome.webview;
+    function post(m){
+      try {
+        if (bridge) bridge.postMessage(m);
+        else if (window.PlezyYtNative) window.PlezyYtNative.post(JSON.stringify(m));
+      } catch (e) {}
+    }
+    var startId = new URLSearchParams(location.search).get('v');
+    var p = null, ready = false;
+    function onCmd(m){
+      if (!m || !ready || !p) return;
+      try {
+        switch (m.cmd) {
+          case 'play': p.playVideo(); break;
+          case 'pause': p.pauseVideo(); break;
+          case 'seek': p.seekTo(m.t, true); break;
+          case 'volume': p.setVolume(m.v); break;
+          case 'mute': if (m.on) p.mute(); else p.unMute(); break;
+          case 'rate': p.setPlaybackRate(m.r); break;
+          case 'load':
+            location.replace('https://www.youtube.com/watch?v=' + encodeURIComponent(m.id) + '&t=' + Math.floor(m.t || 0) + 's&plezy=1');
+            break;
+          case 'frame': window.postMessage(m.msg, '*'); break;
+        }
+      } catch (e) {}
+    }
+    if (bridge) bridge.addEventListener('message', function(e){ onCmd(e.data); });
+    window.__plezyYtDispatch = onCmd;
+    window.addEventListener('message', function(e){
+      var d = e.data;
+      if (d && d.plezyFrame === 'quality') post({t: 'quality', levels: d.levels, current: d.current,
+        currentLabel: d.currentLabel, data: d.data, cc: d.cc, audio: d.audio, sb: d.sb});
+    });
+    document.addEventListener('keydown', function(e){
+      post({t: 'key', k: e.key, shift: e.shiftKey});
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+    var hook = setInterval(function(){
+      var el = player();
+      if (!el || typeof el.getPlayerState !== 'function') return;
+      clearInterval(hook);
+      p = el;
+      try { p.addEventListener('onStateChange', function(s){ post({t: 'state', s: s}); }); } catch (e) {}
+      try { p.addEventListener('onError', function(c){ post({t: 'error', code: c}); }); } catch (e) {}
+      ready = true;
+      post({t: 'ready'});
+      try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+      setTimeout(function(){ try { if (p.getPlayerState() !== 1) p.playVideo(); } catch (e) {} }, 1500);
+    }, 200);
+    var lastTime = '';
+    setInterval(function(){
+      if (!ready) return;
+      try {
+        // YouTube's own autoplay went on to another video: Plezy decides.
+        var now = new URLSearchParams(location.search).get('v');
+        if (startId && now && now !== startId) { p.pauseVideo(); return; }
+        var m = {t: 'time', cur: p.getCurrentTime(), dur: p.getDuration(), buf: p.getVideoLoadedFraction(),
+          vol: p.getVolume(), muted: p.isMuted()};
+        if (p.getPlayerState() !== 1) {
+          var key = JSON.stringify(m);
+          if (key === lastTime) return;
+          lastTime = key;
+        } else {
+          lastTime = '';
+        }
+        post(m);
+      } catch (e) {}
+    }, 250);
+  }
 })();''';
 
   /// The page hosting the YouTube IFrame player with YouTube's own controls

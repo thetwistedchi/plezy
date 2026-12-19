@@ -188,6 +188,67 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   String? _initError;
   int? _errorCode;
 
+  // Fork: videos whose creator blocks the embedded player play on
+  // YouTube's watch page in the same view (YouTubeWebView.watchUrl).
+  bool _onWatchPage = false;
+  bool _watchTried = false;
+  bool _watchReady = false;
+  Timer? _watchTimeout;
+
+  static bool _embedBlocked(int? code) => code == 101 || code == 150 || code == 152 || code == 153;
+
+  Future<void> _openWatchPage() async {
+    _watchTried = true;
+    _onWatchPage = true;
+    _watchReady = false;
+    final id = _video.id;
+    appLogger.i('YouTube: $id blocks the embedded player, playing it on the YouTube page');
+    setState(() {
+      _errorCode = null;
+      _frameReady = false;
+      _qualityApplied = false;
+      _ccApplied = false;
+      _audioApplied = false;
+      _trackSignature = '';
+    });
+    _showPoster();
+    _watchTimeout?.cancel();
+    _watchTimeout = Timer(const Duration(seconds: 25), () {
+      if (mounted && _onWatchPage && !_watchReady && _video.id == id) {
+        appLogger.w('YouTube: the watch page did not start for $id');
+        setState(() => _errorCode = 150);
+      }
+    });
+    try {
+      final start = _position > 1 ? _position : (_settings.resumePosition(id) ?? 0);
+      await _host.open(YouTubeWebView.watchUrl(id, start: start), reload: true);
+      _lastMessage = DateTime.now();
+    } catch (e) {
+      appLogger.w('YouTube: watch page failed', error: e);
+      if (mounted) setState(() => _errorCode = 150);
+    }
+  }
+
+  /// Back from the watch page to the player page, for the next video.
+  Future<void> _reopenPlayerPage() async {
+    _onWatchPage = false;
+    _watchReady = false;
+    _watchTimeout?.cancel();
+    try {
+      await _host.open(
+        YouTubeWebView.playerUrl(
+          _video.id,
+          start: _settings.resumePosition(_video.id) ?? 0,
+          language: LocaleSettings.currentLocale.languageCode,
+        ),
+        reload: true,
+      );
+      _lastMessage = DateTime.now();
+    } catch (e) {
+      appLogger.w('YouTube: player page failed to reopen', error: e);
+    }
+  }
+
   double _position = 0;
   double _duration = 0;
   double _buffered = 0;
@@ -362,6 +423,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _saveProgress(flush: true);
     _sleepTimer?.cancel();
     _watchdog?.cancel();
+    _watchTimeout?.cancel();
     _stopResourceLog();
     _posterTimer?.cancel();
     _playCheck?.cancel();
@@ -641,11 +703,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       if (fresh) await _host.reset();
       _pauseWhenReady = !wasPlaying;
       await _host.open(
-        YouTubeWebView.playerUrl(
-          _video.id,
-          start: position,
-          language: LocaleSettings.currentLocale.languageCode,
-        ),
+        _onWatchPage
+            ? YouTubeWebView.watchUrl(_video.id, start: position)
+            : YouTubeWebView.playerUrl(
+                _video.id,
+                start: position,
+                language: LocaleSettings.currentLocale.languageCode,
+              ),
         reload: true,
       );
       _lastMessage = DateTime.now();
@@ -670,6 +734,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _lastMessage = DateTime.now();
     switch (message['t']) {
       case 'ready':
+        if (_onWatchPage) {
+          _watchReady = true;
+          _watchTimeout?.cancel();
+        }
         if (_pauseWhenReady) {
           _pauseWhenReady = false;
           _send({'cmd': 'pause'});
@@ -727,7 +795,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           _showControls(autoHide: false);
         }
       case 'error':
-        setState(() => _errorCode = (message['code'] as num?)?.toInt());
+        final code = (message['code'] as num?)?.toInt();
+        if (_embedBlocked(code) && !_watchTried && !_onWatchPage) {
+          unawaited(_openWatchPage());
+          break;
+        }
+        setState(() => _errorCode = code);
       case 'rate':
         // Our own speed is the source of truth; the frame script keeps it.
         break;
@@ -1410,10 +1483,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _audioOnlyOverride = null;
     });
     _resetAuto();
+    _watchTried = false;
     unawaited(YouTubeSettings.instance.markOpened(_video.id, _video.channelId));
     unawaited(YouTubeSettings.instance.setLastVideo(_video.toJson()));
     _showPoster();
-    _send({'cmd': 'load', 'id': _video.id, 't': _settings.resumePosition(_video.id) ?? 0});
+    if (_onWatchPage) {
+      // Fork: each video tries the embedded player first again.
+      unawaited(_reopenPlayerPage());
+    } else {
+      _send({'cmd': 'load', 'id': _video.id, 't': _settings.resumePosition(_video.id) ?? 0});
+    }
     unawaited(_catchUpFromAccount());
     _expectPlayback(const Duration(seconds: 8));
     unawaited(_loadMeta());
@@ -2036,7 +2115,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               ),
             if (_errorCode != null)
               _CenterMessage(
-                text: _errorCode == 101 || _errorCode == 150 || _errorCode == 152 || _errorCode == 153
+                text: _embedBlocked(_errorCode)
                     ? YtStrings.embedBlocked
                     : YtStrings.videoUnavailable,
                 onOpen: _openOnYouTube,

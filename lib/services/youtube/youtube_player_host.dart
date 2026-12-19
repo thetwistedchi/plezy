@@ -65,7 +65,7 @@ class YouTubePlayerHost {
             return;
           }
           // A page loaded for a video is warm too once its player is ready.
-          if (message is Map && message['t'] == 'ready' && Platform.isAndroid) _warm = true;
+          if (message is Map && message['t'] == 'ready' && Platform.isAndroid && !_watchPage) _warm = true;
           _messages.add(message);
         } catch (_) {}
       case 'processFailed':
@@ -82,6 +82,10 @@ class YouTubePlayerHost {
   bool _warm = false;
   bool _warming = false;
 
+  /// Fork: YouTube's watch page is open (fallback), not the player page;
+  /// it is never kept warm.
+  bool _watchPage = false;
+
   /// Loads the empty player page ahead of the first video (Android).
   Future<void> prewarm() {
     if (!Platform.isAndroid) return Future<void>.value();
@@ -90,6 +94,7 @@ class YouTubePlayerHost {
       try {
         await ensureReady();
         _warming = true;
+        _watchPage = false;
         await _channel.invokeMethod<void>('setVisible', {'visible': false});
         await _channel.invokeMethod<void>('loadUrl', {'url': YouTubeWebView.playerUrl('').toString()});
       } catch (e) {
@@ -133,7 +138,8 @@ class YouTubePlayerHost {
   Future<void> open(Uri url, {bool reload = false}) => _serial(() async {
     _idleTimer?.cancel();
     _idleTimer = null;
-    if (_warm && !reload && _ready != null) {
+    final watch = url.host != YouTubeWebView.host;
+    if (_warm && !reload && !watch && _ready != null) {
       final id = url.queryParameters['v'] ?? '';
       final start = double.tryParse(url.queryParameters['t'] ?? '') ?? 0;
       if (_suspended) {
@@ -150,6 +156,7 @@ class YouTubePlayerHost {
     }
     _warm = false;
     _warming = false;
+    _watchPage = watch;
     await ensureReady();
     if (_suspended) {
       await _channel.invokeMethod<void>('resume');
