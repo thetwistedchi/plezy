@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../theme/retrowave_colors.dart';
+import '../../utils/platform_detector.dart';
 import '../../widgets/app_icon.dart';
 import 'youtube_linkified_text.dart';
 import 'youtube_strings.dart';
@@ -54,7 +58,9 @@ class YouTubeDescriptionPanel extends StatelessWidget {
           Expanded(
             child: description == null
                 ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-                : ListView(
+                : _RemoteScroll(
+                    builder: (controller) => ListView(
+                    controller: controller,
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     children: [
                       Text(
@@ -72,9 +78,58 @@ class YouTubeDescriptionPanel extends StatelessWidget {
                         ),
                     ],
                   ),
+                  ),
           ),
         ],
       ),
     );
+  }
+}
+
+
+/// Fork: the text takes the selection when the panel opens, so a remote
+/// can read it: Up/Down scroll (Back closes the panel, in the player).
+class _RemoteScroll extends StatefulWidget {
+  const _RemoteScroll({required this.builder});
+
+  final Widget Function(ScrollController controller) builder;
+
+  @override
+  State<_RemoteScroll> createState() => _RemoteScrollState();
+}
+
+class _RemoteScrollState extends State<_RemoteScroll> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final step = key == LogicalKeyboardKey.arrowDown
+        ? 1
+        : key == LogicalKeyboardKey.arrowUp
+        ? -1
+        : 0;
+    if (step == 0 || !_controller.hasClients) return KeyEventResult.ignored;
+    final position = _controller.position;
+    final target = (position.pixels + step * position.viewportDimension * 0.6).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    unawaited(_controller.animateTo(target, duration: const Duration(milliseconds: 180), curve: Curves.easeOut));
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.builder(_controller);
+    // Only for a remote; with a keyboard the arrows stay with the player.
+    if (!PlatformDetector.isTV()) return list;
+    return Focus(autofocus: true, onKeyEvent: _onKey, child: list);
   }
 }

@@ -1322,6 +1322,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _setPanel(_SidePanel panel) => setState(() => _panel = panel);
 
+  /// Fork: closes the side panel and puts the selection back on the
+  /// controls (the panel's controls go away with it).
+  void _closePanelToControls() {
+    _setPanel(_SidePanel.none);
+    _showControls();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _playFocus.context != null) _playFocus.requestFocus();
+    });
+  }
+
   /// Plays [video] right after the current one in the queue.
   /// Fork: plays [queue] from [startIndex] in the open player.
   void _replaceQueue(List<YouTubeVideo> queue, int startIndex, {required bool fromWatchlist, bool fromPlaylist = false}) {
@@ -1772,6 +1782,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   KeyEventResult? _onTvKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
     final onVideo = node.hasPrimaryFocus;
+    // Fork: Back closes an open side panel (description, comments, queue,
+    // channel) first, wherever the selection is.
+    if (key.isBackKey && _panel != _SidePanel.none) {
+      return handleBackKeyAction(event, _closePanelToControls);
+    }
     if (!onVideo) {
       if (key.isBackKey) {
         return handleBackKeyAction(event, () {
@@ -1974,9 +1989,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   Widget _buildScreen(BuildContext context) {
     return PopScope(
-      canPop: !_backMinimizes,
+      // Fork: an open side panel closes first (system back on phones).
+      canPop: !_backMinimizes && _panel == _SidePanel.none,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _minimize();
+        if (didPop) return;
+        if (_panel != _SidePanel.none) {
+          _closePanelToControls();
+        } else {
+          _minimize();
+        }
       },
       child: _buildScaffold(context),
     );

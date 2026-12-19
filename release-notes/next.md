@@ -1,0 +1,1 @@
+- YouTube player on TV: Back closes an open side panel (description, comments, queue, channel) and returns to the controls; the description can be scrolled with Up and Down.
