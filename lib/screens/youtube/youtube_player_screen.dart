@@ -340,7 +340,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     super.initState();
     VideoMiniPlayer.instance.stopOtherThan('youtube');
     _current = this;
-    _watchdog = Timer.periodic(const Duration(seconds: 4), (_) => _checkHealth());
+    _watchdog = Timer.periodic(const Duration(seconds: 4), (_) {
+      _checkHealth();
+      _autoTick();
+    });
     _startResourceLog();
     _posterTimer = Timer(const Duration(seconds: 12), _hidePoster);
     _volume = _settings.playerVolume;
@@ -703,6 +706,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       case 'state':
         final state = (message['s'] as num?)?.toInt() ?? -1;
         setState(() => _state = state);
+        if (state == 3) _onBuffering();
         if (state == 1 || state == 2) {
           // A short delay so the first frame is drawn before the poster goes.
           Timer(const Duration(milliseconds: 250), _hidePoster);
@@ -761,7 +765,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         }
         if (!_qualityApplied && levels.isNotEmpty) {
           _qualityApplied = true;
-          if (_effectiveQuality != 'auto') _applyQuality(_pickQuality(levels, _effectiveQuality));
+          // Fork: "Auto" is sent too: the kept player page otherwise holds
+          // the previous video's level (a manual pick, audio only).
+          _applyQuality(_effectiveQuality == 'auto' ? 'auto' : _pickQuality(levels, _effectiveQuality));
         }
       case 'processFailed':
         if (!_recovering) unawaited(_recover(fresh: true));
@@ -810,6 +816,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   void _seek(double seconds) {
     final target = _duration > 0 ? seconds.clamp(0, _duration).toDouble() : math.max(0.0, seconds);
     _send({'cmd': 'seek', 't': target});
+    // A seek buffers by itself; that is no sign of a slow line.
+    _autoExpectBuffering(const Duration(seconds: 4));
     setState(() => _position = target);
     _updateDiscord();
     _showControls();
@@ -859,6 +867,96 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     });
   }
 
+  // ---- Fork: Auto quality ----
+  // YouTube's own choice in the embedded player often stayed at 480p on a
+  // TV. While "Auto" is chosen and playback runs without stalling, the
+  // level is raised one step every 15 s up to what the screen shows; two
+  // real stalls within a minute hand the choice back to YouTube.
+
+  static const _levelHeights = {
+    'tiny': 144,
+    'small': 240,
+    'medium': 360,
+    'large': 480,
+    'hd720': 720,
+    'hd1080': 1080,
+    'hd1440': 1440,
+    'hd2160': 2160,
+    'hd2880': 2880,
+    'highres': 4320,
+  };
+  String? _autoHeld;
+  bool _autoGaveUp = false;
+  DateTime _autoSmoothSince = DateTime.now();
+  // The first seconds of a video buffer by themselves.
+  DateTime _autoBufferOkUntil = DateTime.now().add(const Duration(seconds: 8));
+  final List<DateTime> _stalls = [];
+
+  void _resetAuto() {
+    _autoHeld = null;
+    _autoGaveUp = false;
+    _stalls.clear();
+    _autoSmoothSince = DateTime.now();
+    _autoExpectBuffering(const Duration(seconds: 8));
+  }
+
+  void _autoExpectBuffering(Duration d) {
+    final until = DateTime.now().add(d);
+    if (until.isAfter(_autoBufferOkUntil)) _autoBufferOkUntil = until;
+    _autoSmoothSince = DateTime.now();
+  }
+
+  List<String> get _levelsByHeight =>
+      _qualities.where(_levelHeights.containsKey).toList()
+        ..sort((a, b) => _levelHeights[a]!.compareTo(_levelHeights[b]!));
+
+  /// The smallest level that fills the screen (the player is full screen).
+  String? _autoTarget() {
+    final levels = _levelsByHeight;
+    if (levels.isEmpty || !mounted) return null;
+    final media = MediaQuery.of(context);
+    final screen = media.size.height * media.devicePixelRatio;
+    for (final q in levels) {
+      if (_levelHeights[q]! >= screen * 0.9) return q;
+    }
+    return levels.last;
+  }
+
+  void _autoTick() {
+    if (_wantedQuality != 'auto' || _audioOnly || _autoGaveUp || _minimized || _state != 1) return;
+    final target = _autoTarget();
+    final now = _levelHeights[_quality];
+    if (target == null || now == null || now >= _levelHeights[target]!) return;
+    if (DateTime.now().difference(_autoSmoothSince) < const Duration(seconds: 15)) return;
+    final up = _levelsByHeight.firstWhere((q) => _levelHeights[q]! > now, orElse: () => target);
+    _autoHeld = up;
+    _autoExpectBuffering(const Duration(seconds: 6));
+    appLogger.d('YouTube auto quality: $_quality -> $up (screen fits $target)');
+    _send({
+      'cmd': 'frame',
+      'msg': {'plezy': 'quality', 'q': up},
+    });
+  }
+
+  void _onBuffering() {
+    final now = DateTime.now();
+    _autoSmoothSince = now;
+    if (now.isBefore(_autoBufferOkUntil)) return;
+    _stalls
+      ..add(now)
+      ..removeWhere((t) => now.difference(t) > const Duration(minutes: 1));
+    if (_wantedQuality == 'auto' && _autoHeld != null && _stalls.length >= 2) {
+      appLogger.d('YouTube auto quality: stalled at $_autoHeld, back to YouTube\'s choice');
+      _autoHeld = null;
+      _autoGaveUp = true;
+      _stalls.clear();
+      _send({
+        'cmd': 'frame',
+        'msg': {'plezy': 'quality', 'q': 'auto'},
+      });
+    }
+  }
+
   void _applyQuality(String quality) {
     _send({
       'cmd': 'frame',
@@ -874,6 +972,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _wantedQuality = quality;
     unawaited(_settings.setPreferredQuality(quality));
     if (_audioOnly) _audioOnlyOverride = false;
+    _resetAuto();
     _applyQuality(quality);
   }
 
@@ -1310,6 +1409,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _qualityApplied = false;
       _audioOnlyOverride = null;
     });
+    _resetAuto();
     unawaited(YouTubeSettings.instance.markOpened(_video.id, _video.channelId));
     unawaited(YouTubeSettings.instance.setLastVideo(_video.toJson()));
     _showPoster();
