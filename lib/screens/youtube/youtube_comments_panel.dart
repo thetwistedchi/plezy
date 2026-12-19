@@ -588,7 +588,7 @@ class _CommentTile extends StatelessWidget {
               child: comment.avatarUrl == null
                   ? ColoredBox(color: PlayerChrome.of(context).surface)
                   : CachedNetworkImage(
-                      imageUrl: comment.avatarUrl!,
+                      imageUrl: comment.avatarUrl!, memCacheWidth: 96,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => ColoredBox(color: PlayerChrome.of(context).surface),
                     ),

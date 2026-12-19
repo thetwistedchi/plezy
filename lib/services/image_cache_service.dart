@@ -48,8 +48,12 @@ class PlexImageCacheManager extends ce_cache.DefaultCacheManager {
     required http.Client Function() httpClientFactory,
     required ce_cache.CacheDirectoryProvider cacheDirectoryProvider,
   }) : super(
-         stalePeriod: const Duration(days: 14),
-         maxNrOfCacheObjects: 3000,
+         // Fork: artwork URLs carry the item's update time, so new artwork
+         // gets a new URL; a kept poster can stay long. A large library
+         // filled 3000 entries quickly, and evicted posters loaded again
+         // from the server (which resizes them anew).
+         stalePeriod: const Duration(days: 60),
+         maxNrOfCacheObjects: 10000,
          httpClientFactory: httpClientFactory,
          cacheDirectoryProvider: cacheDirectoryProvider,
          httpInterceptors: const [_ArtworkCredentialInterceptor()],

@@ -1,1 +1,3 @@
 - Video player: the audio and subtitle lists are easier to read. The chosen track stays light and bold with a check mark instead of turning dark pink, and the details under each track are brighter.
+- Faster artwork: posters and backgrounds stay cached on the device much longer and in far greater numbers, so browsing a large library loads them from the server less often. YouTube thumbnails and avatars in a few lists use less memory.
+- Opening a title again within a few minutes shows "Similar in your library" right away.

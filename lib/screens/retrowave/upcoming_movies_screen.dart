@@ -230,7 +230,7 @@ class _UpcomingMoviesScreenState extends State<UpcomingMoviesScreen> {
                                   color: mono.surface,
                                   child: Center(child: AppIcon.retro(_releaseIcon(m.release), size: 20)),
                                 )
-                              : CachedNetworkImage(imageUrl: poster, fit: BoxFit.cover),
+                              : CachedNetworkImage(imageUrl: poster, memCacheWidth: 400, fit: BoxFit.cover),
                         ),
                       ),
                       title: Text(media.year == null ? media.title ?? '' : '${media.title} (${media.year})'),

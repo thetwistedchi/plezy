@@ -228,7 +228,7 @@ class _YouTubeNotificationsButtonState extends State<YouTubeNotificationsButton>
                 height: 63,
                 child: video.thumbnailUrl == null
                     ? ColoredBox(color: mono.surface)
-                    : CachedNetworkImage(imageUrl: video.thumbnailUrl!, fit: BoxFit.cover),
+                    : CachedNetworkImage(imageUrl: video.thumbnailUrl!, memCacheWidth: 320, fit: BoxFit.cover),
               ),
             ),
             const SizedBox(width: 10),

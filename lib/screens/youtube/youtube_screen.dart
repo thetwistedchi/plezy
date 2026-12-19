@@ -2038,7 +2038,7 @@ class _VideoCardState extends State<_VideoCard> {
                           memCacheWidth: 480,
                           errorBuilder: (_, _, _) => video.thumbnailUrl == null || video.thumbnailUrl == thumb
                               ? const SizedBox.shrink()
-                              : CachedNetworkImage(imageUrl: video.thumbnailUrl!, fit: BoxFit.cover),
+                              : CachedNetworkImage(imageUrl: video.thumbnailUrl!, memCacheWidth: 480, fit: BoxFit.cover),
                         ),
                       if (widget.watched)
                         Positioned(left: 8, bottom: 10, child: _Chip(text: YtStrings.watched))
@@ -2606,7 +2606,7 @@ class _ResumeCardState extends State<_ResumeCard> {
                     fit: StackFit.expand,
                     children: [
                       if (video.thumbnailUrl != null)
-                        CachedNetworkImage(imageUrl: video.thumbnailUrl!, fit: BoxFit.cover)
+                        CachedNetworkImage(imageUrl: video.thumbnailUrl!, memCacheWidth: 480, fit: BoxFit.cover)
                       else
                         ColoredBox(color: mono.outline),
                       Align(

@@ -148,7 +148,7 @@ class _YouTubePlaylistScreenState extends State<YouTubePlaylistScreen> {
                                     fit: StackFit.expand,
                                     children: [
                                       if (v.thumbnailUrl case final url?)
-                                        CachedNetworkImage(imageUrl: url, fit: BoxFit.cover)
+                                        CachedNetworkImage(imageUrl: url, memCacheWidth: 480, fit: BoxFit.cover)
                                       else
                                         ColoredBox(color: mono.surface),
                                       if (done || (settings.isWatched(v.id) && !started))

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../i18n/retro_strings.dart';
 import '../media/library_query.dart';
 import '../media/media_filter.dart';
@@ -37,7 +39,31 @@ Future<({String field, Map<String, String> ids})?> _genreIds(MediaServerClient c
   return _genreIdsByLibrary[cacheKey] = result;
 }
 
-Future<MediaHub?> similarInLibraryHub(MediaServerClient client, MediaItem item) async {
+/// Fork: the row per title for a while, so going back to a title (or
+/// opening it twice at once) doesn't ask the server again; the query is
+/// one of the slowest a detail page makes (seconds on a big library).
+final Map<String, ({DateTime at, Future<MediaHub?> hub})> _similarMemo = {};
+
+Future<MediaHub?> similarInLibraryHub(MediaServerClient client, MediaItem item) {
+  final key = '${item.serverId}:${item.id}';
+  final hit = _similarMemo[key];
+  if (hit != null && DateTime.now().difference(hit.at) < const Duration(minutes: 15)) return hit.hub;
+  final hub = _similarInLibraryHub(client, item);
+  _similarMemo.remove(key);
+  _similarMemo[key] = (at: DateTime.now(), hub: hub);
+  // Nothing (or a failed request) is asked again next time.
+  unawaited(
+    hub.then((result) {
+      if (result == null && identical(_similarMemo[key]?.hub, hub)) _similarMemo.remove(key);
+    }),
+  );
+  while (_similarMemo.length > 100) {
+    _similarMemo.remove(_similarMemo.keys.first);
+  }
+  return hub;
+}
+
+Future<MediaHub?> _similarInLibraryHub(MediaServerClient client, MediaItem item) async {
   final libraryId = item.libraryId;
   final genres = {for (final g in item.genres ?? const <String>[]) g.toLowerCase()};
   if (libraryId == null || genres.isEmpty || !(item.isMovie || item.isShow)) return null;

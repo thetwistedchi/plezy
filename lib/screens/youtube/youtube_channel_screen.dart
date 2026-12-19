@@ -309,7 +309,7 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
                         height: 80,
                         child: info?.avatarUrl == null
                             ? ColoredBox(color: mono.surface)
-                            : CachedNetworkImage(imageUrl: info!.avatarUrl!, fit: BoxFit.cover),
+                            : CachedNetworkImage(imageUrl: info!.avatarUrl!, memCacheWidth: 160, fit: BoxFit.cover),
                       ),
                     ),
                     const SizedBox(width: 20),
