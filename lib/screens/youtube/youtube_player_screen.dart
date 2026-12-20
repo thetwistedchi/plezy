@@ -896,7 +896,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     final target = _duration > 0 ? seconds.clamp(0, _duration).toDouble() : math.max(0.0, seconds);
     _send({'cmd': 'seek', 't': target});
     // A seek buffers by itself; that is no sign of a slow line.
-    _autoExpectBuffering(const Duration(seconds: 4));
+    _autoExpectBuffering(const Duration(seconds: 4), why: 'after a seek');
     setState(() => _position = target);
     _updateDiscord();
     _showControls();
@@ -982,6 +982,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   DateTime _lastStatsLog = DateTime.now();
   DateTime? _stallStart;
   bool _stallExpected = false;
+  String _stallWhy = '';
+  String _expectWhy = 'after the start';
   String _stallBefore = '';
 
   String _playbackContext() => [
@@ -1012,6 +1014,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       if (_stallStart != null) return;
       _stallStart = now;
       _stallExpected = now.isBefore(_autoBufferOkUntil);
+      _stallWhy = _stallExpected ? _expectWhy : 'while playing';
       _stallBefore = _statsText(_stats);
       return;
     }
@@ -1019,7 +1022,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (start == null) return;
     _stallStart = null;
     final took = now.difference(start).inMilliseconds / 1000;
-    final why = _stallExpected ? 'after start or seek' : 'while playing';
+    final why = _stallWhy;
     final line =
         'YouTube buffering ${took.toStringAsFixed(1)} s $why at ${_formatTime(_position)} '
         '(${_playbackContext()}; before: $_stallBefore)';
@@ -1078,12 +1081,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _autoGaveUp = false;
     _stalls.clear();
     _autoSmoothSince = DateTime.now();
-    _autoExpectBuffering(const Duration(seconds: 8));
+    _autoExpectBuffering(const Duration(seconds: 8), why: 'after the start');
   }
 
-  void _autoExpectBuffering(Duration d) {
+  void _autoExpectBuffering(Duration d, {required String why}) {
     final until = DateTime.now().add(d);
     if (until.isAfter(_autoBufferOkUntil)) _autoBufferOkUntil = until;
+    _expectWhy = why;
     _autoSmoothSince = DateTime.now();
   }
 
@@ -1139,18 +1143,26 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     final now = _levelHeights[_quality];
     if (target == null || now == null || now >= _levelHeights[target]!) return;
     if (DateTime.now().difference(_autoSmoothSince) < const Duration(seconds: 15)) return;
-    final up = _levelsByHeight.firstWhere((q) => _levelHeights[q]! > now, orElse: () => target);
-    // Fork: only with a full buffer and a line fast enough for the next
-    // level (with room to spare, and for the playback speed): a step up
-    // starts loading anew, and a held level can't drop by itself.
+    // Fork: only with a full buffer and a line fast enough (with room to
+    // spare, and for the playback speed): a change starts loading anew, and
+    // a held level can't drop by itself. Every change pauses briefly, so it
+    // goes straight to the highest level the line carries, up to the
+    // screen's, instead of one step at a time.
     final ahead = _bufferAhead;
     if (ahead != null && ahead < 15) return;
-    final need = _levelMbps[up];
     final have = _bandwidthMbps;
-    if (need != null && have != null && have < need * _rate * 1.5) return;
+    String? up;
+    for (final q in _levelsByHeight) {
+      final h = _levelHeights[q]!;
+      if (h <= now || h > _levelHeights[target]!) continue;
+      final need = _levelMbps[q];
+      if (need != null && have != null && have < need * _rate * 1.5) break;
+      up = q;
+    }
+    if (up == null) return;
     _autoHeld = up;
     _autoRaisedAt = DateTime.now();
-    _autoExpectBuffering(const Duration(seconds: 6));
+    _autoExpectBuffering(const Duration(seconds: 6), why: 'after a quality change');
     appLogger.d('YouTube auto quality: $_quality -> $up (screen fits $target)');
     _send({
       'cmd': 'frame',
