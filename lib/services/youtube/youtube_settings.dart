@@ -272,8 +272,11 @@ class YouTubeSettings extends ChangeNotifier {
   Future<void> setReturnDislikes(bool v) => _setBool(_kRyd, v);
 
   /// Adds watched videos to the account's YouTube history (a report through
-  /// the sign-in with a code, see YouTubeWebView.addToHistory). Off by default.
-  bool get syncHistory => _prefs?.getBool(_kHistorySync) ?? false;
+  /// the sign-in with a code, see YouTubeWebView.addToHistory) and takes
+  /// over positions reached on other devices. Fork: on unless switched off
+  /// (it only acts with the sign-in with a code); off on one device meant
+  /// that device neither told nor heard how far a video got.
+  bool get syncHistory => _prefs?.getBool(_kHistorySync) ?? true;
   Future<void> setSyncHistory(bool v) => _setBool(_kHistorySync, v);
 
   /// Videos already added to the YouTube history (kept to the last 3000).

@@ -312,7 +312,8 @@ class YtStrings {
   static String get returnDislikes => _t('Return YouTube Dislike', 'Return YouTube Dislike');
   static String get returnDislikesSub =>
       _t('Estimated dislike counts (returnyoutubedislike.com)', 'Geschätzte Dislikes (returnyoutubedislike.com)');
-  static String get historySync => _t('Add watched videos to my YouTube history', 'Gesehene Videos zu meinem YouTube-Verlauf hinzufügen');
+  static String get historySync =>
+      _t('Sync watched videos and progress with my YouTube account', 'Gesehene Videos und Fortschritt mit meinem YouTube-Konto abgleichen');
   static String get historySyncSub => _t(
     'YouTube does not record videos played in the app. With this on, every video you watched for at least 30 seconds is reported to your YouTube history through the sign-in with a code, with the point where you stopped. Videos watched in the app before are added too. It also works the other way: where you got further on another device, Continue watching picks up from there.',
     'YouTube zeichnet in der App abgespielte Videos nicht auf. Ist dies an, wird jedes Video, das du mindestens 30 Sekunden geschaut hast, über die Anmeldung mit Code an deinen YouTube-Verlauf gemeldet, mit der Stelle, an der du aufgehört hast. Zuvor in der App geschaute Videos kommen auch dazu. Das geht auch umgekehrt: Wo du auf einem anderen Gerät weiter gekommen bist, setzt „Weiterschauen“ dort an.',

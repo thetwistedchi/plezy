@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../utils/app_logger.dart';
+import 'youtube_service.dart';
 import 'youtube_settings.dart';
 import 'youtube_tv_account.dart';
 
@@ -740,6 +741,7 @@ class YouTubeWebView {
   }
 
   static DateTime? _progressSyncedAt;
+  static DateTime? _deepSyncedAt;
 
   /// With history sync on: positions reached on other devices (the
   /// account's history, through the sign-in with a code) come into Continue
@@ -754,15 +756,41 @@ class YouTubeWebView {
     await settings.load();
     if (!settings.syncHistory) return 0;
     _progressSyncedAt = DateTime.now();
-    final raw = await tv.browse('FEhistory');
-    if (raw == null) return 0;
-    final list = [
-      for (final i in raw)
-        if (((i['p'] as num?) ?? -1) >= 0)
-          (id: i['id'] as String, percent: (i['p'] as num).toDouble(), seconds: (i['s'] as num?)?.toInt() ?? 0),
+    // Fork: the long history (several pages, web client) at start, when
+    // asked, and every 20 minutes; between those the TV list's first page
+    // (the most recent videos) when a video opens.
+    final deepAt = _deepSyncedAt;
+    final deep = now || deepAt == null || DateTime.now().difference(deepAt) > const Duration(minutes: 20);
+    List<({String id, double percent, int seconds})>? list;
+    var source = 'TV history';
+    if (deep) {
+      list = await tv.historyProgress();
+      if (list != null && list.isNotEmpty) {
+        _deepSyncedAt = DateTime.now();
+        source = 'web history';
+      } else {
+        list = null;
+      }
+    }
+    if (list == null) {
+      final raw = await tv.browse('FEhistory', pages: 1);
+      if (raw == null) return 0;
+      list = [
+        for (final i in raw)
+          if (((i['p'] as num?) ?? -1) >= 0)
+            (id: i['id'] as String, percent: (i['p'] as num).toDouble(), seconds: (i['s'] as num?)?.toInt() ?? 0),
+      ];
+    }
+    // A length the list didn't show: from the subscription feed.
+    final lengths = {
+      for (final v in YouTubeService.instance.videos)
+        if (v.duration > Duration.zero) v.id: v.duration.inSeconds,
+    };
+    list = [
+      for (final i in list) i.seconds > 0 ? i : (id: i.id, percent: i.percent, seconds: lengths[i.id] ?? 0),
     ];
     final changed = await settings.mergeAccountProgress(list);
-    appLogger.d('YouTube account progress: ${list.length} videos, $changed taken over');
+    appLogger.d('YouTube account progress ($source): ${list.length} videos, $changed taken over');
     return changed;
   }
 

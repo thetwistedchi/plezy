@@ -160,7 +160,12 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   }
 
   @override
-  void focusActiveTabIfReady() => _focusInto(attempt: 0, from: FocusManager.instance.primaryFocus);
+  void focusActiveTabIfReady() {
+    _focusInto(attempt: 0, from: FocusManager.instance.primaryFocus);
+    // Fork: back on the tab: positions from other devices (at most once a
+    // minute, the long history every 20 minutes).
+    unawaited(YouTubeWebView.syncAccountProgress());
+  }
 
   /// Fork: tries again for a few seconds while the page is still loading
   /// (nothing to select yet on the first visit).

@@ -291,6 +291,57 @@ class YouTubeTvAccount extends ChangeNotifier {
     return out;
   }
 
+  /// Fork: the account's watch history with how far each video got, read
+  /// with the web client: more videos per page than the TV list, and its
+  /// pages go on (the TV list stopped at 30). Videos without a progress
+  /// mark are left out; null when it could not be read.
+  Future<List<({String id, double percent, int seconds})>?> historyProgress({int pages = 8}) async {
+    var page = await _innertube('browse', {'browseId': 'FEhistory'}, web: true);
+    if (page == null) return null;
+    final out = <({String id, double percent, int seconds})>[];
+    final seen = <String>{};
+    var read = 0;
+    for (var i = 0; i < pages && page != null; i++) {
+      read++;
+      String? next;
+      _walk(page, (o) {
+        final video = o['videoRenderer'];
+        if (video is Map<String, dynamic> && video['videoId'] is String) {
+          var percent = -1.0;
+          _walk(video['thumbnailOverlays'], (x) {
+            final r = x['thumbnailOverlayResumePlaybackRenderer'];
+            if (percent < 0 && r is Map) percent = (r['percentDurationWatched'] as num?)?.toDouble() ?? -1;
+          });
+          final id = video['videoId'] as String;
+          if (percent > 0 && seen.add(id)) {
+            out.add((id: id, percent: percent, seconds: _clock(_text(video['lengthText']))));
+          }
+        }
+        final lockup = o['lockupViewModel'];
+        if (lockup is Map<String, dynamic> && lockup['contentId'] is String) {
+          final type = lockup['contentType'];
+          if (type is String && type != 'LOCKUP_CONTENT_TYPE_VIDEO') return;
+          var percent = -1.0;
+          var seconds = 0;
+          _walk(lockup['contentImage'], (x) {
+            final bar = x['thumbnailOverlayProgressBarViewModel'];
+            if (percent < 0 && bar is Map) percent = (bar['startPercent'] as num?)?.toDouble() ?? -1;
+            final badge = x['thumbnailBadgeViewModel'];
+            if (seconds == 0 && badge is Map && badge['text'] is String) seconds = _clock(badge['text'] as String);
+          });
+          final id = lockup['contentId'] as String;
+          if (percent > 0 && seen.add(id)) out.add((id: id, percent: percent, seconds: seconds));
+        }
+        final command = o['continuationCommand'];
+        if (next == null && command is Map && command['token'] is String) next = command['token'] as String;
+      });
+      if (next == null) break;
+      page = await _innertube('browse', {'continuation': next}, web: true);
+    }
+    appLogger.d('YouTube web history: ${out.length} videos with progress, $read pages');
+    return out;
+  }
+
   /// One video tile of the TV app's lists.
   static Map<String, dynamic>? _tile(Map<String, dynamic> tile) {
     // Playlists and channels have tiles of their own.
