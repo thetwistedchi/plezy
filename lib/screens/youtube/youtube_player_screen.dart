@@ -965,7 +965,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     'highres': 4320,
   };
   String? _autoHeld;
-  bool _autoGaveUp = false;
+  // Fork: after Auto handed back (a real stall, a low buffer), it may raise
+  // again later: after 2 minutes, then 4, 8, 16 (YouTube's own choice
+  // often stayed at 480p for the rest of the video).
+  DateTime _autoPausedUntil = DateTime(0);
+  int _autoFailures = 0;
   DateTime _autoSmoothSince = DateTime.now();
   // The first seconds of a video buffer by themselves.
   DateTime _autoBufferOkUntil = DateTime.now().add(const Duration(seconds: 8));
@@ -1078,7 +1082,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _resetAuto() {
     _autoHeld = null;
-    _autoGaveUp = false;
+    _autoPausedUntil = DateTime(0);
+    _autoFailures = 0;
     _stalls.clear();
     _autoSmoothSince = DateTime.now();
     _autoExpectBuffering(const Duration(seconds: 8), why: 'after the start');
@@ -1137,7 +1142,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (_autoHeld == null) return;
     appLogger.d('YouTube auto quality: $why at $_autoHeld, back to YouTube\'s choice');
     _autoHeld = null;
-    if (giveUp) _autoGaveUp = true;
+    if (giveUp) {
+      final wait = Duration(minutes: 2 << math.min(_autoFailures, 3));
+      _autoFailures++;
+      _autoPausedUntil = DateTime.now().add(wait);
+      appLogger.d('YouTube auto quality: may raise again in ${wait.inMinutes} min');
+    }
     _stalls.clear();
     _send({
       'cmd': 'frame',
@@ -1148,7 +1158,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   void _autoTick() {
     // The mini player is small: YouTube's own choice fits it.
     if (_minimized) _autoRelease('mini player', giveUp: false);
-    if (_wantedQuality != 'auto' || _audioOnly || _autoGaveUp || _minimized || _state != 1) return;
+    if (_wantedQuality != 'auto' || _audioOnly || _minimized || _state != 1) return;
+    if (DateTime.now().isBefore(_autoPausedUntil)) return;
     if (_panelPin != null) return;
     final target = _autoTarget();
     // Fork: what is really shown counts: YouTube's reported level can lag
@@ -1193,7 +1204,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _stalls
       ..add(now)
       ..removeWhere((t) => now.difference(t) > const Duration(minutes: 1));
-    // Fork: one real stall at a raised level is enough.
+    // Fork: one real stall at a raised level is enough. A pause with plenty
+    // still buffered is no sign of a slow line (YouTube pauses briefly at
+    // times anyway), so it doesn't count.
+    final ahead = _bufferAhead;
+    if (ahead != null && ahead >= 5) return;
     if (_wantedQuality == 'auto' && _autoHeld != null) _autoRelease('stalled');
   }
 
