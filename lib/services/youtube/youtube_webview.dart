@@ -756,35 +756,26 @@ class YouTubeWebView {
     await settings.load();
     if (!settings.syncHistory) return 0;
     _progressSyncedAt = DateTime.now();
-    // Fork: the long history (several pages, web client) at start, when
-    // asked, and every 20 minutes; between those the TV list's first page
-    // (the most recent videos) when a video opens.
+    // Fork: the long history (many pages of the TV list, a few videos
+    // each) at start, when asked, and every 20 minutes; between those the
+    // first pages (the most recent videos) when a video opens. (The web
+    // client's history answers HTTP 400 to this sign-in.)
     final deepAt = _deepSyncedAt;
     final deep = now || deepAt == null || DateTime.now().difference(deepAt) > const Duration(minutes: 20);
-    List<({String id, double percent, int seconds})>? list;
-    var source = 'TV history';
-    if (deep) {
-      try {
-        list = await tv.historyProgress();
-      } catch (e) {
-        appLogger.d('YouTube web history could not be read', error: e);
-      }
-      if (list != null && list.isNotEmpty) {
-        _deepSyncedAt = DateTime.now();
-        source = 'web history';
-      } else {
-        list = null;
-      }
+    List<Map<String, dynamic>>? raw;
+    try {
+      raw = await tv.browse('FEhistory', pages: deep ? 40 : 3);
+    } catch (e) {
+      appLogger.d('YouTube history could not be read', error: e);
     }
-    if (list == null) {
-      final raw = await tv.browse('FEhistory', pages: 1);
-      if (raw == null) return 0;
-      list = [
-        for (final i in raw)
-          if (((i['p'] as num?) ?? -1) >= 0)
-            (id: i['id'] as String, percent: (i['p'] as num).toDouble(), seconds: (i['s'] as num?)?.toInt() ?? 0),
-      ];
-    }
+    if (raw == null) return 0;
+    if (deep) _deepSyncedAt = DateTime.now();
+    final source = deep ? 'long history' : 'latest history';
+    var list = [
+      for (final i in raw)
+        if (((i['p'] as num?) ?? -1) >= 0)
+          (id: i['id'] as String, percent: (i['p'] as num).toDouble(), seconds: (i['s'] as num?)?.toInt() ?? 0),
+    ];
     // A length the list didn't show: from the subscription feed.
     final lengths = {
       for (final v in YouTubeService.instance.videos)

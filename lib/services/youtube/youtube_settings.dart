@@ -183,6 +183,13 @@ class YouTubeSettings extends ChangeNotifier {
     }
     _hiddenVideos = (prefs.getStringList(_kHiddenVideos) ?? const <String>[]).toSet();
     _mutedChannels = _readMap(prefs.getString(_kMutedChannels));
+    // Fork: an entry without a channel id (muted from a TV tile) becomes a
+    // name entry.
+    final unnamed = _mutedChannels.remove('');
+    if (unnamed != null) {
+      if (unnamed.isNotEmpty) _mutedChannels[_nameKey(unnamed)] = unnamed;
+      unawaited(prefs.setString(_kMutedChannels, jsonEncode(_mutedChannels)));
+    }
     _favoriteChannels = _readMap(prefs.getString(_kFavoriteChannels));
     _hiddenComments = (prefs.getStringList(_kHiddenComments) ?? const <String>[]).toSet();
     _hiddenCommenters = _readMap(prefs.getString(_kHiddenCommenters));
@@ -335,7 +342,14 @@ class YouTubeSettings extends ChangeNotifier {
   Future<void> setNotifyFavorites(bool v) => _setBool(_kNotify, v);
 
   bool isHidden(String videoId) => _hiddenVideos.contains(videoId);
-  bool isMuted(String channelId) => _mutedChannels.containsKey(channelId);
+  /// Fork: a channel muted from a list that didn't know its id (TV tiles)
+  /// is kept by name; an empty id never matches (one such entry had hidden
+  /// every video without an id).
+  bool isMuted(String channelId, [String? title]) =>
+      (channelId.isNotEmpty && _mutedChannels.containsKey(channelId)) ||
+      (title != null && title.isNotEmpty && _mutedChannels.containsKey(_nameKey(title)));
+
+  static String _nameKey(String title) => 'name:${title.toLowerCase()}';
   bool isFavorite(String channelId) => _favoriteChannels.containsKey(channelId);
   Map<String, String> get mutedChannels => Map.unmodifiable(_mutedChannels);
   Map<String, String> get favoriteChannels => Map.unmodifiable(_favoriteChannels);
@@ -392,6 +406,10 @@ class YouTubeSettings extends ChangeNotifier {
 
   Future<void> setMuted(String channelId, String title, bool muted) async {
     await load();
+    if (channelId.isEmpty) {
+      if (title.isEmpty) return;
+      channelId = _nameKey(title);
+    }
     if (muted) {
       _mutedChannels[channelId] = title;
     } else {

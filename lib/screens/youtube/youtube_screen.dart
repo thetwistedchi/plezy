@@ -249,7 +249,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     });
     final results = await _service.search(query);
     if (!mounted || generation != _searchGeneration) return;
-    setState(() => _results = results.where((v) => !_settings.isMuted(v.channelId)).toList());
+    setState(() => _results = results.where((v) => !_settings.isMuted(v.channelId, v.channelTitle)).toList());
   }
 
   /// Fork: search on Android: a dialog, opened from the top bar.

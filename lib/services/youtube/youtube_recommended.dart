@@ -57,7 +57,7 @@ class YouTubeRecommended extends ChangeNotifier {
     for (final v in _items) {
       if (settings.isHidden(v.id)) {
         hidden++;
-      } else if (settings.isMuted(v.channelId)) {
+      } else if (settings.isMuted(v.channelId, v.channelTitle)) {
         muted++;
       } else if ((settings.progressOf(v.id)?.position ?? 0) >= 30 || (settings.progressFraction(v.id) ?? 0) >= 0.9) {
         started++;
@@ -86,7 +86,7 @@ class YouTubeRecommended extends ChangeNotifier {
     final fromSubscribed = <YouTubeVideo>[];
     final others = <YouTubeVideo>[];
     for (final v in _items) {
-      if (settings.isHidden(v.id) || settings.isMuted(v.channelId)) continue;
+      if (settings.isHidden(v.id) || settings.isMuted(v.channelId, v.channelTitle)) continue;
       // Fork: videos opened in the app, or watched to the end elsewhere
       // (progress from the YouTube account), don't come back here.
       // Fork: one opened just now stays until it ran for about 30 seconds.
@@ -107,7 +107,7 @@ class YouTubeRecommended extends ChangeNotifier {
     final next = _upNext;
     final upNext = next != null &&
             !settings.isHidden(next.id) &&
-            !settings.isMuted(next.channelId) &&
+            !settings.isMuted(next.channelId, next.channelTitle) &&
             (settings.progressOf(next.id)?.position ?? 0) < 30 &&
             (settings.progressFraction(next.id) ?? 0) < 0.9
         ? next
