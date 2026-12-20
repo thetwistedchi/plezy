@@ -1,0 +1,1 @@
+- Home: refreshing (for example after a server's library changed) happens in the background. The rows stay on screen and update when the new ones are in, instead of the page going blank.

@@ -564,10 +564,19 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
       if (isDisposed || isProfileBinding()) return;
       ++_contentRevision;
       appLogger.d('DiscoverProvider: loading content from all servers');
-      _onDeckState = DiscoverLoadState.loading;
-      _hubsState = DiscoverLoadState.loading;
-      _errorMessage = null;
-      safeNotifyListeners();
+      // Fork: a refresh with rows already on screen (a server's library
+      // changed, a periodic pass) keeps them up until the new ones are in,
+      // instead of blanking the page to a loading state.
+      final refreshing =
+          _onDeckState == DiscoverLoadState.loaded &&
+          _hubsState == DiscoverLoadState.loaded &&
+          (_hubs.isNotEmpty || _onDeck.isNotEmpty);
+      if (!refreshing) {
+        _onDeckState = DiscoverLoadState.loading;
+        _hubsState = DiscoverLoadState.loading;
+        _errorMessage = null;
+        safeNotifyListeners();
+      }
 
       if (!_multiServer.hasConnectedServers) throw Exception('No servers available');
 
