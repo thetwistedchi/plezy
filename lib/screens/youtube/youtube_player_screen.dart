@@ -1032,6 +1032,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _onStats(Map<dynamic, dynamic> message) {
     _stats = message;
+    // Fork: a raised level whose buffer runs low goes back before it stalls.
+    final ahead = _bufferAhead;
+    if (_autoHeld != null &&
+        _state == 1 &&
+        ahead != null &&
+        ahead < 4 &&
+        DateTime.now().difference(_autoRaisedAt) > const Duration(seconds: 20)) {
+      _autoRelease('buffer down to ${ahead.toStringAsFixed(1)} s');
+    }
     final dropped = (message['dropped'] as num?)?.toInt();
     final total = (message['total'] as num?)?.toInt();
     if (dropped == null || total == null) return;
@@ -1094,14 +1103,53 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     return levels.last;
   }
 
+  /// Fork: rough data rate a level needs (Mbit/s at 60 fps, AV1/VP9).
+  static const _levelMbps = {'hd720': 4.0, 'hd1080': 7.0, 'hd1440': 13.0, 'hd2160': 26.0, 'hd2880': 40.0, 'highres': 60.0};
+
+  DateTime _autoRaisedAt = DateTime(0);
+
+  double? get _bufferAhead => (_stats?['ahead'] as num?)?.toDouble();
+
+  /// YouTube's measured bandwidth in Mbit/s ("21324 Kbps").
+  double? get _bandwidthMbps {
+    final nerd = _stats?['nerd'];
+    final raw = nerd is Map ? nerd['bandwidth_kbps']?.toString() : null;
+    final kbps = raw == null ? null : double.tryParse(RegExp(r'[\d.]+').firstMatch(raw)?.group(0) ?? '');
+    return kbps == null ? null : kbps / 1000;
+  }
+
+  /// Hands the choice back to YouTube ([giveUp]: for the rest of the video).
+  void _autoRelease(String why, {bool giveUp = true}) {
+    if (_autoHeld == null) return;
+    appLogger.d('YouTube auto quality: $why at $_autoHeld, back to YouTube\'s choice');
+    _autoHeld = null;
+    if (giveUp) _autoGaveUp = true;
+    _stalls.clear();
+    _send({
+      'cmd': 'frame',
+      'msg': {'plezy': 'quality', 'q': 'auto'},
+    });
+  }
+
   void _autoTick() {
+    // The mini player is small: YouTube's own choice fits it.
+    if (_minimized) _autoRelease('mini player', giveUp: false);
     if (_wantedQuality != 'auto' || _audioOnly || _autoGaveUp || _minimized || _state != 1) return;
     final target = _autoTarget();
     final now = _levelHeights[_quality];
     if (target == null || now == null || now >= _levelHeights[target]!) return;
     if (DateTime.now().difference(_autoSmoothSince) < const Duration(seconds: 15)) return;
     final up = _levelsByHeight.firstWhere((q) => _levelHeights[q]! > now, orElse: () => target);
+    // Fork: only with a full buffer and a line fast enough for the next
+    // level (with room to spare, and for the playback speed): a step up
+    // starts loading anew, and a held level can't drop by itself.
+    final ahead = _bufferAhead;
+    if (ahead != null && ahead < 15) return;
+    final need = _levelMbps[up];
+    final have = _bandwidthMbps;
+    if (need != null && have != null && have < need * _rate * 1.5) return;
     _autoHeld = up;
+    _autoRaisedAt = DateTime.now();
     _autoExpectBuffering(const Duration(seconds: 6));
     appLogger.d('YouTube auto quality: $_quality -> $up (screen fits $target)');
     _send({
@@ -1117,16 +1165,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _stalls
       ..add(now)
       ..removeWhere((t) => now.difference(t) > const Duration(minutes: 1));
-    if (_wantedQuality == 'auto' && _autoHeld != null && _stalls.length >= 2) {
-      appLogger.d('YouTube auto quality: stalled at $_autoHeld, back to YouTube\'s choice');
-      _autoHeld = null;
-      _autoGaveUp = true;
-      _stalls.clear();
-      _send({
-        'cmd': 'frame',
-        'msg': {'plezy': 'quality', 'q': 'auto'},
-      });
-    }
+    // Fork: one real stall at a raised level is enough.
+    if (_wantedQuality == 'auto' && _autoHeld != null) _autoRelease('stalled');
   }
 
   void _applyQuality(String quality) {
