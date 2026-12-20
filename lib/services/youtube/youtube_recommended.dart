@@ -42,8 +42,40 @@ class YouTubeRecommended extends ChangeNotifier {
   /// watched and hidden videos, muted channels and (with the setting off)
   /// Shorts.
   List<YouTubeVideo> get items {
+    final recent = _pick(DateTime.now().subtract(recentWindow));
+    // Fork: nothing recent left (YouTube's picks can be older): older
+    // ones rather than an empty row.
+    if (recent.isNotEmpty || _items.isEmpty) return recent;
+    return _pick(null);
+  }
+
+  /// Fork: why videos were left out, for the log after a refresh.
+  String _whyLeftOut() {
     final settings = YouTubeSettings.instance;
     final since = DateTime.now().subtract(recentWindow);
+    var hidden = 0, muted = 0, started = 0, watched = 0, shorts = 0, old = 0;
+    for (final v in _items) {
+      if (settings.isHidden(v.id)) {
+        hidden++;
+      } else if (settings.isMuted(v.channelId)) {
+        muted++;
+      } else if ((settings.progressOf(v.id)?.position ?? 0) >= 30 || (settings.progressFraction(v.id) ?? 0) >= 0.9) {
+        started++;
+      } else if (settings.isWatched(v.id) && !settings.openedThisRun.contains(v.id)) {
+        watched++;
+      } else if (!settings.showShorts && v.isShort) {
+        shorts++;
+      } else if (v.publishedAt.isBefore(since)) {
+        old++;
+      }
+    }
+    return 'shown ${items.length}; left out: hidden $hidden, muted channel $muted, started $started, '
+        'watched $watched, shorts $shorts, older than a week $old'
+        '${settings.recommendedSubscribedOnly ? ', subscribed channels only' : ''}';
+  }
+
+  List<YouTubeVideo> _pick(DateTime? since) {
+    final settings = YouTubeSettings.instance;
     final subscribedNames = <String>{
       for (final c in YouTubeChannels.instance.channels) c.title.toLowerCase(),
     };
@@ -62,7 +94,7 @@ class YouTubeRecommended extends ChangeNotifier {
       if (position >= 30 || (settings.progressFraction(v.id) ?? 0) >= 0.9) continue;
       if (settings.isWatched(v.id) && !settings.openedThisRun.contains(v.id)) continue;
       if (!settings.showShorts && v.isShort) continue;
-      if (v.publishedAt.isBefore(since)) continue;
+      if (since != null && v.publishedAt.isBefore(since)) continue;
       // Fork: the TV tiles don't always carry the channel id; the name
       // tells too.
       final isSubscribed = subscribed.contains(v.channelId) ||
@@ -188,7 +220,7 @@ class YouTubeRecommended extends ChangeNotifier {
       updatedAt = now;
       await _prefs!.setString(_kKey, jsonEncode([for (final v in _items) v.toJson()]));
       await _prefs!.setInt(_kAtKey, now.millisecondsSinceEpoch);
-      appLogger.d('YouTube recommendations: ${fresh.length} videos');
+      appLogger.d('YouTube recommendations: ${fresh.length} videos, ${_whyLeftOut()}');
       return true;
     } catch (e) {
       appLogger.d('YouTube recommendations failed', error: e);
