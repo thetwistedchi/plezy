@@ -217,7 +217,9 @@ class YouTubeTvAccount extends ChangeNotifier {
         appLogger.d('YouTube web $endpoint: HTTP ${r.statusCode}');
         return null;
       }
-      return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      // Fork: web pages are large (history: several hundred KB each);
+      // decoded off the UI thread so lists don't stutter meanwhile.
+      return compute(_decodeJson, r.bodyBytes);
     }
     final r = await _http.post(
       Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
@@ -705,6 +707,8 @@ class YouTubeTvAccount extends ChangeNotifier {
     await importSubscriptions();
   }
 
+
+  static Map<String, dynamic> _decodeJson(List<int> bytes) => jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
 
   static void _walk(Object? o, void Function(Map<String, dynamic>) fn) {
     if (o is Map<String, dynamic>) {

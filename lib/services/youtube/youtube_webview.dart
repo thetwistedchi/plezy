@@ -764,7 +764,11 @@ class YouTubeWebView {
     List<({String id, double percent, int seconds})>? list;
     var source = 'TV history';
     if (deep) {
-      list = await tv.historyProgress();
+      try {
+        list = await tv.historyProgress();
+      } catch (e) {
+        appLogger.d('YouTube web history could not be read', error: e);
+      }
       if (list != null && list.isNotEmpty) {
         _deepSyncedAt = DateTime.now();
         source = 'web history';
