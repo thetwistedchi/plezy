@@ -53,6 +53,8 @@ import '../widgets/sleep_timer_content.dart';
 import '../../../i18n/strings.g.dart';
 import 'base_video_control_sheet.dart';
 import 'version_quality_sheet.dart';
+import '../../../media/tv_audio_support.dart';
+import '../../../services/retrowave/series_skip.dart';
 import '../../../utils/tizen_build.dart';
 
 enum _SettingsView {
@@ -273,6 +275,33 @@ class _SettingsToggleItemState extends State<_SettingsToggleItem> {
           onTap: isPending ? null : () => _write(!displayedValue),
         );
       },
+    );
+  }
+}
+
+/// Fork: the sound repair for the playing series or movie ([TvAudioSupport]).
+class _AudioRepairItem extends StatelessWidget {
+  const _AudioRepairItem({required this.item, required this.onChanged});
+
+  final MediaItem item;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = TvAudioSupport.convertsAac(item);
+    return FocusableListTile(
+      leading: AppIcon(
+        Symbols.graphic_eq_rounded,
+        fill: 1,
+        color: enabled ? playerActiveColor(context) : tokens(context).textMuted,
+      ),
+      title: Text(RetroStrings.fixAudio),
+      subtitle: Text(
+        RetroStrings.fixAudioHint(series: SeriesSkip.keyOf(item) != null),
+        style: TextStyle(color: tokens(context).textMuted, fontSize: 12),
+      ),
+      trailing: Switch(value: enabled, onChanged: onChanged, activeThumbColor: playerActiveColor(context)),
+      onTap: () => onChanged(!enabled),
     );
   }
 }
@@ -876,6 +905,31 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
     return context.tryGetMediaClientForServer(serverIdOrNull(_state.serverId));
   }
 
+  /// Fork: whether "Fix audio" applies: on a Samsung TV, while AAC plays or the
+  /// repair is on. With every AAC track converted there is nothing to switch.
+  bool get _showsAudioRepair {
+    final item = _state.metadata;
+    if (!TvAudioSupport.isLimited || item == null || _state.isLive || !_state.canControl) return false;
+    if (_state.onAudioConversionChanged == null) return false;
+    if (SettingsService.instance.read(SettingsService.convertAacAlways)) return false;
+    if (TvAudioSupport.convertsAac(item)) return true;
+    final tracks = _state.sourceAudioTracks;
+    final current =
+        tracks.where((track) => track.id == _state.selectedAudioStreamId).firstOrNull ??
+        tracks.where((track) => track.selected).firstOrNull ??
+        tracks.firstOrNull;
+    return TvAudioSupport.isAac(current?.codec);
+  }
+
+  /// Keeps the choice for the series or movie and reopens it where it is.
+  Future<void> _setAudioRepair(MediaItem item, bool enabled) async {
+    final reopen = _state.onAudioConversionChanged;
+    final sheet = OverlaySheetController.of(context);
+    await TvAudioSupport.setConvertsAac(item, enabled);
+    sheet.close();
+    await reopen?.call();
+  }
+
   Widget _buildMenuView() {
     final sleepTimer = SleepTimerService();
     final isDesktop = PlatformDetector.isDesktop(context);
@@ -883,6 +937,10 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
     return ListView(
       shrinkWrap: true,
       children: [
+        // First, since it is needed the moment the sound is gone.
+        if (_showsAudioRepair)
+          _AudioRepairItem(item: _state.metadata!, onChanged: (enabled) => unawaited(_setAudioRepair(_state.metadata!, enabled))),
+
         // Playback Speed - hidden for live TV and when user cannot control playback
         if (_state.canControl && !_state.isLive)
           StreamBuilder<double>(

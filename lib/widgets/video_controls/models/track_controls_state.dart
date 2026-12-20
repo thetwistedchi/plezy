@@ -49,6 +49,9 @@ class TrackControlsState {
   final Function(int)? onSwitchVersion;
   final ValueChanged<TranscodeQualityPreset>? onSwitchQualityPreset;
   final Future<void> Function(int)? onSwitchAudioStreamId;
+
+  /// Fork: reopens the file after the sound repair was switched (Samsung TVs).
+  final Future<void> Function()? onAudioConversionChanged;
   final Future<void> Function(PlaybackSourceSubtitleChoice)? onSwitchSubtitle;
   final Function(AudioTrack)? onAudioTrackChanged;
   final Function(SubtitleTrack)? onSubtitleTrackChanged;
@@ -118,6 +121,7 @@ class TrackControlsState {
     this.onSwitchVersion,
     this.onSwitchQualityPreset,
     this.onSwitchAudioStreamId,
+    this.onAudioConversionChanged,
     this.onSwitchSubtitle,
     this.onAudioTrackChanged,
     this.onSubtitleTrackChanged,

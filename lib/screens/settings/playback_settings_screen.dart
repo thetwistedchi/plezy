@@ -122,6 +122,19 @@ class PlaybackSettingsScreen extends StatelessWidget {
                 ],
               ),
 
+            if (kTizenBuild)
+              SettingsGroup(
+                title: t.settings.audio,
+                children: [
+                  SettingSwitchTile(
+                    pref: SettingsService.convertAacAlways,
+                    icon: Symbols.graphic_eq_rounded,
+                    title: RetroStrings.convertAacAlways,
+                    subtitle: RetroStrings.convertAacAlwaysDescription,
+                  ),
+                ],
+              ),
+
             SettingsGroup(
               title: t.settings.quality,
               children: [

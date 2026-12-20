@@ -959,4 +959,15 @@ class RetroStrings {
   static String get englishTitle => _t('English title', 'Englischer Titel');
   static String bookPlayed(int percent) => _t('$percent % of the book played', '$percent % des Buchs gehört');
   static String get seriesNoLanguages => _t('No languages found in the files', 'Keine Sprachen in den Dateien gefunden');
+
+  // Fork: sound repair on Samsung TVs.
+  static String get fixAudio => _t('Fix audio', 'Ton reparieren');
+  static String fixAudioHint({required bool series}) => series
+      ? _t('If the sound cuts out. Applies to this series.', 'Wenn der Ton aussetzt. Gilt für diese Serie.')
+      : _t('If the sound cuts out. Applies to this movie.', 'Wenn der Ton aussetzt. Gilt für diesen Film.');
+  static String get convertAacAlways => _t('Always convert AAC sound', 'AAC-Ton immer umwandeln');
+  static String get convertAacAlwaysDescription => _t(
+    'The server converts AAC sound to Dolby Digital; the picture stays untouched. Only needed if the sound often cuts out. For a single series or movie, use "Fix audio" in the player.',
+    'Der Server wandelt AAC-Ton in Dolby Digital um, das Bild bleibt unverändert. Nur nötig, wenn der Ton öfter aussetzt. Für einzelne Serien oder Filme gibt es im Player „Ton reparieren“.',
+  );
 }

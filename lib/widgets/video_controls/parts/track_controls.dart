@@ -190,6 +190,9 @@ extension _PlexVideoControlsTrackMethods on _PlexVideoControlsState {
       onSwitchVersion: versionQuality.canSwitch ? (i) => _switchVersionAndQuality(newMediaIndex: i) : null,
       onSwitchQualityPreset: versionQuality.canSwitch ? (p) => _switchVersionAndQuality(newPreset: p) : null,
       onSwitchAudioStreamId: versionQuality.canSwitch ? (id) => _switchVersionAndQuality(newAudioStreamId: id) : null,
+      onAudioConversionChanged: versionQuality.canSwitch && versionQuality.serverSupportsTranscoding
+          ? () => _switchVersionAndQuality(audioConversionChanged: true)
+          : null,
       onSwitchSubtitle: canSwitchSourceSubtitles
           ? (choice) => _switchVersionAndQuality(newSubtitleChoice: choice)
           : null,

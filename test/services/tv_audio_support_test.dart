@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_backend.dart';
+import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/media/tv_audio_support.dart';
@@ -14,10 +15,12 @@ import 'package:plezy/models/transcode_quality_preset.dart';
 import 'package:plezy/services/jellyfin_client.dart';
 import 'package:plezy/services/playback_initialization_types.dart';
 import 'package:plezy/services/plex_api_cache.dart';
+import 'package:plezy/services/settings_service.dart';
 
 import '../test_helpers/backend_client_fixtures.dart';
 import '../test_helpers/http_fixtures.dart';
 import '../test_helpers/media_items.dart';
+import '../test_helpers/prefs.dart';
 
 MediaAudioTrack _track(int id, String codec, {String? lang = 'eng', int channels = 6, String? title}) =>
     MediaAudioTrack(id: id, codec: codec, languageCode: lang, channels: channels, title: title, selected: false);
@@ -192,6 +195,63 @@ void main() {
       ]);
       expect(run.decision, isNull);
       expect(run.result.playMethod, 'DirectPlay');
+    });
+
+    group('sound repair for AAC', () {
+      final movie = testMediaItem(
+        id: '42',
+        backend: MediaBackend.plex,
+        kind: MediaKind.movie,
+        serverId: 'server-id',
+      );
+      const aac = {'id': 301, 'codec': 'aac', 'languageCode': 'deu', 'channels': 2, 'selected': true};
+
+      setUp(() async {
+        resetSharedPreferencesForTest();
+        await SettingsService.getInstance();
+      });
+
+      test('AAC plays directly until it is switched on', () async {
+        final run = await open([aac]);
+        expect(run.result.isTranscoding, isFalse);
+        expect(run.decision, isNull);
+      });
+
+      test('switched on for the title, the server converts the sound and keeps the video', () async {
+        await TvAudioSupport.setConvertsAac(movie, true);
+        final run = await open([aac]);
+        expect(run.result.isTranscoding, isTrue);
+        final query = run.decision!.queryParameters;
+        expect(query['directPlay'], '0');
+        expect(query['directStream'], '1', reason: 'the video is copied');
+        expect(query['directStreamAudio'], '0');
+        expect(query['X-Plex-Client-Profile-Extra'], contains('audioCodec=ac3%2Ceac3%2Cmp3'));
+
+        await TvAudioSupport.setConvertsAac(movie, false);
+        expect((await open([aac])).result.isTranscoding, isFalse);
+      });
+
+      test('the setting for all titles converts too, but leaves Dolby Digital alone', () async {
+        await SettingsService.instance.write(SettingsService.convertAacAlways, true);
+        expect((await open([aac])).result.isTranscoding, isTrue);
+        final dolby = await open([
+          {'id': 301, 'codec': 'ac3', 'languageCode': 'deu', 'channels': 2, 'selected': true},
+        ]);
+        expect(dolby.result.isTranscoding, isFalse);
+      });
+
+      test('a series shares one switch across its episodes', () async {
+        MediaItem episode(String id) => testMediaItem(
+          id: id,
+          backend: MediaBackend.plex,
+          kind: MediaKind.episode,
+          serverId: 'server-id',
+          grandparentId: '9',
+        );
+        await TvAudioSupport.setConvertsAac(episode('1'), true);
+        expect(TvAudioSupport.convertsAac(episode('2')), isTrue);
+        expect(TvAudioSupport.convertsAac(movie), isFalse);
+      });
     });
 
     test('other builds direct-play DTS as before', () async {

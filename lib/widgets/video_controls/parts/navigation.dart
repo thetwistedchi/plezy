@@ -156,6 +156,7 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
     TranscodeQualityPreset? newPreset,
     int? newAudioStreamId,
     PlaybackSourceSubtitleChoice? newSubtitleChoice,
+    bool audioConversionChanged = false,
   }) async {
     final onPlaybackSourceChanged = widget.onPlaybackSourceChanged;
     if (onPlaybackSourceChanged == null) return;
@@ -165,6 +166,7 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
         newPreset: newPreset,
         newAudioStreamId: newAudioStreamId,
         newSubtitleChoice: newSubtitleChoice,
+        audioConversionChanged: audioConversionChanged,
       );
     } catch (e) {
       if (mounted) {

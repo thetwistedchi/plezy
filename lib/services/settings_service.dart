@@ -935,6 +935,11 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Fork: Skip Intro / Skip Credits set per series (SeriesSkip).
   static const seriesSkipModes = StringListPref('retrowave_series_skip_modes');
 
+  /// Fork: Samsung TVs, sound repair (TvAudioSupport): every AAC track, or the
+  /// series and movies it was switched on for in the player.
+  static const convertAacAlways = BoolPref('retrowave_convert_aac_always');
+  static const convertAacTitles = StringListPref('retrowave_convert_aac_titles');
+
   /// Fork: entries per statistics list (10, 20 or 50).
   static const statsListLength = IntPref('retrowave_stats_list_length', defaultValue: 10);
 
@@ -1683,6 +1688,8 @@ class SettingsService extends BaseSharedPreferencesService {
     upcomingMovieReminders,
     libraryHiddenRows,
     seriesSkipModes,
+    convertAacAlways,
+    convertAacTitles,
     showFilmSeries,
     showHiddenLibrariesEntry,
     pinTopBar,

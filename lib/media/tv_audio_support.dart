@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import '../services/retrowave/series_skip.dart';
+import '../services/settings_service.dart';
 import '../utils/tizen_build.dart';
+import 'media_item.dart';
 import 'media_source_info.dart';
 
 /// Audio a TV's own player cannot decode, and how playback works around it.
@@ -30,11 +33,43 @@ class TvAudioSupport {
   /// Whether the player can decode [codec] (a server-reported codec name).
   /// An unknown or missing codec counts as decodable: only a known-bad codec
   /// may cost the user a conversion.
-  static bool canDecode(String? codec) {
+  ///
+  /// [convertAac] also refuses AAC (see [convertsAac]).
+  static bool canDecode(String? codec, {bool convertAac = false}) {
     if (!isLimited) return true;
+    if (convertAac && isAac(codec)) return false;
     final name = codec?.trim().toLowerCase();
     if (name == null || name.isEmpty) return true;
     return !_undecodable(name);
+  }
+
+  static bool isAac(String? codec) => codec?.trim().toLowerCase().startsWith('aac') ?? false;
+
+  /// Where the sound repair is kept for [item]: its series, or the item itself
+  /// for a movie.
+  static String _titleKey(MediaItem item) => SeriesSkip.keyOf(item) ?? item.globalKey;
+
+  /// Whether AAC sound of [item] is converted. Samsung's AAC decoder can go
+  /// silent at a fixed spot of a track every other player handles, and stays
+  /// silent until the next seek; Dolby Digital plays through. The TV reports
+  /// no error for it, so the viewer switches this on.
+  static bool convertsAac(MediaItem item) {
+    if (!isLimited) return false;
+    final settings = SettingsService.instanceOrNull;
+    if (settings == null) return false;
+    return settings.read(SettingsService.convertAacAlways) ||
+        settings.read(SettingsService.convertAacTitles).contains(_titleKey(item));
+  }
+
+  /// Switches the sound repair on or off for the series or movie of [item].
+  static Future<void> setConvertsAac(MediaItem item, bool enabled) async {
+    final key = _titleKey(item);
+    final settings = SettingsService.instance;
+    await settings.write(SettingsService.convertAacTitles, [
+      for (final other in settings.read(SettingsService.convertAacTitles))
+        if (other != key) other,
+      if (enabled) key,
+    ]);
   }
 
   static bool _undecodable(String name) =>
@@ -64,12 +99,16 @@ class TvAudioSupport {
   /// a decodable track in the same language, not a commentary, with the most
   /// channels. Null when [chosen] is fine or no such track exists (the server
   /// then converts the audio).
-  static MediaAudioTrack? compatibleAudioSibling(MediaAudioTrack? chosen, List<MediaAudioTrack> tracks) {
-    if (chosen == null || canDecode(chosen.codec)) return null;
+  static MediaAudioTrack? compatibleAudioSibling(
+    MediaAudioTrack? chosen,
+    List<MediaAudioTrack> tracks, {
+    bool convertAac = false,
+  }) {
+    if (chosen == null || canDecode(chosen.codec, convertAac: convertAac)) return null;
     final language = _language(chosen);
     MediaAudioTrack? best;
     for (final track in tracks) {
-      if (track.id == chosen.id || !canDecode(track.codec) || _isCommentary(track)) continue;
+      if (track.id == chosen.id || !canDecode(track.codec, convertAac: convertAac) || _isCommentary(track)) continue;
       if (_language(track) != language) continue;
       if (best == null || (track.channels ?? 0) > (best.channels ?? 0)) best = track;
     }

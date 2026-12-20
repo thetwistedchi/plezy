@@ -343,14 +343,15 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
     // convert only the audio. A track the user picked or carried over is
     // never swapped, only converted.
     var audioNeedsConversion = false;
+    final convertAac = !isTrack && TvAudioSupport.convertsAac(metadata);
     if (!isTrack && TvAudioSupport.isLimited) {
       final chosenId = _resolveJellyfinAudioStreamId(requestedAudioStreamId, mediaInfo);
       final chosen = chosenId == null
           ? mediaInfo.audioTracks.firstOrNull
           : mediaInfo.audioTracks.where((track) => track.id == chosenId).firstOrNull;
-      if (chosen != null && !TvAudioSupport.canDecode(chosen.codec)) {
+      if (chosen != null && !TvAudioSupport.canDecode(chosen.codec, convertAac: convertAac)) {
         final sibling = requestedAudioStreamId == null
-            ? TvAudioSupport.compatibleAudioSibling(chosen, mediaInfo.audioTracks)
+            ? TvAudioSupport.compatibleAudioSibling(chosen, mediaInfo.audioTracks, convertAac: convertAac)
             : null;
         if (sibling != null) {
           appLogger.i('Audio ${chosen.codec} cannot play on this TV; playing ${sibling.codec} stream ${sibling.id}');
@@ -413,6 +414,8 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
         subtitleStreamIndex: requestedSubtitleStreamId,
         audioProfile: isTrack,
         enableDirectPlay: audioNeedsConversion ? false : null,
+        // The server would otherwise pass AAC through: its profile lists it.
+        allowAudioStreamCopy: audioNeedsConversion && convertAac ? false : null,
         // A capped preset is the only way a transcode is asked for, and on one the server
         // burns the selected embedded stream in rather than serving it as a file the client
         // would fetch as well. A selected external *file* keeps `External`, so it is still

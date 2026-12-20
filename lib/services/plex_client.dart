@@ -2924,6 +2924,7 @@ class PlexClient
     MediaSubtitleTrack? selectedSubtitleTrack,
     int? partId,
     bool withholdDirectPlay = false,
+    bool convertAac = false,
   }) async {
     try {
       await selectSubtitleStreamForBurn(partId: partId, track: selectedSubtitleTrack);
@@ -2938,6 +2939,7 @@ class PlexClient
         selectedSubtitleTrack: selectedSubtitleTrack,
         useTsFallbackTarget: useTsFallbackTarget,
         withholdDirectPlay: withholdDirectPlay,
+        convertAac: convertAac,
       );
 
       final primary = await _runTranscodeDecision(
@@ -3136,11 +3138,17 @@ class PlexClient
     MediaSubtitleTrack? selectedSubtitleTrack,
     bool useTsFallbackTarget = false,
     bool withholdDirectPlay = false,
+    bool convertAac = false,
   }) {
     final isOriginal = preset.isOriginal;
     final selectedInternalSubtitle = _selectedInternalSubtitleForHls(selectedSubtitleTrack);
+    var videoTranscodeTarget = useTsFallbackTarget
+        ? _plexHlsVodTsVideoTranscodeTarget
+        : _plexHlsVodVideoTranscodeTarget();
+    // Without AAC in the list the server encodes to AC3, the next one.
+    if (convertAac) videoTranscodeTarget = videoTranscodeTarget.replaceFirst('audioCodec=aac%2C', 'audioCodec=');
     final clientProfileExtra = _buildPlexHlsClientProfileExtra(
-      videoTranscodeTarget: useTsFallbackTarget ? _plexHlsVodTsVideoTranscodeTarget : _plexHlsVodVideoTranscodeTarget(),
+      videoTranscodeTarget: videoTranscodeTarget,
       maxVideoBitrateKbps: !isOriginal ? preset.videoBitrateKbps : null,
     );
 
@@ -3183,7 +3191,8 @@ class PlexClient
       // Null exactly for the original preset.
       if (preset.videoResolution != null) 'videoResolution': preset.videoResolution!,
       if (preset.videoQuality != null) 'videoQuality': preset.videoQuality!.toString(),
-      'directStreamAudio': '1',
+      // 1 lets the server pass the source audio through unchanged.
+      'directStreamAudio': convertAac ? '0' : '1',
       'mediaBufferSize': '102400',
       'session': transcodeSessionId,
       // `subtitles` is the only subtitle knob this endpoint honours. Which
@@ -3849,9 +3858,15 @@ class PlexClient
       final isTrack = options.metadata.kind == MediaKind.track;
       final audioPreset = options.audioQualityPreset ?? AudioQualityPreset.original;
       final sourceCodecRefused = !isTrack && _sourceCodecRefused(data);
+      final convertAac = !isTrack && TvAudioSupport.convertsAac(options.metadata);
       final tvAudio = isTrack
           ? null
-          : _tvAudioPlan(data.mediaInfo, explicitId: options.selectedAudioStreamId, carried: carriedAudioTrack != null);
+          : _tvAudioPlan(
+              data.mediaInfo,
+              explicitId: options.selectedAudioStreamId,
+              carried: carriedAudioTrack != null,
+              convertAac: convertAac,
+            );
       final audioNeedsConversion = tvAudio?.convert ?? false;
       final playMediaInfo = tvAudio?.mediaInfo ?? data.mediaInfo;
       final autoAudioStreamId = tvAudio?.swappedTo ?? carriedAudioStreamId;
@@ -3904,6 +3919,8 @@ class PlexClient
           selectedSubtitleTrack: requestedSubtitleTrack,
           partId: data.mediaInfo?.partId,
           withholdDirectPlay: sourceCodecRefused || audioNeedsConversion || options.forceTranscode,
+          // Only for a track that is AAC: anything else may be passed through.
+          convertAac: convertAac && _isAacTrack(playMediaInfo, resolvedAudioId),
         );
 
         // A transcode that cannot carry the requested caption is not the outcome we asked for. The
@@ -3979,6 +3996,15 @@ class PlexClient
     return false;
   }
 
+  /// Whether the track a server stream will carry is AAC: [streamId], or the
+  /// one the server picks on its own.
+  bool _isAacTrack(MediaSourceInfo? info, int? streamId) {
+    final tracks = info?.audioTracks ?? const <MediaAudioTrack>[];
+    final track =
+        tracks.where((t) => t.id == (streamId ?? _resolveAudioStreamId(null, info))).firstOrNull ?? tracks.firstOrNull;
+    return TvAudioSupport.isAac(track?.codec);
+  }
+
   /// What to do about audio the TV's own player cannot decode (see
   /// [TvAudioSupport]); null when nothing needs doing. A track the user picked
   /// ([explicitId]) or carried over from the last episode ([carried]) is never
@@ -3989,13 +4015,16 @@ class PlexClient
     MediaSourceInfo? info, {
     required int? explicitId,
     required bool carried,
+    required bool convertAac,
   }) {
     if (!TvAudioSupport.isLimited || info == null) return null;
     final tracks = info.audioTracks;
     final chosenId = _resolveAudioStreamId(explicitId, info);
     final chosen = tracks.where((track) => track.id == chosenId).firstOrNull;
-    if (chosen == null || TvAudioSupport.canDecode(chosen.codec)) return null;
-    final sibling = explicitId == null && !carried ? TvAudioSupport.compatibleAudioSibling(chosen, tracks) : null;
+    if (chosen == null || TvAudioSupport.canDecode(chosen.codec, convertAac: convertAac)) return null;
+    final sibling = explicitId == null && !carried
+        ? TvAudioSupport.compatibleAudioSibling(chosen, tracks, convertAac: convertAac)
+        : null;
     if (sibling == null) {
       appLogger.i('Audio ${chosen.codec} cannot play on this TV; asking the server to convert the audio only');
       return (convert: true, swappedTo: null, mediaInfo: null);

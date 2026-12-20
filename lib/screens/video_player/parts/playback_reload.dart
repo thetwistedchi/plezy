@@ -51,6 +51,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
     TranscodeQualityPreset? newPreset,
     int? newAudioStreamId,
     PlaybackSourceSubtitleChoice? newSubtitleChoice,
+    bool audioConversionChanged = false,
   }) async {
     final currentPlayer = player;
     if (!mounted || currentPlayer == null) return PlaybackSourceChangeOutcome.unavailable;
@@ -75,6 +76,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
         newPreset: newPreset,
         newAudioStreamId: newAudioStreamId,
         newSubtitleChoice: newSubtitleChoice,
+        audioConversionChanged: audioConversionChanged,
       );
     } finally {
       _transitionGate.release(transitionLease);
@@ -88,6 +90,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
     TranscodeQualityPreset? newPreset,
     int? newAudioStreamId,
     PlaybackSourceSubtitleChoice? newSubtitleChoice,
+    bool audioConversionChanged = false,
   }) async {
     bool isCurrentSourceSwitch() =>
         mounted &&
@@ -169,7 +172,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
     final isPresetChange = effectivePreset != _selectedQualityPreset;
     final isAudioChange = effectiveAudioStreamId != _selectedAudioStreamId;
     final isSubtitleChange = newSubtitleChoice != null && newSubtitleChoice != currentSubtitleChoice;
-    if (!isVersionChange && !isPresetChange && !isAudioChange && !isSubtitleChange) {
+    if (!isVersionChange && !isPresetChange && !isAudioChange && !isSubtitleChange && !audioConversionChanged) {
       rememberSourceAudioPreference();
       rememberSourceSubtitlePreference();
       return PlaybackSourceChangeOutcome.unchanged;
