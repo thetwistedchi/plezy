@@ -1112,6 +1112,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   DateTime _autoRaisedAt = DateTime(0);
 
+  /// The picture's height as a level (a wide film by its width).
+  int? get _shownHeight {
+    final m = RegExp(r'^(\d+)x(\d+)$').firstMatch('${_stats?['size'] ?? ''}');
+    if (m == null) return null;
+    final w = int.parse(m.group(1)!);
+    final h = int.parse(m.group(2)!);
+    if (w == 0 || h == 0) return null;
+    return math.max(h, (w * 9 / 16).round());
+  }
+
   double? get _bufferAhead => (_stats?['ahead'] as num?)?.toDouble();
 
   /// YouTube's measured bandwidth in Mbit/s ("21324 Kbps").
@@ -1140,7 +1150,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (_minimized) _autoRelease('mini player', giveUp: false);
     if (_wantedQuality != 'auto' || _audioOnly || _autoGaveUp || _minimized || _state != 1) return;
     final target = _autoTarget();
-    final now = _levelHeights[_quality];
+    // Fork: what is really shown counts: YouTube's reported level can lag
+    // behind its own switch (it said 1080p while 2160p played, and a
+    // "step up" to 1440p was really a step down).
+    final reported = _levelHeights[_quality];
+    final shown = _shownHeight;
+    final now = reported == null ? shown : (shown == null ? reported : math.max(reported, shown));
     if (target == null || now == null || now >= _levelHeights[target]!) return;
     if (DateTime.now().difference(_autoSmoothSince) < const Duration(seconds: 15)) return;
     // Fork: only with a full buffer and a line fast enough (with room to
