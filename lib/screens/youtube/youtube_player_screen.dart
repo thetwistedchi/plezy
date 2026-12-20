@@ -664,7 +664,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _recovering = true;
       Timer(const Duration(seconds: 3), () {
         _recovering = false;
-        if (mounted) unawaited(_recover(fresh: true));
+        if (mounted) unawaited(_recover(fresh: true, reason: 'the device slept'));
       });
     } else if (_webReady &&
         (_state == 1 || _state == 3) &&
@@ -682,7 +682,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           if (alive) {
             _lastMessage = DateTime.now();
           } else {
-            unawaited(_recover(fresh: _recoveries > 0));
+            unawaited(_recover(fresh: _recoveries > 0, reason: 'the page stopped answering for over 10 s'));
           }
         }),
       );
@@ -691,12 +691,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   /// Reloads the player at the current position, keeping it paused if it
   /// was. [fresh] also replaces the WebView itself.
-  Future<void> _recover({required bool fresh, bool play = false}) async {
+  Future<void> _recover({required bool fresh, required String reason, bool play = false}) async {
     _recovering = true;
     _recoveries++;
     final wasPlaying = play || _playing;
     final position = _position;
-    appLogger.i('YouTube player not responding, restarting (fresh: $fresh)');
+    appLogger.i(
+      'YouTube player reloads: $reason (new browser: $fresh, reload $_recoveries for this player, '
+      'at ${_formatTime(position)}, ${_playbackContext()})',
+    );
     setState(() => _webReady = false);
     _showPoster();
     try {
@@ -774,6 +777,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       case 'state':
         final state = (message['s'] as num?)?.toInt() ?? -1;
         setState(() => _state = state);
+        _logStateForStalls(state);
         if (state == 3) _onBuffering();
         if (state == 1 || state == 2) {
           // A short delay so the first frame is drawn before the poster goes.
@@ -842,8 +846,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           // the previous video's level (a manual pick, audio only).
           _applyQuality(_effectiveQuality == 'auto' ? 'auto' : _pickQuality(levels, _effectiveQuality));
         }
+      case 'stats':
+        _onStats(message);
       case 'processFailed':
-        if (!_recovering) unawaited(_recover(fresh: true));
+        if (!_recovering) unawaited(_recover(fresh: true, reason: 'the browser process ended (${message['kind'] ?? 'unknown'})'));
       case 'key':
         _handleKey(message['k'] as String? ?? '', shift: message['shift'] as bool? ?? false);
     }
@@ -882,7 +888,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       final last = _lastPlayRecovery;
       if (last != null && DateTime.now().difference(last) < const Duration(minutes: 1)) return;
       _lastPlayRecovery = DateTime.now();
-      unawaited(_recover(fresh: true, play: true));
+      unawaited(_recover(fresh: true, play: true, reason: 'playback did not start within ${wait.inSeconds} s'));
     });
   }
 
@@ -964,6 +970,99 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   // The first seconds of a video buffer by themselves.
   DateTime _autoBufferOkUntil = DateTime.now().add(const Duration(seconds: 8));
   final List<DateTime> _stalls = [];
+
+  // ---- Fork: playback health log ----
+  // Stalls (with how long, how much was buffered and the network numbers
+  // YouTube reports), dropped frames every 30 s, and every reload with its
+  // reason, to find out why playback buffers, stutters or restarts.
+
+  Map<dynamic, dynamic>? _stats;
+  int? _lastDropped;
+  int? _lastTotal;
+  DateTime _lastStatsLog = DateTime.now();
+  DateTime? _stallStart;
+  bool _stallExpected = false;
+  String _stallBefore = '';
+
+  String _playbackContext() => [
+    'quality ${_currentQualityLabel.isNotEmpty ? _currentQualityLabel : _quality}${_wantedQuality == 'auto' ? ' (auto)' : ''}',
+    if (_audioOnly) 'audio only',
+    if (_rate != 1) 'speed ${_trim(_rate)}',
+    if (_onWatchPage) 'YouTube page',
+    if (_minimized) 'minimized',
+    if (_controlsVisible) 'controls shown',
+  ].join(', ');
+
+  String _statsText(Map<dynamic, dynamic>? s) {
+    if (s == null) return 'no stats yet';
+    final nerd = s['nerd'];
+    final parts = [
+      'video ${s['size']}',
+      'buffered ahead ${s['ahead']} s',
+      if (nerd is Map)
+        for (final e in nerd.entries)
+          if ('${e.value}'.isNotEmpty) '${e.key} ${e.value}',
+    ];
+    return parts.join(', ');
+  }
+
+  void _logStateForStalls(int state) {
+    final now = DateTime.now();
+    if (state == 3) {
+      if (_stallStart != null) return;
+      _stallStart = now;
+      _stallExpected = now.isBefore(_autoBufferOkUntil);
+      _stallBefore = _statsText(_stats);
+      return;
+    }
+    final start = _stallStart;
+    if (start == null) return;
+    _stallStart = null;
+    final took = now.difference(start).inMilliseconds / 1000;
+    final why = _stallExpected ? 'after start or seek' : 'while playing';
+    final line =
+        'YouTube buffering ${took.toStringAsFixed(1)} s $why at ${_formatTime(_position)} '
+        '(${_playbackContext()}; before: $_stallBefore)';
+    if (_stallExpected && took < 3) {
+      appLogger.d(line);
+    } else {
+      appLogger.i(line);
+    }
+  }
+
+  void _onStats(Map<dynamic, dynamic> message) {
+    _stats = message;
+    final dropped = (message['dropped'] as num?)?.toInt();
+    final total = (message['total'] as num?)?.toInt();
+    if (dropped == null || total == null) return;
+    final now = DateTime.now();
+    if (now.difference(_lastStatsLog) < const Duration(seconds: 30)) return;
+    final lastDropped = _lastDropped;
+    final lastTotal = _lastTotal;
+    _lastDropped = dropped;
+    _lastTotal = total;
+    _lastStatsLog = now;
+    // A new video starts its counts at zero.
+    if (lastDropped == null || lastTotal == null || total < lastTotal || dropped < lastDropped) {
+      _lastStatsTime = now;
+      return;
+    }
+    final frames = total - lastTotal;
+    final lost = dropped - lastDropped;
+    if (frames <= 0) return;
+    final percent = lost * 100 / frames;
+    final line =
+        'YouTube frames: $lost of $frames dropped (${percent.toStringAsFixed(1)} %) in the last '
+        '${now.difference(_lastStatsTime).inSeconds} s (${_playbackContext()}; ${_statsText(message)})';
+    _lastStatsTime = now;
+    if (percent >= 1) {
+      appLogger.i(line);
+    } else {
+      appLogger.d(line);
+    }
+  }
+
+  DateTime _lastStatsTime = DateTime.now();
 
   void _resetAuto() {
     _autoHeld = null;

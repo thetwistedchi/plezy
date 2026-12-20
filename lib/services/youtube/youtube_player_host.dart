@@ -72,7 +72,7 @@ class YouTubePlayerHost {
         appLogger.w('YouTube WebView process failed (kind ${event['data']})');
         _warm = false;
         _warming = false;
-        _messages.add({'t': 'processFailed'});
+        _messages.add({'t': 'processFailed', 'kind': event['data']});
     }
   }
 

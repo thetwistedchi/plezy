@@ -993,6 +993,35 @@ class YouTubeWebView {
       window.parent.postMessage(payload, '*');
     } catch (err) {}
   }, 1000);
+  // Fork: playback health for the log (stalls, dropped frames, network):
+  // the video element's own counts plus YouTube's "Stats for nerds".
+  setInterval(function(){
+    var p = player(), v = video();
+    if (!p || !v) return;
+    try {
+      var s = {plezyFrame: 'stats', size: v.videoWidth + 'x' + v.videoHeight};
+      if (v.getVideoPlaybackQuality) {
+        var q = v.getVideoPlaybackQuality();
+        s.dropped = q.droppedVideoFrames;
+        s.total = q.totalVideoFrames;
+      }
+      var ahead = 0;
+      for (var i = 0; i < v.buffered.length; i++) {
+        if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
+      }
+      s.ahead = Math.round(ahead * 10) / 10;
+      if (p.getStatsForNerds) {
+        var n = p.getStatsForNerds() || {}, keep = {};
+        for (var k in n) {
+          var val = n[k];
+          if ((typeof val === 'string' || typeof val === 'number') &&
+              /bandwidth|buffer|codec|resolution|frames|connection|network|bitrate|drop/i.test(k)) keep[k] = String(val).slice(0, 80);
+        }
+        s.nerd = keep;
+      }
+      window.parent.postMessage(s, '*');
+    } catch (err) {}
+  }, 2000);
   if (watch) watchPage();
 
   // Fork: the watch page shows only the video, and talks to Flutter the
@@ -1051,6 +1080,8 @@ class YouTubeWebView {
       var d = e.data;
       if (d && d.plezyFrame === 'quality') post({t: 'quality', levels: d.levels, current: d.current,
         currentLabel: d.currentLabel, data: d.data, cc: d.cc, audio: d.audio, sb: d.sb});
+      if (d && d.plezyFrame === 'stats') post({t: 'stats', size: d.size, dropped: d.dropped, total: d.total,
+        ahead: d.ahead, nerd: d.nerd});
     });
     document.addEventListener('keydown', function(e){
       post({t: 'key', k: e.key, shift: e.shiftKey});
@@ -1155,7 +1186,9 @@ window.chrome.webview.addEventListener('message', function(e){
 });
 window.addEventListener('message', function(e){
   if (e.data && e.data.plezyFrame === 'quality') post({t: 'quality', levels: e.data.levels, current: e.data.current,
-    currentLabel: e.data.currentLabel, data: e.data.data, cc: e.data.cc, audio: e.data.audio});
+    currentLabel: e.data.currentLabel, data: e.data.data, cc: e.data.cc, audio: e.data.audio, sb: e.data.sb});
+  if (e.data && e.data.plezyFrame === 'stats') post({t: 'stats', size: e.data.size, dropped: e.data.dropped,
+    total: e.data.total, ahead: e.data.ahead, nerd: e.data.nerd});
 });
 document.addEventListener('keydown', function(e){
   post({t: 'key', k: e.key, shift: e.shiftKey});
