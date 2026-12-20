@@ -1182,9 +1182,22 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   }
 
   Future<void> _openChannel(YouTubeVideo video) async {
-    if (video.channelId.isEmpty) return;
+    var channelId = video.channelId;
+    var channelTitle = video.channelTitle;
+    // Fork: videos from the TV lists (Recommended) come without the
+    // channel; the watch page names it.
+    if (channelId.isEmpty) {
+      final info = await YouTubeService.instance.watchPageInfo(video.id);
+      channelId = info?.channelId ?? '';
+      if (channelTitle.isEmpty) channelTitle = info?.channelTitle ?? '';
+      if (!mounted) return;
+      if (channelId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(YtStrings.videoChannelUnknown)));
+        return;
+      }
+    }
     await Navigator.of(context).push(
-      ytRoute<void>('channel', (_) => YouTubeChannelScreen(channelId: video.channelId, channelTitle: video.channelTitle)),
+      ytRoute<void>('channel', (_) => YouTubeChannelScreen(channelId: channelId, channelTitle: channelTitle)),
     );
   }
 
@@ -1523,7 +1536,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                   video: video,
                   progress: progress,
                   onTap: () => unawaited(YouTubePlayerScreen.open(context, _history.items, startIndex: i)),
-                  onChannel: video.channelId.isEmpty ? null : () => unawaited(_openChannel(video)),
+                  onChannel: () => unawaited(_openChannel(video)),
                 );
               },
             ),

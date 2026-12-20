@@ -23,6 +23,7 @@ import '../../services/fullscreen_state_manager.dart';
 import '../../services/discord_rpc_service.dart';
 import '../../services/music/music_playback_service.dart';
 import '../../services/youtube/sponsorblock.dart';
+import '../../services/youtube/youtube_channels.dart';
 import '../../services/youtube/youtube_extras.dart';
 import '../../services/youtube/youtube_player_host.dart';
 import '../../services/youtube/youtube_service.dart';
@@ -41,6 +42,7 @@ import '../browser/browser_screen.dart';
 import 'youtube_channel_panel.dart';
 import 'youtube_channel_screen.dart';
 import 'youtube_comments_panel.dart';
+import 'youtube_linkified_text.dart';
 import 'youtube_description_panel.dart';
 import 'youtube_queue_panel.dart';
 import 'youtube_strings.dart';
@@ -238,7 +240,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       await _host.open(
         YouTubeWebView.playerUrl(
           _video.id,
-          start: _settings.resumePosition(_video.id) ?? 0,
+          start: _takeStart(),
           language: LocaleSettings.currentLocale.languageCode,
         ),
         reload: true,
@@ -500,7 +502,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     // the channel button and the playlist lookup work for them too.
     // One read of the watch page serves both this and the captions below.
     final watchPage = service.watchPageInfo(videoId);
-    if (_video.channelId.isEmpty) {
+    if (_video.channelId.isEmpty || _video.title.isEmpty) {
       final page = await watchPage;
       if (!mounted || generation != _metaGeneration) return;
       final id = page?.channelId;
@@ -509,14 +511,14 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         setState(
           () => _queue[_index] = YouTubeVideo(
             id: v.id,
-            title: v.title,
+            title: v.title.isNotEmpty ? v.title : (page?.title ?? ''),
             channelId: id,
             channelTitle: v.channelTitle.isNotEmpty ? v.channelTitle : (page?.channelTitle ?? ''),
             thumbnailUrl: v.thumbnailUrl,
             publishedAt: page?.publishDate ?? v.publishedAt,
             viewCount: page?.viewCount ?? v.viewCount,
             isShort: v.isShort,
-            duration: v.duration,
+            duration: v.duration > Duration.zero ? v.duration : Duration(seconds: page?.lengthSeconds ?? 0),
             isUpcoming: v.isUpcoming,
             isLive: v.isLive,
             hasDetails: v.hasDetails,
@@ -1619,7 +1621,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     unawaited(YouTubeWatchlist.instance.add(video));
   }
 
-  Future<void> _openChannel() async {
+  Future<void> _openChannel({String? channelId, String? channelTitle}) async {
     // Fork: the video keeps playing in the mini player while the channel
     // page is open, and comes back full size when you return. Without a
     // minimizable route the native view is only hidden.
@@ -1631,8 +1633,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     }
     final picked = await Navigator.of(context).push<YouTubeVideo>(
       ytRoute('channel', (_) => YouTubeChannelScreen(
-          channelId: _video.channelId,
-          channelTitle: _video.channelTitle,
+          channelId: channelId ?? _video.channelId,
+          channelTitle: channelTitle ?? _video.channelTitle,
           returnPickedVideo: true,
         ),
       ),
@@ -1646,6 +1648,48 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _focusNode.requestFocus();
     }
     if (picked != null) _playNow(picked);
+  }
+
+  // ---- Fork: YouTube links in the description and comments ----
+
+  /// A start for the next video loaded (a link's t=), instead of the kept one.
+  double? _startOverride;
+
+  double _takeStart() {
+    final start = _startOverride;
+    _startOverride = null;
+    return start ?? _settings.resumePosition(_video.id) ?? 0;
+  }
+
+  void _openLinkedVideo(String id, double start) {
+    if (id == _video.id) {
+      if (start > 0) _seek(start);
+      return;
+    }
+    _startOverride = start > 0 ? start : null;
+    _setPanel(_SidePanel.none);
+    _playNow(
+      YouTubeVideo(
+        id: id,
+        title: '',
+        channelId: '',
+        channelTitle: '',
+        thumbnailUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
+        publishedAt: DateTime.now(),
+        viewCount: 0,
+        isShort: false,
+      ),
+    );
+  }
+
+  Future<void> _openLinkedChannel(String link) async {
+    final channel = await YouTubeChannels.instance.resolve(link);
+    if (!mounted) return;
+    if (channel == null) {
+      _snack(YtStrings.channelNotFound);
+      return;
+    }
+    await _openChannel(channelId: channel.id, channelTitle: channel.title);
   }
 
   /// With the setting on, the video goes into the account's YouTube history
@@ -1720,7 +1764,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       // Fork: each video tries the embedded player first again.
       unawaited(_reopenPlayerPage());
     } else {
-      _send({'cmd': 'load', 'id': _video.id, 't': _settings.resumePosition(_video.id) ?? 0});
+      _send({'cmd': 'load', 'id': _video.id, 't': _takeStart()});
     }
     unawaited(_catchUpFromAccount());
     _expectPlayback(const Duration(seconds: 8));
@@ -2207,7 +2251,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _initError == null;
 
   Widget _buildScreen(BuildContext context) {
-    return PopScope(
+    return YouTubeLinkScope(
+      // Fork: YouTube links in the description and comments stay in the app.
+      onVideo: _openLinkedVideo,
+      onChannel: (link) => unawaited(_openLinkedChannel(link)),
+      child: PopScope(
       // Fork: an open side panel closes first (system back on phones).
       canPop: !_backMinimizes && _panel == _SidePanel.none,
       onPopInvokedWithResult: (didPop, _) {
@@ -2219,6 +2267,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         }
       },
       child: _buildScaffold(context),
+    ),
     );
   }
 
