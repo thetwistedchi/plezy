@@ -3,3 +3,4 @@
 - YouTube: Recommended is no longer empty when YouTube suggests only videos older than a week; those are shown then.
 - YouTube player: the preview pictures when moving along the timeline show again.
 - YouTube: watch progress is the same on every device. Syncing with your YouTube account is now on by default once you sign in with a code (it can still be switched off in the YouTube settings), Plezy reads far more of your watch history (not only the latest 30 videos), and it checks again whenever you come back to the YouTube tab. Videos watched partly on another device, in Plezy or in a YouTube app, show their progress bar and resume there.
+- YouTube: "Auto" quality only steps up when enough is buffered and the connection is fast enough, and steps back before playback stalls, so it buffers far less. In the mini player YouTube picks the quality itself.
