@@ -26,6 +26,7 @@ import 'settings_mutation_service.dart';
 import 'settings_service.dart';
 import 'shortcut_action.dart';
 import 'retrowave/retrowave_updater.dart';
+import '../utils/tizen_build.dart';
 
 /// Typed app configuration over the existing preferences and resource owners.
 /// Discovery never reads user-authored documents, paths or integration endpoints.
@@ -230,7 +231,7 @@ class AgentSettingsCommands {
       case 'enable_hdr':
         if (Platform.isAndroid) return 'Android HDR output is controlled by the platform, not this setting.';
       case 'hdr_tone_mapping':
-        if (!Platform.isLinux) return 'HDR tone mapping selection requires the Linux native video plane.';
+        if (!isLinuxDesktop(Platform.isLinux)) return 'HDR tone mapping selection requires the Linux native video plane.';
       case 'hdr_sdr_conversion':
         if (!Platform.isAndroid || exo) return 'HDR-to-SDR conversion selection requires the Android mpv backend.';
       case 'disable_dolby_vision':

@@ -333,11 +333,37 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
       appLogger.i('Jellyfin: no hardware decoder for $unplayableVideoCodec on this device; asking the server to transcode');
     }
     final wantsOriginal = (isTrack ? audioPreset.isOriginal : preset.isOriginal) && unplayableVideoCodec == null;
-    final requestedAudioStreamId = options.selectedAudioStreamId == null
+    var requestedAudioStreamId = options.selectedAudioStreamId == null
         ? options.preferredAudioTrack == null
               ? null
               : findSourceAudioTrackForIntent(options.preferredAudioTrack!, mediaInfo.audioTracks)?.id
         : _validJellyfinAudioStreamId(options.selectedAudioStreamId, mediaInfo);
+    // Audio the TV's own player cannot decode (see [TvAudioSupport]): play a
+    // same-language track it can, or have the server copy the video and
+    // convert only the audio. A track the user picked or carried over is
+    // never swapped, only converted.
+    var audioNeedsConversion = false;
+    if (!isTrack && TvAudioSupport.isLimited) {
+      final chosenId = _resolveJellyfinAudioStreamId(requestedAudioStreamId, mediaInfo);
+      final chosen = chosenId == null
+          ? mediaInfo.audioTracks.firstOrNull
+          : mediaInfo.audioTracks.where((track) => track.id == chosenId).firstOrNull;
+      if (chosen != null && !TvAudioSupport.canDecode(chosen.codec)) {
+        final sibling = requestedAudioStreamId == null
+            ? TvAudioSupport.compatibleAudioSibling(chosen, mediaInfo.audioTracks)
+            : null;
+        if (sibling != null) {
+          appLogger.i('Audio ${chosen.codec} cannot play on this TV; playing ${sibling.codec} stream ${sibling.id}');
+          requestedAudioStreamId = sibling.id;
+        } else {
+          appLogger.i('Audio ${chosen.codec} cannot play on this TV; asking the server to convert the audio only');
+          audioNeedsConversion = true;
+        }
+      }
+    }
+    // Original quality normally plays the file itself; converting the audio
+    // takes the server's stream instead, with the video copied untouched.
+    final usesServerStream = !wantsOriginal || audioNeedsConversion;
     final requestedSubtitleStreamId = _validJellyfinSubtitleStreamId(options.preferredSubtitleTrack, mediaInfo);
     // A real external subtitle file stays a file the client fetches, on a transcode as much as on
     // a direct play - it is the one case where the client genuinely holds it. Jellyfin decides
@@ -372,7 +398,7 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
         ? audioPreset.bitrateKbps! * 1000
         : (preset.videoBitrateKbps ?? 100_000) * 1000;
     final resumeOffsetMs = metadata.viewOffsetMs;
-    final int? transcodeStartTimeTicks = !wantsOriginal && resumeOffsetMs != null && resumeOffsetMs > 0
+    final int? transcodeStartTimeTicks = usesServerStream && resumeOffsetMs != null && resumeOffsetMs > 0
         ? msToJellyfinTicks(resumeOffsetMs)
         : null;
     Map<String, dynamic>? negotiation;
@@ -386,11 +412,12 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
         audioStreamIndex: requestedAudioStreamId,
         subtitleStreamIndex: requestedSubtitleStreamId,
         audioProfile: isTrack,
+        enableDirectPlay: audioNeedsConversion ? false : null,
         // A capped preset is the only way a transcode is asked for, and on one the server
         // burns the selected embedded stream in rather than serving it as a file the client
         // would fetch as well. A selected external *file* keeps `External`, so it is still
         // delivered as a file - the one case where the client genuinely holds it.
-        burnSubtitles: !wantsOriginal && !requestedSubtitleIsExternalFile,
+        burnSubtitles: usesServerStream && !requestedSubtitleIsExternalFile,
       );
       chosenSource = _selectNegotiatedMediaSource(negotiation['MediaSources'], bundle.selectedSourceId);
     } catch (error, stackTrace) {
@@ -422,7 +449,7 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
       }
 
       final transcodingUrl = chosenSource['TranscodingUrl'];
-      if (!wantsOriginal && transcodingUrl is String && transcodingUrl.isNotEmpty) {
+      if (usesServerStream && transcodingUrl is String && transcodingUrl.isNotEmpty) {
         // TranscodingUrl is server-relative and already encodes container,
         // codecs, MediaSourceId, and PlaySessionId; we just append the
         // dialect's token query parameter for auth.
@@ -983,7 +1010,7 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
                 // the server substitutes the source codec, filters it against
                 // the same fMP4 set, and ships no audio at all for a source it
                 // cannot carry.
-                'AudioCodec': 'aac,mp3,ac3,eac3,flac,opus,dts,truehd',
+                'AudioCodec': TvAudioSupport.transcodeAudioCodecs('aac,mp3,ac3,eac3,flac,opus,dts,truehd'),
               },
             // MPEG-TS is the only Emby Live TV target (#2273); otherwise it
             // stays second as Jellyfin's fallback (#2198). Jellyfin drops every
@@ -1001,7 +1028,7 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
               'Container': 'ts',
               'Protocol': 'hls',
               'VideoCodec': _jellyfinTranscodeVideoCodecsTs(),
-              'AudioCodec': 'aac,mp3,ac3,eac3,opus,dts',
+              'AudioCodec': TvAudioSupport.transcodeAudioCodecs('aac,mp3,ac3,eac3,opus,dts'),
             },
             // Track playback transcode target: stereo mp3 over plain http.
             // Appended after the video profile so the first-entry-wins

@@ -35,6 +35,7 @@ import '../media/media_playlist.dart';
 import '../media/media_person.dart';
 import '../media/ids.dart';
 import '../media/media_server_client.dart';
+import '../media/tv_audio_support.dart';
 import '../media/playback_report_metadata.dart';
 import '../media/server_capabilities.dart';
 import '../models/audio_quality_preset.dart';

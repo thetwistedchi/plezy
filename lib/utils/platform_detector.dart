@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'app_logger.dart';
 import 'async_singleton.dart';
 import 'device_channel.dart';
+import 'tizen_build.dart';
 
 const _androidFeatureTelevision = 'android.hardware.type.television';
 const _androidFeatureLeanback = 'android.software.leanback';
@@ -102,6 +103,10 @@ class TvDetectionService {
       _detected = detection.isTv;
       _isAutomotive = detection.isAutomotive;
       _detectionReasons = detection.reasons;
+    } else if (kTizenBuild) {
+      // Tizen builds only target Samsung TVs (see tizen-manifest.xml profile).
+      _detected = true;
+      _detectionReasons = const ['tizen_build'];
     } else if (Platform.isIOS) {
       if (_tvosBuild) {
         _isAppleTV = true;
@@ -281,7 +286,7 @@ class PlatformDetector {
   /// BuildContext. Use for OS-level capability checks (window state, native
   /// keyboard, etc.); use [isDesktop] for layout decisions.
   static bool isDesktopOS() {
-    return _debugIsDesktopOSOverride ?? (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
+    return _debugIsDesktopOSOverride ?? (Platform.isWindows || Platform.isMacOS || isLinuxDesktop(Platform.isLinux));
   }
 
   static bool? _debugIsDesktopOSOverride;
@@ -316,8 +321,12 @@ class PlatformDetector {
     }
   }
 
+  /// Downloads need storage the user can reach: none on Apple TV, and a
+  /// Samsung TV only has its small internal app storage.
+  static bool supportsDownloads() => !isAppleTV() && !kTizenBuild;
+
   static bool supportsExternalPlayers() {
-    return Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isLinux || Platform.isWindows;
+    return Platform.isAndroid || Platform.isIOS || Platform.isMacOS || isLinuxDesktop(Platform.isLinux) || Platform.isWindows;
   }
 
   static bool supportsAudioPassthrough() {
@@ -337,7 +346,7 @@ class PlatformDetector {
     return Platform.isIOS ||
         Platform.isMacOS ||
         Platform.isWindows ||
-        Platform.isLinux ||
+        isLinuxDesktop(Platform.isLinux) ||
         (Platform.isAndroid && isTV());
   }
 

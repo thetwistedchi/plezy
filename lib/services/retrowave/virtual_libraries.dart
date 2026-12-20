@@ -15,6 +15,7 @@ import '../../screens/free_on_plex_screen.dart' show FreeOnPlexScreen;
 import '../../screens/retrowave/upcoming_episodes_screen.dart';
 import '../../utils/provider_extensions.dart';
 import 'kids_library.dart';
+import '../../utils/tizen_build.dart';
 
 
 /// Fork: app pages that sit in the libraries list like a library: Upcoming
@@ -46,7 +47,8 @@ class VirtualLibraries {
     MediaLibrary(id: kidsId, backend: MediaBackend.plex, title: RetroStrings.kidsLibrary, kind: MediaKind.movie),
     MediaLibrary(id: moviesId, backend: MediaBackend.plex, title: RetroStrings.upcomingMovies, kind: MediaKind.movie),
     MediaLibrary(id: discsId, backend: MediaBackend.plex, title: RetroStrings.upcomingDiscs, kind: MediaKind.movie),
-    if (withPlex) MediaLibrary(id: freeOnPlexId, backend: MediaBackend.plex, title: RetroStrings.freeOnPlex),
+    // Not on Samsung TVs: its titles play in the in-app browser.
+    if (withPlex && !kTizenBuild) MediaLibrary(id: freeOnPlexId, backend: MediaBackend.plex, title: RetroStrings.freeOnPlex),
   ];
 
   /// Where an app page's titles come from, shown under it in the sidebar.

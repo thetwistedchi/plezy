@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../utils/app_logger.dart';
 import 'browser_settings.dart';
+import '../../utils/tizen_build.dart';
 
 /// One event from a native browser tab (windows/runner/browser).
 class BrowserEvent {
@@ -49,7 +50,7 @@ class BrowserNative {
 
   static final BrowserNative instance = BrowserNative._();
 
-  static bool get isSupported => Platform.isWindows || Platform.isAndroid;
+  static bool get isSupported => !kTizenBuild && (Platform.isWindows || Platform.isAndroid);
 
   /// Android's platform view the page shows in (android/.../browser).
   static const androidViewType = 'plezy/browser_page';

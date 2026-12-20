@@ -53,6 +53,7 @@ import '../widgets/sleep_timer_content.dart';
 import '../../../i18n/strings.g.dart';
 import 'base_video_control_sheet.dart';
 import 'version_quality_sheet.dart';
+import '../../../utils/tizen_build.dart';
 
 enum _SettingsView {
   menu,
@@ -931,21 +932,25 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
           },
         ),
 
-        _SettingsMenuItem(
-          icon: Symbols.sync_rounded,
-          title: t.videoSettings.audioSync,
-          valueText: formatSyncOffset(_audioSyncOffset.toDouble()),
-          isHighlighted: _audioSyncOffset != 0,
-          onTap: () => _openSyncBar(isSubtitle: false),
-        ),
+        // Samsung TVs: the TV's player has no audio or subtitle delay, no audio
+        // filters and no channel limit.
+        if (!kTizenBuild)
+          _SettingsMenuItem(
+            icon: Symbols.sync_rounded,
+            title: t.videoSettings.audioSync,
+            valueText: formatSyncOffset(_audioSyncOffset.toDouble()),
+            isHighlighted: _audioSyncOffset != 0,
+            onTap: () => _openSyncBar(isSubtitle: false),
+          ),
 
-        _SettingsMenuItem(
-          icon: Symbols.subtitles_rounded,
-          title: t.videoSettings.subtitleSync,
-          valueText: formatSyncOffset(_subtitleSyncOffset.toDouble()),
-          isHighlighted: _subtitleSyncOffset != 0,
-          onTap: () => _openSyncBar(isSubtitle: true),
-        ),
+        if (!kTizenBuild)
+          _SettingsMenuItem(
+            icon: Symbols.subtitles_rounded,
+            title: t.videoSettings.subtitleSync,
+            valueText: formatSyncOffset(_subtitleSyncOffset.toDouble()),
+            isHighlighted: _subtitleSyncOffset != 0,
+            onTap: () => _openSyncBar(isSubtitle: true),
+          ),
 
         if (_supportsHdrControl)
           _SettingsToggleItem(
@@ -1011,17 +1016,18 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
         // it reports notApplicable. iOS covers iPhone, iPad, and Apple TV.
         if (Platform.isIOS) _AudioRenderingModeItem(player: widget.player),
 
-        _SettingsToggleItem(
-          pref: SettingsService.audioNormalization,
-          icon: Symbols.graphic_eq_rounded,
-          title: t.videoSettings.audioNormalization,
-          // Normalization wins over passthrough; say so where passthrough
-          // exists.
-          subtitle: PlatformDetector.supportsAudioPassthrough()
-              ? t.videoSettings.audioNormalizationDisablesPassthrough
-              : null,
-          onAfterWrite: widget.player.setAudioNormalization,
-        ),
+        if (!kTizenBuild)
+          _SettingsToggleItem(
+            pref: SettingsService.audioNormalization,
+            icon: Symbols.graphic_eq_rounded,
+            title: t.videoSettings.audioNormalization,
+            // Normalization wins over passthrough; say so where passthrough
+            // exists.
+            subtitle: PlatformDetector.supportsAudioPassthrough()
+                ? t.videoSettings.audioNormalizationDisablesPassthrough
+                : null,
+            onAfterWrite: widget.player.setAudioNormalization,
+          ),
 
         // Fork: night mode (mpv filter chain; ExoPlayer DynamicsProcessing).
         if (widget.player case final PlayerBase basePlayer)
@@ -1033,13 +1039,14 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
             onAfterWrite: basePlayer.setNightMode,
           ),
 
-        _SettingsMenuItem(
-          icon: Symbols.speaker_group_rounded,
-          title: t.settings.audioChannelLimit,
-          valueText: audioChannelLimitLabel(_displayedAudioChannelLimit),
-          isHighlighted: _displayedAudioChannelLimit != AudioChannelLimit.original,
-          onTap: () => _navigateTo(_SettingsView.audioChannelLimit),
-        ),
+        if (!kTizenBuild)
+          _SettingsMenuItem(
+            icon: Symbols.speaker_group_rounded,
+            title: t.settings.audioChannelLimit,
+            valueText: audioChannelLimitLabel(_displayedAudioChannelLimit),
+            isHighlighted: _displayedAudioChannelLimit != AudioChannelLimit.original,
+            onTap: () => _navigateTo(_SettingsView.audioChannelLimit),
+          ),
 
         // Shader Preset (MPV only)
         if (_state.shaderService != null && _state.shaderService!.isSupported)

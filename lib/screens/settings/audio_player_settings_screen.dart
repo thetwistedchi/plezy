@@ -14,6 +14,7 @@ import '../../widgets/settings_builder.dart';
 import '../../widgets/settings_page.dart';
 import '../../widgets/settings_section.dart';
 import 'settings_utils.dart';
+import '../../utils/tizen_build.dart';
 
 /// Fork: settings of the music, audiobook and podcast player.
 class AudioPlayerSettingsScreen extends StatelessWidget {
@@ -29,21 +30,22 @@ class AudioPlayerSettingsScreen extends StatelessWidget {
         SettingsGroup(
           title: RetroStrings.statsMusic,
           children: [
-            SettingSelectionTile<AudioLevelling>(
-              pref: AudioSettings.levelling,
-              icon: Symbols.graphic_eq_rounded,
-              title: RetroStrings.audioLevelling,
-              subtitleBuilder: RetroStrings.audioLevellingOption,
-              onAfterWrite: _apply,
-              options: [
-                for (final l in AudioLevelling.values)
-                  DialogOption(
-                    value: l,
-                    title: RetroStrings.audioLevellingOption(l),
-                    subtitle: l == AudioLevelling.off ? null : RetroStrings.audioLevellingHint,
-                  ),
-              ],
-            ),
+            if (!kTizenBuild)
+              SettingSelectionTile<AudioLevelling>(
+                pref: AudioSettings.levelling,
+                icon: Symbols.graphic_eq_rounded,
+                title: RetroStrings.audioLevelling,
+                subtitleBuilder: RetroStrings.audioLevellingOption,
+                onAfterWrite: _apply,
+                options: [
+                  for (final l in AudioLevelling.values)
+                    DialogOption(
+                      value: l,
+                      title: RetroStrings.audioLevellingOption(l),
+                      subtitle: l == AudioLevelling.off ? null : RetroStrings.audioLevellingHint,
+                    ),
+                ],
+              ),
             SettingSelectionTile<int>(
               pref: AudioSettings.fadeSeconds,
               icon: Symbols.blur_linear_rounded,
@@ -54,45 +56,48 @@ class AudioPlayerSettingsScreen extends StatelessWidget {
                   DialogOption(value: n, title: RetroStrings.audioSeconds(n), subtitle: n == 0 ? null : RetroStrings.audioFadeHint),
               ],
             ),
-            SettingSelectionTile<AudioEqPreset>(
-              pref: AudioSettings.eqMusic,
-              icon: Symbols.equalizer_rounded,
-              title: RetroStrings.audioEqMusic,
-              subtitleBuilder: RetroStrings.audioEqPreset,
-              onAfterWrite: _apply,
-              options: [
-                for (final p in AudioEqPreset.values) DialogOption(value: p, title: RetroStrings.audioEqPreset(p)),
-              ],
-            ),
+            if (!kTizenBuild)
+              SettingSelectionTile<AudioEqPreset>(
+                pref: AudioSettings.eqMusic,
+                icon: Symbols.equalizer_rounded,
+                title: RetroStrings.audioEqMusic,
+                subtitleBuilder: RetroStrings.audioEqPreset,
+                onAfterWrite: _apply,
+                options: [
+                  for (final p in AudioEqPreset.values) DialogOption(value: p, title: RetroStrings.audioEqPreset(p)),
+                ],
+              ),
             SettingSwitchTile(
               pref: AudioSettings.onlineLyrics,
               icon: Symbols.lyrics_rounded,
               title: RetroStrings.audioOnlineLyrics,
               subtitle: RetroStrings.audioOnlineLyricsHint,
             ),
-            SettingSwitchTile(
-              pref: AudioSettings.musicNightMode,
-              icon: Symbols.bedtime_rounded,
-              title: RetroStrings.audioNightMode,
-              subtitle: RetroStrings.audioNightModeHint,
-              onAfterWrite: _apply,
-            ),
+            if (!kTizenBuild)
+              SettingSwitchTile(
+                pref: AudioSettings.musicNightMode,
+                icon: Symbols.bedtime_rounded,
+                title: RetroStrings.audioNightMode,
+                subtitle: RetroStrings.audioNightModeHint,
+                onAfterWrite: _apply,
+              ),
           ],
         ),
         SettingsGroup(
           title: '${RetroStrings.audioMode(AudioMode.audiobook)}, ${RetroStrings.audioMode(AudioMode.audioDrama)}, '
               '${RetroStrings.audioMode(AudioMode.podcast)}',
           children: [
-            SettingSelectionTile<AudioEqPreset>(
-              pref: AudioSettings.eqSpoken,
-              icon: Symbols.record_voice_over_rounded,
-              title: RetroStrings.audioEqSpoken,
-              subtitleBuilder: RetroStrings.audioEqPreset,
-              onAfterWrite: _apply,
-              options: [
-                for (final p in AudioEqPreset.values) DialogOption(value: p, title: RetroStrings.audioEqPreset(p)),
-              ],
-            ),
+            if (!kTizenBuild)
+              SettingSelectionTile<AudioEqPreset>(
+                pref: AudioSettings.eqSpoken,
+                icon: Symbols.record_voice_over_rounded,
+                title: RetroStrings.audioEqSpoken,
+                subtitleBuilder: RetroStrings.audioEqPreset,
+                onAfterWrite: _apply,
+                options: [
+                  for (final p in AudioEqPreset.values) DialogOption(value: p, title: RetroStrings.audioEqPreset(p)),
+                ],
+              ),
             SettingSwitchTile(
               pref: AudioSettings.skipAdChapters,
               icon: Symbols.content_cut_rounded,

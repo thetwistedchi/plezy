@@ -70,6 +70,7 @@ import '../widgets/settings_section.dart';
 import '../widgets/stat_chip.dart';
 import 'free_plex_player_screen.dart';
 import 'free_on_plex_screen.dart' show FreeOnPlexScreen;
+import '../utils/tizen_build.dart';
 
 /// Detail screen for a catalog item (Explore tab). Renders from provider
 /// data — no media server required — and resolves library availability in
@@ -588,7 +589,7 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
 
   Future<void> _checkFreeOnPlex() async {
     final key = widget.item.ids.plex;
-    if (key == null || key.isEmpty || isTvosRunner) return;
+    if (key == null || key.isEmpty || isTvosRunner || kTizenBuild) return;
     if (_plexLink != null || (widget.item.links ?? const []).any((l) => Uri.tryParse(l.url)?.host == 'app.plex.tv')) {
       unawaited(_loadFreeSeasons());
       return;

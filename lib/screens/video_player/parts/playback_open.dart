@@ -698,7 +698,7 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
   /// Android mpv fallback keeps playerType 'exoplayer' and still receives the
   /// call, exactly as before.
   Future<void> _applyNativeSubtitleStyle(Player player, SettingsService settingsService) async {
-    if (player.playerType != 'exoplayer') return;
+    if (player.playerType != 'exoplayer' && player.playerType != 'tizen') return;
     await player.setSubtitleStyle(
       fontSize: settingsService.read(SettingsService.subtitleFontSize).toDouble(),
       textColor: settingsService.read(SettingsService.subtitleTextColor),

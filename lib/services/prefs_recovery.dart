@@ -11,6 +11,7 @@ import '../utils/log_redaction_manager.dart';
 import 'sensitive_prefs.dart';
 import 'trackers/tracker_constants.dart';
 import 'trackers/tracker_session.dart';
+import '../utils/tizen_build.dart';
 
 /// File-backed preference store used by the desktop `shared_preferences`
 /// implementations. Windows and Linux both persist a single flat JSON object
@@ -208,7 +209,7 @@ abstract final class PrefsRecovery {
   /// Whether a repair can be attempted on this platform. Only the desktop
   /// implementations use a single JSON file we can salvage and quarantine;
   /// Android, iOS and macOS delegate to platform-native stores.
-  static bool get isSupportedPlatform => _supportedPlatformOverride ?? (Platform.isWindows || Platform.isLinux);
+  static bool get isSupportedPlatform => _supportedPlatformOverride ?? (Platform.isWindows || isLinuxDesktop(Platform.isLinux));
 
   static bool? _supportedPlatformOverride;
 

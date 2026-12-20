@@ -6,6 +6,7 @@ import 'package:unorm_dart/unorm_dart.dart';
 
 import 'app_logger.dart';
 import 'platform_detector.dart';
+import 'tizen_build.dart';
 
 /// What this install should call itself when talking to media servers and
 /// companion peers: a real platform name, the hardware model, and the
@@ -86,7 +87,10 @@ class DeviceIdentityService {
           isTv: isTv,
         );
       }
-      if (Platform.isLinux) {
+      if (kTizenBuild) {
+        return DeviceIdentity(platform: 'Tizen', deviceModel: 'Samsung TV', deviceName: 'Samsung TV', isTv: true);
+      }
+      if (isLinuxDesktop(Platform.isLinux)) {
         final host = Platform.localHostname.trim();
         final name = (host.isNotEmpty && host != 'localhost') ? host : (await deviceInfo.linuxInfo).name;
         return DeviceIdentity(platform: 'Linux', deviceModel: 'Linux', deviceName: name, isTv: isTv);

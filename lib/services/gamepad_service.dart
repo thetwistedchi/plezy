@@ -14,6 +14,7 @@ import 'settings_service.dart';
 import '../utils/key_event_simulator.dart' as key_sim;
 import '../utils/platform_detector.dart';
 import '../utils/text_input_diagnostics.dart';
+import '../utils/tizen_build.dart';
 
 String _describeGamepadButton(GamepadButtonEvent event) {
   return 'button=${event.button} pressed=${event.pressed} value=${event.value} gamepad=${event.gamepadId}';
@@ -235,7 +236,7 @@ class GamepadService with WindowListener {
   /// Steam Input emulates keyboard keys alongside the physical controller on
   /// these platforms; macOS reads gamepads through GameController and is not
   /// affected.
-  static bool _steamInputInjectsKeys() => Platform.isWindows || Platform.isLinux;
+  static bool _steamInputInjectsKeys() => Platform.isWindows || isLinuxDesktop(Platform.isLinux);
 
   /// Standalone instance for tests; never wired to the platform stream.
   @visibleForTesting
@@ -293,6 +294,8 @@ class GamepadService with WindowListener {
   }
 
   void start() async {
+    // Tizen remotes and paired controllers deliver key events directly.
+    if (kTizenBuild) return;
     appLogger.i('GamepadService: Starting on ${Platform.operatingSystem}');
     _bindEnabledPref();
 

@@ -53,6 +53,7 @@ import 'tabs/library_playlists_tab.dart';
 import 'tabs/library_upcoming_tab.dart';
 import 'tabs/library_radio_tab.dart';
 import 'tabs/base_library_tab.dart';
+import '../../utils/tizen_build.dart';
 
 enum LibraryTabType { recommended, browse, collections, playlists, genres, upcoming, radio }
 
@@ -932,7 +933,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
       entriesBuilder: (context) => [
         ..._buildGroupedLibraryMenuItems(visibleLibraries, groupByServer: groupByServer),
         // Fork: Plex's free catalog, when a Plex server is connected.
-        if (hasPlexServer(context)) ...[
+        if (!kTizenBuild && hasPlexServer(context)) ...[
           const AppMenuDivider<String>(),
           AppMenuItem<String>(
             value: _freeOnPlexValue,

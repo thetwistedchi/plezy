@@ -141,6 +141,7 @@ import '../watch_together/providers/watch_together_provider.dart';
 import '../watch_together/models/watch_copy.dart';
 import '../watch_together/services/player_adapter.dart';
 import '../utils/error_message_utils.dart';
+import '../utils/tizen_build.dart';
 
 part 'video_player/parts/companion_remote.dart';
 part 'video_player/parts/display_matching.dart';
@@ -2147,7 +2148,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       // else, so tolerating it elsewhere would be an inert branch no test on any
       // runner can reach, and a silent change to what the other platforms did
       // before this feature existed.
-      if (Platform.isIOS || Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
+      if (Platform.isIOS || Platform.isMacOS || Platform.isWindows || isLinuxDesktop(Platform.isLinux)) {
         final enableHDR = settingsService.read(SettingsService.enableHDR);
         try {
           await currentPlayer.setProperty('hdr-enabled', enableHDR ? 'yes' : 'no');

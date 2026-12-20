@@ -418,6 +418,7 @@ class PerformanceStats {
     return switch (playerType.toLowerCase()) {
       'mpv' => 'MPV',
       'exoplayer' => 'ExoPlayer',
+      'tizen' => 'Samsung TV',
       _ => playerType,
     };
   }

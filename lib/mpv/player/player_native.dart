@@ -12,6 +12,7 @@ import '../models.dart';
 import 'audio_rendering_mode.dart';
 import 'player_base.dart';
 import 'video_decoder_hold.dart';
+import '../../utils/tizen_build.dart';
 
 typedef _AudioStateRequest = ({
   bool passthrough,
@@ -84,7 +85,7 @@ class PlayerNative extends PlayerBase {
   ///
   /// The one place the test override is resolved, so production code and host
   /// tests agree on which path is live without reading a test-only field.
-  static bool get usesLinuxVideoPlane => debugUseLinuxVideoPlane ?? Platform.isLinux;
+  static bool get usesLinuxVideoPlane => debugUseLinuxVideoPlane ?? isLinuxDesktop(Platform.isLinux);
 
   /// Overrides the Apple audio-output detection in host tests.
   @visibleForTesting
@@ -1307,7 +1308,7 @@ class PlayerNative extends PlayerBase {
   @override
   Future<void> updateFrame() async {
     if (_nativeCoreUnavailable || !initialized) return;
-    if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isLinux) {
+    if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS || isLinuxDesktop(Platform.isLinux)) {
       await invoke('updateFrame');
     }
   }

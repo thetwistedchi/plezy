@@ -26,6 +26,7 @@ import 'external_player_screen.dart';
 import 'mpv_config_screen.dart';
 import 'settings_utils.dart';
 import 'subtitle_styling_screen.dart';
+import '../../utils/tizen_build.dart';
 
 class PlaybackSettingsScreen extends StatelessWidget {
   const PlaybackSettingsScreen({super.key});
@@ -71,50 +72,55 @@ class PlaybackSettingsScreen extends StatelessWidget {
         return SettingsPage(
           title: Text(t.settings.videoPlayback),
           children: [
-            SettingsGroup(
-              title: t.settings.player,
-              children: [
-                if (Platform.isAndroid) _playerBackendSelector(),
-                if (PlatformDetector.supportsExternalPlayers()) _externalPlayerTile(),
-                if (!exoActive) _mpvConfigTile(),
-                _hardwareDecodingTile(),
-                if (exoActive) _playbackBufferTile(),
-                if (exoActive) _tunneledPlaybackTile(),
-                if (PlatformDetector.supportsPictureInPicture()) _autoPipTile(),
-              ],
-            ),
+            // Samsung TVs play through the TV's own player: the player, video
+            // and audio options of these three groups would do nothing there.
+            if (!kTizenBuild)
+              SettingsGroup(
+                title: t.settings.player,
+                children: [
+                  if (Platform.isAndroid) _playerBackendSelector(),
+                  if (PlatformDetector.supportsExternalPlayers()) _externalPlayerTile(),
+                  if (!exoActive) _mpvConfigTile(),
+                  _hardwareDecodingTile(),
+                  if (exoActive) _playbackBufferTile(),
+                  if (exoActive) _tunneledPlaybackTile(),
+                  if (PlatformDetector.supportsPictureInPicture()) _autoPipTile(),
+                ],
+              ),
 
-            SettingsGroup(
-              title: t.settings.videoAndDisplay,
-              children: [
-                if (Platform.isAndroid) _matchContentFrameRateTile(),
-                if (Platform.isAndroid && PlatformDetector.isTV()) _matchContentResolutionTile(),
-                if (Platform.isWindows || Platform.isMacOS) _matchRefreshRateTile(),
-                if (Platform.isWindows) _matchDynamicRangeTile(),
-                if (showDisplaySwitchDelay) _displaySwitchDelayTile(),
-                if (showDisableDolbyVision) _disableDolbyVisionTile(),
-                if (showDvConversionMode) _dvConversionModeTile(),
-                // mpv-only: ExoPlayer always leaves the conversion to the device.
-                if (Platform.isAndroid && !exoActive) _hdrSdrConversionTile(),
-                // mpv-only (#2149): ExoPlayer has no filter chain, so the
-                // tile disappears while the ExoPlayer backend is active.
-                if (!exoActive) _deinterlaceTile(),
-                // TODO: "Extend video into display cutout" toggle (#1769)
-                // goes here, Android-only.
-              ],
-            ),
+            if (!kTizenBuild)
+              SettingsGroup(
+                title: t.settings.videoAndDisplay,
+                children: [
+                  if (Platform.isAndroid) _matchContentFrameRateTile(),
+                  if (Platform.isAndroid && PlatformDetector.isTV()) _matchContentResolutionTile(),
+                  if (Platform.isWindows || Platform.isMacOS) _matchRefreshRateTile(),
+                  if (Platform.isWindows) _matchDynamicRangeTile(),
+                  if (showDisplaySwitchDelay) _displaySwitchDelayTile(),
+                  if (showDisableDolbyVision) _disableDolbyVisionTile(),
+                  if (showDvConversionMode) _dvConversionModeTile(),
+                  // mpv-only: ExoPlayer always leaves the conversion to the device.
+                  if (Platform.isAndroid && !exoActive) _hdrSdrConversionTile(),
+                  // mpv-only (#2149): ExoPlayer has no filter chain, so the
+                  // tile disappears while the ExoPlayer backend is active.
+                  if (!exoActive) _deinterlaceTile(),
+                  // TODO: "Extend video into display cutout" toggle (#1769)
+                  // goes here, Android-only.
+                ],
+              ),
 
-            SettingsGroup(
-              title: t.settings.audio,
-              children: [
-                if (PlatformDetector.supportsAudioPassthrough()) _audioPassthroughTile(),
-                _audioChannelLimitTile(exoActive: exoActive),
-                // Only a stereo fold mixes the center away; any fold can clip.
-                if (channelLimit == AudioChannelLimit.stereo) _downmixCenterBoostTile(),
-                if (channelLimit != AudioChannelLimit.original) _downmixNormalizeTile(),
-                _maxVolumeTile(),
-              ],
-            ),
+            if (!kTizenBuild)
+              SettingsGroup(
+                title: t.settings.audio,
+                children: [
+                  if (PlatformDetector.supportsAudioPassthrough()) _audioPassthroughTile(),
+                  _audioChannelLimitTile(exoActive: exoActive),
+                  // Only a stereo fold mixes the center away; any fold can clip.
+                  if (channelLimit == AudioChannelLimit.stereo) _downmixCenterBoostTile(),
+                  if (channelLimit != AudioChannelLimit.original) _downmixNormalizeTile(),
+                  _maxVolumeTile(),
+                ],
+              ),
 
             SettingsGroup(
               title: t.settings.quality,
@@ -205,11 +211,12 @@ class PlaybackSettingsScreen extends StatelessWidget {
         icon: Symbols.speed_rounded,
         title: t.settings.scopePlaybackSpeed,
       ),
-      _playerScopeTile(
-        pref: SettingsService.shaderPresetScope,
-        icon: Symbols.auto_fix_high_rounded,
-        title: t.settings.scopeShaderPreset,
-      ),
+      if (!kTizenBuild)
+        _playerScopeTile(
+          pref: SettingsService.shaderPresetScope,
+          icon: Symbols.auto_fix_high_rounded,
+          title: t.settings.scopeShaderPreset,
+        ),
       _playerScopeTile(
         pref: SettingsService.boxFitScope,
         icon: Symbols.aspect_ratio_rounded,
@@ -220,11 +227,12 @@ class PlaybackSettingsScreen extends StatelessWidget {
         icon: Symbols.zoom_in_rounded,
         title: t.settings.scopeZoom,
       ),
-      _playerScopeTile(
-        pref: SettingsService.syncOffsetScope,
-        icon: Symbols.sync_rounded,
-        title: t.settings.scopeSyncOffsets,
-      ),
+      if (!kTizenBuild)
+        _playerScopeTile(
+          pref: SettingsService.syncOffsetScope,
+          icon: Symbols.sync_rounded,
+          title: t.settings.scopeSyncOffsets,
+        ),
     ],
   );
 
@@ -281,7 +289,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
         subtitleBuilder: (mode) => '${_specialsOrderingLabel(mode)} · ${t.settings.specialsOrderingDescription}',
         options: SpecialsOrdering.values.map((m) => DialogOption(value: m, title: _specialsOrderingLabel(m))).toList(),
       ),
-      if (!isMobile)
+      if (!isMobile && !kTizenBuild)
         SettingSwitchTile(
           pref: SettingsService.clickVideoTogglesPlayback,
           icon: Symbols.play_pause_rounded,
@@ -296,7 +304,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
           title: RetroStrings.rememberTracks,
           subtitle: RetroStrings.rememberTracksDescription,
         ),
-      if (Platform.isWindows || Platform.isLinux)
+      if (Platform.isWindows || isLinuxDesktop(Platform.isLinux))
         SettingSwitchTile(
           pref: SettingsService.cropLetterbox,
           icon: Symbols.crop_landscape_rounded,

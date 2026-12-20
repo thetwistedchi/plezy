@@ -5,6 +5,7 @@ import 'package:logger/logger.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app_logger.dart';
+import 'tizen_build.dart';
 
 /// Fork: the app's log, written to a file as it runs, so a session that
 /// ended in a crash leaves its log behind. The previous session's file is
@@ -52,7 +53,7 @@ class SessionLog {
       final current = File('${dir.path}${Platform.pathSeparator}session.log');
       if (await current.exists()) {
         final text = await current.readAsString().catchError((_) => '');
-        final desktop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+        final desktop = Platform.isWindows || Platform.isMacOS || isLinuxDesktop(Platform.isLinux);
         previousCrashed = desktop && text.isNotEmpty && !text.trimRight().endsWith(_cleanExit);
         final previousFile = File('${dir.path}${Platform.pathSeparator}previous.log');
         if (await previousFile.exists()) await previousFile.delete();

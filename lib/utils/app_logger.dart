@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:logger/logger.dart';
 
 import 'log_redaction_manager.dart';
+import 'remote_log_sink.dart';
 import 'session_log.dart';
 
 /// Represents a single log entry stored in memory
@@ -87,6 +88,13 @@ class MemoryAwareLogPrinter extends LogPrinter {
     MemoryLogOutput.add(entry);
     // Fork: also on disk (kept after a crash).
     SessionLog.add(entry);
+
+    if (RemoteLogSink.enabled) {
+      RemoteLogSink.add(
+        '${DateTime.now().toIso8601String()} ${event.level.name.toUpperCase()} $message'
+        '${error != null ? ' | $error' : ''}${stackTrace != null ? '\n$stackTrace' : ''}',
+      );
+    }
 
     return _wrappedPrinter.log(LogEvent(event.level, message, time: event.time, error: error, stackTrace: stackTrace));
   }

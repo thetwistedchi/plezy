@@ -2,6 +2,7 @@ import 'dart:async' show Timer;
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import '../../../utils/tizen_build.dart';
 
 /// A 1x1 pixel widget that continuously repaints to keep Flutter's frame clock
 /// active on Linux, where GTK's frame clock goes idle and freezes animations.
@@ -23,7 +24,7 @@ class LinuxKeepAlive extends StatefulWidget {
   /// Whether this widget repaints on the current platform. Exposed so the
   /// quiescence test can pin the policy to exactly [Platform.isLinux].
   @visibleForTesting
-  static bool get ticksOnThisPlatform => debugIsLinuxOverride ?? Platform.isLinux;
+  static bool get ticksOnThisPlatform => debugIsLinuxOverride ?? isLinuxDesktop(Platform.isLinux);
 
   @override
   State<LinuxKeepAlive> createState() => _LinuxKeepAliveState();

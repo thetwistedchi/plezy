@@ -38,6 +38,7 @@ import '../../utils/platform_detector.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../widgets/desktop_app_bar.dart';
 import '../../widgets/system_bottom_inset.dart';
+import '../../utils/tizen_build.dart';
 
 const previousStartupFailureKey = Key('logs-previous-startup-failure');
 
@@ -174,7 +175,7 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
       final info = await deviceInfo.macOsInfo;
       buffer.writeln('macOS ${info.osRelease}');
       buffer.writeln(info.model);
-    } else if (Platform.isLinux) {
+    } else if (isLinuxDesktop(Platform.isLinux)) {
       final info = await deviceInfo.linuxInfo;
       buffer.writeln('Linux ${info.versionId ?? info.id}');
     }

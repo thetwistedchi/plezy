@@ -12,8 +12,8 @@ enum TransportCommand { play, pause, toggle }
 /// the music hardware-transport handler (#1948); it deliberately lives outside
 /// `lib/widgets/` so the music service layer does not import widget code.
 TransportCommand? classifyTransportKey(LogicalKeyboardKey key) {
-  if (key == LogicalKeyboardKey.mediaPlay) return TransportCommand.play;
-  if (key == LogicalKeyboardKey.mediaPause) return TransportCommand.pause;
+  if (key == LogicalKeyboardKey.mediaPlay || key == LogicalKeyboardKey.play) return TransportCommand.play;
+  if (key == LogicalKeyboardKey.mediaPause || key == LogicalKeyboardKey.pause) return TransportCommand.pause;
   if (key == LogicalKeyboardKey.mediaPlayPause) return TransportCommand.toggle;
   return null;
 }

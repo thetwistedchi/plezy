@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'models.dart';
+import 'player/platform/player_tizen.dart';
 import 'player/player.dart';
 import 'player/video_rect_support.dart';
+import 'tizen_video_surface.dart';
 
 /// Video widget for displaying player output.
 ///
@@ -146,6 +148,7 @@ class _VideoState extends State<Video> {
   }
 
   Widget _buildVideoSurface() {
+    if (widget.player case final PlayerTizen player) return TizenVideoSurface(player: player);
     if (widget.player is VideoRectSupport) {
       return LayoutBuilder(
         builder: (context, constraints) {

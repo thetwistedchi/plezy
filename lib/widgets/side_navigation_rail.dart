@@ -39,6 +39,7 @@ import '../i18n/retro_strings.dart';
 import '../i18n/strings.g.dart';
 import '../screens/retrowave/watch_stats_screen.dart';
 import '../services/retrowave/virtual_libraries.dart';
+import '../utils/tizen_build.dart';
 
 enum _LibraryNavSection { visible, hidden }
 
@@ -520,10 +521,10 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
   /// focus-expanded — displaces content instead and stays transparent on TV.
   bool get _isFloatingPanel => _interactionExpanded && !widget.alwaysExpanded;
 
-  bool get _showDownloads => !PlatformDetector.isAppleTV();
+  bool get _showDownloads => PlatformDetector.supportsDownloads();
 
   /// macOS has the system green button; mobile/TV have no OS fullscreen toggle.
-  bool get _showFullscreenToggle => Platform.isWindows || Platform.isLinux;
+  bool get _showFullscreenToggle => Platform.isWindows || isLinuxDesktop(Platform.isLinux);
 
   @override
   void initState() {

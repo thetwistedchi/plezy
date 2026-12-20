@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  api-version selects the native player library bundled in the TPK:
+    6.0  -> Tizen 6.0 TVs (2021)
+    6.5  -> Tizen 6.5 - 9.0 TVs (2022 - 2025)
+    10.0 -> Tizen 10.0 TVs (2026)
+  scripts/tizen/build.sh rewrites it and the version for each TPK it builds.
+-->
+<manifest package="com.thetwistedchi.plezyretrowave" version="1.5.101" api-version="6.0" xmlns="http://tizen.org/ns/packages">
+    <profile name="tv"/>
+    <ui-application appid="com.thetwistedchi.plezyretrowave" exec="Runner.dll" type="dotnet" multiple="false" nodisplay="false" taskmanage="true">
+        <label>Plezy Retrowave</label>
+        <icon>ic_launcher.png</icon>
+        <metadata key="http://tizen.org/metadata/prefer_dotnet_aot" value="true"/>
+        <metadata key="http://tizen.org/metadata/prefer_nuget_cache" value="true"/>
+    </ui-application>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+    <privileges>
+        <privilege>http://tizen.org/privilege/internet</privilege>
+        <privilege>http://tizen.org/privilege/network.get</privilege>
+        <privilege>http://tizen.org/privilege/mediastorage</privilege>
+        <privilege>http://tizen.org/privilege/externalstorage</privilege>
+        <privilege>http://tizen.org/privilege/display</privilege>
+        <privilege>http://tizen.org/privilege/appmanager.launch</privilege>
+        <privilege>http://developer.samsung.com/privilege/drmplay</privilege>
+    </privileges>
+</manifest>

@@ -1,0 +1,165 @@
+name: Samsung TV (Plezy Retrowave)
+
+# Builds the Samsung TV package (.tpk) from the tizen branch. "Run workflow"
+# only shows up once this file is on the default branch; until then a push to
+# the branch starts it.
+on:
+  push:
+    branches: [tizen]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+    inputs:
+      api:
+        description: "TV generation: 6.0 = 2021, 6.5 = 2022-2025, 10.0 = 2026"
+        type: choice
+        options: ["6.0", "6.5", "10.0"]
+        default: "6.0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tizen-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # flutter-tizen release whose bundled Flutter satisfies pubspec's floor.
+  FLUTTER_TIZEN_REF: "3.50.1-tizen.1.0.1"
+  TIZEN_SDK_INSTALLER: "https://download.tizen.org/sdk/Installer/tizen-sdk_10.0/web-cli_Tizen_SDK_10.0_ubuntu-64.bin"
+
+jobs:
+  analyze:
+    name: Analyze and test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install flutter-tizen
+        uses: actions/checkout@v4
+        with:
+          repository: flutter-tizen/flutter-tizen
+          ref: ${{ env.FLUTTER_TIZEN_REF }}
+          path: .flutter-tizen
+
+      - name: Pub get
+        run: |
+          echo "$GITHUB_WORKSPACE/.flutter-tizen/bin" >> "$GITHUB_PATH"
+          .flutter-tizen/bin/flutter-tizen pub get
+
+      - name: Analyze
+        run: |
+          .flutter-tizen/flutter/bin/flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run the TV tests
+        run: |
+          .flutter-tizen/flutter/bin/flutter test \
+            test/mpv/player_tizen_test.dart test/mpv/tizen_caption_style_test.dart \
+            test/services/tv_audio_support_test.dart
+
+  build:
+    name: TPK (api ${{ inputs.api || '6.0' }})
+    runs-on: ubuntu-22.04
+    needs: analyze
+    timeout-minutes: 60
+    env:
+      API: ${{ inputs.api || '6.0' }}
+      ROOTSTRAP: ${{ inputs.api == '10.0' && 'TIZEN-10.0-NativeAppDevelopment-CLI' || format('IOT-Headed-{0}-NativeAppDevelopment-CLI', inputs.api || '6.0') }}
+      ROOTSTRAP_DIR: ${{ inputs.api == '10.0' && 'tizen-10.0/tizen/rootstraps/tizen-10.0-device.core' || format('tizen-{0}/iot-headed/rootstraps/iot-headed-{0}-device.core', inputs.api || '6.0') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/swift
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Cache Tizen SDK
+        id: tizen-sdk
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/tizen-studio
+          key: tizen-sdk-10.0-${{ env.ROOTSTRAP }}-v1
+
+      - name: Install Tizen SDK prerequisites
+        run: |
+          sudo add-apt-repository -y ppa:deadsnakes/ppa
+          sudo apt-get update
+          sudo apt-get install -y libncurses5 python3.8 libpython3.8 gettext \
+            libkf5itemmodels5 libkf5kiowidgets5 libkchart2 dbus-x11 gnome-keyring zip
+
+      - name: Install Tizen SDK
+        if: steps.tizen-sdk.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL "$TIZEN_SDK_INSTALLER" -o install.bin
+          chmod a+x install.bin
+          ./install.bin --accept-license "$HOME/tizen-studio"
+          rm install.bin
+          "$HOME/tizen-studio/package-manager/package-manager-cli.bin" install \
+            NativeToolchain-Gcc-9.2 ${{ env.ROOTSTRAP }}
+
+      - name: Install flutter-tizen
+        uses: actions/checkout@v4
+        with:
+          repository: flutter-tizen/flutter-tizen
+          ref: ${{ env.FLUTTER_TIZEN_REF }}
+          path: .flutter-tizen
+
+      - name: Create certificate profile
+        env:
+          SAMSUNG_AUTHOR_P12: ${{ secrets.SAMSUNG_AUTHOR_P12 }}
+          SAMSUNG_AUTHOR_PASSWORD: ${{ secrets.SAMSUNG_AUTHOR_PASSWORD }}
+          SAMSUNG_DISTRIBUTOR_P12: ${{ secrets.SAMSUNG_DISTRIBUTOR_P12 }}
+          SAMSUNG_DISTRIBUTOR_PASSWORD: ${{ secrets.SAMSUNG_DISTRIBUTOR_PASSWORD }}
+        run: |
+          export PATH="$PATH:$HOME/tizen-studio/tools/ide/bin"
+          # The SDK cache restores ~/tizen-studio only; the installer is what
+          # creates the data directory's security profile store.
+          mkdir -p "$HOME/tizen-studio-data/profile"
+          [ -f "$HOME/tizen-studio-data/profile/profiles.xml" ] || \
+            printf '%s\n' '<?xml version="1.0" encoding="UTF-8" standalone="no"?>' \
+              '<profiles active="" version="3.1"/>' > "$HOME/tizen-studio-data/profile/profiles.xml"
+          if [ -n "$SAMSUNG_AUTHOR_P12" ] && [ -n "$SAMSUNG_DISTRIBUTOR_P12" ]; then
+            # Samsung TV certificate (author + distributor bound to the TV DUID):
+            # the resulting TPK installs on a retail TV in Developer Mode.
+            mkdir -p "$RUNNER_TEMP/cert"
+            echo "$SAMSUNG_AUTHOR_P12" | base64 -d > "$RUNNER_TEMP/cert/author.p12"
+            echo "$SAMSUNG_DISTRIBUTOR_P12" | base64 -d > "$RUNNER_TEMP/cert/distributor.p12"
+            dbus-run-session -- bash -c "
+              echo tizen | gnome-keyring-daemon --unlock &&
+              tizen security-profiles add -n retrowave -a '$RUNNER_TEMP/cert/author.p12' -p \"\$SAMSUNG_AUTHOR_PASSWORD\" \
+                -d '$RUNNER_TEMP/cert/distributor.p12' -dp \"\$SAMSUNG_DISTRIBUTOR_PASSWORD\"
+            "
+            echo "SIGNING=samsung" >> "$GITHUB_ENV"
+          else
+            # Generic Tizen author certificate: proves the package builds and
+            # signs; re-sign with your Samsung certificate before installing.
+            dbus-run-session -- bash -c "
+              echo tizen | gnome-keyring-daemon --unlock &&
+              tizen certificate -a retrowave -p retrowaveci -f retrowave &&
+              tizen security-profiles add -n retrowave -a \$HOME/tizen-studio-data/keystore/author/retrowave.p12 -p retrowaveci
+            "
+            echo "SIGNING=generic" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build TPK
+        run: |
+          export PATH="$GITHUB_WORKSPACE/.flutter-tizen/bin:$PATH:$HOME/tizen-studio/tools/ide/bin"
+          dbus-run-session -- bash -c "
+            echo tizen | gnome-keyring-daemon --unlock &&
+            scripts/tizen/build.sh ${{ env.API }} retrowave
+          "
+
+      - name: Verify TPK against target rootstrap
+        run: |
+          scripts/tizen/verify_tpk.sh build/tizen/plezy-retrowave-*-api${{ env.API }}.tpk \
+            "$HOME/tizen-studio/platforms/${{ env.ROOTSTRAP_DIR }}"
+
+      - name: Upload TPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: plezy-retrowave-samsung-api${{ env.API }}-${{ env.SIGNING }}
+          path: build/tizen/plezy-retrowave-*.tpk
+          if-no-files-found: error

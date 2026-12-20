@@ -50,6 +50,7 @@ import '../../theme/gapped_track_shape.dart';
 import '../../theme/page_backdrop.dart';
 import '../../theme/player_style.dart';
 import '../../theme/retrowave_colors.dart';
+import '../../utils/tizen_build.dart';
 
 /// Full-screen music player. Pushed via [openNowPlaying]; popping never
 /// touches playback — audio continues under the mini-player.
@@ -878,7 +879,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
             extra(Symbols.content_cut_rounded, RetroStrings.audioTrim, () => unawaited(_showTrimDialog())),
           if (AudioExtras.instance.mode.isSpoken)
             extra(Symbols.bookmarks_rounded, RetroStrings.audioBookmarks, () => unawaited(_showBookmarksSheet())),
-          extra(Symbols.equalizer_rounded, RetroStrings.audioEqualizer, () => unawaited(_showEqualizerSheet())),
+          // No audio filters on Samsung TVs.
+          if (!kTizenBuild)
+            extra(Symbols.equalizer_rounded, RetroStrings.audioEqualizer, () => unawaited(_showEqualizerSheet())),
         ],
       ),
     );
@@ -1366,18 +1369,19 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                 size: 22,
               ),
             ),
-          FocusableAction(
-            debugLabel: 'np_equalizer',
-            onPressed: () => unawaited(_showEqualizerSheet()),
-            builder: (context, state) => _transportIcon(
-              state,
-              icon: Symbols.equalizer_rounded,
-              active: false,
-              tooltip: RetroStrings.audioEqualizer,
+          if (!kTizenBuild)
+            FocusableAction(
+              debugLabel: 'np_equalizer',
               onPressed: () => unawaited(_showEqualizerSheet()),
-              size: 22,
+              builder: (context, state) => _transportIcon(
+                state,
+                icon: Symbols.equalizer_rounded,
+                active: false,
+                tooltip: RetroStrings.audioEqualizer,
+                onPressed: () => unawaited(_showEqualizerSheet()),
+                size: 22,
+              ),
             ),
-          ),
           if (showQueueButton)
             FocusableAction(
               debugLabel: 'np_queue',

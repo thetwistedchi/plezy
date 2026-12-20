@@ -46,6 +46,12 @@ reach); a consistent look with the rest of the page; sensible defaults; only opt
 - **Context**: no `BuildContext` use after an `await` without a `mounted` check.
 - **Extensions on State** (e.g. `media_detail/*.dart` parts): no `setState`; use the class's wrapper (`_setDetailState`).
 
+## Samsung TV (`tizen` branch, see TIZEN.md)
+
+- `Platform.isLinux` is true on Samsung TVs. Desktop-Linux code must use `isLinuxDesktop(Platform.isLinux)`.
+- No Browser, YouTube, Free on plex.tv or downloads there (`kTizenBuild`, `PlatformDetector.supportsDownloads()`).
+- The player is `PlayerTizen`, not a `PlayerBase`: mpv properties do nothing, so hide options that rely on them.
+
 ## Releases
 
 - Version in `lib/retrowave_version.dart`; bump only when the user says which version.

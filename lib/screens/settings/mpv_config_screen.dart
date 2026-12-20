@@ -26,6 +26,7 @@ import '../../widgets/focusable_list_tile.dart';
 import '../../widgets/settings_builder.dart';
 import '../../widgets/settings_section.dart';
 import 'mpv_config_line_editor.dart';
+import '../../utils/tizen_build.dart';
 
 class MpvConfigScreen extends StatefulWidget {
   const MpvConfigScreen({super.key});
@@ -256,7 +257,7 @@ class _MpvConfigScreenState extends State<MpvConfigScreen> with ListenableBindin
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     _buildConfigEditor(),
-                    if (Platform.isLinux) ...[
+                    if (isLinuxDesktop(Platform.isLinux)) ...[
                       const SizedBox(height: 8),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),

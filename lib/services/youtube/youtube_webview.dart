@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../utils/app_logger.dart';
 import 'youtube_settings.dart';
 import 'youtube_tv_account.dart';
+import '../../utils/tizen_build.dart';
 
 /// Shared WebView2 setup for the YouTube player and the YouTube web sign-in.
 ///
@@ -34,15 +35,15 @@ class YouTubeWebView {
   static Future<String>? _ready;
 
   /// The hidden youtube.com views (player sign-in, history, likes): Windows.
-  static bool get isSupported => Platform.isWindows;
+  static bool get isSupported => !kTizenBuild && Platform.isWindows;
 
   /// Fork: the in-app player: WebView2 on Windows, the Android WebView
   /// (android/.../youtube/YouTubeWebPlugin.kt) on Android.
-  static bool get hasPlayer => Platform.isWindows || Platform.isAndroid;
+  static bool get hasPlayer => !kTizenBuild && (Platform.isWindows || Platform.isAndroid);
 
   // Fork: the YouTube tab also runs on Android (beta); the account lists
   // come from the sign-in with a code there.
-  static bool get tabSupported => Platform.isWindows || Platform.isAndroid;
+  static bool get tabSupported => !kTizenBuild && (Platform.isWindows || Platform.isAndroid);
 
   static String get tabLabel => Platform.isAndroid ? 'YouTube (Beta)' : 'YouTube';
 

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../utils/app_logger.dart';
 import '../utils/external_url.dart';
+import '../utils/tizen_build.dart';
 
 typedef PlayerLauncher = Future<bool> Function(String url);
 typedef PlayerOptionsLauncher = Future<bool> Function(String url, ExternalPlayerLaunchOptions options);
@@ -355,7 +356,7 @@ class KnownPlayers {
       id: 'vlc',
       name: 'VLC',
       iconAsset: 'assets/player_icons/vlc.svg',
-      isAvailable: Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isLinux || Platform.isWindows,
+      isAvailable: Platform.isAndroid || Platform.isIOS || Platform.isMacOS || isLinuxDesktop(Platform.isLinux) || Platform.isWindows,
       launch: (url) {
         if (Platform.isAndroid) return _launchAndroidIntentCandidates(url, _androidPackageCandidatesForId('vlc'));
         if (Platform.isIOS) return _launchUrlScheme('vlc://', url);
@@ -372,7 +373,7 @@ class KnownPlayers {
       id: 'mpv',
       name: 'mpv',
       iconAsset: 'assets/player_icons/mpv.svg',
-      isAvailable: Platform.isAndroid || Platform.isMacOS || Platform.isLinux || Platform.isWindows,
+      isAvailable: Platform.isAndroid || Platform.isMacOS || isLinuxDesktop(Platform.isLinux) || Platform.isWindows,
       launch: (url) {
         if (Platform.isAndroid) return _launchAndroidIntentCandidates(url, _androidPackageCandidatesForId('mpv'));
         return _launchCommand('mpv', url);
@@ -430,7 +431,7 @@ class KnownPlayers {
       id: 'celluloid',
       name: 'Celluloid',
       iconAsset: 'assets/player_icons/celluloid.svg',
-      isAvailable: Platform.isLinux,
+      isAvailable: isLinuxDesktop(Platform.isLinux),
       launch: (url) => _launchCommand('celluloid', url),
     ),
   ];

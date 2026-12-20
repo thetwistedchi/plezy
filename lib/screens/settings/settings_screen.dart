@@ -71,6 +71,7 @@ import '../retrowave/trakt_import_screen.dart';
 import '../retrowave/upcoming_episodes_screen.dart';
 import '../retrowave/watch_stats_screen.dart';
 import 'audio_player_settings_screen.dart';
+import '../../utils/tizen_build.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -246,7 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
 
                   _buildConnectionsSection(sheetContext),
 
-                  if (!PlatformDetector.isAppleTV()) _buildDownloadsSection(),
+                  if (PlatformDetector.supportsDownloads()) _buildDownloadsSection(),
 
                   if (_keyboardShortcutsSupported ||
                       PlatformDetector.shouldActAsRemoteHost(sheetContext) ||
@@ -255,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
 
                   _buildAdvancedSection(),
 
-                  if (RetrowaveUpdater.isSupported) _buildRetrowaveUpdateSection(),
+                  if (RetrowaveUpdater.isSupported || kTizenBuild) _buildRetrowaveUpdateSection(),
 
                   // Hidden on Android TV / tvOS (no document picker); desktop in
                   // force-TV mode keeps it — FilePickerService works there.
@@ -726,13 +727,15 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     return SettingsGroup(
       title: t.settings.updates,
       children: [
-        SettingNavigationTile(
-          focusNode: _focusTracker.get(_kCheckForUpdates),
-          icon: Symbols.system_update_rounded,
-          title: t.settings.checkForUpdates,
-          subtitle: 'Plezy Retrowave ${RetrowaveUpdater.currentVersion}',
-          onTap: () => unawaited(checkForRetrowaveUpdate(context)),
-        ),
+        // Samsung TVs update by installing the new package, so no update check.
+        if (RetrowaveUpdater.isSupported)
+          SettingNavigationTile(
+            focusNode: _focusTracker.get(_kCheckForUpdates),
+            icon: Symbols.system_update_rounded,
+            title: t.settings.checkForUpdates,
+            subtitle: 'Plezy Retrowave ${RetrowaveUpdater.currentVersion}',
+            onTap: () => unawaited(checkForRetrowaveUpdate(context)),
+          ),
         SettingNavigationTile(
           focusNode: _focusTracker.get(_kReleaseNotes),
           icon: Symbols.article_rounded,
@@ -748,7 +751,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
             subtitle: RetroStrings.remoteShortcutsSubtitle,
             onTap: () => unawaited(showRemoteShortcuts(context)),
           ),
-        _buildAutoCheckUpdatesOnStartupTile(),
+        if (RetrowaveUpdater.isSupported) _buildAutoCheckUpdatesOnStartupTile(),
       ],
     );
   }

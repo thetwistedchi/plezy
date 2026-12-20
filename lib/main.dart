@@ -119,6 +119,7 @@ import 'widgets/startup_failure_view.dart';
 import 'retrowave_version.dart';
 import 'services/retrowave/library_language_rules.dart';
 import 'services/retrowave/virtual_libraries.dart';
+import 'utils/tizen_build.dart';
 
 const bool _enableSentry = bool.fromEnvironment('ENABLE_SENTRY', defaultValue: false);
 const String _sentryDsn = 'https://6a1a6ef8c72140099b2798973c1bfb2f@bugs.plezy.app/1';
@@ -355,7 +356,7 @@ String _sentryRelease() {
 }
 
 Future<String?> _sentryNativeDatabasePath() async {
-  if (kIsWeb || !(Platform.isWindows || Platform.isLinux)) return null;
+  if (kIsWeb || !(Platform.isWindows || isLinuxDesktop(Platform.isLinux))) return null;
   try {
     final directory = await getApplicationSupportDirectory();
     return p.join(directory.path, 'sentry-native');
@@ -1243,6 +1244,7 @@ void _registerSpatialAudioLicenses() {
 /// The in-app browser's ad blocker: Brave's adblock-rust engine (compiled
 /// into the app) and uBlock Origin's scriptlets and redirect resources.
 void _registerAdblockLicenses() {
+  if (kTizenBuild) return;
   LicenseRegistry.addLicense(() async* {
     yield const LicenseEntryWithLineBreaks(
       ['adblock-rust'],
@@ -1263,6 +1265,7 @@ void _registerAdblockLicenses() {
 
 /// Dark Reader, bundled for the in-app browser's dark mode for websites.
 void _registerDarkReaderLicense() {
+  if (kTizenBuild) return; // No in-app browser on Samsung TVs.
   LicenseRegistry.addLicense(() async* {
     final notice = await rootBundle.loadString('assets/licenses/DarkReader.txt');
     yield LicenseEntryWithLineBreaks(const ['Dark Reader'], notice);

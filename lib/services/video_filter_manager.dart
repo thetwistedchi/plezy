@@ -15,6 +15,7 @@ import '../mpv/mpv.dart';
 import '../utils/app_logger.dart';
 import 'ambient_lighting_service.dart';
 import 'settings_service.dart';
+import '../utils/tizen_build.dart';
 
 /// Manages video filtering, aspect ratio modes, and subtitle positioning for video playback.
 ///
@@ -106,7 +107,7 @@ class VideoFilterManager {
   }) : _boxFitMode = _keepAspect(initialBoxFitMode),
        // ignore: prefer_initializing_formals, a public name for the private field
        _cropLetterbox = cropLetterbox,
-       _canCrop = Platform.isWindows || Platform.isLinux,
+       _canCrop = Platform.isWindows || isLinuxDesktop(Platform.isLinux),
        _zoomScale = normalizeZoomScale(initialZoomScale),
        _playerSize = initialPlayerSize {
     _debouncedUpdateVideoFilter = debounce(
