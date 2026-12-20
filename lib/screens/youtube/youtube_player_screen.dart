@@ -1149,6 +1149,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     // The mini player is small: YouTube's own choice fits it.
     if (_minimized) _autoRelease('mini player', giveUp: false);
     if (_wantedQuality != 'auto' || _audioOnly || _autoGaveUp || _minimized || _state != 1) return;
+    if (_panelPin != null) return;
     final target = _autoTarget();
     // Fork: what is really shown counts: YouTube's reported level can lag
     // behind its own switch (it said 1080p while 2160p played, and a
@@ -1486,7 +1487,44 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _togglePanel(_SidePanel panel) => _setPanel(_panel == panel ? _SidePanel.none : panel);
 
-  void _setPanel(_SidePanel panel) => setState(() => _panel = panel);
+  void _setPanel(_SidePanel panel) {
+    final opening = _panel == _SidePanel.none && panel != _SidePanel.none;
+    final closing = _panel != _SidePanel.none && panel == _SidePanel.none;
+    setState(() => _panel = panel);
+    if (opening) _pinForPanel();
+    if (closing) _unpinAfterPanel();
+  }
+
+  // Fork: a side panel makes the video smaller, and YouTube then picks a
+  // lower quality, which pauses to load anew. While a panel is open, "Auto"
+  // keeps the level that plays; closing it hands back.
+  String? _panelPin;
+
+  void _pinForPanel() {
+    if (_wantedQuality != 'auto' || _audioOnly) return;
+    final shown = _shownHeight ?? _levelHeights[_quality];
+    if (shown == null) return;
+    String? pin;
+    for (final q in _levelsByHeight) {
+      if (_levelHeights[q]! <= shown) pin = q;
+    }
+    if (pin == null) return;
+    _panelPin = pin;
+    _send({
+      'cmd': 'frame',
+      'msg': {'plezy': 'quality', 'q': pin},
+    });
+  }
+
+  void _unpinAfterPanel() {
+    if (_panelPin == null) return;
+    _panelPin = null;
+    if (_wantedQuality != 'auto' || _audioOnly) return;
+    _send({
+      'cmd': 'frame',
+      'msg': {'plezy': 'quality', 'q': _autoHeld ?? 'auto'},
+    });
+  }
 
   /// Fork: closes the side panel and puts the selection back on the
   /// controls (the panel's controls go away with it).
