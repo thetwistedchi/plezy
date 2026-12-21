@@ -1,1 +1,2 @@
 - Details page: subtitle files without a language no longer show a very large track number (for example "SRT · Track 362969"). The number is now the track's position in the list.
+- Details page: subtitle files without a language are recognised from their text right away, so the track list shows their language (for example "German · detected") before playback. On Jellyfin this also works for subtitles inside the video file.

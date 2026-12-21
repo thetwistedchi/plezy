@@ -113,11 +113,31 @@ extension _MediaDetailPlaybackTracksStatus on _MediaDetailScreenState {
       // Only the status repaints: do not rebuild the rail or replace its
       // focused item with a cached probe snapshot.
       _playbackStatusRevision.value++;
+      if (client != null && source != null) _detectSubtitleLanguages(client, item, source);
     } catch (e, stackTrace) {
       appLogger.d('Playback track probe failed for ${target.id}', error: e, stackTrace: stackTrace);
     } finally {
       if (_playbackProbeRequests[key] == request) _playbackProbeRequests.remove(key);
     }
+  }
+
+  /// Fork: subtitles without a language are recognised from their text
+  /// before playback, where the server hands the file out (Plex sidecars;
+  /// Jellyfin sidecars and embedded text). The labels repaint when done.
+  void _detectSubtitleLanguages(MediaServerClient client, MediaItem item, MediaSourceInfo source) {
+    final String? Function(MediaSubtitleTrack track) urlFor;
+    if (client is PlexClient) {
+      urlFor = client.buildExternalSubtitleUrl;
+    } else if (client is JellyfinClient) {
+      urlFor = (track) => client.subtitleTextUrl(item.id, source.mediaSourceId, track);
+    } else {
+      return;
+    }
+    unawaited(
+      SubtitleLanguageDetectionService.instance.detectSources(source.subtitleTracks, urlFor).then((found) {
+        if (found && _canUseDetail) _playbackStatusRevision.value++;
+      }),
+    );
   }
 
   /// Repaints the TV hero only when the scores are new for the episode it

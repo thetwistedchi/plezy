@@ -206,6 +206,38 @@ class SubtitleLanguageDetectionService {
     }
   }
 
+  /// Starts detection for a title's server streams before playback (details
+  /// page). [urlFor] gives a fetchable address, or null where the server
+  /// can't hand the stream out on its own (Plex embedded tracks). Completes
+  /// with true when at least one new language was found.
+  Future<bool> detectSources(
+    Iterable<MediaSubtitleTrack> tracks,
+    String? Function(MediaSubtitleTrack track) urlFor,
+  ) async {
+    await load();
+    final runs = <Future<void>>[];
+    final keys = <String>[];
+    for (final track in tracks) {
+      if (effectiveTrackLanguage(
+            language: track.languageCode ?? track.language,
+            title: track.title ?? track.displayTitle,
+          ) !=
+          null) {
+        continue;
+      }
+      if (!_isText(track.codec, null)) continue;
+      final key = _sourceKey(track);
+      if (_saved.containsKey(key) || _noResult.contains(key)) continue;
+      final url = urlFor(track);
+      if (url == null || url.isEmpty) continue;
+      keys.add(key);
+      runs.add(_pending[key] ??= _detectFile(url, key));
+    }
+    if (runs.isEmpty) return false;
+    await Future.wait(runs);
+    return keys.any(_saved.containsKey);
+  }
+
   bool _needsGuess(SubtitleTrack track) =>
       track.id != SubtitleTrack.off.id &&
       track.id != SubtitleTrack.auto.id &&
