@@ -85,6 +85,7 @@ final List<SettingsSearchEntry> _generatedEntries = [
   SettingsSearchEntry(SettingsSearchScreen.playback, () => RetroStrings.rememberTracks, () => RetroStrings.rememberTracksDescription),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => YtStrings.cropLetterbox, () => YtStrings.cropLetterboxDescription),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => YtStrings.backMinimizes, () => YtStrings.backMinimizesDescription),
+  SettingsSearchEntry(SettingsSearchScreen.playback, () => RetroStrings.backEntersPip, () => RetroStrings.backEntersPipDescription),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.exitFullscreenOnPlayerClose, () => t.settings.exitFullscreenOnPlayerCloseDescription),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.autoPlayAndSkip, null),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.autoPlayNextEpisode, () => t.settings.autoPlayNextEpisodeDescription),
