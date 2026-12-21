@@ -1597,12 +1597,24 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
       // Decode bursts can spike RSS in seconds on low-end boxes; the read
       // itself is an in-process syscall, cheap enough for a short period.
       period = DevicePerformance.isLowEndHardware ? const Duration(seconds: 15) : const Duration(seconds: 30);
+    } else if (kTizenBuild) {
+      // Samsung TVs end an app that uses too much memory without a word, and
+      // nothing else here would notice it growing.
+      threshold = 400 << 20;
+      period = const Duration(seconds: 15);
     } else {
       return; // iOS/tvOS: jetsam pressure arrives via didHaveMemoryPressure.
     }
 
+    var ticks = 0;
     _memoryCheckTimer = Timer.periodic(period, (_) {
       final rss = ProcessInfo.currentRss;
+      // Samsung TVs: memory in the log every 5 minutes, so the log of a
+      // session the TV ended shows whether it was running out.
+      if (kTizenBuild && ticks++ % 20 == 0) {
+        final cache = PaintingBinding.instance.imageCache;
+        appLogger.i('Memory: ${rss >> 20} MB, images ${cache.currentSizeBytes >> 20} MB/${cache.currentSize}');
+      }
       if (rss <= threshold) return;
       final cache = PaintingBinding.instance.imageCache;
       // Floor + cooldown: clearing an already-small cache buys nothing, and

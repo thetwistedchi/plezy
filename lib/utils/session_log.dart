@@ -64,6 +64,7 @@ class SessionLog {
     } catch (e) {
       // Logging to a file is a help, never a reason to fail.
       _file = null;
+      appLogger.w('The log can not be written to a file', error: e);
     }
   }
 

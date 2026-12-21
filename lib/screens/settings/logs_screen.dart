@@ -276,6 +276,13 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
       showErrorSnackBar(context, RetroStrings.previousLogNone);
       return;
     }
+    // A Samsung TV can't save a file anywhere you could reach it: show it.
+    if (kTizenBuild) {
+      unawaited(
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PreviousLogScreen(text: text))),
+      );
+      return;
+    }
     await _saveLogs(text: text, kind: 'previous-log');
   }
 
@@ -607,4 +614,57 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
 /// Fork: Ctrl+A on the log screen (copies the whole log).
 class _CopyAllLogsIntent extends Intent {
   const _CopyAllLogsIntent();
+}
+
+/// Fork: the previous session's log on a Samsung TV, newest lines first.
+/// Up and down on the remote scroll it.
+class _PreviousLogScreen extends StatefulWidget {
+  const _PreviousLogScreen({required this.text});
+
+  final String text;
+
+  @override
+  State<_PreviousLogScreen> createState() => _PreviousLogScreenState();
+}
+
+class _PreviousLogScreenState extends State<_PreviousLogScreen> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final step = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowDown => 200.0,
+      LogicalKeyboardKey.arrowUp => -200.0,
+      LogicalKeyboardKey.pageDown || LogicalKeyboardKey.channelDown => 800.0,
+      LogicalKeyboardKey.pageUp || LogicalKeyboardKey.channelUp => -800.0,
+      _ => null,
+    };
+    if (step == null || !_scroll.hasClients) return KeyEventResult.ignored;
+    final target = (_scroll.offset + step).clamp(0.0, _scroll.position.maxScrollExtent);
+    _scroll.jumpTo(target);
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = const LineSplitter().convert(widget.text).reversed.take(1500).join('\n');
+    return Scaffold(
+      appBar: AppBar(title: Text(RetroStrings.previousLogTitle)),
+      body: Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          padding: const EdgeInsets.all(24),
+          child: Text(lines, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+        ),
+      ),
+    );
+  }
 }

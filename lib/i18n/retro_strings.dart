@@ -431,6 +431,7 @@ class RetroStrings {
   static String get previousCrashed =>
       _t('Plezy closed unexpectedly last time. Its log was kept.', 'Plezy wurde zuletzt unerwartet beendet. Das Log wurde behalten.');
   static String get previousLogShow => _t('Logs', 'Logs');
+  static String get previousLogTitle => _t('Previous session (newest first)', 'Vorherige Sitzung (neueste zuerst)');
   static String get actionMessageTime =>
       _t('Messages with a button disappear after', 'Meldungen mit Schaltfläche verschwinden nach');
   static String actionMessageSeconds(int s) =>
