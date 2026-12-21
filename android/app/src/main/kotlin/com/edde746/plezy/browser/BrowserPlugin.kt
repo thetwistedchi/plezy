@@ -212,6 +212,7 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
     @Volatile var mediaIsManifest = false
     // Fork: every stream or file reported for this page (each once).
     val mediaSeen: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+    val mediaProbes = java.util.concurrent.atomic.AtomicInteger(0)
     /** Free on plex.tv's player: the app's Plex sign-in, to approve Plex's own sign-in page. */
     var plexToken: String = ""
     var plexApproved = mutableSetOf<String>()
@@ -545,7 +546,48 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
     val path = (request.url.path ?: return).lowercase()
     val manifest = path.endsWith(".m3u8") || path.endsWith(".mpd")
     val file = path.endsWith(".mp4") || path.endsWith(".webm") || path.endsWith(".mkv") || path.endsWith(".m4v")
-    if (!manifest && !file) return
+    if (!manifest && !file) {
+      maybeProbeMedia(tab, url, path, request)
+      return
+    }
+    reportMedia(tab, url, request, manifest)
+  }
+
+  /**
+   * Fork: Android's WebView doesn't show the type a server answers with, so
+   * addresses that look like a stream without saying so ("/manifest",
+   * "/hls/master", "?format=m3u8") are asked about with a HEAD request, a
+   * few per page, off the network thread.
+   */
+  private val mediaProbe = java.util.concurrent.Executors.newFixedThreadPool(2)
+  private val probeHint = Regex("(manifest|master|playlist|/hls|/dash|m3u8|mpd|/video|/stream|/media|mime=video|format=)")
+  private val probeSkip = Regex("\\.(js|css|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|json|html?|ts|m4s|m4a|aac|mp3|vtt|srt|xml)$")
+
+  private fun maybeProbeMedia(tab: Tab, url: String, path: String, request: WebResourceRequest) {
+    if (probeSkip.containsMatchIn(path) || !probeHint.containsMatchIn(url.lowercase())) return
+    if (tab.mediaProbes.incrementAndGet() > 20 || tab.mediaSeen.contains(url)) return
+    val headers = HashMap(request.requestHeaders)
+    mediaProbe.execute {
+      try {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.requestMethod = "HEAD"
+        c.connectTimeout = 5000
+        c.readTimeout = 5000
+        c.instanceFollowRedirects = true
+        for ((k, v) in headers) c.setRequestProperty(k, v)
+        CookieManager.getInstance().getCookie(url)?.let { c.setRequestProperty("Cookie", it) }
+        val type = (c.contentType ?: "").lowercase()
+        val size = c.getHeaderField("Content-Length")?.toLongOrNull() ?: 0L
+        c.disconnect()
+        val manifest = type.contains("mpegurl") || type.contains("dash+xml")
+        val file = (type.startsWith("video/mp4") || type.startsWith("video/webm") || type.startsWith("video/x-matroska")) &&
+          size >= 1024 * 1024
+        if (manifest || file) reportMedia(tab, url, request, manifest)
+      } catch (_: Exception) {}
+    }
+  }
+
+  private fun reportMedia(tab: Tab, url: String, request: WebResourceRequest, manifest: Boolean) {
     if (tab.mediaSeen.size >= 60 || !tab.mediaSeen.add(url)) return
     // The first manifest is usually the master playlist with every quality.
     if (tab.mediaUrl.isEmpty() || (manifest && !tab.mediaIsManifest)) {
@@ -950,6 +992,7 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
           tab.mediaUrl = ""
           tab.mediaIsManifest = false
           tab.mediaSeen.clear()
+          tab.mediaProbes.set(0)
         } else {
           noteMedia(tab, url, request)
         }
