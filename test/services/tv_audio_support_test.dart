@@ -15,12 +15,16 @@ import 'package:plezy/models/transcode_quality_preset.dart';
 import 'package:plezy/services/jellyfin_client.dart';
 import 'package:plezy/services/playback_initialization_types.dart';
 import 'package:plezy/services/plex_api_cache.dart';
+import 'package:plezy/services/plex_client.dart';
 import 'package:plezy/services/settings_service.dart';
 
 import '../test_helpers/backend_client_fixtures.dart';
 import '../test_helpers/http_fixtures.dart';
 import '../test_helpers/media_items.dart';
 import '../test_helpers/prefs.dart';
+
+/// What the mocked Plex decision answers as its container.
+var decisionContainer = 'mp4';
 
 MediaAudioTrack _track(int id, String codec, {String? lang = 'eng', int channels = 6, String? title}) =>
     MediaAudioTrack(id: id, codec: codec, languageCode: lang, channels: channels, title: title, selected: false);
@@ -127,7 +131,7 @@ void main() {
                   'Metadata': [
                     {
                       'Media': [
-                        {'container': 'mp4', 'protocol': 'hls', 'selected': true},
+                        {'container': decisionContainer, 'protocol': 'hls', 'selected': true},
                       ],
                     },
                   ],
@@ -252,6 +256,20 @@ void main() {
         expect(TvAudioSupport.convertsAac(episode('2')), isTrue);
         expect(TvAudioSupport.convertsAac(movie), isFalse);
       });
+    });
+
+    test('a Samsung TV gets MPEG-TS segments, which it can play', () async {
+      PlexClient.debugTsOnlyOverride = true;
+      addTearDown(() => PlexClient.debugTsOnlyOverride = null);
+      decisionContainer = 'mpegts';
+      addTearDown(() => decisionContainer = 'mp4');
+      final run = await open([
+        {'id': 301, 'codec': 'dca', 'languageCode': 'eng', 'channels': 6, 'selected': true},
+      ]);
+      expect(run.result.isTranscoding, isTrue);
+      final profile = run.decision!.queryParameters['X-Plex-Client-Profile-Extra']!;
+      expect(profile, contains('container=mpegts'));
+      expect(profile, isNot(contains('container=mp4')));
     });
 
     test('other builds direct-play DTS as before', () async {

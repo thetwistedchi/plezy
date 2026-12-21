@@ -86,6 +86,7 @@ import 'subtitle_preference.dart';
 import 'track_selection_service.dart';
 import 'video_decode_capabilities.dart';
 import '../media/tv_audio_support.dart';
+import '../utils/tizen_build.dart';
 
 part 'plex_client/parts/live_tv.dart';
 part 'plex_client/parts/playlists.dart';
@@ -2913,6 +2914,10 @@ class PlexClient
   /// couple of seconds. PMS can leave the segment response that races such a
   /// restart open without data or error, which the player waits out as
   /// endless buffering (#1859).
+  /// Forces the Samsung TV stream format (MPEG-TS) in tests.
+  @visibleForTesting
+  static bool? debugTsOnlyOverride;
+
   Future<({String? startPath, TranscodeDecisionOutcome outcome})> buildTranscodeStartPath({
     required String ratingKey,
     required int mediaIndex,
@@ -2942,14 +2947,21 @@ class PlexClient
         convertAac: convertAac,
       );
 
+      // Samsung TVs from 2021 refuse HLS with fMP4 segments ("Not supported
+      // format") and play MPEG-TS, so they ask for the TS profile right away.
+      final tsOnly = debugTsOnlyOverride ?? kTizenBuild;
       final primary = await _runTranscodeDecision(
         startEndpoint: _plexVideoHlsStartEndpoint,
-        allParams: paramsFor(useTsFallbackTarget: false),
+        allParams: paramsFor(useTsFallbackTarget: tsOnly),
         isOriginal: preset.isOriginal,
-        requiredContainer: _plexHlsVodContainer,
+        requiredContainer: tsOnly ? _plexHlsVodTsContainer : _plexHlsVodContainer,
       );
       if (primary.containerHonored) {
         return (startPath: primary.startPath, outcome: primary.outcome);
+      }
+      if (tsOnly) {
+        appLogger.w('Transcode decision did not honour the TS profile; falling back to direct play');
+        return (startPath: null, outcome: TranscodeDecisionOutcome.failed);
       }
 
       // The decision succeeded but ignored the fMP4 target. Never hand the
