@@ -65,6 +65,8 @@ class RetroStrings {
   );
   static String get videoLive =>
       _t("Live streams can't be downloaded.", 'Livestreams können nicht heruntergeladen werden.');
+  static String get settingsSearchHint => _t('Search settings', 'Einstellungen durchsuchen');
+  static String get settingsSearchNone => _t('No setting found', 'Keine Einstellung gefunden');
   static String get settingsImportedRestart => _t(
     'Settings imported. Restart Plezy to apply all of them.',
     'Einstellungen importiert. Plezy neu starten, damit alle wirksam werden.',

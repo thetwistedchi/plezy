@@ -40,6 +40,7 @@ import '../../widgets/background_download_warning_banner.dart';
 import '../../utils/dialogs.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../i18n/retro_strings.dart';
+import 'settings_search.dart';
 import '../../utils/platform_detector.dart';
 import '../../widgets/desktop_app_bar.dart';
 import '../../widgets/dialog_action_button.dart';
@@ -157,7 +158,60 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   @override
   void dispose() {
     _focusTracker.dispose();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  // Fork: the search box above the groups.
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  Widget _buildSearchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: FocusableTextField(
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: RetroStrings.settingsSearchHint,
+          prefixIcon: const AppIcon(Symbols.search_rounded),
+          suffixIcon: _searchQuery.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: t.common.clear,
+                  icon: const AppIcon(Symbols.close_rounded),
+                  onPressed: () => setState(() {
+                    _searchController.clear();
+                    _searchQuery = '';
+                  }),
+                ),
+        ),
+        onChanged: (value) => setState(() => _searchQuery = value.trim()),
+        onNavigateLeft: _navigateToSidebar,
+      ),
+    );
+  }
+
+  /// The settings matching [_searchQuery]; each opens its page.
+  Widget _buildSearchResults() {
+    final results = SettingsSearch.find(_searchQuery);
+    if (results.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Center(child: Text(RetroStrings.settingsSearchNone)),
+      );
+    }
+    return SettingsGroup(
+      children: [
+        for (final e in results)
+          SettingNavigationTile(
+            icon: Symbols.tune_rounded,
+            title: e.title,
+            subtitle: [e.screen.label, if (e.subtitle != null) e.subtitle!].join(' · '),
+            destinationBuilder: (context) => e.screen.build(),
+          ),
+      ],
+    );
   }
 
   @override
@@ -223,6 +277,20 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
               SliverList(
                 delegate: SliverChildListDelegate([
                   const SizedBox(height: 8),
+                  _buildSearchField(),
+                  if (_searchQuery.isNotEmpty) _buildSearchResults() else ..._buildGroups(sheetContext, hasLibraries: hasLibraries),
+                ]),
+              ),
+              const SliverSystemBottomInset(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildGroups(BuildContext sheetContext, {required bool hasLibraries}) {
+    return [
                   SettingsGroup(
                     children: [
                       if (supporterBuildMode == SupporterMode.iap)
@@ -300,14 +368,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
                     ],
                   ),
                   const SizedBox(height: 24),
-                ]),
-              ),
-              const SliverSystemBottomInset(),
-            ],
-          ),
-        ),
-      ),
-    );
+    ];
   }
 
   Widget _buildGeneralTile() {
