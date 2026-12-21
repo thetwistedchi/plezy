@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../services/youtube/youtube_account_watch_later.dart';
 import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
 import '../../theme/player_style.dart';
@@ -136,6 +139,50 @@ class _YouTubeQueuePanelState extends State<YouTubeQueuePanel> {
     );
   }
 
+  @override
+  void initState() {
+    super.initState();
+    // Fork: the account's Watch later list as a source for the queue.
+    final watchLater = YouTubeAccountWatchLater.instance;
+    watchLater.addListener(_changed);
+    unawaited(watchLater.load());
+  }
+
+  @override
+  void dispose() {
+    YouTubeAccountWatchLater.instance.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  Widget _header(String text, Color accent) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+    child: Text(
+      text.toUpperCase(),
+      style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.3),
+    ),
+  );
+
+  Widget _addRow(YouTubeVideo video, Color accent, Set<String> queued, String subtitle) {
+    final added = queued.contains(video.id);
+    return _VideoRow(
+      key: ValueKey('a-${video.id}'),
+      video: video,
+      accent: accent,
+      highlighted: false,
+      subtitle: subtitle,
+      onTap: added ? null : () => widget.onAdd(video),
+      trailing: IconButton(
+        tooltip: added ? YtStrings.inQueue : YtStrings.addToQueue,
+        onPressed: added ? null : () => widget.onAdd(video),
+        icon: AppIcon(added ? Symbols.check_rounded : Symbols.add_rounded, color: added ? accent : Colors.white, size: 22),
+      ),
+    );
+  }
+
   Widget _buildAdd(Color accent) {
     final settings = YouTubeSettings.instance;
     final queued = {for (final v in widget.queue) v.id};
@@ -143,6 +190,34 @@ class _YouTubeQueuePanelState extends State<YouTubeQueuePanel> {
         .where((v) => (settings.showShorts || !v.isShort) && (settings.showPremieres || !(v.isUpcoming || v.isLive)))
         .take(80)
         .toList();
+    // Fork: Watch later first: the same list on every device signed in.
+    final watchLater = YouTubeAccountWatchLater.instance.items;
+    if (watchLater.isNotEmpty) {
+      final missing = [for (final v in watchLater) if (!queued.contains(v.id)) v];
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+        children: [
+          _header(YtStrings.accountWatchLater, accent),
+          if (missing.isNotEmpty)
+            ListTile(
+              dense: true,
+              leading: AppIcon(Symbols.playlist_add_rounded, color: accent),
+              title: Text(YtStrings.addAllToQueue, style: const TextStyle(color: Colors.white)),
+              onTap: () {
+                for (final v in missing) {
+                  widget.onAdd(v);
+                }
+              },
+            ),
+          for (final v in watchLater) _addRow(v, accent, queued, v.channelTitle),
+          if (feed.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _header(YtStrings.addFromSubscriptions, accent),
+            for (final v in feed) _addRow(v, accent, queued, '${v.channelTitle} · ${YtStrings.age(v.publishedAt)}'),
+          ],
+        ],
+      );
+    }
     if (feed.isEmpty) {
       return Center(
         child: Padding(

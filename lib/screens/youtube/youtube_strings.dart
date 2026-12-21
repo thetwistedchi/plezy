@@ -555,6 +555,7 @@ class YtStrings {
   static String nextInNamedPlaylist(String title) => _t('Next in: $title', 'Weiter in: $title');
   static String get nextInPlaylist => _t('Next in playlist', 'Weiter in der Playlist');
   static String get accountWatchLater => _t('YouTube Watch later', 'YouTube: Später ansehen');
+  static String get addAllToQueue => _t('Add all to the queue', 'Alle zur Warteschlange hinzufügen');
   static String get addToAccountWatchLater => _t('Add to YouTube Watch later', 'Zu „Später ansehen“ auf YouTube hinzufügen');
   static String get inAccountWatchLater => _t('In YouTube Watch later', 'In „Später ansehen“ auf YouTube');
   static String get accountWatchLaterAdding => _t('Adding to YouTube Watch later…', 'Wird zu „Später ansehen“ hinzugefügt…');
