@@ -1173,10 +1173,55 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                         MaterialPageRoute<void>(builder: (_) => MediaDetailScreen(metadata: entry.owned!)),
                       ),
               ),
+            // Fork: the missing parts onto the watchlist in one go.
+            if (_missingSeriesParts(series).isNotEmpty &&
+                Provider.of<CatalogSourcesProvider?>(context, listen: false)?.watchlistCapableSource != null)
+              ActionChip(
+                avatar: AppIcon.retro(Symbols.bookmark_add_rounded, size: 16),
+                label: Text(RetroStrings.filmSeriesWatchlistMissing),
+                onPressed: _addMissingSeriesToWatchlist,
+              ),
           ],
         ),
       ],
     );
+  }
+
+  static List<FilmSeriesPart> _missingSeriesParts(
+    ({String name, List<({FilmSeriesPart part, MediaItem? owned})> parts}) series,
+  ) => [
+    for (final entry in series.parts)
+      if (entry.owned == null && (entry.part.imdb?.isNotEmpty ?? false)) entry.part,
+  ];
+
+  bool _addingSeriesToWatchlist = false;
+
+  Future<void> _addMissingSeriesToWatchlist() async {
+    final series = _filmSeries;
+    final source = Provider.of<CatalogSourcesProvider?>(context, listen: false)?.watchlistCapableSource;
+    if (series == null || source == null || _addingSeriesToWatchlist) return;
+    _addingSeriesToWatchlist = true;
+    var added = 0;
+    try {
+      for (final part in _missingSeriesParts(series)) {
+        try {
+          final ids = await source.resolveItemIds(MediaKind.movie, ExternalIds(imdb: part.imdb));
+          if (ids == null) continue;
+          await source.addToWatchlist(MediaKind.movie, ids);
+          added++;
+        } catch (e) {
+          appLogger.d('Film series: ${part.title} not added to the watchlist', error: e);
+        }
+      }
+    } finally {
+      _addingSeriesToWatchlist = false;
+    }
+    if (!mounted) return;
+    if (added > 0) {
+      showSuccessSnackBar(context, RetroStrings.filmSeriesWatchlistAdded(added));
+    } else {
+      showErrorSnackBar(context, t.explore.watchlistUpdateFailed);
+    }
   }
 
   /// Fork: German voice actors for the cast, fetched once per title and
