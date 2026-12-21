@@ -35,6 +35,8 @@ import 'youtube_playlist_screen.dart';
 import 'youtube_resume.dart';
 import 'youtube_settings_screen.dart';
 import 'youtube_tv_sign_in_dialog.dart';
+import '../../services/youtube/yt_dlp_tool.dart';
+import 'youtube_download_action.dart';
 import 'youtube_strings.dart';
 import 'youtube_watch_later_action.dart';
 import 'youtube_channel_groups_bar.dart';
@@ -1227,6 +1229,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
           PopupMenuItem(value: 'playLater', child: Text(YtStrings.playLater)),
         ],
         PopupMenuItem(value: 'channel', child: Text(YtStrings.openChannel)),
+        // Fork: saved for watching offline (Windows).
+        if (YtDlpTool.isSupported && !video.isLive && !video.isUpcoming)
+          PopupMenuItem(value: 'download', child: Text(YtStrings.downloadVideo)),
         PopupMenuItem(value: 'share', child: Text(YtStrings.copyLink)),
         if (resumeAt != null) PopupMenuItem(value: 'shareAt', child: Text(YtStrings.copyLinkAt(_clock(resumeAt)))),
         PopupMenuItem(
@@ -1256,6 +1261,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
         }
       case 'channel':
         await _openChannel(video);
+      case 'download':
+        await downloadYouTubeVideo(context, video);
       case 'share' || 'shareAt':
         final url = Uri.https('youtu.be', '/${video.id}', {if (action == 'shareAt' && resumeAt != null) 't': '$resumeAt'});
         await Clipboard.setData(ClipboardData(text: url.toString()));

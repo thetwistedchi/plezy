@@ -99,6 +99,7 @@ class RetroStrings {
   static String get videoAudio => _t('Sound', 'Ton');
   static String get videoSubtitles => _t('Subtitles (saved as .srt)', 'Untertitel (als .srt gespeichert)');
   static String get videoJoining => _t('Joining picture and sound', 'Bild und Ton werden zusammengefügt');
+  static String get videoFetchingYtDlp => _t('Downloading yt-dlp', 'yt-dlp wird geladen');
   static String get videoFetchingJoinTool => _t('Downloading ffmpeg (once)', 'ffmpeg wird geladen (einmalig)');
   static String get videoNeedsFfmpegTitle => _t('Save as one file?', 'Als eine Datei speichern?');
   static String get videoNeedsFfmpeg => _t(

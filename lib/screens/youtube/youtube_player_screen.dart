@@ -45,6 +45,8 @@ import 'youtube_comments_panel.dart';
 import 'youtube_linkified_text.dart';
 import 'youtube_description_panel.dart';
 import 'youtube_queue_panel.dart';
+import '../../services/youtube/yt_dlp_tool.dart';
+import 'youtube_download_action.dart';
 import 'youtube_strings.dart';
 import 'youtube_watch_later_action.dart';
 import 'youtube_routes.dart';
@@ -3158,6 +3160,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       if (!_show('volume')) ('volume', _muted ? YtStrings.unmute : YtStrings.mute),
       if (_hasFullscreen && !_show('fullscreen')) ('fullscreen', _fullscreen ? YtStrings.exitFullscreen : YtStrings.fullscreen),
       if (!_show('share')) ('share', YtStrings.copyLink),
+      // Fork: saved for watching offline (Windows).
+      if (YtDlpTool.isSupported) ('download', YtStrings.downloadVideo),
       if (!_show('openOnYouTube')) ('openOnYouTube', YtStrings.openOnYouTube),
     ];
     if (items.isEmpty) return null;
@@ -3185,6 +3189,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         _togglePanel(_SidePanel.queue);
       case 'accountWatchLater':
         await addToYouTubeWatchLater(context, _video);
+      case 'download':
+        if (mounted) await downloadYouTubeVideo(context, _video);
       case 'comments':
         _togglePanel(_SidePanel.comments);
       case 'channelVideos':

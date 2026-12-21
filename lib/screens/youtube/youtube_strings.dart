@@ -555,6 +555,21 @@ class YtStrings {
   static String nextInNamedPlaylist(String title) => _t('Next in: $title', 'Weiter in: $title');
   static String get nextInPlaylist => _t('Next in playlist', 'Weiter in der Playlist');
   static String get accountWatchLater => _t('YouTube Watch later', 'YouTube: Später ansehen');
+  static String get downloadVideo => _t('Download for offline viewing', 'Zum Offline-Ansehen herunterladen');
+  static String downloadQuality(String q) => switch (q) {
+    'best' => _t('Best quality (up to 4K)', 'Beste Qualität (bis 4K)'),
+    'p1080' => _t('1080p', '1080p'),
+    'p720' => _t('720p (smaller file)', '720p (kleinere Datei)'),
+    _ => _t('Sound only (M4A)', 'Nur Ton (M4A)'),
+  };
+  static String get downloadNeedsFfmpeg => _t(
+    'YouTube delivers picture and sound separately in good quality. To join them, Plezy needs ffmpeg, downloaded once (about 100 MB). Without it, only a lower quality is saved.',
+    'YouTube liefert Bild und Ton in guter Qualität getrennt. Zum Zusammenfügen braucht Plezy ffmpeg, das einmalig geladen wird (etwa 100 MB). Ohne ffmpeg wird nur eine niedrigere Qualität gespeichert.',
+  );
+  static String get downloadStarted => _t(
+    'Download started. It shows under Browser › Downloads.',
+    'Download gestartet. Er erscheint unter Browser › Downloads.',
+  );
   static String get addAllToQueue => _t('Add all to the queue', 'Alle zur Warteschlange hinzufügen');
   static String get addToAccountWatchLater => _t('Add to YouTube Watch later', 'Zu „Später ansehen“ auf YouTube hinzufügen');
   static String get inAccountWatchLater => _t('In YouTube Watch later', 'In „Später ansehen“ auf YouTube');

@@ -16,7 +16,10 @@ class TrackRef {
   /// One stream of a DASH manifest.
   const TrackRef.dash(Uri manifest, String representation) : this._('dash', manifest, representation);
 
-  /// "file", "hls" or "dash".
+  /// A YouTube video saved with yt-dlp; [format] is its format selection.
+  const TrackRef.ytdlp(Uri watchUrl, String format) : this._('ytdlp', watchUrl, format);
+
+  /// "file", "hls", "dash" or "ytdlp".
   final String type;
   final Uri url;
 
@@ -35,6 +38,7 @@ class TrackRef {
       'file' => TrackRef.file(url),
       'hls' => TrackRef.hls(url),
       'dash' when json['rep'] is String => TrackRef.dash(url, json['rep'] as String),
+      'ytdlp' when json['rep'] is String => TrackRef.ytdlp(url, json['rep'] as String),
       _ => null,
     };
   }

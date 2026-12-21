@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../i18n/retro_strings.dart';
 import '../../../utils/app_logger.dart';
 import '../../retrowave/json_store.dart';
+import '../../youtube/yt_dlp_tool.dart';
 import '../browser_controller.dart';
 import '../browser_native.dart';
 import '../browser_settings.dart';
@@ -19,6 +20,7 @@ import 'video_muxer.dart';
 import 'video_tracks.dart';
 import 'webvtt.dart';
 
+export '../../youtube/yt_dlp_tool.dart' show YouTubeDownloadQuality, YtDlpTool;
 export 'video_tracks.dart';
 
 /// Why a page video can't be downloaded.
@@ -402,6 +404,46 @@ class VideoDownloader {
     _save();
   }
 
+  /// Fork: saves a YouTube video with yt-dlp (Windows); it shows in the
+  /// browser's downloads list like a page video.
+  Future<void> startYouTube({
+    required String videoId,
+    required String title,
+    required YouTubeDownloadQuality quality,
+    bool mayFetchFfmpeg = true,
+  }) async {
+    await restore();
+    final id = _nextId--;
+    final dir = await _workDir();
+    final stamp = '${-id}_${DateTime.now().millisecondsSinceEpoch}';
+    final canJoin = await FfmpegTool.find() != null || mayFetchFfmpeg;
+    final format = canJoin ? quality.format : quality.singleFileFormat;
+    final label = switch (quality) {
+      YouTubeDownloadQuality.best => '',
+      YouTubeDownloadQuality.p1080 => '1080p',
+      YouTubeDownloadQuality.p720 => '720p',
+      YouTubeDownloadQuality.audio => '',
+    };
+    final job = _Job(
+      kind: _JobKind.video,
+      track: TrackRef.ytdlp(Uri.https('www.youtube.com', '/watch', {'v': videoId}), format),
+      path: '${dir.path}${Platform.pathSeparator}$stamp.v.part',
+      extension: quality.extension,
+    );
+    final download = BrowserDownload(
+      id,
+      url: job.track.url.toString(),
+      path: job.path,
+      name: cleanVideoFileName(title, label, quality.extension),
+      mime: _mimeFor(quality.extension),
+    );
+    final task = _Task(this, download, const {}, [job], mayFetchFfmpeg: mayFetchFfmpeg);
+    _tasks[id] = task;
+    BrowserController.instance.addVideoDownload(download);
+    unawaited(task.run());
+    _save();
+  }
+
   /// Brings back downloads the app was closed during: those that were
   /// running continue, paused ones stay paused. Parts no download needs
   /// any more are removed.
@@ -767,7 +809,9 @@ class _Task {
       for (final job in jobs) {
         if (job.done) continue;
         _jobFraction = 0;
-        if (job.track.isFile) {
+        if (job.track.type == 'ytdlp') {
+          await _runYtDlp(job);
+        } else if (job.track.isFile) {
           await _runFile(client, job);
         } else {
           await _runSegments(client, job);
@@ -802,13 +846,118 @@ class _Task {
   Future<void> _deleteParts() async {
     for (final j in jobs) {
       await j.file.delete().catchError((_) => j.file);
+      // yt-dlp's own pieces next to it.
+      if (j.track.type == 'ytdlp') await _deleteYtDlpPieces(j);
     }
+  }
+
+  // ---- YouTube (yt-dlp) ----
+
+  Process? _process;
+
+  /// yt-dlp writes `<stamp>.yt.<ext>` (and `.part` / format pieces while
+  /// working) next to the job's part.
+  String _ytBase(_Job job) => job.path.replaceFirst(RegExp(r'\.v\.part$'), '.yt');
+
+  Future<void> _deleteYtDlpPieces(_Job job) async {
+    final base = _ytBase(job);
+    final dir = File(base).parent;
+    final name = base.split(RegExp(r'[\\/]')).last;
+    try {
+      await for (final f in dir.list()) {
+        if (f is File && f.uri.pathSegments.last.startsWith(name)) await f.delete().catchError((_) => f);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _runYtDlp(_Job job) async {
+    download.note = null;
+    final ytdlp = await YtDlpTool.ensure(
+      onProgress: (f) {
+        download.note = RetroStrings.videoFetchingYtDlp;
+        download.fraction = f * 0.05;
+        _changed();
+      },
+    );
+    String? ffmpeg = await FfmpegTool.find();
+    if (ffmpeg == null && mayFetchFfmpeg) {
+      download.note = RetroStrings.videoFetchingJoinTool;
+      _changed();
+      try {
+        ffmpeg = await FfmpegTool.install(
+          onProgress: (f) {
+            download.fraction = 0.05 + f * 0.05;
+            _changed();
+          },
+        );
+      } catch (e) {
+        appLogger.w('ffmpeg download failed', error: e);
+      }
+    }
+    download.note = null;
+    if (_stopped) return;
+    final format = ffmpeg == null && job.track.representation!.contains('+')
+        ? (job.extension == 'm4a' ? 'ba[ext=m4a]/ba' : 'b')
+        : job.track.representation!;
+    final base = _ytBase(job);
+    final args = [
+      job.track.url.toString(),
+      '-f', format, //
+      '--no-playlist',
+      '--newline',
+      '--no-mtime',
+      '--no-colors',
+      '-o', '$base.%(ext)s',
+      if (job.extension != 'm4a') ...['--merge-output-format', 'mp4'],
+      if (ffmpeg != null) ...['--ffmpeg-location', ffmpeg],
+      '--progress-template', 'download:PLEZY %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s',
+    ];
+    final process = _process = await Process.start(ytdlp, args);
+    // Picture and sound come one after the other; each restarts at 0.
+    var stage = 0;
+    var lastFraction = 0.0;
+    final errors = StringBuffer();
+    final out = process.stdout.transform(const SystemEncoding().decoder).transform(const LineSplitter()).listen((line) {
+      if (!line.startsWith('PLEZY ')) return;
+      final parts = line.split(' ');
+      final done = int.tryParse(parts.elementAtOrNull(1) ?? '') ?? 0;
+      final total = int.tryParse(parts.elementAtOrNull(2) ?? '') ?? double.tryParse(parts.elementAtOrNull(3) ?? '')?.round() ?? 0;
+      if (total <= 0) return;
+      final f = (done / total).clamp(0.0, 1.0);
+      if (f + 0.2 < lastFraction) stage++;
+      lastFraction = f;
+      download.received = done;
+      // The picture is most of it; the sound and joining the rest.
+      _jobFraction = (stage == 0 ? f * 0.85 : 0.85 + f * 0.1).clamp(0.0, 0.95);
+      _progress();
+    });
+    final err = process.stderr.transform(const SystemEncoding().decoder).listen(errors.write);
+    final code = await process.exitCode;
+    await out.cancel();
+    await err.cancel();
+    _process = null;
+    if (_stopped) return;
+    if (code != 0) throw ProcessException(ytdlp, const [], errors.toString().trim(), code);
+    // The finished file: <base>.<ext> without a .part.
+    final name = base.split(RegExp(r'[\\/]')).last;
+    File? result;
+    await for (final f in File(base).parent.list()) {
+      final file = f.uri.pathSegments.last;
+      if (f is File && file.startsWith('$name.') && !file.endsWith('.part') && !file.endsWith('.ytdl')) {
+        result = f;
+        break;
+      }
+    }
+    if (result == null) throw const FileSystemException('yt-dlp left no file');
+    job.extension = result.path.split('.').last;
+    await result.rename(job.path);
   }
 
   void pause() {
     if (!_running) return;
     _stopped = true;
     _client?.close();
+    _process?.kill();
     download.state = BrowserDownloadState.paused;
     owner._changed();
   }
@@ -817,6 +966,7 @@ class _Task {
     _cancelled = true;
     _stopped = true;
     _client?.close();
+    _process?.kill();
     BrowserController.instance.removeVideoDownload(download);
     // Give a running write a moment to let go of the file.
     await Future<void>.delayed(const Duration(milliseconds: 300));
