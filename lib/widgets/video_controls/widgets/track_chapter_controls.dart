@@ -433,7 +433,7 @@ class TrackChapterControls extends StatelessWidget {
           title: subtitle.title,
           detectedLanguage: SubtitleLanguageDetectionService.instance.detectedLanguageFor(subtitle),
           uri: subtitle.uri,
-          language: subtitle.language,
+          language: SubtitleLanguageDetectionService.instance.chosenLanguageFor(subtitle) ?? subtitle.language,
           codec: subtitle.codec,
           forced: subtitle.isForced,
           index: index < 0 ? 0 : index,

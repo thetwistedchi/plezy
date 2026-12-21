@@ -410,7 +410,7 @@ class TrackManager {
                 title: next.title,
                 detectedLanguage: SubtitleLanguageDetectionService.instance.detectedLanguageFor(next),
                 uri: next.uri,
-                language: next.language,
+                language: SubtitleLanguageDetectionService.instance.chosenLanguageFor(next) ?? next.language,
                 codec: next.codec,
                 forced: next.isForced,
                 // Position among the real tracks, as the track sheet numbers them.
