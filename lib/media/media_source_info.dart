@@ -206,6 +206,10 @@ class MediaSubtitleTrack with _TrackLabelMixin {
     this.usesExternalDelivery = false,
   });
 
+  /// Fork: set by the subtitle language detection, which keeps the guesses
+  /// for streams without a language tag (kept out of this model's imports).
+  static String? Function(MediaSubtitleTrack track)? detectedLanguageLookup;
+
   TrackLabel get label {
     return labelForIndex(_fallbackLabelIndex);
   }
@@ -213,6 +217,8 @@ class MediaSubtitleTrack with _TrackLabelMixin {
   TrackLabel labelForIndex(int visibleIndex) {
     return TrackLabelBuilder.subtitleLabel(
       title: title,
+      // Fork: language guessed from the subtitle text in an earlier playback.
+      detectedLanguage: detectedLanguageLookup?.call(this),
       language: language,
       languageCode: languageCode,
       codec: codec,

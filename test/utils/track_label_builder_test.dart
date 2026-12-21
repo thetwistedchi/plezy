@@ -46,9 +46,15 @@ void main() {
       expect(resolveTrackLanguageDisplay(language: 'Englisch', languageCode: 'eng'), 'English');
     });
 
-    test('unknown bare codes keep the legacy uppercase rendering', () {
-      expect(resolveTrackLanguageDisplay(language: 'und'), 'UND');
-      expect(resolveTrackLanguageDisplay(languageCode: 'zxx'), 'ZXX');
+    test('undetermined codes count as no language', () {
+      expect(resolveTrackLanguageDisplay(language: 'und'), isNull);
+      expect(resolveTrackLanguageDisplay(languageCode: 'zxx'), isNull);
+      expect(resolveTrackLanguageDisplay(language: 'Unknown'), isNull);
+      expect(resolveTrackLanguageDisplay(language: 'und', languageCode: 'deu'), 'German');
+    });
+
+    test('other unmappable bare codes keep the uppercase rendering', () {
+      expect(resolveTrackLanguageDisplay(language: 'xyz'), 'XYZ');
     });
 
     test('server display names pass through unchanged', () {
@@ -116,7 +122,36 @@ void main() {
     test('falls back to "Audio Track N"', () {
       expect(TrackLabelBuilder.audioLabel(index: 0), const TrackLabel('Audio Track 1'));
       expect(TrackLabelBuilder.audioLabel(index: 3), const TrackLabel('Audio Track 4'));
-      expect(TrackLabelBuilder.audioLabel(codec: 'eac3', index: 0), const TrackLabel('Audio Track 1', 'E-AC3'));
+    });
+
+    test('without language or name the codec leads and the track number follows', () {
+      expect(TrackLabelBuilder.audioLabel(codec: 'eac3', index: 0), const TrackLabel('E-AC3', 'Audio Track 1'));
+      expect(
+        TrackLabelBuilder.audioLabel(language: 'und', codec: 'ac3', channels: 6, index: 1),
+        const TrackLabel('AC3 · 5.1', 'Audio Track 2'),
+      );
+    });
+
+    test("Plex's generated Unknown display titles are ignored", () {
+      expect(
+        TrackLabelBuilder.audioLabel(displayTitle: 'Unknown (AC3 5.1)', codec: 'ac3', channels: 6, index: 0),
+        const TrackLabel('AC3 · 5.1', 'Audio Track 1'),
+      );
+      expect(
+        TrackLabelBuilder.subtitleLabel(title: 'Unknown (SRT External)', codec: 'srt', index: 2),
+        const TrackLabel('SRT', 'Track 3'),
+      );
+    });
+
+    test('a detected language fills in only when the track has none', () {
+      expect(
+        TrackLabelBuilder.subtitleLabel(detectedLanguage: 'de', codec: 'srt', index: 0),
+        const TrackLabel('German', 'detected · SRT'),
+      );
+      expect(
+        TrackLabelBuilder.subtitleLabel(language: 'en', detectedLanguage: 'de', codec: 'srt', index: 0),
+        const TrackLabel('English', 'SRT'),
+      );
     });
 
     test('channel counts render as layout names and invalid counts are dropped', () {

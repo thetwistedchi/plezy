@@ -9,6 +9,7 @@ import '../media/media_server_user_profile.dart';
 import '../media/media_source_info.dart';
 import '../services/scoped_player_prefs.dart';
 import '../services/settings_service.dart';
+import '../services/subtitle_language_detection_service.dart';
 import '../services/subtitle_preference.dart';
 import '../services/track_selection_service.dart';
 import '../utils/app_logger.dart';
@@ -138,7 +139,10 @@ class TrackManager {
     this.persistAutomaticSubtitleSelection = true,
     this.showMessage,
     this.playbackRateOwnedExternally,
-  });
+  }) {
+    // Fork: guesses languages of untagged subtitles from what this player shows.
+    SubtitleLanguageDetectionService.instance.attach(player, () => mediaInfo?.subtitleTracks ?? const []);
+  }
 
   /// Invalidates every pending automatic selection before the player is
   /// reused for another media generation and returns a bounded drain for the
@@ -404,6 +408,8 @@ class TrackManager {
           : t.videoControls.osdSubtitles(
               track: TrackLabelBuilder.subtitleLabel(
                 title: next.title,
+                detectedLanguage: SubtitleLanguageDetectionService.instance.detectedLanguageFor(next),
+                uri: next.uri,
                 language: next.language,
                 codec: next.codec,
                 forced: next.isForced,
@@ -639,6 +645,7 @@ class TrackManager {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    SubtitleLanguageDetectionService.instance.detach(player);
     invalidatePendingSelection();
   }
 }

@@ -908,6 +908,8 @@
     "subtitleTrack": "Spur ${n}",
     "subtitleFile": "Untertitel ${name}",
     "forcedTrack": "${label} (Erzwungen)",
+    "languageDetected": "erkannt",
+    "languageMultiple": "Mehrere Sprachen",
     "osdSubtitlesOff": "Untertitel: Aus",
     "osdSubtitles": "Untertitel: ${track}",
     "osdAudio": "Audio: ${track}"

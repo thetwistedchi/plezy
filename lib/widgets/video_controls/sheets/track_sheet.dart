@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../media/media_source_info.dart';
 import '../../../mpv/mpv.dart';
 import '../../../services/playback_subtitle_resolver.dart';
+import '../../../services/subtitle_language_detection_service.dart';
 import '../../../services/track_selection_service.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../utils/track_label_builder.dart';
@@ -375,6 +376,36 @@ class _SubtitleColumn extends StatelessWidget {
 
     final selectedIndex = isOffSelected ? null : tracks.indexWhere((t) => t.id == selectedSub.id) + 1;
 
+    final detection = SubtitleLanguageDetectionService.instance..detectAll(tracks);
+
+    // Rebuilds when a language guess for an untagged sidecar arrives.
+    return ValueListenableBuilder<int>(
+      valueListenable: detection.revision,
+      builder: (context, _, _) => _buildColumn(
+        context,
+        detection: detection,
+        isOffSelected: isOffSelected,
+        hasSecondary: hasSecondary,
+        selectedSub: selectedSub,
+        secondarySub: secondarySub,
+        unloadedSourceSidecars: unloadedSourceSidecars,
+        itemCount: itemCount,
+        selectedIndex: selectedIndex,
+      ),
+    );
+  }
+
+  Widget _buildColumn(
+    BuildContext context, {
+    required SubtitleLanguageDetectionService detection,
+    required bool isOffSelected,
+    required bool hasSecondary,
+    required SubtitleTrack? selectedSub,
+    required SubtitleTrack? secondarySub,
+    required List<MediaSubtitleTrack> unloadedSourceSidecars,
+    required int itemCount,
+    required int? selectedIndex,
+  }) {
     return SheetSelectionColumn(
       headerLabel: showHeader ? t.videoControls.subtitlesLabel : null,
       itemCount: itemCount,
@@ -426,10 +457,12 @@ class _SubtitleColumn extends StatelessWidget {
         }
 
         final track = tracks[trackIndex];
-        final isPrimary = !isOffSelected && track.id == selectedSub.id;
-        final isSecondary = hasSecondary && track.id == secondarySub.id;
+        final isPrimary = !isOffSelected && track.id == selectedSub!.id;
+        final isSecondary = hasSecondary && track.id == secondarySub!.id;
         final label = TrackLabelBuilder.subtitleLabel(
           title: track.title,
+          detectedLanguage: detection.detectedLanguageFor(track),
+          uri: track.uri,
           language: track.language,
           codec: track.codec,
           forced: track.isForced,

@@ -2,6 +2,9 @@ import '../i18n/strings.g.dart';
 
 import 'codec_utils.dart';
 import 'language_codes.dart';
+import 'track_language_hints.dart';
+
+export 'track_language_hints.dart' show isUndeterminedLanguage;
 
 /// Two-part track label: [primary] carries the human-readable name (language
 /// first when known), [secondary] the de-emphasized technical detail.
@@ -35,8 +38,10 @@ class TrackLabel {
 /// maps, a server-provided display name ("Filipino") beats an unmappable code,
 /// and bare codes keep the legacy uppercase rendering ("und" → "UND").
 String? resolveTrackLanguageDisplay({String? language, String? languageCode}) {
-  final code = cleanTrackMetadataValue(languageCode);
-  final lang = cleanTrackMetadataValue(language);
+  // Fork: "und", "Unknown" and the like count as no language at all.
+  final code = _unlessUndetermined(cleanTrackMetadataValue(languageCode));
+  final lang = _unlessUndetermined(cleanTrackMetadataValue(language));
+  if (isMultipleLanguages(code) || isMultipleLanguages(lang)) return t.videoControls.languageMultiple;
 
   final display = _displayNameIfMapped(code) ?? _displayNameIfMapped(lang);
   if (display != null) return display;
@@ -44,6 +49,21 @@ String? resolveTrackLanguageDisplay({String? language, String? languageCode}) {
   final fallback = lang ?? code;
   if (fallback == null) return null;
   return _looksLikeLanguageCode(fallback) ? fallback.toUpperCase() : fallback;
+}
+
+String? _unlessUndetermined(String? value) => isUndeterminedLanguage(value) ? null : value;
+
+String? _unlessUnknownTitle(String? value) => isUnknownPlaceholderTitle(value) ? null : value;
+
+/// Fork: the language a track goes by for labels and the automatic choice
+/// when its tag is missing: its tag, else what its name or file name says,
+/// else the language detected from its content.
+String? effectiveTrackLanguage({String? language, String? title, String? uri, String? detectedLanguage}) {
+  final tagged = _unlessUndetermined(cleanTrackMetadataValue(language));
+  if (tagged != null) return tagged;
+  return languageFromTrackTitle(_unlessUnknownTitle(cleanTrackMetadataValue(title)))?.code ??
+      languageFromFileName(uri) ??
+      _unlessUndetermined(detectedLanguage);
 }
 
 String? _displayNameIfMapped(String? value) {
@@ -127,6 +147,10 @@ class TrackLabelBuilder {
 
   static TrackLabel audioLabel({
     String? title,
+
+    /// ISO code guessed from the track's content; used only when the track
+    /// itself carries no usable language and marked as detected in the label.
+    String? detectedLanguage,
     String? language,
     String? languageCode,
     String? codec,
@@ -144,8 +168,10 @@ class TrackLabelBuilder {
 
     return _compose(
       languageDisplay: resolveTrackLanguageDisplay(language: language, languageCode: languageCode),
-      title: cleanTrackMetadataValue(title),
-      displayTitle: cleanTrackMetadataValue(displayTitle),
+      fileLanguage: null,
+      detectedLanguage: detectedLanguage,
+      title: _unlessUnknownTitle(cleanTrackMetadataValue(title)),
+      displayTitle: _unlessUnknownTitle(cleanTrackMetadataValue(displayTitle)),
       rawLanguageValues: [language, languageCode],
       techParts: tech,
       fallbackLabel: (n) => t.audioTracks.track(n: n),
@@ -155,6 +181,12 @@ class TrackLabelBuilder {
 
   static TrackLabel subtitleLabel({
     String? title,
+
+    /// See [audioLabel].
+    String? detectedLanguage,
+
+    /// External file location; its name may state the language.
+    String? uri,
     String? language,
     String? languageCode,
     String? codec,
@@ -162,11 +194,13 @@ class TrackLabelBuilder {
     String? displayTitle,
     required int index,
   }) {
-    final cleanedTitle = cleanSubtitleTitle(title, codec: codec);
+    final cleanedTitle = _unlessUnknownTitle(cleanSubtitleTitle(title, codec: codec));
     return _compose(
       languageDisplay: resolveTrackLanguageDisplay(language: language, languageCode: languageCode),
+      fileLanguage: languageFromFileName(uri),
+      detectedLanguage: detectedLanguage,
       title: cleanedTitle,
-      displayTitle: cleanSubtitleTitle(displayTitle, codec: codec),
+      displayTitle: _unlessUnknownTitle(cleanSubtitleTitle(displayTitle, codec: codec)),
       rawLanguageValues: [language, languageCode],
       techParts: [if (codec != null && codec.isNotEmpty) CodecUtils.formatSubtitleCodec(codec)],
       fallbackLabel: (n) => t.videoControls.subtitleTrack(n: n),
@@ -175,11 +209,15 @@ class TrackLabelBuilder {
     );
   }
 
-  /// Primary ladder: language → title → displayTitle → localized fallback. The
-  /// title joins the secondary line only when the language took the primary
-  /// slot and the title says more than the language/forced flag already do.
+  /// Primary ladder: language tag → language named in the title → language in
+  /// the file name → detected language → title → displayTitle → codec summary
+  /// → localized fallback. The title joins the secondary line only when a
+  /// language took the primary slot and the title says more than the
+  /// language/forced flag already do.
   static TrackLabel _compose({
     required String? languageDisplay,
+    required String? fileLanguage,
+    required String? detectedLanguage,
     required String? title,
     required String? displayTitle,
     required List<String?> rawLanguageValues,
@@ -190,17 +228,40 @@ class TrackLabelBuilder {
   }) {
     String primary;
     String? secondaryTitle;
-    if (languageDisplay != null) {
-      primary = languageDisplay;
+    var tech = techParts;
+    // Fork: untagged tracks often say their language in the name or file name;
+    // only content detection is marked as a guess.
+    String? hintedDisplay;
+    String? detectedDisplay;
+    if (languageDisplay == null) {
+      final fromTitle = languageFromTrackTitle(title);
+      if (fromTitle != null) {
+        hintedDisplay = resolveTrackLanguageDisplay(language: fromTitle.code);
+        title = fromTitle.rest.isEmpty ? null : fromTitle.rest;
+      } else if (fileLanguage != null) {
+        hintedDisplay = resolveTrackLanguageDisplay(language: fileLanguage);
+      } else {
+        detectedDisplay = resolveTrackLanguageDisplay(language: detectedLanguage);
+      }
+    }
+    final shownLanguage = languageDisplay ?? hintedDisplay ?? detectedDisplay;
+    if (shownLanguage != null) {
+      primary = shownLanguage;
+      if (detectedDisplay != null) tech = [t.videoControls.languageDetected, ...techParts];
       if (title != null &&
           _metadataToken(title) != 'FORCED' &&
-          !_restatesLanguage(title, languageDisplay, rawLanguageValues)) {
+          !_restatesLanguage(title, shownLanguage, rawLanguageValues)) {
         secondaryTitle = title;
       }
     } else if (title != null) {
       primary = title;
     } else if (displayTitle != null) {
       primary = displayTitle;
+    } else if (techParts.isNotEmpty) {
+      // No language and no name: the codec is the most telling part, the
+      // track number keeps otherwise identical rows apart.
+      primary = techParts.join(' · ');
+      tech = [fallbackLabel(index + 1)];
     } else {
       primary = fallbackLabel(index + 1);
     }
@@ -209,7 +270,7 @@ class TrackLabelBuilder {
       primary = t.videoControls.forcedTrack(label: primary);
     }
 
-    final secondaryParts = [?secondaryTitle, ...techParts];
+    final secondaryParts = [?secondaryTitle, ...tech];
     return TrackLabel(primary, secondaryParts.isEmpty ? null : secondaryParts.join(' · '));
   }
 

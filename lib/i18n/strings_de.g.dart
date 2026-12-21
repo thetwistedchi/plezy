@@ -1018,6 +1018,8 @@ class _Translations$videoControls$de extends Translations$videoControls$en {
 	@override String subtitleTrack({required Object n}) => 'Spur ${n}';
 	@override String subtitleFile({required Object name}) => 'Untertitel ${name}';
 	@override String forcedTrack({required Object label}) => '${label} (Erzwungen)';
+	@override String get languageDetected => 'erkannt';
+	@override String get languageMultiple => 'Mehrere Sprachen';
 	@override String get osdSubtitlesOff => 'Untertitel: Aus';
 	@override String osdSubtitles({required Object track}) => 'Untertitel: ${track}';
 	@override String osdAudio({required Object track}) => 'Audio: ${track}';
@@ -4252,6 +4254,8 @@ extension on TranslationsDe {
 			'videoControls.subtitleTrack' => ({required Object n}) => 'Spur ${n}',
 			'videoControls.subtitleFile' => ({required Object name}) => 'Untertitel ${name}',
 			'videoControls.forcedTrack' => ({required Object label}) => '${label} (Erzwungen)',
+			'videoControls.languageDetected' => 'erkannt',
+			'videoControls.languageMultiple' => 'Mehrere Sprachen',
 			'videoControls.osdSubtitlesOff' => 'Untertitel: Aus',
 			'videoControls.osdSubtitles' => ({required Object track}) => 'Untertitel: ${track}',
 			'videoControls.osdAudio' => ({required Object track}) => 'Audio: ${track}',

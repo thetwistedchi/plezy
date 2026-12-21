@@ -45,6 +45,7 @@ import 'services/native_window_service.dart';
 import 'services/fullscreen_state_manager.dart';
 import 'services/settings_service.dart';
 import 'services/title_track_memory.dart';
+import 'services/subtitle_language_detection_service.dart';
 import 'services/agent_control_service.dart';
 import 'widgets/edge_swipe_guard.dart';
 import 'widgets/agent_control_scope.dart';
@@ -1076,6 +1077,7 @@ void _startNonessentialInitialization(SettingsService settings) {
     unawaited(LibraryLanguageRules.load());
     unawaited(VirtualLibraries.load());
     unawaited(TitleTrackMemory.load());
+    unawaited(SubtitleLanguageDetectionService.instance.load());
     if (PlatformDetector.isAppleTV()) AppleTvRemoteTouchService.instance.start();
   });
 

@@ -908,6 +908,8 @@
     "subtitleTrack": "Track ${n}",
     "subtitleFile": "Subtitle ${name}",
     "forcedTrack": "${label} (Forced)",
+    "languageDetected": "detected",
+    "languageMultiple": "Multiple languages",
     "osdSubtitlesOff": "Subtitles: Off",
     "osdSubtitles": "Subtitles: ${track}",
     "osdAudio": "Audio: ${track}"
