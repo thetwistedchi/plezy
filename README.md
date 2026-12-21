@@ -46,6 +46,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 **Libraries and Home**
 - Quick filters, saved filter sets, **Surprise me**, search per library, an A to Z bar and a startup library.
 - **Hide watched**, longer rows, **Show all** and a choice of **row design** per Home row.
+- Saved filter sets as **Home rows**.
 - Row types you don't need can be switched off per library type.
 - **Keep top bar visible** while scrolling.
 - Home loads with the fast servers first and adds slow ones as they answer.
@@ -79,6 +80,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - Played in the app with SponsorBlock, DeArrow, chapters and dislike counts.
 - **Sign in with a code** for subscriptions, Watch later, History, playlists and Recommended.
 - Comments with Google sign-in, and ad-free YouTube Premium on Windows.
+- **Downloads** for offline viewing (Windows).
 
 **Android and Android TV**
 - Free on plex.tv, the browser and the YouTube tab work with the remote.
@@ -86,11 +88,12 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 
 **Your viewing**
 - **Kids library**: kids and family titles of all servers up to a chosen age limit.
-- **Upcoming episodes**, **Upcoming movies** and **Upcoming on disc**, with reminders.
-- **Watch statistics** with a year in review.
+- **Upcoming episodes** (list or week calendar), **Upcoming movies** and **Upcoming on disc**, with reminders.
+- **Watch statistics** with a year in review, saved as an image to share.
 - **Trakt history import**.
 
 **General**
+- **Search** in Settings, and a backup that includes the fork's own settings.
 - Press **?** for all keyboard shortcuts.
 - Game controller input can be turned off (desktop).
 - A lighter visual-effects tier for weak TV sticks.
