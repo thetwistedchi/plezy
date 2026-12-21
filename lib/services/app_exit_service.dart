@@ -1,10 +1,14 @@
-import 'dart:io' show Platform;
+import 'dart:async';
+import 'dart:io' show Platform, exit;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 
 import '../utils/platform_detector.dart';
+import '../utils/app_logger.dart';
 import '../utils/session_log.dart';
+import '../utils/tizen_build.dart';
+import 'playback_coordinator.dart';
 
 typedef AppExitApplication = Future<ui.AppExitResponse> Function(ui.AppExitType exitType, int exitCode);
 
@@ -41,6 +45,17 @@ class AppExitService {
       return response == ui.AppExitResponse.exit;
     }
 
+    if (kTizenBuild) {
+      // Samsung TVs: the system's exit waits on the engine's teardown, which
+      // took about 15 s. Settle what matters (the log, any playback), ask
+      // the TV to close, and end the process if it is still there after 2 s.
+      appLogger.i('Closing the app');
+      SessionLog.markCleanExit();
+      try {
+        await PlaybackCoordinator.instance.shutdownVideo().timeout(const Duration(seconds: 2));
+      } catch (_) {}
+      unawaited(Future<void>.delayed(const Duration(seconds: 2), () => exit(0)));
+    }
     await SystemNavigator.pop();
     return true;
   }

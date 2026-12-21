@@ -1753,6 +1753,11 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Samsung TVs: whether the TV sent the app away before a log ends.
+    if (kTizenBuild) {
+      appLogger.i('App state: ${state.name}');
+      SessionLog.flush();
+    }
     switch (state) {
       case AppLifecycleState.resumed:
         // App came back to foreground - trigger sync check
