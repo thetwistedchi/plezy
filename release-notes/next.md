@@ -1,0 +1,1 @@
+- Details page: subtitle files without a language no longer show a very large track number (for example "SRT · Track 362969"). The number is now the track's position in the list.

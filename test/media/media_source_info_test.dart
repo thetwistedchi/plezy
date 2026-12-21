@@ -129,6 +129,13 @@ void main() {
 
       expect(track.label, const TrackLabel('Audio Track 1'));
     });
+
+    test('a stream id is never shown as the track number', () {
+      final track = MediaAudioTrack(id: 362969, selected: false);
+
+      expect(track.label, const TrackLabel('Audio Track 1'));
+      expect(track.labelForIndex(2), const TrackLabel('Audio Track 3'));
+    });
   });
 
   /// Chapters laid out back to back from zero, as (title, seconds) pairs.

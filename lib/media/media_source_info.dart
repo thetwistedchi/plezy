@@ -107,7 +107,10 @@ mixin _TrackLabelMixin {
   int? get index;
 
   int get _fallbackLabelIndex {
-    final streamIndex = index ?? id;
+    // Fork: no fallback to [id]. Sidecar subtitles have no stream index, and
+    // a server's stream id ("Track 362969") is no position. Lists pass the
+    // row's position through `labelForIndex` instead.
+    final streamIndex = index ?? 0;
     return streamIndex > 0 ? streamIndex - 1 : 0;
   }
 }
@@ -162,7 +165,10 @@ class MediaAudioTrack with _TrackLabelMixin {
     );
   }
 
-  TrackLabel get label {
+  TrackLabel get label => labelForIndex(_fallbackLabelIndex);
+
+  /// Label with [visibleIndex] (0-based row) as the track number fallback.
+  TrackLabel labelForIndex(int visibleIndex) {
     return TrackLabelBuilder.audioLabel(
       title: title,
       language: language,
@@ -170,7 +176,7 @@ class MediaAudioTrack with _TrackLabelMixin {
       codec: codec,
       channels: channels,
       displayTitle: displayTitle,
-      index: _fallbackLabelIndex,
+      index: visibleIndex,
     );
   }
 }
