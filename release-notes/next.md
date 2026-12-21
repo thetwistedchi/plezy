@@ -1,3 +1,4 @@
 - Text fields: their label no longer overlaps the top edge of the field.
 - Libraries: "Saved" is now "Filter sets", with its own icon.
-- Libraries: the 4K quick filter has a retrowave icon.
+- Libraries: the 4K quick filter and Surprise me have retrowave icons.
+- Libraries: choosing which filter sets show on Home opens beside the filter-set menu.
