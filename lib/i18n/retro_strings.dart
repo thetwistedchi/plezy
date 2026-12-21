@@ -65,6 +65,14 @@ class RetroStrings {
   );
   static String get videoLive =>
       _t("Live streams can't be downloaded.", 'Livestreams können nicht heruntergeladen werden.');
+  /// Fork: under the Ratings & links row.
+  static String ratingsUpdated(DateTime at) {
+    final days = DateTime.now().difference(at).inDays;
+    if (days <= 0) return _t('Scores updated today', 'Wertungen heute aktualisiert');
+    if (days == 1) return _t('Scores updated yesterday', 'Wertungen gestern aktualisiert');
+    return _t('Scores updated $days days ago', 'Wertungen vor $days Tagen aktualisiert');
+  }
+
   static String get correctSubtitleLanguage => _t('Correct a recognised language', 'Erkannte Sprache korrigieren');
   static String get subtitleLanguageIs => _t('The subtitle language is', 'Die Untertitelsprache ist');
   static String get subtitleLanguageUnknown => _t('Unknown', 'Unbekannt');

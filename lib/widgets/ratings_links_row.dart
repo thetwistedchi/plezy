@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../i18n/retro_strings.dart';
 import '../i18n/strings.g.dart';
 import '../services/ratings/title_links_service.dart';
 import '../theme/mono_tokens.dart';
@@ -14,9 +15,12 @@ import '../utils/rating_utils.dart';
 /// The details page's "Ratings & links" row: one compact card per site. The
 /// whole card is the link; the site's score shows when one is known.
 class RatingsLinksRow extends StatelessWidget {
-  const RatingsLinksRow({super.key, required this.links, this.launcher});
+  const RatingsLinksRow({super.key, required this.links, this.launcher, this.updatedAt});
 
   final List<TitleLink> links;
+
+  /// Fork: when the scores were fetched, shown under the row.
+  final DateTime? updatedAt;
 
   /// Overrides how a link opens; tests pass a recorder.
   final Future<bool> Function(Uri url)? launcher;
@@ -24,13 +28,27 @@ class RatingsLinksRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (links.isEmpty) return const SizedBox.shrink();
-    return Wrap(
+    final row = Wrap(
       spacing: 10,
       runSpacing: 10,
       children: [
         for (final link in links) _RatingLinkCard(link: link, launcher: launcher),
         if (ratingMedian([for (final link in links) ?link.rating]) case final median?)
           _MedianCard(score: median.score, sources: median.sources, links: links),
+      ],
+    );
+    final at = updatedAt;
+    if (at == null || !links.any((l) => l.rating != null)) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        const SizedBox(height: 6),
+        Text(
+          RetroStrings.ratingsUpdated(at),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens(context).textMuted),
+        ),
       ],
     );
   }

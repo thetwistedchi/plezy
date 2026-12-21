@@ -52,6 +52,7 @@ import '../widgets/media_card.dart';
 import '../widgets/media_rating_badge.dart';
 import '../widgets/ratings_links_row.dart';
 import '../services/ratings/title_links_service.dart';
+import '../services/ratings/ratings_snapshot.dart';
 import '../utils/external_ids.dart';
 import '../widgets/fitted_metadata_line.dart';
 import '../i18n/retro_strings.dart';
@@ -516,6 +517,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   final Map<String, MediaAudioTrack> _pickedAudioRows = {};
   final Map<String, MediaSubtitleTrack?> _pickedSubtitleRows = {};
   Map<String, TitleLink> _fetchedTitleLinks = const {};
+
+  /// Fork: when the scores shown were fetched (a saved copy at first).
+  DateTime? _ratingsUpdatedAt;
 
   // Inline season tabs
   int _selectedSeasonIndex = 0;
@@ -1023,6 +1027,21 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     );
     if (_metadata.isMovie && ids.imdb != null) unawaited(_loadFilmSeries(client, ids.imdb!));
     if (_metadata.isMovie) unawaited(_loadBoxOffice(ids));
+    // Fork: the scores as last fetched, at once; fresh ones follow.
+    final snapshotKey = RatingsSnapshot.keyFor(_metadata.kind, ids);
+    if (snapshotKey != null) {
+      final saved = await RatingsSnapshot.read(snapshotKey);
+      if (saved != null && _canUseDetail && _fetchedTitleLinks.isEmpty) {
+        final bySource = {for (final r in saved.ratings) r.source: r};
+        setState(() {
+          _fetchedTitleLinks = {
+            for (final link in _titleLinksFor(_metadata))
+              if (bySource[link.source] case final rating?) link.source: link.withRating(rating),
+          };
+          _ratingsUpdatedAt = saved.at;
+        });
+      }
+    }
     final fetched = await TitleLinksService.instance.withFetchedScores(
       _titleLinksFor(_metadata),
       kind: _metadata.kind,
@@ -1032,7 +1051,11 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       isAnime: _metadata.genres?.any((g) => g.toLowerCase() == 'anime') ?? false,
     );
     if (!_canUseDetail) return;
-    setState(() => _fetchedTitleLinks = {for (final link in fetched) link.source: link});
+    setState(() {
+      _fetchedTitleLinks = {for (final link in fetched) link.source: link};
+      _ratingsUpdatedAt = DateTime.now();
+    });
+    if (snapshotKey != null) unawaited(RatingsSnapshot.write(snapshotKey, [for (final link in fetched) ?link.rating]));
     // The poster shows this same median from now on.
     RatingMedianCache.instance.storeFromDetail(
       _metadata,
@@ -4110,7 +4133,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                               if (!isTv && _titleLinksFor(metadata).isNotEmpty) ...[
                                 Text(t.discover.ratingsAndLinks, style: sectionTitleStyle),
                                 const SizedBox(height: 12),
-                                RatingsLinksRow(links: _titleLinksFor(metadata)),
+                                RatingsLinksRow(links: _titleLinksFor(metadata), updatedAt: _ratingsUpdatedAt),
                                 const SizedBox(height: 20),
                               ],
 
