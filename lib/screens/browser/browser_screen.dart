@@ -1345,6 +1345,35 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return labels.length <= keep ? host : labels.sublist(labels.length - keep).join('.');
   }
 
+  /// Fork: "Download video" for the page's videos, with a dot so it is
+  /// noticed when it appears.
+  Widget _buildPageVideoButton(MonoTokens t, BrowserTabState tab) {
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Builder(
+          builder: (anchor) => _iconButton(Symbols.download_for_offline_rounded, RetroStrings.downloadVideo, () {
+            final rect = _rectOf(anchor);
+            final url = tab.url;
+            if (rect != null && url != null) unawaited(_downloadPageVideo(url, rect));
+          }),
+        ),
+        Positioned(
+          right: 6,
+          top: 6,
+          child: IgnorePointer(
+            child: Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildShieldButton(MonoTokens t, BrowserTabState? tab) {
     final adblock = AdblockManager.instance;
     final site = _siteOf(tab);
@@ -2209,6 +2238,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
           const SizedBox(width: 4),
           if (Platform.isAndroid && PlatformDetector.isTV())
             _iconButton(Symbols.phone_android_rounded, RetroStrings.phoneRemote, () => unawaited(_showPhoneRemote())),
+          // Fork: appears as soon as the page has loaded a video.
+          if (tab != null &&
+              tab.pageMedia.isNotEmpty &&
+              !tab.isInternal &&
+              PageExtract.youTubeVideoId(tab.url ?? '') == null)
+            _buildPageVideoButton(t, tab),
           _buildDownloadsButton(t),
           _buildShieldButton(t, tab),
           // Fork: extensions (with Dark Reader among them) in place of the
