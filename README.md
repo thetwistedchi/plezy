@@ -66,7 +66,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 **Browser** (Windows; Android as a beta)
 - Tabs, bookmarks, private tabs, an ad and tracker blocker, Dark Reader and reader view.
 - Chrome extensions on Windows, and playing a page's video in the app's player.
-- Downloading DRM-free videos from web pages.
+- Downloading DRM-free videos from web pages, with quality, sound track and subtitles, saved as one MP4.
 
 **Music, audiobooks, audio dramas and podcasts**
 - Music libraries can be marked as audiobooks, audio dramas or podcasts, with chapters, bookmarks, speed per book and a sleep timer.

@@ -7,12 +7,19 @@ import 'package:cryptography/cryptography.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../i18n/retro_strings.dart';
 import '../../../utils/app_logger.dart';
 import '../../retrowave/json_store.dart';
 import '../browser_controller.dart';
 import '../browser_native.dart';
 import '../browser_settings.dart';
+import 'dash_manifest.dart';
 import 'hls_playlist.dart';
+import 'video_muxer.dart';
+import 'video_tracks.dart';
+import 'webvtt.dart';
+
+export 'video_tracks.dart';
 
 /// Why a page video can't be downloaded.
 enum VideoDownloadProblem {
@@ -21,12 +28,6 @@ enum VideoDownloadProblem {
 
   /// A live stream (no end).
   live,
-
-  /// Picture and sound come from separate streams (would need joining).
-  separateAudio,
-
-  /// DASH (`.mpd`), not supported.
-  dash,
 
   /// The address didn't lead to a video.
   notVideo,
@@ -44,47 +45,20 @@ class VideoDownloadException implements Exception {
   String toString() => 'VideoDownloadException(${problem.name}${detail == null ? '' : ': $detail'})';
 }
 
-/// One quality the user can pick.
-class VideoChoice {
-  const VideoChoice({required this.label, required this.url, this.estimatedBytes});
-
-  /// "1080p"; empty for a single plain file.
-  final String label;
-
-  /// The file, or the quality's HLS media playlist.
-  final Uri url;
-  final int? estimatedBytes;
-}
-
-/// A page video, checked and ready to download ([VideoDownloader.prepare]).
-class PreparedVideo {
-  const PreparedVideo({
-    required this.isHls,
-    required this.choices,
-    required this.headers,
-    required this.title,
-    required this.extension,
-  });
-
-  final bool isHls;
-
-  /// Best first; a plain file has one.
-  final List<VideoChoice> choices;
-  final Map<String, String> headers;
-  final String title;
-
-  /// "mp4", "ts", "webm", …
-  final String extension;
-}
-
 /// Fork: downloads a web page's video (licence-free, DRM-free) for the
-/// in-app browser: plain files directly, HLS streams piece by piece, joined
-/// into one file. AES-128 pieces (key delivered with the stream) are
-/// decrypted; copy-protected, live, DASH and split-audio streams are refused.
+/// in-app browser.
 ///
-/// Downloads show in the browser's downloads list with negative ids. The
-/// file is written to the app's temporary folder and moved when done:
-/// Windows to the browser's download folder, Android to Movies/Plezy.
+/// * Plain files directly; HLS and DASH piece by piece (AES-128 pieces with
+///   their key next to the stream are decrypted).
+/// * Picture and sound from separate streams (most HLS with several
+///   languages, every DASH video) are fetched both and joined into one file
+///   ([VideoMuxer]); MPEG-TS is repackaged as MP4.
+/// * Chosen subtitles are saved as `.srt` next to the video.
+/// * Copy-protected and live streams are refused.
+///
+/// Downloads show in the browser's downloads list with negative ids. Parts
+/// live with the app's data until done, then move: Windows to the browser's
+/// download folder, Android to Movies/Plezy.
 class VideoDownloader {
   VideoDownloader._();
 
@@ -94,7 +68,7 @@ class VideoDownloader {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/131.0.0.0 Safari/537.36';
 
-  /// Pieces fetched at once per HLS download.
+  /// Pieces fetched at once per download.
   static const _parallel = 4;
 
   /// How far fetching may run ahead of writing (bounds memory).
@@ -117,25 +91,27 @@ class VideoDownloader {
     };
   }
 
-  static bool _looksHls(String url) => Uri.tryParse(url)?.path.toLowerCase().endsWith('.m3u8') ?? false;
+  static bool _pathEnds(String url, String ext) => Uri.tryParse(url)?.path.toLowerCase().endsWith(ext) ?? false;
 
-  /// Checks [url] (the video the page plays) and lists its qualities.
-  /// Throws [VideoDownloadException] when it can't be downloaded.
+  // ---- Checking a page video ----
+
+  /// Checks [url] (a video the page loaded) and lists its qualities, sound
+  /// tracks and subtitles. Throws [VideoDownloadException] when it can't be
+  /// downloaded.
   Future<PreparedVideo> prepare(String url, {String? referer, required String title}) async {
     final uri = Uri.tryParse(url);
     if (uri == null || !(uri.isScheme('http') || uri.isScheme('https'))) {
       throw const VideoDownloadException(VideoDownloadProblem.notVideo);
     }
-    if (uri.path.toLowerCase().endsWith('.mpd')) throw const VideoDownloadException(VideoDownloadProblem.dash);
     final headers = headersFor(referer);
     final client = http.Client();
     try {
       final (response, at) = await _send(client, uri, headers, timeout: const Duration(seconds: 20));
       if (response.statusCode >= 400) {
+        await response.stream.drain<void>().catchError((_) {});
         throw VideoDownloadException(VideoDownloadProblem.unreachable, 'HTTP ${response.statusCode}');
       }
       final type = (response.headers['content-type'] ?? '').toLowerCase();
-      if (type.contains('dash+xml')) throw const VideoDownloadException(VideoDownloadProblem.dash);
       // The first bytes decide when the address and type don't: players
       // often get playlists and files without an extension or with a
       // generic type (text/plain, application/octet-stream).
@@ -145,14 +121,19 @@ class VideoDownloader {
         head.add(it.current);
       }
       final first = head.toBytes();
-      final playlistStart = utf8.decode(first.take(16).toList(), allowMalformed: true).trimLeft();
-      if (_looksHls(url) || type.contains('mpegurl') || playlistStart.startsWith('#EXTM3U')) {
+      final start = utf8.decode(first.take(256).toList(), allowMalformed: true).trimLeft();
+
+      final isHls = _pathEnds(url, '.m3u8') || type.contains('mpegurl') || start.startsWith('#EXTM3U');
+      final isDash = !isHls && (_pathEnds(url, '.mpd') || type.contains('dash+xml') || start.contains('<MPD'));
+      if (isHls || isDash) {
         final rest = BytesBuilder(copy: false)..add(first);
         while (await it.moveNext()) {
           rest.add(it.current);
-          if (rest.length > 8 * 1024 * 1024) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
+          if (rest.length > 16 * 1024 * 1024) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
         }
-        final playlist = HlsPlaylist.parse(utf8.decode(rest.takeBytes(), allowMalformed: true), at);
+        final text = utf8.decode(rest.takeBytes(), allowMalformed: true);
+        if (isDash) return _prepareDash(text, at, headers, title);
+        final playlist = HlsPlaylist.parse(text, at);
         if (playlist == null) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
         return await _prepareHls(playlist, at, headers, title, client);
       }
@@ -163,13 +144,13 @@ class VideoDownloader {
         appLogger.d('Video download: no video at $at (type "$type")');
         throw const VideoDownloadException(VideoDownloadProblem.notVideo);
       }
-      final size = response.contentLength;
       return PreparedVideo(
-        isHls: false,
-        choices: [VideoChoice(label: '', url: at, estimatedBytes: size)],
+        source: at,
+        choices: [VideoChoice(label: '', track: TrackRef.file(at), estimatedBytes: response.contentLength)],
         headers: headers,
         title: title,
         extension: ext,
+        innerUrls: {at.toString()},
       );
     } on VideoDownloadException {
       rethrow;
@@ -185,7 +166,7 @@ class VideoDownloader {
     await for (final chunk in stream) {
       bytes.add(chunk);
       // Playlists are small; anything this big isn't one.
-      if (bytes.length > 8 * 1024 * 1024) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
+      if (bytes.length > 16 * 1024 * 1024) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
     }
     return utf8.decode(bytes.takeBytes(), allowMalformed: true);
   }
@@ -212,6 +193,15 @@ class VideoDownloader {
     return null;
   }
 
+  /// "Deutsch", "English (AD)", or the language code.
+  static String _trackLabel(String? name, String? language, int index) {
+    final n = name?.trim();
+    if (n != null && n.isNotEmpty) return n;
+    final l = language?.trim();
+    if (l != null && l.isNotEmpty) return l;
+    return '${index + 1}';
+  }
+
   Future<PreparedVideo> _prepareHls(
     HlsPlaylist playlist,
     Uri url,
@@ -236,57 +226,176 @@ class VideoDownloader {
       case final HlsMedia single:
         check(single);
         return PreparedVideo(
-          isHls: true,
-          choices: [VideoChoice(label: '', url: url)],
+          source: url,
+          choices: [VideoChoice(label: '', track: TrackRef.hls(url))],
           headers: headers,
           title: title,
           extension: single.isFragmentedMp4 ? 'mp4' : 'ts',
+          duration: single.duration,
+          innerUrls: {url.toString()},
         );
       case final HlsMaster master:
-        final usable = [
-          for (final v in master.variants)
-            if (!master.hasSeparateAudio(v)) v,
-        ];
-        if (usable.isEmpty) {
-          throw VideoDownloadException(
-            master.variants.isEmpty ? VideoDownloadProblem.notVideo : VideoDownloadProblem.separateAudio,
-          );
-        }
+        final pictures = master.variants.where((v) => !v.isAudioOnly).toList();
+        if (pictures.isEmpty) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
         // The best quality's pieces stand for all: protection, live, length.
-        final best = await media(usable.first.uri);
+        final best = await media(pictures.first.uri);
         check(best);
         final seconds = best.duration;
+        final audioRenditions = master.renditions.where((r) => r.type == 'AUDIO').toList();
+        final subtitleRenditions = master.renditions.where((r) => r.type == 'SUBTITLES').toList();
         return PreparedVideo(
-          isHls: true,
+          source: url,
           choices: [
-            for (final v in usable)
+            for (final v in pictures)
               VideoChoice(
                 label: v.label,
-                url: v.uri,
+                track: TrackRef.hls(v.uri),
                 estimatedBytes: v.bandwidth == null || seconds <= 0 ? null : (v.bandwidth! * seconds / 8).round(),
+                audioGroup: v.audioGroup,
+                separateAudio: master.hasSeparateAudio(v),
               ),
+          ],
+          audios: [
+            for (final (i, r) in audioRenditions.indexed)
+              AudioChoice(
+                label: _trackLabel(r.name, r.language, i),
+                track: TrackRef.hls(r.uri),
+                language: r.language,
+                group: r.group,
+                isDefault: r.isDefault,
+              ),
+          ],
+          subtitles: [
+            for (final (i, r) in subtitleRenditions.indexed)
+              SubtitleChoice(label: _trackLabel(r.name, r.language, i), track: TrackRef.hls(r.uri), language: r.language, forced: r.forced),
           ],
           headers: headers,
           title: title,
           extension: best.isFragmentedMp4 ? 'mp4' : 'ts',
+          duration: seconds,
+          innerUrls: {
+            url.toString(),
+            for (final v in master.variants) v.uri.toString(),
+            for (final r in master.renditions) r.uri.toString(),
+          },
         );
     }
   }
 
-  /// Starts downloading [choice] of [video]; it shows in the browser's list.
-  Future<void> start(PreparedVideo video, VideoChoice choice) async {
+  /// Picture codec order when a quality is offered in several: the most
+  /// widely playable first.
+  static int _codecRank(String codecs) {
+    final c = codecs.toLowerCase();
+    if (c.startsWith('avc')) return 0;
+    if (c.startsWith('hvc') || c.startsWith('hev')) return 1;
+    if (c.startsWith('vp9') || c.startsWith('vp09')) return 2;
+    if (c.startsWith('av01')) return 3;
+    return 4;
+  }
+
+  PreparedVideo _prepareDash(String text, Uri url, Map<String, String> headers, String title) {
+    final mpd = DashManifest.parse(text, url);
+    if (mpd == null) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
+    if (mpd.isLive) throw const VideoDownloadException(VideoDownloadProblem.live);
+    if (mpd.isProtected) throw const VideoDownloadException(VideoDownloadProblem.protected);
+
+    final videos = mpd.videos.toList()
+      ..sort((a, b) {
+        final h = (b.height ?? 0).compareTo(a.height ?? 0);
+        if (h != 0) return h;
+        final c = _codecRank(a.codecs).compareTo(_codecRank(b.codecs));
+        return c != 0 ? c : (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0);
+      });
+    final seenHeights = <int?>{};
+    final pictures = [
+      for (final v in videos)
+        if (v.height == null || seenHeights.add(v.height)) v,
+    ];
+    if (pictures.isEmpty) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
+    // Addressing this parser doesn't know shows up here, not mid-download.
+    try {
+      pictures.first.segments();
+    } on FormatException {
+      throw const VideoDownloadException(VideoDownloadProblem.notVideo);
+    }
+
+    // Per language (and name), the best sound.
+    final audiosByKey = <String, DashRepresentation>{};
+    for (final a in mpd.audios.toList()..sort((a, b) => (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0))) {
+      audiosByKey.putIfAbsent('${a.language}|${a.label}|${a.roles.join(',')}', () => a);
+    }
+    final audios = audiosByKey.values.toList();
+    final seconds = mpd.duration;
+    int? estimate(int? bandwidth) => bandwidth == null || seconds <= 0 ? null : (bandwidth * seconds / 8).round();
+    final bestAudio = audios.firstOrNull?.bandwidth ?? 0;
+
+    return PreparedVideo(
+      source: url,
+      choices: [
+        for (final v in pictures)
+          VideoChoice(
+            label: v.qualityLabel,
+            track: TrackRef.dash(url, v.id),
+            estimatedBytes: estimate(v.bandwidth == null ? null : v.bandwidth! + bestAudio),
+            separateAudio: audios.isNotEmpty,
+          ),
+      ],
+      audios: [
+        for (final (i, a) in audios.indexed)
+          AudioChoice(
+            label: _trackLabel(a.label, a.language, i) + (a.roles.contains('description') ? ' (AD)' : ''),
+            track: TrackRef.dash(url, a.id),
+            language: a.language,
+            isDefault: a.roles.contains('main') || i == 0,
+            estimatedBytes: estimate(a.bandwidth),
+          ),
+      ],
+      subtitles: [
+        for (final (i, s) in mpd.texts.indexed)
+          SubtitleChoice(
+            label: _trackLabel(s.label, s.language, i),
+            track: TrackRef.dash(url, s.id),
+            language: s.language,
+            forced: s.roles.contains('forced-subtitle'),
+          ),
+      ],
+      headers: headers,
+      title: title,
+      extension: pictures.first.extension,
+      duration: seconds,
+      innerUrls: {url.toString()},
+    );
+  }
+
+  // ---- Downloads ----
+
+  /// Starts downloading [selection] of [video]; it shows in the browser's
+  /// list. [mayFetchFfmpeg]: Windows may download ffmpeg to join the files.
+  Future<void> start(PreparedVideo video, VideoSelection selection, {bool mayFetchFfmpeg = true}) async {
     await restore();
     final id = _nextId--;
-    final name = _fileName(video.title, choice.label, video.extension);
     final dir = await _workDir();
+    final stamp = '${-id}_${DateTime.now().millisecondsSinceEpoch}';
+    String part(String what) => '${dir.path}${Platform.pathSeparator}$stamp.$what.part';
+    final needsJoin = selection.audio != null || video.extension == 'ts';
+    final ext = needsJoin ? 'mp4' : video.extension;
+    final name = cleanVideoFileName(video.title, selection.video.label, ext, host: Uri.tryParse(video.headers['Referer'] ?? '')?.host);
+    final jobs = [
+      _Job(kind: _JobKind.video, track: selection.video.track, path: part('v'), extension: video.extension),
+      if (selection.audio case final audio?)
+        _Job(kind: _JobKind.audio, track: audio.track, path: part('a'), extension: 'm4a', language: audio.language),
+      for (final (i, s) in selection.subtitles.indexed)
+        _Job(kind: _JobKind.subtitle, track: s.track, path: part('s$i'), extension: 'vtt', language: s.language, forced: s.forced),
+    ];
+    final estimate = (selection.video.estimatedBytes ?? 0) + (selection.audio?.estimatedBytes ?? 0);
     final download = BrowserDownload(
       id,
-      url: choice.url.toString(),
-      path: '${dir.path}${Platform.pathSeparator}${-id}_${DateTime.now().millisecondsSinceEpoch}.part',
+      url: video.source.toString(),
+      path: jobs.first.path,
       name: name,
-      mime: _mimeFor(video.extension),
-    )..total = choice.estimatedBytes ?? 0;
-    final task = _Task(this, download, video, choice);
+      mime: _mimeFor(ext),
+    )..total = estimate;
+    final task = _Task(this, download, video.headers, jobs, mayFetchFfmpeg: mayFetchFfmpeg);
     _tasks[id] = task;
     BrowserController.instance.addVideoDownload(download);
     unawaited(task.run());
@@ -305,8 +414,8 @@ class VideoDownloader {
       final list = raw == null ? const [] : jsonDecode(raw) as List;
       for (final m in list.whereType<Map<String, dynamic>>().toList().reversed) {
         final task = _Task.fromJson(this, m);
-        if (task == null || !await task._part.exists()) continue;
-        keep.add(task._part.path);
+        if (task == null) continue;
+        keep.addAll(task.jobs.map((j) => j.path));
         _tasks[task.download.id] = task;
         if (task.download.id <= _nextId) _nextId = task.download.id - 1;
         BrowserController.instance.addVideoDownload(task.download);
@@ -375,15 +484,9 @@ class VideoDownloader {
     return dir;
   }
 
-  static String _fileName(String title, String label, String ext) {
-    var base = title.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (base.length > 120) base = base.substring(0, 120).trim();
-    if (base.isEmpty) base = 'video';
-    return label.isEmpty ? '$base.$ext' : '$base ($label).$ext';
-  }
-
   static String _mimeFor(String ext) => switch (ext) {
     'mp4' => 'video/mp4',
+    'm4a' => 'audio/mp4',
     'webm' => 'video/webm',
     'mkv' => 'video/x-matroska',
     'mov' => 'video/quicktime',
@@ -391,109 +494,240 @@ class VideoDownloader {
     _ => 'video/*',
   };
 
-  /// Moves the finished part into place; returns where it is now.
-  static Future<String> _finish(File part, String name, String mime) async {
-    if (Platform.isAndroid) return BrowserNative.instance.saveVideo(part.path, name, mime);
+  /// Moves the finished [main] file into place, with [extras] (subtitles,
+  /// a separate sound file) next to it under the same name plus their
+  /// suffix. Returns where the main file is now.
+  static Future<String> _finish(File main, String name, String mime, List<({File file, String suffix, String mime})> extras) async {
+    if (Platform.isAndroid) {
+      return BrowserNative.instance.saveVideo(
+        main.path,
+        name,
+        mime,
+        extras: [for (final e in extras) (path: e.file.path, suffix: e.suffix, mime: e.mime)],
+      );
+    }
     final folder = BrowserSettings.instance.downloadFolder;
     final dir = folder.isNotEmpty ? Directory(folder) : (await getDownloadsDirectory()) ?? await getTemporaryDirectory();
     if (!await dir.exists()) await dir.create(recursive: true);
     final dot = name.lastIndexOf('.');
     final base = dot < 0 ? name : name.substring(0, dot);
     final ext = dot < 0 ? '' : name.substring(dot);
-    var target = File('${dir.path}${Platform.pathSeparator}$name');
-    for (var n = 2; await target.exists(); n++) {
-      target = File('${dir.path}${Platform.pathSeparator}$base ($n)$ext');
+    String at(String file) => '${dir.path}${Platform.pathSeparator}$file';
+    // One free name for the video and everything next to it.
+    var chosen = base;
+    for (var n = 2; await File(at('$chosen$ext')).exists() || await _anyExists([for (final e in extras) at('$chosen${e.suffix}')]); n++) {
+      chosen = '$base ($n)';
     }
+    final target = at('$chosen$ext');
+    await _move(main, target);
+    for (final e in extras) {
+      await _move(e.file, at('$chosen${e.suffix}'));
+    }
+    return target;
+  }
+
+  static Future<bool> _anyExists(List<String> paths) async {
+    for (final p in paths) {
+      if (await File(p).exists()) return true;
+    }
+    return false;
+  }
+
+  static Future<void> _move(File from, String to) async {
     try {
-      await part.rename(target.path);
+      await from.rename(to);
     } on FileSystemException {
       // Another drive: copy, then remove the part.
-      await part.copy(target.path);
-      await part.delete();
+      await from.copy(to);
+      await from.delete();
     }
     // Fork: marked as downloaded from the internet, like the browser's own
     // downloads (Windows then checks the file before it runs).
     if (Platform.isWindows) {
       try {
-        await File('${target.path}:Zone.Identifier').writeAsString('[ZoneTransfer]\r\nZoneId=3\r\n');
+        await File('$to:Zone.Identifier').writeAsString('[ZoneTransfer]\r\nZoneId=3\r\n');
       } catch (_) {}
     }
-    return target.path;
   }
 
   void _changed() => BrowserController.instance.videoDownloadChanged();
 }
 
+/// A file name from the page title: the site's name and clutter removed
+/// ("Clip title | Site" → "Clip title" when [host] is that site's), the
+/// quality added.
+String cleanVideoFileName(String title, String label, String ext, {String? host}) {
+  // "(3) Title": an unread count.
+  var base = title.replaceAll(RegExp(r'\s+'), ' ').trim().replaceFirst(RegExp(r'^\(\d+\)\s*'), '');
+  // The site's name as the first or last part ("Title | Site", "Site - Title").
+  final site = _siteName(host);
+  if (site != null) {
+    final parts = base.split(RegExp(r'\s+[-–—·|]\s+'));
+    String letters(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    bool isSite(String part) {
+      final p = letters(part);
+      return p.length >= 3 && p.length <= site.length + 12 && (p.contains(site) || site.contains(p));
+    }
+    if (parts.length > 1 && isSite(parts.last)) parts.removeLast();
+    if (parts.length > 1 && isSite(parts.first)) parts.removeAt(0);
+    base = parts.join(' - ').trim();
+  }
+  base = base.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (base.length > 120) base = base.substring(0, 120).trim();
+  if (base.isEmpty) base = 'video';
+  return label.isEmpty || label.contains('kbit') ? '$base.$ext' : '$base ($label).$ext';
+}
+
+/// "vimeo" for "player.vimeo.com", "bbc" for "www.bbc.co.uk".
+String? _siteName(String? host) {
+  if (host == null || host.isEmpty) return null;
+  final labels = host.toLowerCase().split('.').where((l) => l.isNotEmpty).toList();
+  if (labels.length < 2) return labels.firstOrNull;
+  // Second-level country domains (co.uk, com.au).
+  final short = labels.length >= 3 && labels[labels.length - 2].length <= 3 && labels.last.length == 2;
+  final name = labels[labels.length - (short ? 3 : 2)];
+  return name.length < 3 ? null : name;
+}
+
+enum _JobKind { video, audio, subtitle }
+
+/// One track of a download: its pieces go into [path].
+class _Job {
+  _Job({
+    required this.kind,
+    required this.track,
+    required this.path,
+    required this.extension,
+    this.language,
+    this.forced = false,
+    this.done = false,
+    this.written = 0,
+    this.partBytes = 0,
+  });
+
+  final _JobKind kind;
+  final TrackRef track;
+  final String path;
+
+  /// Container of the pieces (set once they are known).
+  String extension;
+  final String? language;
+  final bool forced;
+  bool done;
+
+  /// Pieces written, and the bytes of [path] that hold them.
+  int written;
+  int partBytes;
+
+  /// Share of the progress bar.
+  double get weight => switch (kind) {
+    _JobKind.video => 1,
+    _JobKind.audio => 0.2,
+    _JobKind.subtitle => 0.02,
+  };
+
+  File get file => File(path);
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind.name,
+    'track': track.toJson(),
+    'path': path,
+    'ext': extension,
+    'lang': ?language,
+    'forced': forced,
+    'done': done,
+    'written': written,
+    'partBytes': partBytes,
+  };
+
+  static _Job? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final kind = _JobKind.values.where((k) => k.name == json['kind']).firstOrNull;
+    final track = TrackRef.fromJson(json['track']);
+    final path = json['path'];
+    if (kind == null || track == null || path is! String) return null;
+    return _Job(
+      kind: kind,
+      track: track,
+      path: path,
+      extension: json['ext'] as String? ?? 'mp4',
+      language: json['lang'] as String?,
+      forced: json['forced'] == true,
+      done: json['done'] == true,
+      written: (json['written'] as int?) ?? 0,
+      partBytes: (json['partBytes'] as int?) ?? 0,
+    );
+  }
+}
+
 /// One download's work; [run] again after [pause] continues where it stopped.
 class _Task {
-  _Task(this.owner, this.download, this.video, this.choice);
+  _Task(this.owner, this.download, this.headers, this.jobs, {this.mayFetchFfmpeg = true});
 
   final VideoDownloader owner;
   final BrowserDownload download;
-  final PreparedVideo video;
-  final VideoChoice choice;
+  final Map<String, String> headers;
+  final List<_Job> jobs;
+  final bool mayFetchFfmpeg;
 
   http.Client? _client;
   bool _stopped = false;
   bool _cancelled = false;
   bool _running = false;
 
-  // HLS progress kept across pauses.
-  HlsMedia? _media;
-  int _written = 0;
-  HlsInit? _lastInit;
   final Map<Uri, Uint8List> _keys = {};
   final Map<HlsInit, Uint8List> _inits = {};
 
   Timer? _notify;
 
-  File get _part => File(download.path);
-
-  /// Bytes of [_part] that hold the first [_written] HLS pieces.
-  int _partBytes = 0;
+  /// Progress of the job running now, 0..1.
+  double _jobFraction = 0;
 
   Map<String, dynamic> toJson() => {
+    'v': 2,
     'id': download.id,
     'path': download.path,
+    'url': download.url,
     'name': download.name,
     'mime': download.mime,
     'total': download.total,
     'received': download.received,
     'fraction': download.fraction,
     'running': download.state == BrowserDownloadState.running,
-    'isHls': video.isHls,
-    'headers': video.headers,
-    'title': video.title,
-    'ext': video.extension,
-    'label': choice.label,
-    'url': choice.url.toString(),
-    'estimate': choice.estimatedBytes,
-    'written': _written,
-    'partBytes': _partBytes,
+    'headers': headers,
+    'ffmpeg': mayFetchFfmpeg,
+    'jobs': [for (final j in jobs) j.toJson()],
   };
 
   static _Task? fromJson(VideoDownloader owner, Map<String, dynamic> m) {
     final id = m['id'];
     final path = m['path'];
-    final url = Uri.tryParse(m['url'] as String? ?? '');
-    if (id is! int || id >= 0 || path is! String || url == null) return null;
-    final choice = VideoChoice(label: m['label'] as String? ?? '', url: url, estimatedBytes: m['estimate'] as int?);
-    final video = PreparedVideo(
-      isHls: m['isHls'] == true,
-      choices: [choice],
-      headers: {for (final e in ((m['headers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
-      title: m['title'] as String? ?? '',
-      extension: m['ext'] as String? ?? 'mp4',
-    );
+    if (id is! int || id >= 0 || path is! String) return null;
+    final headers = {for (final e in ((m['headers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'};
+    var jobs = [for (final j in (m['jobs'] as List?) ?? const []) _Job.fromJson(j)].nonNulls.toList();
+    // Downloads saved by 1.5 and earlier: one picture track.
+    if (m['v'] != 2) {
+      final url = Uri.tryParse(m['url'] as String? ?? '');
+      if (url == null) return null;
+      jobs = [
+        _Job(
+          kind: _JobKind.video,
+          track: m['isHls'] == true ? TrackRef.hls(url) : TrackRef.file(url),
+          path: path,
+          extension: m['ext'] as String? ?? 'mp4',
+          written: (m['written'] as int?) ?? 0,
+          partBytes: (m['partBytes'] as int?) ?? 0,
+        ),
+      ];
+    }
+    if (jobs.isEmpty) return null;
     final download =
-        BrowserDownload(id, url: url.toString(), path: path, name: m['name'] as String?, mime: m['mime'] as String?)
+        BrowserDownload(id, url: m['url'] as String? ?? '', path: path, name: m['name'] as String?, mime: m['mime'] as String?)
           ..total = (m['total'] as int?) ?? 0
           ..received = (m['received'] as int?) ?? 0
           ..fraction = (m['fraction'] as num?)?.toDouble()
           ..state = BrowserDownloadState.paused;
-    return _Task(owner, download, video, choice)
-      .._written = (m['written'] as int?) ?? 0
-      .._partBytes = (m['partBytes'] as int?) ?? 0;
+    return _Task(owner, download, headers, jobs, mayFetchFfmpeg: m['ffmpeg'] != false);
   }
 
   void _changed() {
@@ -503,42 +737,71 @@ class _Task {
     });
   }
 
+  void _progress() {
+    final all = jobs.fold<double>(0, (sum, j) => sum + j.weight);
+    var done = 0.0;
+    for (final j in jobs) {
+      if (j.done) {
+        done += j.weight;
+      } else {
+        done += j.weight * _jobFraction;
+        break;
+      }
+    }
+    // The last few percent are for joining.
+    download.fraction = all == 0 ? null : (done / all * 0.97).clamp(0.0, 0.97);
+    _changed();
+    owner._save();
+  }
+
   Future<void> run() async {
     if (_running || _cancelled) return;
     _running = true;
     _stopped = false;
     final client = _client = http.Client();
-    download.state = BrowserDownloadState.running;
+    download
+      ..state = BrowserDownloadState.running
+      ..note = null;
     owner._changed();
     try {
-      if (video.isHls) {
-        await _runHls(client);
-      } else {
-        await _runFile(client);
+      for (final job in jobs) {
+        if (job.done) continue;
+        _jobFraction = 0;
+        if (job.track.isFile) {
+          await _runFile(client, job);
+        } else {
+          await _runSegments(client, job);
+        }
+        if (_stopped) return;
+        job.done = true;
+        owner._save(now: true);
       }
       if (_stopped) return;
-      final location = await VideoDownloader._finish(_part, download.fileName, download.mime ?? 'video/*');
-      download
-        ..path = location
-        ..fraction = null
-        ..total = download.received
-        ..state = BrowserDownloadState.completed;
+      await _finishAll();
       owner._tasks.remove(download.id);
       owner._save(now: true);
       appLogger.d('Video download done: ${download.fileName}');
     } catch (e) {
       if (_stopped) return;
       appLogger.w('Video download failed: ${download.fileName}', error: e);
-      download.state = BrowserDownloadState.failed;
+      download
+        ..state = BrowserDownloadState.failed
+        ..note = null;
       owner._tasks.remove(download.id);
       owner._save(now: true);
-      await _part.delete().catchError((_) => _part);
+      await _deleteParts();
     } finally {
       _running = false;
       client.close();
       _notify?.cancel();
       _notify = null;
       owner._changed();
+    }
+  }
+
+  Future<void> _deleteParts() async {
+    for (final j in jobs) {
+      await j.file.delete().catchError((_) => j.file);
     }
   }
 
@@ -557,48 +820,130 @@ class _Task {
     BrowserController.instance.removeVideoDownload(download);
     // Give a running write a moment to let go of the file.
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    await _part.delete().catchError((_) => _part);
+    await _deleteParts();
+  }
+
+  // ---- Joining and saving ----
+
+  Future<void> _finishAll() async {
+    final video = jobs.firstWhere((j) => j.kind == _JobKind.video);
+    final audio = jobs.where((j) => j.kind == _JobKind.audio).firstOrNull;
+    final subtitles = jobs.where((j) => j.kind == _JobKind.subtitle).toList();
+    final extras = <({File file, String suffix, String mime})>[];
+    var name = download.fileName;
+    final dot = name.lastIndexOf('.');
+    final base = dot < 0 ? name : name.substring(0, dot);
+
+    File main = video.file;
+    var mainExt = video.extension;
+    if (audio != null || video.extension == 'ts') {
+      if (Platform.isWindows && await VideoMuxer.needsDownload && mayFetchFfmpeg) {
+        download.note = RetroStrings.videoFetchingJoinTool;
+        _changed();
+        try {
+          await FfmpegTool.install(
+            onProgress: (f) {
+              download.fraction = 0.97 * f;
+              _changed();
+            },
+          );
+        } catch (e) {
+          appLogger.w('ffmpeg download failed', error: e);
+        }
+      }
+      download.note = RetroStrings.videoJoining;
+      download.fraction = 0.98;
+      _changed();
+      final joined = await VideoMuxer.mux(
+        video: video.path,
+        audio: audio?.path,
+        output: video.path.replaceFirst(RegExp(r'\.v\.part$'), '.joined'),
+      );
+      if (joined != null) {
+        main = joined;
+        mainExt = joined.path.split('.').last;
+        await video.file.delete().catchError((_) => video.file);
+        if (audio != null) await audio.file.delete().catchError((_) => audio.file);
+      } else if (audio != null) {
+        // Couldn't join: the sound is saved next to the picture.
+        extras.add((file: audio.file, suffix: '.audio.${audio.extension}', mime: VideoDownloader._mimeFor(audio.extension)));
+      }
+    }
+    name = '$base.$mainExt';
+
+    final usedSuffixes = <String>{};
+    for (final s in subtitles) {
+      final srt = File(s.path.replaceFirst(RegExp(r'\.part$'), '.srt'));
+      try {
+        await srt.writeAsString(webVttToSrt(await s.file.readAsString()));
+        await s.file.delete().catchError((_) => s.file);
+      } catch (e) {
+        appLogger.d('Subtitle conversion failed', error: e);
+        continue;
+      }
+      final lang = (s.language ?? '').replaceAll(RegExp(r'[^A-Za-z0-9-]'), '');
+      var suffix = '.${lang.isEmpty ? 'sub' : lang}${s.forced ? '.forced' : ''}';
+      for (var n = 2; !usedSuffixes.add(suffix); n++) {
+        suffix = '$suffix$n';
+      }
+      extras.add((file: srt, suffix: '$suffix.srt', mime: 'application/x-subrip'));
+    }
+
+    final mime = VideoDownloader._mimeFor(mainExt);
+    final location = await VideoDownloader._finish(main, name, mime, extras);
+    download
+      ..path = location
+      ..name = Platform.isAndroid ? name : null
+      ..mime = mime
+      ..fraction = null
+      ..note = null
+      ..total = download.received
+      ..state = BrowserDownloadState.completed;
   }
 
   // ---- Plain file ----
 
-  Future<void> _runFile(http.Client client) async {
-    final part = _part;
+  Future<void> _runFile(http.Client client, _Job job) async {
+    final part = job.file;
     var have = await part.exists() ? await part.length() : 0;
-    final response = (await _send(client, choice.url, {...video.headers, if (have > 0) 'Range': 'bytes=$have-'})).$1;
+    final before = download.received - have;
+    final response = (await _send(client, job.track.url, {...headers, if (have > 0) 'Range': 'bytes=$have-'})).$1;
     if (response.statusCode >= 400) throw HttpException('HTTP ${response.statusCode}');
     // 200 to a range request: the server starts over, so do we.
     final append = have > 0 && response.statusCode == 206;
     if (!append) have = 0;
     final length = response.contentLength;
-    if (length != null) download.total = have + length;
-    download.received = have;
+    final total = length == null ? null : have + length;
+    if (total != null && job.kind == _JobKind.video && jobs.length == 1) download.total = total;
+    download.received = (before < 0 ? 0 : before) + have;
     final sink = part.openWrite(mode: append ? FileMode.append : FileMode.write);
+    var got = have;
     try {
       await for (final chunk in response.stream) {
         if (_stopped) break;
         sink.add(chunk);
+        got += chunk.length;
         download.received += chunk.length;
-        _changed();
-        owner._save();
+        if (total != null && total > 0) _jobFraction = got / total;
+        _progress();
       }
     } finally {
       await sink.flush();
       await sink.close();
     }
     if (_stopped) return;
-    if (download.total > 0 && download.received < download.total) throw const HttpException('Download incomplete');
+    if (total != null && got < total) throw const HttpException('Download incomplete');
   }
 
-  // ---- HLS ----
+  // ---- HLS and DASH pieces ----
 
   Future<Uint8List> _get(http.Client client, Uri uri, {HlsRange? range}) async {
     Object? last;
     for (var attempt = 0; attempt < 4; attempt++) {
       if (_stopped) throw const _Stopped();
       try {
-        final headers = {...video.headers, if (range != null) 'Range': range.header};
-        final response = await client.get(uri, headers: headers).timeout(const Duration(seconds: 45));
+        final h = {...headers, if (range != null) 'Range': range.header};
+        final response = await client.get(uri, headers: h).timeout(const Duration(seconds: 45));
         if (response.statusCode < 400) return response.bodyBytes;
         last = HttpException('HTTP ${response.statusCode}', uri: uri);
       } catch (e) {
@@ -620,62 +965,76 @@ class _Task {
     return Uint8List.fromList(clear);
   }
 
-  Future<void> _runHls(http.Client client) async {
-    final media = _media ??= await () async {
-      final (text, at) = await _getText(client, choice.url, video.headers);
-      final parsed = HlsPlaylist.parse(text, at);
-      if (parsed is! HlsMedia || parsed.segments.isEmpty) throw const HttpException('Not a playlist');
-      if (parsed.isProtected) throw const VideoDownloadException(VideoDownloadProblem.protected);
-      return parsed;
-    }();
-    final segments = media.segments;
-    final part = _part;
-    if (_written > segments.length) _written = 0;
+  /// The pieces of [job]'s track, read again from the server (playlists and
+  /// manifests are small; addresses may carry tokens that expire).
+  Future<List<HlsSegment>> _segmentsOf(http.Client client, _Job job) async {
+    final (text, at) = await _getText(client, job.track.url, headers);
+    if (job.track.type == 'dash') {
+      final mpd = DashManifest.parse(text, at);
+      final rep = mpd?.byId(job.track.representation ?? '');
+      if (rep == null) throw const HttpException('Stream no longer in the manifest');
+      if (job.kind != _JobKind.subtitle) job.extension = rep.extension == 'webm' ? 'webm' : (job.kind == _JobKind.audio ? 'm4a' : 'mp4');
+      return rep.segments();
+    }
+    final parsed = HlsPlaylist.parse(text, at);
+    if (parsed is! HlsMedia || parsed.segments.isEmpty) throw const HttpException('Not a playlist');
+    if (parsed.isProtected) throw const VideoDownloadException(VideoDownloadProblem.protected);
+    if (job.kind != _JobKind.subtitle) {
+      job.extension = parsed.isFragmentedMp4 ? (job.kind == _JobKind.audio ? 'm4a' : 'mp4') : 'ts';
+    }
+    return parsed.segments;
+  }
+
+  Future<void> _runSegments(http.Client client, _Job job) async {
+    final segments = await _segmentsOf(client, job);
+    final part = job.file;
+    if (job.written > segments.length) job.written = 0;
     // Continue after a pause or a restart: drop anything past the last
     // whole piece.
     if (await part.exists()) {
       final length = await part.length();
-      if (_written == 0 || length < _partBytes) {
-        _written = 0;
-        _partBytes = 0;
+      if (job.written == 0 || length < job.partBytes) {
+        job
+          ..written = 0
+          ..partBytes = 0;
         await part.delete();
-      } else if (length > _partBytes) {
+      } else if (length > job.partBytes) {
         final f = await part.open(mode: FileMode.append);
-        await f.truncate(_partBytes);
+        await f.truncate(job.partBytes);
         await f.close();
       }
     } else {
-      _written = 0;
-      _partBytes = 0;
+      job
+        ..written = 0
+        ..partBytes = 0;
     }
-    download.received = _written == 0 ? 0 : _partBytes;
-    _lastInit = _written > 0 ? segments[_written - 1].init : null;
+    var lastInit = job.written > 0 ? segments[job.written - 1].init : null;
     final sink = part.openWrite(mode: FileMode.append);
     final ready = <int, Uint8List>{};
-    var next = _written;
+    var next = job.written;
     Object? failure;
 
     Future<void> flush() async {
-      while (ready.containsKey(_written)) {
-        final s = segments[_written];
+      while (ready.containsKey(job.written)) {
+        final s = segments[job.written];
         final init = s.init;
-        if (init != null && init != _lastInit) {
+        if (init != null && init != lastInit) {
           final bytes = _inits[init] ??= await _get(client, init.uri, range: init.range);
           sink.add(bytes);
           download.received += bytes.length;
-          _partBytes += bytes.length;
-          _lastInit = init;
+          job.partBytes += bytes.length;
+          lastInit = init;
         }
-        final data = ready.remove(_written)!;
+        final data = ready.remove(job.written)!;
         sink.add(data);
         download.received += data.length;
-        _partBytes += data.length;
-        _written++;
+        job
+          ..partBytes += data.length
+          ..written += 1;
         // On disk before the progress is saved (see [toJson]).
         await sink.flush();
-        download.fraction = _written / segments.length;
-        _changed();
-        owner._save();
+        _jobFraction = job.written / segments.length;
+        _progress();
       }
     }
 
@@ -684,7 +1043,7 @@ class _Task {
       while (!_stopped && failure == null) {
         if (next >= segments.length) return;
         // Don't run far ahead of the writing (memory).
-        if (next - _written >= VideoDownloader._ahead) {
+        if (next - job.written >= VideoDownloader._ahead) {
           await Future<void>.delayed(const Duration(milliseconds: 150));
           continue;
         }
@@ -717,7 +1076,7 @@ class _Task {
       return;
     }
     if (failure != null) throw failure!;
-    if (_written < segments.length) throw const HttpException('Download incomplete');
+    if (job.written < segments.length) throw const HttpException('Download incomplete');
   }
 }
 

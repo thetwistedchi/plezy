@@ -56,6 +56,40 @@ class BrowserTabState {
   String? mediaUrl;
   String? mediaReferer;
 
+  /// Fork: every video stream or file the page and its frames loaded (in
+  /// order, at most [maxPageMedia]), for "Download video".
+  final List<({String url, String? referer})> pageMedia = [];
+  static const maxPageMedia = 40;
+
+  static bool _isManifest(String url) {
+    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
+    return path.endsWith('.m3u8') || path.endsWith('.mpd');
+  }
+
+  /// Fork: notes a stream the page loaded. The first manifest stays the
+  /// one to play (usually the master with every quality).
+  void noteMedia(String url, String? referer, {bool manifest = false}) {
+    if (!pageMedia.any((m) => m.url == url) && pageMedia.length < maxPageMedia) {
+      pageMedia.add((url: url, referer: referer));
+    }
+    final current = mediaUrl;
+    final isManifest = manifest || _isManifest(url);
+    if (current == null || (isManifest && !_mediaIsManifest)) {
+      mediaUrl = url;
+      mediaReferer = referer;
+      _mediaIsManifest = isManifest;
+    }
+  }
+
+  bool _mediaIsManifest = false;
+
+  void clearMedia() {
+    mediaUrl = null;
+    mediaReferer = null;
+    _mediaIsManifest = false;
+    pageMedia.clear();
+  }
+
   /// One of the app's own pages (settings, filter lists), shown by Flutter.
   bool get isInternal => url?.startsWith('plezy://') ?? false;
 
@@ -84,6 +118,10 @@ class BrowserDownload {
 
   /// Progress by other means than bytes (HLS: pieces done), 0..1.
   double? fraction;
+
+  /// Fork: what a page video download is doing besides fetching
+  /// ("Joining picture and sound…").
+  String? note;
   BrowserDownloadState state = BrowserDownloadState.running;
 
   bool get isVideo => id < 0;
@@ -973,18 +1011,14 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
         _scheduleSave();
       case 'loading':
         tab.loading = true;
-        tab
-          ..mediaUrl = null
-          ..mediaReferer = null;
+        tab.clearMedia();
         final url = e.str('url');
         if (url != null && url.isNotEmpty) tab.url = url;
       case 'media':
         final url = e.str('url');
         if (url != null && url.isNotEmpty) {
           final referer = e.str('referer');
-          tab
-            ..mediaUrl = url
-            ..mediaReferer = referer == null || referer.isEmpty ? null : referer;
+          tab.noteMedia(url, referer == null || referer.isEmpty ? null : referer, manifest: e.flag('manifest'));
         }
       case 'loaded':
         tab.loading = false;

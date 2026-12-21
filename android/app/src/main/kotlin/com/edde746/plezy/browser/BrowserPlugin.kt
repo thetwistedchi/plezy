@@ -210,6 +210,8 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
     /** Fork: the last video stream the page loaded, for "Play in app player". */
     @Volatile var mediaUrl: String = ""
     @Volatile var mediaIsManifest = false
+    // Fork: every stream or file reported for this page (each once).
+    val mediaSeen: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
     /** Free on plex.tv's player: the app's Plex sign-in, to approve Plex's own sign-in page. */
     var plexToken: String = ""
     var plexApproved = mutableSetOf<String>()
@@ -533,22 +535,25 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
   }
 
   /**
-   * Fork: remembers video streams by their address (.m3u8 / .mpd manifests,
-   * or .mp4 / .webm / .mkv files) and tells Dart with the Referer the page
-   * sent, which hosts often require. Runs on the WebView's network thread.
+   * Fork: notes video streams by their address (.m3u8 / .mpd manifests, or
+   * .mp4 / .webm / .mkv files) and tells Dart with the Referer the page
+   * sent, which hosts often require. Every one is reported (each once per
+   * page), so "Download video" can list all videos of a page. Runs on the
+   * WebView's network thread.
    */
   private fun noteMedia(tab: Tab, url: String, request: WebResourceRequest) {
     val path = (request.url.path ?: return).lowercase()
     val manifest = path.endsWith(".m3u8") || path.endsWith(".mpd")
     val file = path.endsWith(".mp4") || path.endsWith(".webm") || path.endsWith(".mkv") || path.endsWith(".m4v")
     if (!manifest && !file) return
-    // The first manifest is usually the master playlist with every quality;
-    // later ones are variant or audio-only renditions (audio without picture).
-    if (url == tab.mediaUrl || tab.mediaIsManifest) return
-    tab.mediaUrl = url
-    tab.mediaIsManifest = manifest
+    if (tab.mediaSeen.size >= 60 || !tab.mediaSeen.add(url)) return
+    // The first manifest is usually the master playlist with every quality.
+    if (tab.mediaUrl.isEmpty() || (manifest && !tab.mediaIsManifest)) {
+      tab.mediaUrl = url
+      tab.mediaIsManifest = manifest
+    }
     val referer = request.requestHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value ?: ""
-    send(tab.id, "media", mapOf("url" to url, "referer" to referer))
+    send(tab.id, "media", mapOf("url" to url, "referer" to referer, "manifest" to manifest))
   }
 
   private fun send(tab: Int, type: String, data: Map<String, Any?> = emptyMap()) {
@@ -944,6 +949,7 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
         if (request.isForMainFrame) {
           tab.mediaUrl = ""
           tab.mediaIsManifest = false
+          tab.mediaSeen.clear()
         } else {
           noteMedia(tab, url, request)
         }
@@ -1741,15 +1747,29 @@ e.dispatchEvent(new Event('change',{bubbles:true}));}})"""
         val path = call.argument<String>("path") ?: ""
         val name = call.argument<String>("name") ?: "video"
         val mime = call.argument<String>("mime") ?: "video/*"
+        val extras = call.argument<List<Map<String, String>>>("extras") ?: emptyList()
         Thread({
           try {
-            val location = saveVideo(path, name, mime)
+            val location = saveVideo(path, name, mime, extras)
             main.post { result.success(location) }
           } catch (e: Exception) {
             Log.d(TAG, "save video: $e")
             main.post { result.error("save", e.message, null) }
           }
         }, "plezy-save-video").start()
+      }
+      "muxVideo" -> {
+        val inputs = call.argument<List<String>>("inputs") ?: emptyList()
+        val output = call.argument<String>("output") ?: ""
+        Thread({
+          val written = try {
+            VideoMux.mux(inputs, output)
+          } catch (e: Throwable) {
+            Log.d(TAG, "mux video: $e")
+            null
+          }
+          main.post { result.success(written) }
+        }, "plezy-mux-video").start()
       }
       "openVideo" -> {
         val location = call.argument<String>("location") ?: ""
@@ -1953,7 +1973,7 @@ e.dispatchEvent(new Event('change',{bubbles:true}));}})"""
   /** Moves [path] into Movies/Plezy; returns its content URI (Android 10+)
    * or, before that, a file in the app's own Movies folder (no storage
    * permission needed). */
-  private fun saveVideo(path: String, name: String, mime: String): String {
+  private fun saveVideo(path: String, name: String, mime: String, extras: List<Map<String, String>> = emptyList()): String {
     val src = File(path)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       val resolver = appContext.contentResolver
@@ -1976,6 +1996,14 @@ e.dispatchEvent(new Event('change',{bubbles:true}));}})"""
         throw e
       }
       src.delete()
+      // Fork: subtitles next to the video, under the name it ended up with.
+      if (extras.isNotEmpty()) {
+        val finalName = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use {
+          if (it.moveToFirst()) it.getString(0) else null
+        } ?: name
+        val base = finalName.substringBeforeLast('.')
+        for (extra in extras) saveExtra(File(extra["path"] ?: continue), base + (extra["suffix"] ?: ""), extra["mime"] ?: "text/plain")
+      }
       return uri.toString()
     }
     val dir = File(appContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Plezy").apply { mkdirs() }
@@ -1991,7 +2019,42 @@ e.dispatchEvent(new Event('change',{bubbles:true}));}})"""
       src.copyTo(target)
       src.delete()
     }
+    val finalBase = target.name.substringBeforeLast('.')
+    for (extra in extras) {
+      val file = File(extra["path"] ?: continue)
+      val out = File(dir, finalBase + (extra["suffix"] ?: ""))
+      if (!file.renameTo(out)) {
+        file.copyTo(out, overwrite = true)
+        file.delete()
+      }
+    }
     return target.absolutePath
+  }
+
+  /** Fork: a subtitle file next to a saved video (Movies/Plezy), else in Download/Plezy. */
+  private fun saveExtra(src: File, name: String, mime: String) {
+    val resolver = appContext.contentResolver
+    for (dir in listOf(Environment.DIRECTORY_MOVIES, Environment.DIRECTORY_DOWNLOADS)) {
+      val values = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        put(MediaStore.MediaColumns.MIME_TYPE, mime)
+        put(MediaStore.MediaColumns.RELATIVE_PATH, "$dir/Plezy")
+      }
+      val uri = try {
+        resolver.insert(MediaStore.Files.getContentUri("external"), values)
+      } catch (e: Exception) {
+        Log.d(TAG, "save subtitle in $dir: $e")
+        null
+      } ?: continue
+      try {
+        resolver.openOutputStream(uri)?.use { o -> src.inputStream().use { it.copyTo(o) } }
+        src.delete()
+        return
+      } catch (e: Exception) {
+        resolver.delete(uri, null, null)
+      }
+    }
+    src.delete()
   }
 
   /** Opens a saved video ([saveVideo]'s location) in the app chosen for it. */

@@ -65,12 +65,20 @@ class RetroStrings {
   );
   static String get videoLive =>
       _t("Live streams can't be downloaded.", 'Livestreams können nicht heruntergeladen werden.');
-  static String get videoSeparateAudio => _t(
-    "This stream keeps picture and sound apart; it can't be saved as one file yet.",
-    'Dieser Stream liefert Bild und Ton getrennt; er kann noch nicht als eine Datei gespeichert werden.',
+  static String get videosOnPage => _t('Videos on this page', 'Videos auf dieser Seite');
+  static String get videoAudio => _t('Sound', 'Ton');
+  static String get videoSubtitles => _t('Subtitles (saved as .srt)', 'Untertitel (als .srt gespeichert)');
+  static String get videoJoining => _t('Joining picture and sound', 'Bild und Ton werden zusammengefügt');
+  static String get videoFetchingJoinTool => _t('Downloading ffmpeg (once)', 'ffmpeg wird geladen (einmalig)');
+  static String get videoNeedsFfmpegTitle => _t('Save as one file?', 'Als eine Datei speichern?');
+  static String get videoNeedsFfmpeg => _t(
+    'To save this video as one MP4 file, Plezy needs ffmpeg. It is downloaded once (about 100 MB). '
+        'Without it, the video is saved as it comes, with picture and sound as separate files if they are delivered that way.',
+    'Um dieses Video als eine MP4-Datei zu speichern, braucht Plezy ffmpeg. Es wird einmalig geladen (etwa 100 MB). '
+        'Ohne ffmpeg wird das Video so gespeichert, wie es kommt, mit Bild und Ton als getrennte Dateien, wenn sie getrennt geliefert werden.',
   );
-  static String get videoDash =>
-      _t("This stream format (DASH) can't be downloaded.", 'Dieses Streamformat (DASH) kann nicht heruntergeladen werden.');
+  static String get videoFfmpegDownload => _t('Download ffmpeg', 'ffmpeg laden');
+  static String get videoSaveWithout => _t('Save without', 'Ohne speichern');
   static String get videoUnreachable =>
       _t("The video couldn't be loaded from the site.", 'Das Video konnte nicht von der Seite geladen werden.');
   static String get playVideo => _t('Play', 'Abspielen');

@@ -21,6 +21,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <memory>
 #include <string>
 #include <vector>
@@ -80,6 +81,8 @@ struct BrowserTab {
   // "Play in app player". The first manifest (HLS/DASH) is kept.
   std::wstring media_url;
   bool media_is_manifest = false;
+  // Fork: every stream or file reported for this page (each once).
+  std::set<std::wstring> media_seen;
 };
 
 class BrowserWebPlugin : public flutter::Plugin {
@@ -129,6 +132,8 @@ class BrowserWebPlugin : public flutter::Plugin {
   void PreparePage(BrowserTab& tab, const std::wstring& uri);
   void OnResourceRequested(int id, ICoreWebView2WebResourceRequestedEventArgs* args);
   void NoteMedia(BrowserTab& tab, const std::wstring& uri, ICoreWebView2WebResourceRequest* request);
+  void OnResponseReceived(int id, ICoreWebView2WebResourceResponseReceivedEventArgs* args);
+  void ReportMedia(BrowserTab& tab, const std::wstring& uri, ICoreWebView2WebResourceRequest* request, bool manifest);
   void ReportBlocked(BrowserTab& tab, bool force);
 
   flutter::PluginRegistrarWindows* registrar_;

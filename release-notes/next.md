@@ -1,0 +1,4 @@
+- Browser: "Download video" finds every video on a page and lets you pick one.
+- Browser: videos with separate picture and sound and DASH streams can be downloaded and are saved as one MP4.
+- Browser: sound track and subtitles can be chosen; subtitles are saved as .srt next to the video.
+- Browser: downloaded videos get cleaner file names.
