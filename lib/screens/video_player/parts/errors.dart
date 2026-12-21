@@ -24,6 +24,16 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
     // failed HLS open into an ANR. A new open resets the latch.
     if (_hasFatalPlaybackError) return;
 
+    // Samsung TVs: the TV's own player refuses some files outright (an
+    // unusual codec or container detail), before the first frame. The server
+    // can still deliver them, so reopen once as its stream, which copies
+    // whatever the TV accepts and converts the rest.
+    if (_shouldReopenAsTvStream()) {
+      appLogger.i('The TV refused the file before its first frame; reopening it as a server stream');
+      unawaited(_reopenAsServerLimitTranscode(tvFallback: true));
+      return;
+    }
+
     // A sidecar subtitle fetch can also log a status, but it never raises the
     // end-file error this handler is wired to, so a latched status belongs to
     // the primary media open.
@@ -308,7 +318,18 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
   /// fails instead of falling back to the file. A refused transcode, before
   /// or after its open, brings the dialog back without the offer, because
   /// [_serverLimitFallbackUsed] is set.
-  Future<void> _reopenAsServerLimitTranscode() async {
+  bool _shouldReopenAsTvStream() =>
+      kTizenBuild &&
+      !widget.isLive &&
+      !_isOfflinePlayback &&
+      !_isTranscoding &&
+      !_firstFrame.rendered &&
+      !_serverLimitFallbackUsed &&
+      _currentMetadata.backend == MediaBackend.plex;
+
+  /// [tvFallback]: started by [_shouldReopenAsTvStream] rather than by the
+  /// server's refusal; a failure then shows the ordinary playback error.
+  Future<void> _reopenAsServerLimitTranscode({bool tvFallback = false}) async {
     final request = _retryRequestForFailure();
     if (request == null || player == null) {
       unawaited(_handleBackButton());
@@ -333,7 +354,7 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
       preservedSubtitleTrack: _sessionSubtitlePreference ?? _preferredSubtitleTrack,
       preservedSecondarySubtitleTrack: _sessionSecondarySubtitlePreference ?? _preferredSecondarySubtitleTrack,
       showErrorUi: false,
-      reason: 'server limit transcode',
+      reason: tvFallback ? 'tv refused the file' : 'server limit transcode',
     );
     if (!mounted) return;
     switch (outcome) {
@@ -345,6 +366,11 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
         return;
       // The server would not start the transcode: its final answer.
       case MediaReloadOutcome.failed:
+        if (tvFallback) {
+          _latchFatalPlaybackError(PlaybackFailureAction.fatal);
+          _presentPlaybackFailure(t.messages.playbackFailed);
+          return;
+        }
         _latchFatalPlaybackError(PlaybackFailureAction.serverLimitDialog);
         unawaited(_showServerLimitDialog());
     }
