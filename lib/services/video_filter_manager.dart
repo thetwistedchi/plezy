@@ -355,7 +355,7 @@ class VideoFilterManager {
     } catch (_) {
       _letterboxRecalled = true;
     } finally {
-      if (file == _letterboxFile) _letterboxDetecting = false;
+      _letterboxDetecting = false;
     }
   }
 
