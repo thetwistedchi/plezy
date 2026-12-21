@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
@@ -13,13 +16,16 @@ import '../../media/media_server_client.dart';
 import '../../providers/libraries_provider.dart';
 import '../../services/retrowave/person_pictures.dart';
 import '../../services/retrowave/watch_stats.dart';
+import '../../services/file_picker_service.dart';
 import '../../services/settings_service.dart';
 import '../../theme/mono_tokens.dart';
 import '../../theme/player_style.dart';
 import '../../theme/retrowave_colors.dart';
 import '../../utils/media_image_helper.dart';
 import '../../utils/media_navigation_helper.dart';
+import '../../utils/platform_detector.dart';
 import '../../utils/provider_extensions.dart';
+import '../../utils/snackbar_helper.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/desktop_app_bar.dart';
 import '../../widgets/optimized_media_image.dart';
@@ -805,6 +811,54 @@ class _WatchStatsScreenState extends State<WatchStatsScreen> {
       if (y.busiestMonth case final m?) (Symbols.trending_up_rounded, RetroStrings.statsBusiestMonth, month(m)),
       (Symbols.local_fire_department_rounded, RetroStrings.statsLongestStreak, '${y.longestStreak}'),
     ];
+    // Fork: the card as an image to share (not on TVs: no file picker).
+    final card = RepaintBoundary(key: _yearCardKey, child: _yearCard(context, theme, mono, colors, year, facts));
+    if (PlatformDetector.isTV()) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        TextButton.icon(
+          onPressed: () => unawaited(_saveYearImage(year)),
+          icon: const AppIcon(Symbols.ios_share_rounded),
+          label: Text(RetroStrings.statsSaveImage),
+        ),
+        const SizedBox(height: 6),
+        card,
+      ],
+    );
+  }
+
+  final _yearCardKey = GlobalKey();
+
+  Future<void> _saveYearImage(int year) async {
+    try {
+      final boundary = _yearCardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 2);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (data == null || !mounted) return;
+      final path = await FilePickerService.instance.saveFile(
+        dialogTitle: RetroStrings.statsSaveImage,
+        fileName: 'plezy-$year.png',
+        bytes: data.buffer.asUint8List(),
+        type: FileType.custom,
+        allowedExtensions: const ['png'],
+      );
+      if (path != null && mounted) showSuccessSnackBar(context, RetroStrings.statsImageSaved);
+    } catch (e) {
+      if (mounted) showErrorSnackBar(context, RetroStrings.statsImageFailed);
+    }
+  }
+
+  Widget _yearCard(
+    BuildContext context,
+    ThemeData theme,
+    MonoTokens mono,
+    List<Color> colors,
+    int year,
+    List<(IconData, String, String)> facts,
+  ) {
     return Container(
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(

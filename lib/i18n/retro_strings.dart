@@ -65,6 +65,9 @@ class RetroStrings {
   );
   static String get videoLive =>
       _t("Live streams can't be downloaded.", 'Livestreams können nicht heruntergeladen werden.');
+  static String get statsSaveImage => _t('Save as image', 'Als Bild speichern');
+  static String get statsImageSaved => _t('Image saved', 'Bild gespeichert');
+  static String get statsImageFailed => _t("The image couldn't be saved", 'Das Bild konnte nicht gespeichert werden');
   static String get filmSeriesWatchlistMissing => _t('Missing parts to watchlist', 'Fehlende Teile auf die Merkliste');
   static String filmSeriesWatchlistAdded(int n) =>
       _t('$n ${n == 1 ? 'part' : 'parts'} added to the watchlist', '$n ${n == 1 ? 'Teil' : 'Teile'} auf die Merkliste gesetzt');
