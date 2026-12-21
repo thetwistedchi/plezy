@@ -104,6 +104,19 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
               ),
             ),
           ),
+          // Fork: list or week calendar (wide screens).
+          if (MediaQuery.sizeOf(context).width >= 720)
+            ActionChip(
+              avatar: AppIcon.retro(
+                svc.read(SettingsService.upcomingCalendar) ? Symbols.view_list_rounded : Symbols.calendar_view_week_rounded,
+                size: 18,
+              ),
+              label: Text(svc.read(SettingsService.upcomingCalendar) ? RetroStrings.upcomingAsList : RetroStrings.upcomingAsCalendar),
+              onPressed: () async {
+                await svc.write(SettingsService.upcomingCalendar, !svc.read(SettingsService.upcomingCalendar));
+                if (mounted) setState(() {});
+              },
+            ),
           if (hidden.isNotEmpty)
             ActionChip(
               avatar: const AppIcon.retro(Symbols.visibility_off_rounded, size: 18),
@@ -163,6 +176,88 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Fork: the episodes in a week grid (Monday to Sunday), from the week of
+  /// the first one to the week of the last; today stands out.
+  Widget _calendar(BuildContext context, List<UpcomingEpisode> items) {
+    final mono = tokens(context);
+    final theme = Theme.of(context);
+    DateTime day(DateTime t) => DateTime(t.year, t.month, t.day);
+    final byDay = <DateTime, List<UpcomingEpisode>>{};
+    for (final e in items) {
+      (byDay[day(e.airs.toLocal())] ??= []).add(e);
+    }
+    final first = day(items.first.airs.toLocal());
+    final last = day(items.last.airs.toLocal());
+    var weekStart = first.subtract(Duration(days: first.weekday - 1));
+    final today = day(DateTime.now());
+    final weeks = <Widget>[];
+    while (!weekStart.isAfter(last)) {
+      final start = weekStart;
+      weeks.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: Builder(
+                      builder: (context) {
+                        final date = DateTime(start.year, start.month, start.day + i);
+                        final isToday = date == today;
+                        final episodes = byDay[date] ?? const <UpcomingEpisode>[];
+                        return Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          padding: const EdgeInsets.all(8),
+                          constraints: const BoxConstraints(minHeight: 90),
+                          decoration: BoxDecoration(
+                            color: mono.surface.withValues(alpha: date.isBefore(today) ? 0.35 : 0.8),
+                            borderRadius: BorderRadius.circular(mono.radiusSm),
+                            border: Border.all(color: isToday ? const Color(0xFFFF2BD0) : mono.outline),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${RetroStrings.weekdayShort(date.weekday)} ${date.day}.${date.month}.',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: isToday ? const Color(0xFFFF2BD0) : mono.textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              for (final e in episodes)
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(4),
+                                  onTap: () => unawaited(navigateToMediaItem(context, e.show)),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 3),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(e.show.title ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                        Text(e.code, style: TextStyle(fontSize: 11, color: mono.textMuted)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      weekStart = weekStart.add(const Duration(days: 7));
+    }
+    return Padding(padding: const EdgeInsets.fromLTRB(21, 8, 21, 0), child: Column(children: weeks));
+  }
+
   @override
   void dispose() {
     _service.all.removeListener(_changed);
@@ -212,6 +307,8 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
                 ),
               ),
             )
+          else if (SettingsService.instance.read(SettingsService.upcomingCalendar) && MediaQuery.sizeOf(context).width >= 720)
+            SliverToBoxAdapter(child: _calendar(context, items))
           else
             SliverList.builder(
               itemCount: items.length,

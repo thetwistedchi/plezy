@@ -65,6 +65,12 @@ class RetroStrings {
   );
   static String get videoLive =>
       _t("Live streams can't be downloaded.", 'Livestreams können nicht heruntergeladen werden.');
+  static String get upcomingAsCalendar => _t('Calendar', 'Kalender');
+  static String get upcomingAsList => _t('List', 'Liste');
+  static String weekdayShort(int weekday) => _t(
+    const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][weekday - 1],
+    const ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][weekday - 1],
+  );
   static String get statsSaveImage => _t('Save as image', 'Als Bild speichern');
   static String get statsImageSaved => _t('Image saved', 'Bild gespeichert');
   static String get statsImageFailed => _t("The image couldn't be saved", 'Das Bild konnte nicht gespeichert werden');
