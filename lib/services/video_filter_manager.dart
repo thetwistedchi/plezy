@@ -14,6 +14,7 @@ import '../mpv/mpv.dart';
 
 import '../utils/app_logger.dart';
 import 'ambient_lighting_service.dart';
+import 'retrowave/letterbox_memory.dart';
 import 'settings_service.dart';
 
 /// Manages video filtering, aspect ratio modes, and subtitle positioning for video playback.
@@ -278,8 +279,12 @@ class VideoFilterManager {
   /// for the previous file must not crop the new one.
   int _letterboxFile = 0;
 
+  /// Fork: the remembered crop of this file was looked up.
+  bool _letterboxRecalled = false;
+
   void _resetLetterbox() {
     _letterboxFile++;
+    _letterboxRecalled = false;
     _letterboxChecked = false;
     _letterboxRetryAt = null;
     _letterboxRechecked = false;
@@ -291,6 +296,12 @@ class VideoFilterManager {
 
   void _maybeDetectLetterbox(Duration position) {
     if (!_wantsCrop || _letterboxDetecting) return;
+    if (!_letterboxRecalled) {
+      // Fork: a file measured before is cropped at once.
+      _letterboxDetecting = true;
+      unawaited(_recallLetterbox());
+      return;
+    }
     if (!_letterboxChecked) {
       // Past studio logos and black openings (switching to Fit height later
       // in a film checks on the next position update).
@@ -312,6 +323,39 @@ class VideoFilterManager {
       // A second look, which can only shrink the crop.
       _letterboxDetecting = true;
       unawaited(_detectLetterbox(recheck: true));
+    }
+  }
+
+  /// The memory key of the open file, or null.
+  Future<String?> _letterboxKey() async {
+    final width = int.tryParse(await player.getProperty('width') ?? '');
+    final height = int.tryParse(await player.getProperty('height') ?? '');
+    if (width == null || height == null || width <= 0 || height <= 0) return null;
+    return LetterboxMemory.keyFor(await player.getProperty('path'), width, height);
+  }
+
+  Future<void> _recallLetterbox() async {
+    final file = _letterboxFile;
+    try {
+      final key = await _letterboxKey();
+      // Size not known yet: try again on the next position update.
+      if (key == null || file != _letterboxFile) return;
+      _letterboxRecalled = true;
+      final crop = await LetterboxMemory.lookup(key);
+      if (crop == null || file != _letterboxFile) return;
+      appLogger.d('Letterbox: remembered ${crop.isEmpty ? 'no bars' : crop}');
+      _letterboxChecked = true;
+      _letterboxRechecked = true;
+      _cropSourceWidth = int.tryParse(await player.getProperty('width') ?? '');
+      _cropSourceHeight = int.tryParse(await player.getProperty('height') ?? '');
+      if (crop != _letterboxCrop) {
+        _letterboxCrop = crop;
+        unawaited(updateVideoFilter());
+      }
+    } catch (_) {
+      _letterboxRecalled = true;
+    } finally {
+      if (file == _letterboxFile) _letterboxDetecting = false;
     }
   }
 
@@ -369,6 +413,11 @@ class VideoFilterManager {
       if (crop != _letterboxCrop) {
         _letterboxCrop = crop;
         unawaited(updateVideoFilter());
+      }
+      // Fork: kept for the next playback of this file.
+      if (!stale()) {
+        final key = LetterboxMemory.keyFor(await player.getProperty('path'), width, height);
+        if (key != null) unawaited(LetterboxMemory.remember(key, crop));
       }
     } catch (e) {
       appLogger.w('Letterbox detection failed, trying again shortly', error: e);
