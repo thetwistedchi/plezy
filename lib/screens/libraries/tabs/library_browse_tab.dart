@@ -52,6 +52,7 @@ import '../folder_tree_view.dart';
 import '../filters_bottom_sheet.dart';
 import '../filters/filter_summary.dart';
 import '../filters/quick_filters.dart';
+import '../../../services/retrowave/virtual_libraries.dart';
 import '../../../utils/dialogs.dart';
 import '../../../utils/media_navigation_helper.dart';
 import '../../../utils/snackbar_helper.dart';
@@ -2474,6 +2475,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
 
   static final Object _saveSetValue = Object();
   static final Object _deleteSetValue = Object();
+  static final Object _homeSetValue = Object();
 
   Future<void> _showSavedSetsMenu() async {
     final libraryKey = widget.library.globalKey;
@@ -2499,6 +2501,9 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
           ),
         const AppMenuDivider(),
         AppMenuItem<Object>(value: _saveSetValue, label: FilterStrings.saveCurrent, icon: Symbols.bookmark_add_rounded),
+        // Fork: a set as a Home row.
+        if (sets.isNotEmpty)
+          AppMenuItem<Object>(value: _homeSetValue, label: FilterStrings.homeRows, icon: Symbols.home_rounded),
         if (sets.isNotEmpty)
           AppMenuItem<Object>(value: _deleteSetValue, label: FilterStrings.deleteSaved, icon: Symbols.delete_rounded),
       ],
@@ -2519,6 +2524,23 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
         ],
       );
       if (victim != null) await SavedFilterSets.remove(libraryKey, victim.name);
+    } else if (identical(choice, _homeSetValue)) {
+      final set = await showAppMenu<SavedFilterSet>(
+        context,
+        anchorRect: anchor,
+        focusFirstItem: InputModeTracker.isKeyboardMode(context, listen: false),
+        entries: [
+          for (final set in sets)
+            AppMenuItem<SavedFilterSet>(
+              value: set,
+              label: set.name,
+              icon: set.onHome ? Symbols.check_rounded : Symbols.add_rounded,
+            ),
+        ],
+      );
+      if (set == null || !mounted) return;
+      await SavedFilterSets.setOnHome(libraryKey, set.name, !set.onHome);
+      if (mounted) unawaited(VirtualLibraries.refreshFilterSetRows(context));
     }
   }
 
