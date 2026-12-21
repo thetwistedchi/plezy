@@ -294,6 +294,11 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
   Duration? _sleepTimerDuration;
   bool _sleepTimerEndOfTrack = false;
 
+  /// Fork: the timed sleep timer fades the sound out over its last
+  /// [_sleepFadeLength] instead of stopping abruptly.
+  static const _sleepFadeLength = Duration(seconds: 30);
+  Timer? _sleepFadeTicker;
+
   final StreamController<Duration> _positionController = StreamController<Duration>.broadcast();
   final StreamController<Duration?> _playheadJumpController = StreamController<Duration?>.broadcast();
   final StreamController<Object> _errorsController = StreamController<Object>.broadcast();
@@ -345,7 +350,7 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
   Stream<Object> get errors => _errorsController.stream;
 
   @override
-  bool get sleepTimerActive => _sleepTimer != null || _sleepTimerEndOfTrack;
+  bool get sleepTimerActive => _sleepTimer != null || _sleepFadeTicker != null || _sleepTimerEndOfTrack;
 
   @override
   Duration? get sleepTimerDuration => _sleepTimerDuration;
@@ -1726,11 +1731,15 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
     _sleepTimer?.cancel();
     _sleepTimer = null;
     _sleepTimerDuration = null;
+    _stopSleepFade();
     final hadEndOfTrack = _sleepTimerEndOfTrack;
     _sleepTimerEndOfTrack = endOfTrack;
     if (!endOfTrack && duration != null) {
       _sleepTimerDuration = duration;
-      _sleepTimer = Timer(duration, _onSleepTimerFired);
+      // Fork: long enough for a fade: start it before the end.
+      _sleepTimer = duration > _sleepFadeLength * 2
+          ? Timer(duration - _sleepFadeLength, _startSleepFade)
+          : Timer(duration, _onSleepTimerFired);
     }
     // End-of-track mode suppresses gapless arming (and leaving it restores
     // the arm), so the track genuinely completes instead of transitioning.
@@ -1747,10 +1756,48 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
     notifyListeners();
   }
 
+  /// Fork: lowers the volume step by step over [_sleepFadeLength], pauses,
+  /// then puts the volume back (not saved) for the next play.
+  void _startSleepFade() {
+    _sleepTimer = null;
+    const steps = 60;
+    final start = _volume;
+    var step = 0;
+    _sleepFadeTicker = Timer.periodic(_sleepFadeLength ~/ steps, (ticker) {
+      step++;
+      final player = _player;
+      if (step >= steps || player == null || player.disposed) {
+        // Not [_stopSleepFade]: that would bring the sound back before the pause.
+        ticker.cancel();
+        _sleepFadeTicker = null;
+        _onSleepTimerFired();
+        // After the pause has reached the player.
+        Timer(const Duration(milliseconds: 400), () {
+          final p = _player;
+          if (p != null && !p.disposed) unawaited(p.setVolume(_volume));
+        });
+        return;
+      }
+      unawaited(player.setVolume(start * (1 - step / steps)));
+    });
+    notifyListeners();
+  }
+
+  /// Ends a running fade; the volume goes back to the set one.
+  void _stopSleepFade() {
+    final ticker = _sleepFadeTicker;
+    if (ticker == null) return;
+    ticker.cancel();
+    _sleepFadeTicker = null;
+    final player = _player;
+    if (player != null && !player.disposed) unawaited(player.setVolume(_volume));
+  }
+
   void _cancelSleepTimer() {
     _sleepTimer?.cancel();
     _sleepTimer = null;
     _sleepTimerDuration = null;
+    _stopSleepFade();
     _sleepTimerEndOfTrack = false;
   }
 
