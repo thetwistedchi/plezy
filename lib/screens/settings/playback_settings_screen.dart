@@ -311,14 +311,6 @@ class PlaybackSettingsScreen extends StatelessWidget {
           title: YtStrings.backMinimizes,
           subtitle: YtStrings.backMinimizesDescription,
         ),
-      // Fork: phones and tablets: Back into picture in picture.
-      if (Platform.isAndroid && !PlatformDetector.isTV())
-        SettingSwitchTile(
-          pref: SettingsService.backEntersPip,
-          icon: Symbols.picture_in_picture_alt_rounded,
-          title: RetroStrings.backEntersPip,
-          subtitle: RetroStrings.backEntersPipDescription,
-        ),
       if (PlatformDetector.isDesktopOS())
         SettingSwitchTile(
           pref: SettingsService.exitFullscreenOnPlayerClose,

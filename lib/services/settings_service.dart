@@ -1099,10 +1099,6 @@ class SettingsService extends BaseSharedPreferencesService {
   /// bar instead of closing it (desktop).
   static const backMinimizesPlayer = BoolPref('back_minimizes_player', defaultValue: true);
 
-  /// Fork, Android phones and tablets: Back puts the video into a small
-  /// floating window (picture in picture) instead of closing it.
-  static const backEntersPip = BoolPref('retrowave_back_enters_pip', defaultValue: true);
-
   /// Crop black bars baked into the video (letterbox) so it fills the
   /// screen, keeping the aspect ratio (desktop mpv).
   static const cropLetterbox = BoolPref('crop_letterbox');
@@ -1786,7 +1782,6 @@ class SettingsService extends BaseSharedPreferencesService {
     startInFullscreen,
     exitFullscreenOnPlayerClose,
     backMinimizesPlayer,
-    backEntersPip,
     cropLetterbox,
     hdrBrightness,
     sdrBrightness,

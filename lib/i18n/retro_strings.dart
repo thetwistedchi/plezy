@@ -65,11 +65,6 @@ class RetroStrings {
   );
   static String get videoLive =>
       _t("Live streams can't be downloaded.", 'Livestreams können nicht heruntergeladen werden.');
-  static String get backEntersPip => _t('Back opens picture in picture', 'Zurück öffnet Bild-im-Bild');
-  static String get backEntersPipDescription => _t(
-    'The video keeps playing in a small window while you use other apps',
-    'Das Video läuft in einem kleinen Fenster weiter, während andere Apps genutzt werden',
-  );
   static String get upcomingAsCalendar => _t('Calendar', 'Kalender');
   static String get upcomingAsList => _t('List', 'Liste');
   static String weekdayShort(int weekday) => _t(

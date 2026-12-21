@@ -75,24 +75,6 @@ extension _VideoPlayerMiniMethods on VideoPlayerScreenState {
   /// Back from the viewer (Back key, Escape, the back arrow): minimizes when
   /// [SettingsService.backMinimizesPlayer] is on, otherwise closes.
   Future<void> _handleUserBack() async {
-    // Fork: phones and tablets keep playing in a floating window.
-    if (Platform.isAndroid &&
-        !PlatformDetector.isTV() &&
-        (SettingsService.instanceOrNull?.read(SettingsService.backEntersPip) ?? false) &&
-        _pipInitialized &&
-        _isPlayerInitialized &&
-        player != null &&
-        _playbackFailureMessage == null &&
-        !PipService().isPipActive.value &&
-        await PipService.isSupported()) {
-      _preparePipFiltersForEntry();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      final dims = await _getVideoDimensions();
-      final (ok, _) = await PipService.enter(width: dims.$1, height: dims.$2);
-      if (ok) return;
-      // Not allowed (switched off for the app in Android's settings): close.
-      _restorePipFiltersAfterExit();
-    }
     final minimize = SettingsService.instanceOrNull?.read(SettingsService.backMinimizesPlayer) ?? true;
     if (minimize &&
         !_minimized &&
