@@ -163,6 +163,16 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
   AudioMode get _mode => _modeFor(items);
 
   /// Release date of a podcast episode (or when it was added).
+  /// Fork: marks [episode] and every episode released before it as played.
+  void _markOlderPlayed(MediaItem episode) {
+    final date = ReleaseDate.orAdded(episode);
+    for (final item in items) {
+      final other = ReleaseDate.orAdded(item);
+      final older = item.id == episode.id || (date != null && other != null && !other.isAfter(date));
+      if (older) unawaited(AudioExtras.instance.setPlayed(item, true));
+    }
+  }
+
   static String? _releaseDate(MediaItem item) {
     final date = ReleaseDate.orAdded(item);
     return date == null ? null : formatAbbreviatedDate(date.toIso8601String());
@@ -528,6 +538,16 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
               showDownloadStatus: true,
               // Fork: podcast episodes show their release date.
               subtitleOverride: _mode == AudioMode.podcast ? _releaseDate(item) : null,
+              // Fork: catching up on a podcast in one step.
+              menuExtras: _mode == AudioMode.podcast
+                  ? [
+                      MediaMenuExtraEntry(
+                        icon: Symbols.done_all_rounded,
+                        label: RetroStrings.audioMarkOlderPlayed,
+                        onSelected: () => _markOlderPlayed(item),
+                      ),
+                    ]
+                  : const [],
               focusNode: focusNodeForIndex(trackIndex, firstItemFocusNode, prefix: 'detail_grid_item'),
               onNavigateUp: trackIndex == 0 ? navigateToAppBar : null,
               onBack: handleBackFromContent,

@@ -350,6 +350,8 @@ class RetroStrings {
   static String audioTimeLeft(String left) => _t('$left left', 'noch $left');
   static String get audioRestartBook => _t('Start from the beginning', 'Von vorn beginnen');
   static String get audioMarkPlayed => _t('Mark as played', 'Als gehört markieren');
+  static String get audioMarkOlderPlayed =>
+      _t('Mark this and older episodes as played', 'Diese und ältere Folgen als gehört markieren');
   static String get audioMarkUnplayed => _t('Mark as not played', 'Als nicht gehört markieren');
   static String get audioSonicallySimilar => _t('Sonically similar', 'Klanglich ähnlich');
   static String get audioNoSonic => _t(
