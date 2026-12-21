@@ -1288,7 +1288,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
       header(FilterStrings.more),
       if (_isFiltersChipVisible || _isSortChipVisible)
         FocusableListTile(
-          leading: const AppIcon(Symbols.bookmarks_rounded, fill: 1),
+          leading: const AppIcon(Symbols.bookmark_manager_rounded, fill: 1),
           title: Text(FilterStrings.saved),
           trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
           onTap: () => unawaited(_showSavedSetsPage(controller)),
@@ -1352,7 +1352,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
     unawaited(controller.push<void>(
       builder: (_) => BottomSheetPageScaffold(
         title: FilterStrings.saved,
-        icon: Symbols.bookmarks_rounded,
+        icon: Symbols.bookmark_manager_rounded,
         onBack: () => controller.pop(),
         child: ListView(
           primary: false,
@@ -2318,7 +2318,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
             OptionsChipDescriptor(
               anchorKey: _savedChipKey,
               focusNode: _savedChipFocusNode,
-              icon: Symbols.bookmarks_rounded,
+              icon: Symbols.bookmark_manager_rounded,
               label: FilterStrings.saved,
               onPressed: () => unawaited(_showSavedSetsMenu()),
             ),

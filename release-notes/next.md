@@ -1,0 +1,3 @@
+- Text fields: their label no longer overlaps the top edge of the field.
+- Libraries: "Saved" is now "Filter sets", with its own icon.
+- Libraries: the 4K quick filter has a retrowave icon.

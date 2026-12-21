@@ -26,7 +26,7 @@ class FilterStrings {
   static String get audioAny => _t('Audio', 'Ton');
   static String get anyLanguage => _t('Any language', 'Alle Sprachen');
   static String get recent => _t('Added recently', 'Neu hinzugefügt');
-  static String get saved => _t('Saved', 'Gespeichert');
+  static String get saved => _t('Filter sets', 'Filter-Sets');
   static String get quickFilters => _t('Quick filters', 'Schnellfilter');
   static String get activeFilters => _t('Active filters (tap to remove)', 'Aktive Filter (tippen zum Entfernen)');
   static String get more => _t('More', 'Mehr');
