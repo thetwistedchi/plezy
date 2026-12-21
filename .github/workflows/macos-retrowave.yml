@@ -48,14 +48,15 @@ jobs:
     # default: those runners are far easier to get than macos-26.
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 60
-    steps:
+    steps: &build-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # The release's own code (a manual run otherwise builds the branch).
           ref: ${{ env.RELEASE_TAG || github.ref }}
 
-      - name: Select Xcode 26 (macos-15)
-        if: ${{ (inputs.runner || 'macos-15') == 'macos-15' }}
+      # The newest Xcode 26 on the image (macos-15 defaults to an older one;
+      # on macos-26 this is already the default).
+      - name: Select Xcode 26
         run: |
           set -euo pipefail
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)
@@ -83,7 +84,15 @@ jobs:
 
       - name: Build
         # No update check: the upstream appcast would offer upstream Plezy.
-        run: flutter build macos --release --dart-define=GIT_COMMIT=${{ github.sha }} --dart-define=SUPPORTER_MODE=unlocked
+        # A second try: Xcode's Interface Builder tool crashes now and then
+        # on the hosted runners (compiling MainMenu.xib).
+        run: |
+          set -uo pipefail
+          for attempt in 1 2; do
+            flutter build macos --release --dart-define=GIT_COMMIT=${{ github.sha }} --dart-define=SUPPORTER_MODE=unlocked && exit 0
+            echo "::warning::macOS build failed (attempt $attempt)"
+          done
+          exit 1
 
       - name: Package DMG
         run: |
@@ -118,3 +127,13 @@ jobs:
             TAG="v${RELEASE_TAG#v}"
           fi
           gh release upload "$TAG" plezy-retrowave-macos.dmg --clobber --repo "${{ github.repository }}"
+
+  # Fallback: when the first build fails, or no macos-15 runner picks it up
+  # (GitHub gives up after about 15 minutes when Apple Silicon runners are
+  # short), the same steps run once more on a macos-26 runner.
+  build-macos-fallback:
+    needs: build-macos
+    if: ${{ always() && needs.build-macos.result == 'failure' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps: *build-steps
