@@ -216,6 +216,9 @@ class MediaSubtitleTrack with _TrackLabelMixin {
   /// for streams without a language tag (kept out of this model's imports).
   static String? Function(MediaSubtitleTrack track)? detectedLanguageLookup;
 
+  /// Fork: a language the user set for a stream without one.
+  static String? Function(MediaSubtitleTrack track)? chosenLanguageLookup;
+
   TrackLabel get label {
     return labelForIndex(_fallbackLabelIndex);
   }
@@ -225,8 +228,8 @@ class MediaSubtitleTrack with _TrackLabelMixin {
       title: title,
       // Fork: language guessed from the subtitle text in an earlier playback.
       detectedLanguage: detectedLanguageLookup?.call(this),
-      language: language,
-      languageCode: languageCode,
+      language: chosenLanguageLookup?.call(this) ?? language,
+      languageCode: chosenLanguageLookup?.call(this) ?? languageCode,
       codec: codec,
       forced: forced,
       displayTitle: displayTitle,

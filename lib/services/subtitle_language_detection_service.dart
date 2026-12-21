@@ -33,7 +33,12 @@ import 'track_selection_service.dart';
 class SubtitleLanguageDetectionService {
   SubtitleLanguageDetectionService._() {
     MediaSubtitleTrack.detectedLanguageLookup = detectedLanguageForSource;
+    MediaSubtitleTrack.chosenLanguageLookup = chosenLanguageForSource;
   }
+
+  /// Saved values starting with this were set by the user (a corrected
+  /// guess), not detected.
+  static const _manualMark = '!';
 
   static final SubtitleLanguageDetectionService instance = SubtitleLanguageDetectionService._();
 
@@ -169,23 +174,49 @@ class SubtitleLanguageDetectionService {
 
   // ── Lookups ──────────────────────────────────────────────────────────
 
-  /// The saved guess for a player track, or null.
-  String? detectedLanguageFor(SubtitleTrack track) {
+  String? _savedFor(SubtitleTrack track) {
     if (!isUndeterminedLanguage(track.language)) return null;
     final key = _keyFor(track);
     return key == null ? null : _saved[key];
   }
 
-  /// The saved guess for a server stream (details page, track choice).
-  String? detectedLanguageForSource(MediaSubtitleTrack track) {
+  String? _savedForSource(MediaSubtitleTrack track) {
     if (!isUndeterminedLanguage(track.languageCode) || !isUndeterminedLanguage(track.language)) return null;
     return _saved[_sourceKey(track)];
+  }
+
+  static String? _detectedOnly(String? saved) => saved == null || saved.startsWith(_manualMark) ? null : saved;
+
+  static String? _chosenOnly(String? saved) =>
+      saved != null && saved.startsWith(_manualMark) ? saved.substring(_manualMark.length) : null;
+
+  /// The saved guess for a player track, or null.
+  String? detectedLanguageFor(SubtitleTrack track) => _detectedOnly(_savedFor(track));
+
+  /// The language the user set for a player track ("und": none), or null.
+  String? chosenLanguageFor(SubtitleTrack track) => _chosenOnly(_savedFor(track));
+
+  /// The saved guess for a server stream (details page, track choice).
+  String? detectedLanguageForSource(MediaSubtitleTrack track) => _detectedOnly(_savedForSource(track));
+
+  /// The language the user set for a server stream, or null.
+  String? chosenLanguageForSource(MediaSubtitleTrack track) => _chosenOnly(_savedForSource(track));
+
+  /// Whether [track] carries a guess or a correction that can be changed.
+  bool canCorrect(SubtitleTrack track) => _savedFor(track) != null;
+
+  /// Fork: the user corrects a guess: [language] (ISO code), or "und" for
+  /// none. Kept like a detection result, and never detected over.
+  void correct(SubtitleTrack track, String language) {
+    final key = _keyFor(track);
+    if (key == null) return;
+    _remember(key, '$_manualMark$language');
   }
 
   /// What a player track's language is taken to be: tag, name, file name,
   /// then a saved guess.
   String? effectiveLanguageFor(SubtitleTrack track) => effectiveTrackLanguage(
-    language: track.language,
+    language: chosenLanguageFor(track) ?? track.language,
     title: track.title,
     uri: track.uri,
     detectedLanguage: detectedLanguageFor(track),

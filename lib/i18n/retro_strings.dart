@@ -65,6 +65,9 @@ class RetroStrings {
   );
   static String get videoLive =>
       _t("Live streams can't be downloaded.", 'Livestreams können nicht heruntergeladen werden.');
+  static String get correctSubtitleLanguage => _t('Correct a recognised language', 'Erkannte Sprache korrigieren');
+  static String get subtitleLanguageIs => _t('The subtitle language is', 'Die Untertitelsprache ist');
+  static String get subtitleLanguageUnknown => _t('Unknown', 'Unbekannt');
   static String get settingsSearchHint => _t('Search settings', 'Einstellungen durchsuchen');
   static String get settingsSearchNone => _t('No setting found', 'Keine Einstellung gefunden');
   static String get settingsImportedRestart => _t(
