@@ -59,6 +59,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - A **mini player** bar (Plex and YouTube, Windows) to keep watching while browsing; Back can minimize instead of closing.
 - **HDR and SDR brightness boost** and a brighter HDR tone curve (Windows), click to pause, and badges for the playing quality and audio format.
 - Neon icons for all player controls, in the app's player and the YouTube player alike, or calmer pastel ones as a setting.
+- **Track languages**: tracks without a language tag show the language from their name, file name or subtitle text instead of "Unknown".
 - **Night mode** audio, skipping of Jellyfin recap, preview and ad segments, and subtitle search on Jellyfin and Emby.
 
 **Free on plex.tv**
