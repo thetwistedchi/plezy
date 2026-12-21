@@ -452,7 +452,11 @@ class SettingsExportService {
     final appVersion = (await AppVersion.current()).versionOrUnknown;
     final exportMap = buildExportMap(prefs, currentUserUuid: storage.activeUserScope(), appVersion: appVersion);
     // Fork: the fork's own settings and lists.
-    exportMap['retrowave'] = await ForkBackup.export();
+    try {
+      exportMap['retrowave'] = await ForkBackup.export();
+    } catch (e) {
+      appLogger.w('Fork settings not exported', error: e);
+    }
     final jsonString = const JsonEncoder.withIndent('  ').convert(exportMap);
     final bytes = Uint8List.fromList(utf8.encode(jsonString));
     final fileName = await _defaultFileName();
@@ -528,7 +532,12 @@ class SettingsExportService {
     final prefs = (await SettingsService.getInstance()).prefs;
     final result = await applyImportMap(data, prefs, currentUserUuid: uuid);
     // Fork: the fork's own settings and lists (exports from 1.5.3 on).
-    final fork = await ForkBackup.import(data['retrowave']);
+    var fork = 0;
+    try {
+      fork = await ForkBackup.import(data['retrowave']);
+    } catch (e) {
+      appLogger.w('Fork settings not imported', error: e);
+    }
     return ImportResult(keysImported: result.keysImported, keysSkipped: result.keysSkipped, forkImported: fork);
   }
 }
