@@ -65,6 +65,10 @@ class RetroStrings {
   );
   static String get videoLive =>
       _t("Live streams can't be downloaded.", 'Livestreams können nicht heruntergeladen werden.');
+  static String get settingsImportedRestart => _t(
+    'Settings imported. Restart Plezy to apply all of them.',
+    'Einstellungen importiert. Plezy neu starten, damit alle wirksam werden.',
+  );
   static String get videosOnPage => _t('Videos on this page', 'Videos auf dieser Seite');
   static String get videoAudio => _t('Sound', 'Ton');
   static String get videoSubtitles => _t('Subtitles (saved as .srt)', 'Untertitel (als .srt gespeichert)');

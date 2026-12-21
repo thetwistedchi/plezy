@@ -957,7 +957,11 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
 
           if (!mounted) return;
           if (failures.isEmpty) {
-            showSuccessSnackBar(context, t.settings.importSettingsSuccess);
+            // Fork: the fork's own settings are read at start-up.
+            showSuccessSnackBar(
+              context,
+              result.forkImported > 0 ? RetroStrings.settingsImportedRestart : t.settings.importSettingsSuccess,
+            );
           } else {
             showErrorSnackBar(context, failures.first.display);
           }
