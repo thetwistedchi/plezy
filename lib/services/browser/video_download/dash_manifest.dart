@@ -124,9 +124,14 @@ class DashRepresentation {
     required XmlElement period,
     required this.base,
     required double periodDuration,
+  // Named parameters can't be private: public names for the private fields.
+  // ignore: prefer_initializing_formals
   }) : _element = element,
+       // ignore: prefer_initializing_formals
        _set = set,
+       // ignore: prefer_initializing_formals
        _period = period,
+       // ignore: prefer_initializing_formals
        _periodDuration = periodDuration;
 
   final String id;
