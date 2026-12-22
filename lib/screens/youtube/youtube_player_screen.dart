@@ -1106,7 +1106,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       (YtStrings.nerdBuffer, n('buffer_health_seconds') ?? (ahead == null ? '-' : '$ahead s')),
       if (volume != null) (YtStrings.nerdVolume, volume),
       for (final e in nerd.entries)
-        if (!known.contains(e.key) && '${e.value}'.isNotEmpty) ('${e.key}', '${e.value}'),
+        // YouTube's layout values ("..._style: display:none") and the clock
+        // say nothing about playback.
+        if (!known.contains(e.key) &&
+            '${e.value}'.isNotEmpty &&
+            !'${e.key}'.endsWith('_style') &&
+            e.key != 'date')
+          ('${e.key}', '${e.value}'),
       if (Platform.isWindows) (YtStrings.nerdPriority, _wantsBoost ? YtStrings.nerdRaised : YtStrings.nerdNormal),
       (
         YtStrings.nerdWindow,
