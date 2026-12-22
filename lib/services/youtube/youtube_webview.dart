@@ -898,7 +898,10 @@ class YouTubeWebView {
     // Newer embed builds draw the title bar (channel avatar, title) with
     // these instead of .ytp-chrome-top.
     '.ytp-title,.ytp-title-channel,.ytp-title-channel-logo,.ytp-title-expanded-overlay,.ytp-chrome-top-buttons,' +
-    '.ytp-overlay-top-left,.ytp-overlay-top-right,.ytp-impression-link,.ytPlayerOverlayVideoDetailsRendererHost' +
+    '.ytp-overlay-top-left,.ytp-overlay-top-right,.ytp-impression-link,.ytPlayerOverlayVideoDetailsRendererHost,' +
+    // Fork: YouTube's big play button and the play/pause flash; the app has
+    // its own controls, and the mini player shows only the video.
+    '.ytp-large-play-button,.ytp-bezel,.ytp-bezel-text-wrapper' +
     '{display:none!important}';
   function addStyle(){
     if (document.getElementById('plezy-style')) return;
