@@ -75,6 +75,7 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kDeArrowTitles = 'youtube_dearrow_titles';
   static const _kDeArrowThumbs = 'youtube_dearrow_thumbnails';
   static const _kRyd = 'youtube_return_dislikes';
+  static const _kSmoothGaming = 'youtube_smooth_while_gaming';
   static const _kHistorySync = 'youtube_history_sync';
   static const _kHistorySynced = 'youtube_history_synced';
   static const _kHiddenButtons = 'youtube_hidden_player_buttons';
@@ -277,6 +278,12 @@ class YouTubeSettings extends ChangeNotifier {
   Future<void> setDeArrowTitles(bool v) => _setBool(_kDeArrowTitles, v);
   Future<void> setDeArrowThumbnails(bool v) => _setBool(_kDeArrowThumbs, v);
   Future<void> setReturnDislikes(bool v) => _setBool(_kRyd, v);
+
+  /// Fork: while a video plays, the player's browser processes get a higher
+  /// CPU and GPU priority, so a full-screen game doesn't make it stutter
+  /// (Windows).
+  bool get smoothWhileGaming => _prefs?.getBool(_kSmoothGaming) ?? true;
+  Future<void> setSmoothWhileGaming(bool v) => _setBool(_kSmoothGaming, v);
 
   /// Adds watched videos to the account's YouTube history (a report through
   /// the sign-in with a code, see YouTubeWebView.addToHistory) and takes

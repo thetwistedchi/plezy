@@ -79,6 +79,26 @@ LRESULT CALLBACK HostBackgroundProc(
   return ::DefSubclassProc(hwnd, message, wparam, lparam);
 }
 
+// Fork: "Smooth YouTube playback while gaming". A full-screen game in front
+// gets the foreground boost and keeps the GPU busy, and the player's video
+// frames (drawn by WebView2's own GPU process) are then late. While a video
+// plays, its GPU and renderer processes run at "above normal" CPU priority,
+// and the GPU process also gets "above normal" GPU scheduling priority.
+// Never higher, so Windows still shares time fairly with the game.
+void SetProcessBoost(DWORD pid, bool gpu, bool on) {
+  const HANDLE process = ::OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (!process) return;
+  ::SetPriorityClass(process, on ? ABOVE_NORMAL_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS);
+  if (gpu) {
+    // D3DKMT_SCHEDULINGPRIORITYCLASS: 2 normal, 3 above normal.
+    using SetGpuPriority = LONG(WINAPI*)(HANDLE, int);
+    static const auto set_gpu_priority = reinterpret_cast<SetGpuPriority>(
+        ::GetProcAddress(::GetModuleHandleW(L"gdi32.dll"), "D3DKMTSetProcessSchedulingPriorityClass"));
+    if (set_gpu_priority) set_gpu_priority(process, on ? 3 : 2);
+  }
+  ::CloseHandle(process);
+}
+
 }  // namespace
 
 void YouTubeWebPlugin::RegisterWithRegistrar(flutter::PluginRegistrarWindows* registrar) {
@@ -150,6 +170,16 @@ void YouTubeWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
     visible_ = GetBool(args, "visible", true);
     if (host_) ::ShowWindow(host_, visible_ ? SW_SHOWNA : SW_HIDE);
     if (controller_) controller_->put_IsVisible(visible_ ? TRUE : FALSE);
+    result->Success();
+    return;
+  }
+
+  if (method == "setBoost") {
+    const bool on = GetBool(args, "on", false);
+    if (on != boost_) {
+      boost_ = on;
+      ApplyBoost();
+    }
     result->Success();
     return;
   }
@@ -399,6 +429,19 @@ void YouTubeWebPlugin::Initialize(const flutter::EncodableMap& args, Result resu
               return S_OK;
             }
             environment_ = environment;
+            // Fork: a GPU or renderer process started later (after a crash)
+            // gets the playback boost too.
+            ComPtr<ICoreWebView2Environment8> environment8;
+            if (SUCCEEDED(environment_.As(&environment8))) {
+              environment8->add_ProcessInfosChanged(
+                  Callback<ICoreWebView2ProcessInfosChangedEventHandler>(
+                      [this](ICoreWebView2Environment*, IUnknown*) -> HRESULT {
+                        if (boost_) ApplyBoost();
+                        return S_OK;
+                      })
+                      .Get(),
+                  &process_infos_token_);
+            }
             const HRESULT create = environment_->CreateCoreWebView2Controller(
                 host_,
                 Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
@@ -645,10 +688,36 @@ void YouTubeWebPlugin::Dispose() {
   if (controller_) controller_->Close();
   webview_.Reset();
   controller_.Reset();
+  if (environment_) {
+    ComPtr<ICoreWebView2Environment8> environment8;
+    if (SUCCEEDED(environment_.As(&environment8))) environment8->remove_ProcessInfosChanged(process_infos_token_);
+  }
   environment_.Reset();
+  boost_ = false;
   if (host_) {
     ::DestroyWindow(host_);
     host_ = nullptr;
+  }
+}
+
+void YouTubeWebPlugin::ApplyBoost() {
+  ComPtr<ICoreWebView2Environment8> environment8;
+  if (!environment_ || FAILED(environment_.As(&environment8))) return;
+  ComPtr<ICoreWebView2ProcessInfoCollection> infos;
+  if (FAILED(environment8->GetProcessInfos(&infos)) || !infos) return;
+  UINT32 count = 0;
+  infos->get_Count(&count);
+  for (UINT32 i = 0; i < count; ++i) {
+    ComPtr<ICoreWebView2ProcessInfo> info;
+    if (FAILED(infos->GetValueAtIndex(i, &info)) || !info) continue;
+    COREWEBVIEW2_PROCESS_KIND kind{};
+    INT32 pid = 0;
+    info->get_Kind(&kind);
+    info->get_ProcessId(&pid);
+    const bool gpu = kind == COREWEBVIEW2_PROCESS_KIND_GPU_PROCESS;
+    if (pid > 0 && (gpu || kind == COREWEBVIEW2_PROCESS_KIND_RENDERER)) {
+      SetProcessBoost(static_cast<DWORD>(pid), gpu, boost_);
+    }
   }
 }
 

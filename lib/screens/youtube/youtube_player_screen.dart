@@ -782,6 +782,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         final state = (message['s'] as num?)?.toInt() ?? -1;
         setState(() => _state = state);
         _logStateForStalls(state);
+        // Fork: higher priority only while it plays or buffers.
+        unawaited(_host.setPlaybackBoost((state == 1 || state == 3) && YouTubeSettings.instance.smoothWhileGaming));
         if (state == 3) _onBuffering();
         if (state == 1 || state == 2) {
           // A short delay so the first frame is drawn before the poster goes.

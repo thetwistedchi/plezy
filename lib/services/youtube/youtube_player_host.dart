@@ -221,6 +221,7 @@ class YouTubePlayerHost {
   /// Stops playback, hides the WebView and suspends it until the next [open].
   Future<void> release() => _serial(() async {
     if (_ready == null) return;
+    await _setBoost(false);
     // Fork: Android pauses and keeps the warm page for the next video.
     if (_warm) {
       try {
@@ -256,6 +257,20 @@ class YouTubePlayerHost {
       unawaited(_disposeIdle());
     });
   });
+
+  /// Fork: "Smooth playback while gaming" (Windows): while a video plays,
+  /// the player's GPU and renderer processes get a higher CPU and GPU
+  /// priority, so a full-screen game in front doesn't make it stutter.
+  Future<void> setPlaybackBoost(bool on) => _serial(() => _setBoost(on));
+
+  Future<void> _setBoost(bool on) async {
+    if (!Platform.isWindows || _ready == null) return;
+    try {
+      await _channel.invokeMethod<void>('setBoost', {'on': on});
+    } catch (e) {
+      appLogger.d('YouTube player boost: $e');
+    }
+  }
 
   static const idleDispose = Duration(minutes: 10);
   Timer? _idleTimer;

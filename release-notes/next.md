@@ -1,0 +1,1 @@
+- YouTube (Windows): videos no longer stutter while a game runs in full screen. New setting "Smooth playback while gaming" (on by default).

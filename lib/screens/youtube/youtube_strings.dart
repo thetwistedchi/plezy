@@ -309,6 +309,12 @@ class YtStrings {
   static String get deArrowThumbs => _t('DeArrow: better thumbnails', 'DeArrow: bessere Vorschaubilder');
   static String get deArrowSub =>
       _t('Community replacements for clickbait (dearrow.ajay.app)', 'Community-Ersatz für Clickbait (dearrow.ajay.app)');
+  static String get smoothWhileGaming =>
+      _t('Smooth playback while gaming', 'Flüssige Wiedergabe beim Spielen');
+  static String get smoothWhileGamingSub => _t(
+    'Gives the player a higher priority while a video plays, so a game in full screen doesn\'t make it stutter. Can cost the game a little performance.',
+    'Gibt dem Player eine höhere Priorität, solange ein Video läuft, damit ein Spiel im Vollbild es nicht ruckeln lässt. Kann das Spiel etwas Leistung kosten.',
+  );
   static String get returnDislikes => _t('Return YouTube Dislike', 'Return YouTube Dislike');
   static String get returnDislikesSub =>
       _t('Estimated dislike counts (returnyoutubedislike.com)', 'Geschätzte Dislikes (returnyoutubedislike.com)');
