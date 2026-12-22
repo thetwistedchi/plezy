@@ -52,7 +52,15 @@ class _YouTubePlaylistScreenState extends State<YouTubePlaylistScreen> {
   void _play(int index) {
     final videos = _videos;
     if (videos == null || videos.isEmpty) return;
-    unawaited(YouTubePlayerScreen.open(context, videos, startIndex: index, fromPlaylist: true));
+    unawaited(
+      YouTubePlayerScreen.open(
+        context,
+        videos,
+        startIndex: index,
+        fromPlaylist: true,
+        playlist: (id: widget.playlistId, title: widget.title),
+      ),
+    );
   }
 
   @override

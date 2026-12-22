@@ -1,2 +1,3 @@
 - YouTube: Stats for nerds in the ⋮ menu, with the video's details, dropped frames, buffer and connection.
 - YouTube (Windows): turning "Smooth playback while gaming" on or off now applies right away, also during a video.
+- YouTube: resuming a video you watched in a playlist continues in that playlist, so the next video follows.

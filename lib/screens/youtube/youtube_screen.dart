@@ -463,7 +463,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     );
   }
 
-  Future<void> _open(YouTubeVideo video) => YouTubePlayerScreen.open(context, [video]);
+  // Fork: from Continue watching, a video last played in a playlist goes on
+  // in that playlist.
+  Future<void> _open(YouTubeVideo video) =>
+      YouTubePlayerScreen.open(context, [video], resume: _filter == YouTubeFilter.continueWatching);
 
   Future<void> _playWatchlist({int startIndex = 0}) =>
       YouTubePlayerScreen.open(context, _watchlist.items, startIndex: startIndex, fromWatchlist: true);
@@ -2595,7 +2598,7 @@ class _ResumeCardState extends State<_ResumeCard> {
     final style = PlayerStyle.of(context);
     final fraction = (progress.position / progress.duration).clamp(0.0, 1.0);
     final title = YouTubeSettings.instance.deArrowTitles ? DeArrow.instance.titleFor(video) : video.title;
-    void resume() => unawaited(YouTubePlayerScreen.open(context, [video]));
+    void resume() => unawaited(YouTubePlayerScreen.open(context, [video], resume: true));
 
     final accent = playerActiveColor(context);
     return _RemoveOnRight(child: AnimatedContainer(

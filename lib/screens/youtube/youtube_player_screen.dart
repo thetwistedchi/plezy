@@ -103,8 +103,24 @@ class YouTubePlayerScreen extends StatefulWidget {
     int startIndex = 0,
     bool fromWatchlist = false,
     bool fromPlaylist = false,
+    ({String id, String title})? playlist,
+    bool resume = false,
   }) async {
     if (queue.isEmpty) return;
+    if (playlist != null) {
+      unawaited(
+        YouTubeSettings.instance.savePlaylistSession(playlist.id, playlist.title, [for (final v in queue) v.toJson()]),
+      );
+    } else if (resume && queue.length == 1) {
+      // Fork: resuming a video last played in a playlist goes on in that
+      // playlist, so its next video follows.
+      final restored = _playlistFor(queue.single.id);
+      if (restored != null) {
+        queue = restored.videos;
+        startIndex = restored.index;
+        fromPlaylist = true;
+      }
+    }
     final video = queue[startIndex];
     unawaited(YouTubeSettings.instance.markOpened(video.id, video.channelId));
     unawaited(YouTubeSettings.instance.setLastVideo(video.toJson()));
@@ -141,6 +157,21 @@ class YouTubePlayerScreen extends StatefulWidget {
         ),
       ),
     );
+  }
+
+  /// Fork: the saved playlist (newest first) that holds [videoId].
+  static ({List<YouTubeVideo> videos, int index})? _playlistFor(String videoId) {
+    for (final session in YouTubeSettings.instance.playlistSessions) {
+      final raw = session['videos'];
+      if (raw is! List) continue;
+      final videos = [
+        for (final e in raw)
+          if (e is Map<String, dynamic>) ?YouTubeVideo.fromJson(e),
+      ];
+      final index = videos.indexWhere((v) => v.id == videoId);
+      if (index >= 0 && videos.length > 1) return (videos: videos, index: index);
+    }
+    return null;
   }
 
   @override

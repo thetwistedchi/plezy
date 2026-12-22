@@ -55,6 +55,7 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kCacheLimitMb = 'youtube_player_cache_mb';
   static const _kProgress = 'youtube_progress';
   static const _kLastVideo = 'youtube_last_video';
+  static const _kPlaylistSessions = 'youtube_playlist_sessions';
   static const _kResumeDismissed = 'youtube_resume_dismissed';
   static const _kQuality = 'youtube_preferred_quality';
   static const _kSpeed = 'youtube_playback_speed';
@@ -698,6 +699,28 @@ class YouTubeSettings extends ChangeNotifier {
     _lastVideo = json;
     await _prefs!.setString(_kLastVideo, jsonEncode(json));
     notifyListeners();
+  }
+
+  /// Fork: the playlists played last (newest first, up to 5), each with its
+  /// id, title and videos (as `YouTubeVideo.toJson`), so resuming one of its
+  /// videos later continues in the playlist.
+  List<Map<String, dynamic>> get playlistSessions {
+    final raw = _prefs?.getString(_kPlaylistSessions);
+    if (raw == null) return const [];
+    try {
+      return [for (final e in jsonDecode(raw) as List) if (e is Map<String, dynamic>) e];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> savePlaylistSession(String id, String title, List<Map<String, dynamic>> videos) async {
+    await load();
+    final sessions = [
+      {'id': id, 'title': title, 'videos': videos.length > 500 ? videos.sublist(0, 500) : videos},
+      ...playlistSessions.where((s) => s['id'] != id).take(4),
+    ];
+    await _prefs!.setString(_kPlaylistSessions, jsonEncode(sessions));
   }
 
   /// Videos whose Resume card was dismissed (kept small).
