@@ -1,0 +1,1 @@
+- YouTube: videos no longer show a like you didn't give.

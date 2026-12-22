@@ -375,11 +375,30 @@ class YouTubeTvAccount extends ChangeNotifier {
   Future<String?> myRating(String videoId) async {
     final page = await _innertube('next', {'videoId': videoId});
     if (page == null) return null;
-    String? status;
+    // Fork: the page also holds other videos (up next, related), some with
+    // their own like status; the first one found was taken for this video.
+    // The status counts only from this video's like button (its target is
+    // this video), else from a button that names no other video.
+    String? own;
+    String? unnamed;
+    final others = <String>{};
     _walk(page, (o) {
       final s = o['likeStatus'];
-      if (status == null && s is String) status = s;
+      if (s is! String) return;
+      final target = o['target'];
+      final id = target is Map ? target['videoId'] : o['videoId'];
+      if (id == videoId) {
+        own ??= s;
+      } else if (id is String) {
+        others.add(id);
+      } else {
+        unnamed ??= s;
+      }
     });
+    final status = own ?? unnamed;
+    if (own == null && others.isNotEmpty) {
+      appLogger.d('YouTube TV rating of $videoId: skipped ${others.length} other videos, own ${status ?? 'none'}');
+    }
     return switch (status) { 'LIKE' => 'like', 'DISLIKE' => 'dislike', _ => 'none' };
   }
 
