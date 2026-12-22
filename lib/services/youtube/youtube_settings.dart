@@ -76,6 +76,7 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kDeArrowThumbs = 'youtube_dearrow_thumbnails';
   static const _kRyd = 'youtube_return_dislikes';
   static const _kSmoothGaming = 'youtube_smooth_while_gaming';
+  static const _kRaiseActiveOnly = 'youtube_raise_quality_active_only';
   static const _kHistorySync = 'youtube_history_sync';
   static const _kHistorySynced = 'youtube_history_synced';
   static const _kHiddenButtons = 'youtube_hidden_player_buttons';
@@ -284,6 +285,12 @@ class YouTubeSettings extends ChangeNotifier {
   /// (Windows).
   bool get smoothWhileGaming => _prefs?.getBool(_kSmoothGaming) ?? true;
   Future<void> setSmoothWhileGaming(bool v) => _setBool(_kSmoothGaming, v);
+
+  /// Fork: Auto quality raises the level only while the app is the active
+  /// window; a change empties the buffer, and a game in front keeps the PC
+  /// busy.
+  bool get raiseQualityOnlyWhenActive => _prefs?.getBool(_kRaiseActiveOnly) ?? true;
+  Future<void> setRaiseQualityOnlyWhenActive(bool v) => _setBool(_kRaiseActiveOnly, v);
 
   /// Adds watched videos to the account's YouTube history (a report through
   /// the sign-in with a code, see YouTubeWebView.addToHistory) and takes

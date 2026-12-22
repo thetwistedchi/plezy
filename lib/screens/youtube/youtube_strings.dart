@@ -315,6 +315,12 @@ class YtStrings {
     'Gives the player a higher priority while a video plays, so a game in full screen doesn\'t make it stutter. Can cost the game a little performance.',
     'Gibt dem Player eine höhere Priorität, solange ein Video läuft, damit ein Spiel im Vollbild es nicht ruckeln lässt. Kann das Spiel etwas Leistung kosten.',
   );
+  static String get raiseOnlyWhenActive =>
+      _t('Raise quality only while Plezy is active', 'Qualität nur erhöhen, während Plezy aktiv ist');
+  static String get raiseOnlyWhenActiveSub => _t(
+    'Auto quality waits with a higher quality while another window, like a game, is in front. A switch briefly empties the buffer.',
+    'Auto-Qualität wartet mit einer höheren Qualität, solange ein anderes Fenster, etwa ein Spiel, im Vordergrund ist. Ein Wechsel leert kurz den Puffer.',
+  );
   static String get returnDislikes => _t('Return YouTube Dislike', 'Return YouTube Dislike');
   static String get returnDislikesSub =>
       _t('Estimated dislike counts (returnyoutubedislike.com)', 'Geschätzte Dislikes (returnyoutubedislike.com)');

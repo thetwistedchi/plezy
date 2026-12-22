@@ -971,6 +971,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     'highres': 4320,
   };
   String? _autoHeld;
+  // Fork: the level a raise started from, and after a raised level stalled,
+  // that level held until [_autoPausedUntil] (YouTube's own choice could
+  // stay at the level that just stalled).
+  String? _autoFrom;
+  String? _autoFallback;
   // Fork: after Auto handed back (a real stall, a low buffer), it may raise
   // again later: after 2 minutes, then 4, 8, 16 (YouTube's own choice
   // often stayed at 480p for the rest of the video).
@@ -1088,6 +1093,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _resetAuto() {
     _autoHeld = null;
+    _autoFrom = null;
+    _autoFallback = null;
     _autoPausedUntil = DateTime(0);
     _autoFailures = 0;
     _stalls.clear();
@@ -1146,8 +1153,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   /// Hands the choice back to YouTube ([giveUp]: for the rest of the video).
   void _autoRelease(String why, {bool giveUp = true}) {
     if (_autoHeld == null) return;
-    appLogger.d('YouTube auto quality: $why at $_autoHeld, back to YouTube\'s choice');
+    final from = giveUp ? _autoFrom : null;
+    appLogger.d(
+      from == null
+          ? 'YouTube auto quality: $why at $_autoHeld, back to YouTube\'s choice'
+          : 'YouTube auto quality: $why at $_autoHeld, back to $from',
+    );
     _autoHeld = null;
+    _autoFrom = null;
+    _autoFallback = from;
     if (giveUp) {
       final wait = Duration(minutes: 2 << math.min(_autoFailures, 3));
       _autoFailures++;
@@ -1157,7 +1171,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _stalls.clear();
     _send({
       'cmd': 'frame',
-      'msg': {'plezy': 'quality', 'q': 'auto'},
+      'msg': {'plezy': 'quality', 'q': from ?? 'auto'},
     });
   }
 
@@ -1167,6 +1181,23 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (_wantedQuality != 'auto' || _audioOnly || _minimized || _state != 1) return;
     if (DateTime.now().isBefore(_autoPausedUntil)) return;
     if (_panelPin != null) return;
+    // Fork: the level held after a stall goes back to YouTube's choice once
+    // the wait is over.
+    if (_autoFallback != null) {
+      appLogger.d('YouTube auto quality: $_autoFallback held long enough, back to YouTube\'s choice');
+      _autoFallback = null;
+      _send({
+        'cmd': 'frame',
+        'msg': {'plezy': 'quality', 'q': 'auto'},
+      });
+      return;
+    }
+    // Fork: no raise while another window (a game) is in front: a change
+    // empties the buffer, and the PC is busy with the other app.
+    if (_settings.raiseQualityOnlyWhenActive &&
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
     final target = _autoTarget();
     // Fork: what is really shown counts: YouTube's reported level can lag
     // behind its own switch (it said 1080p while 2160p played, and a
@@ -1194,6 +1225,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     }
     if (up == null) return;
     _autoHeld = up;
+    _autoFrom = _levelHeights.entries.where((e) => e.value == now).map((e) => e.key).firstOrNull;
     _autoRaisedAt = DateTime.now();
     _autoExpectBuffering(const Duration(seconds: 6), why: 'after a quality change');
     appLogger.d('YouTube auto quality: $_quality -> $up (screen fits $target)');
@@ -1543,7 +1575,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (_wantedQuality != 'auto' || _audioOnly) return;
     _send({
       'cmd': 'frame',
-      'msg': {'plezy': 'quality', 'q': _autoHeld ?? 'auto'},
+      'msg': {'plezy': 'quality', 'q': _autoHeld ?? _autoFallback ?? 'auto'},
     });
   }
 
