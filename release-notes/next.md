@@ -1,1 +1,0 @@
-- YouTube: the mini player shows only the video, without YouTube's play button when paused.
