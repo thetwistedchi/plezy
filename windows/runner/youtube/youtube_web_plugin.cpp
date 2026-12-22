@@ -714,7 +714,7 @@ void YouTubeWebPlugin::ApplyBoost() {
     INT32 pid = 0;
     info->get_Kind(&kind);
     info->get_ProcessId(&pid);
-    const bool gpu = kind == COREWEBVIEW2_PROCESS_KIND_GPU_PROCESS;
+    const bool gpu = kind == COREWEBVIEW2_PROCESS_KIND_GPU;
     if (pid > 0 && (gpu || kind == COREWEBVIEW2_PROCESS_KIND_RENDERER)) {
       SetProcessBoost(static_cast<DWORD>(pid), gpu, boost_);
     }
