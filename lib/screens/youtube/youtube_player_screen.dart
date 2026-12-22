@@ -413,6 +413,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _posterTimer = Timer(const Duration(seconds: 12), _hidePoster);
     _volume = _settings.playerVolume;
     _rate = _settings.playbackSpeed;
+    _smoothGaming = _settings.smoothWhileGaming;
+    _settings.addListener(_onSettingsChanged);
     _fullscreen = FullscreenStateManager().isFullscreen;
     unawaited(_init());
     unawaited(_loadMeta());
@@ -421,6 +423,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   @override
   void dispose() {
     if (_current == this) _current = null;
+    _settings.removeListener(_onSettingsChanged);
     final mini = _mini;
     if (mini != null) VideoMiniPlayer.instance.clear(mini);
     _syncHistory();
@@ -783,7 +786,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         setState(() => _state = state);
         _logStateForStalls(state);
         // Fork: higher priority only while it plays or buffers.
-        unawaited(_host.setPlaybackBoost((state == 1 || state == 3) && YouTubeSettings.instance.smoothWhileGaming));
+        unawaited(_host.setPlaybackBoost(_wantsBoost));
         if (state == 3) _onBuffering();
         if (state == 1 || state == 2) {
           // A short delay so the first frame is drawn before the poster goes.
@@ -992,6 +995,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   // reason, to find out why playback buffers, stutters or restarts.
 
   Map<dynamic, dynamic>? _stats;
+  // Fork: the Stats for nerds panel (⋮ menu) and its recent frame counts.
+  bool _nerdStats = false;
+  final List<(DateTime, int, int)> _frameSamples = [];
   int? _lastDropped;
   int? _lastTotal;
   DateTime _lastStatsLog = DateTime.now();
@@ -1010,6 +1016,75 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (_controlsVisible) 'controls shown',
   ].join(', ');
 
+  /// Fork: the Stats for nerds rows: the video, YouTube's own numbers, and
+  /// what the app does (auto quality, priority, window).
+  List<(String, String)> _nerdRows() {
+    final s = _stats;
+    final raw = s?['nerd'];
+    final Map<dynamic, dynamic> nerd = raw is Map ? raw : const {};
+    String? n(String key) {
+      final v = nerd[key]?.toString();
+      return v == null || v.isEmpty ? null : v;
+    }
+
+    final dropped = (s?['dropped'] as num?)?.toInt();
+    final total = (s?['total'] as num?)?.toInt();
+    String? recent;
+    if (_frameSamples.length >= 2) {
+      final a = _frameSamples.first;
+      final b = _frameSamples.last;
+      final frames = b.$3 - a.$3;
+      if (frames > 0) {
+        final lost = b.$2 - a.$2;
+        recent = YtStrings.nerdDroppedLast(lost, frames, (lost * 100 / frames).toStringAsFixed(1), b.$1.difference(a.$1).inSeconds);
+      }
+    }
+    final auto = _wantedQuality != 'auto'
+        ? YtStrings.nerdChosen
+        : _autoHeld != null
+        ? YtStrings.nerdAutoRaised(_autoHeld!)
+        : _autoFallback != null
+        ? YtStrings.nerdAutoFallback(_autoFallback!)
+        : YtStrings.nerdAutoYouTube;
+    const known = {
+      'video_id_and_cpn',
+      'dims_and_frames',
+      'resolution',
+      'codecs',
+      'color',
+      'bandwidth_kbps',
+      'network_activity_bytes',
+      'buffer_health_seconds',
+      'volume',
+    };
+    final ahead = s?['ahead'];
+    final color = n('color');
+    final volume = n('volume');
+    return [
+      ('Video ID', n('video_id_and_cpn') ?? _video.id),
+      (YtStrings.nerdViewport, n('dims_and_frames') ?? '-'),
+      (YtStrings.nerdResolution, n('resolution') ?? '${s?['size'] ?? '-'}'),
+      (YtStrings.quality, '${_currentQualityLabel.isNotEmpty ? _currentQualityLabel : _quality} ($auto)'),
+      ('Codecs', n('codecs') ?? '-'),
+      if (color != null) (YtStrings.nerdColor, color),
+      (YtStrings.speed, '${_trim(_rate)}×'),
+      (YtStrings.nerdDropped, dropped == null || total == null ? '-' : YtStrings.nerdDroppedTotal(dropped, total)),
+      if (recent != null) (YtStrings.nerdDroppedRecent, recent),
+      (YtStrings.nerdConnection, n('bandwidth_kbps') ?? '-'),
+      (YtStrings.nerdNetwork, n('network_activity_bytes') ?? '-'),
+      (YtStrings.nerdBuffer, n('buffer_health_seconds') ?? (ahead == null ? '-' : '$ahead s')),
+      if (volume != null) (YtStrings.nerdVolume, volume),
+      for (final e in nerd.entries)
+        if (!known.contains(e.key) && '${e.value}'.isNotEmpty) ('${e.key}', '${e.value}'),
+      if (Platform.isWindows) (YtStrings.nerdPriority, _wantsBoost ? YtStrings.nerdRaised : YtStrings.nerdNormal),
+      (
+        YtStrings.nerdWindow,
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed ? YtStrings.nerdActive : YtStrings.nerdBackground,
+      ),
+    ];
+  }
+
+
   String _statsText(Map<dynamic, dynamic>? s) {
     if (s == null) return 'no stats yet';
     final nerd = s['nerd'];
@@ -1018,10 +1093,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       'buffered ahead ${s['ahead']} s',
       if (nerd is Map)
         for (final e in nerd.entries)
-          if ('${e.value}'.isNotEmpty) '${e.key} ${e.value}',
+          if ('${e.value}'.isNotEmpty && _logNerdKey.hasMatch('${e.key}')) '${e.key} ${e.value}',
     ];
     return parts.join(', ');
   }
+
+  static final _logNerdKey = RegExp('bandwidth|buffer|codec|resolution|frames|connection|network|bitrate|drop', caseSensitive: false);
 
   void _logStateForStalls(int state) {
     final now = DateTime.now();
@@ -1050,6 +1127,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _onStats(Map<dynamic, dynamic> message) {
     _stats = message;
+    final sampleDropped = (message['dropped'] as num?)?.toInt();
+    final sampleTotal = (message['total'] as num?)?.toInt();
+    if (sampleDropped != null && sampleTotal != null) {
+      final now = DateTime.now();
+      if (_frameSamples.isNotEmpty && sampleTotal < _frameSamples.last.$3) _frameSamples.clear();
+      _frameSamples
+        ..add((now, sampleDropped, sampleTotal))
+        ..removeWhere((e) => now.difference(e.$1) > const Duration(seconds: 12));
+    }
+    if (_nerdStats && mounted) setState(() {});
     // Fork: a raised level whose buffer runs low goes back before it stalls.
     final ahead = _bufferAhead;
     if (_autoHeld != null &&
@@ -1567,6 +1654,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       'cmd': 'frame',
       'msg': {'plezy': 'quality', 'q': pin},
     });
+  }
+
+  // Fork: "Smooth playback while gaming" applies at once, also mid-video.
+  late bool _smoothGaming;
+  bool get _wantsBoost => (_state == 1 || _state == 3) && _settings.smoothWhileGaming;
+
+  void _onSettingsChanged() {
+    if (_settings.smoothWhileGaming == _smoothGaming) return;
+    _smoothGaming = _settings.smoothWhileGaming;
+    unawaited(_host.setPlaybackBoost(_wantsBoost));
   }
 
   void _unpinAfterPanel() {
@@ -2293,10 +2390,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       onChannel: (link) => unawaited(_openLinkedChannel(link)),
       child: PopScope(
       // Fork: an open side panel closes first (system back on phones).
-      canPop: !_backMinimizes && _panel == _SidePanel.none,
+      canPop: !_backMinimizes && _panel == _SidePanel.none && !_nerdStats,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_panel != _SidePanel.none) {
+        if (_nerdStats) {
+          setState(() => _nerdStats = false);
+        } else if (_panel != _SidePanel.none) {
           _closePanelToControls();
         } else {
           _minimize();
@@ -2462,6 +2561,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 ),
               ),
             ),
+            if (_nerdStats && !_minimized)
+              Positioned(
+                top: 92,
+                left: 28,
+                child: _NerdStatsPanel(
+                  rows: _nerdRows(),
+                  accent: accent,
+                  onClose: () => setState(() => _nerdStats = false),
+                ),
+              ),
             if (_toastSegment != null)
               Positioned(
                 top: 92,
@@ -3197,6 +3306,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       // Fork: saved for watching offline (Windows).
       if (YtDlpTool.isSupported) ('download', YtStrings.downloadVideo),
       if (!_show('openOnYouTube')) ('openOnYouTube', YtStrings.openOnYouTube),
+      ('nerdStats', _nerdStats ? YtStrings.hideStatsForNerds : YtStrings.statsForNerds),
     ];
     if (items.isEmpty) return null;
     return _FocusRing(
@@ -3219,6 +3329,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   Future<void> _runMore(String id, YtChapter? chapter) async {
     switch (id) {
+      case 'nerdStats':
+        setState(() => _nerdStats = !_nerdStats);
       case 'watchlist':
         _togglePanel(_SidePanel.queue);
       case 'accountWatchLater':
@@ -3569,6 +3681,75 @@ class _NeonSkipButton extends StatelessWidget {
     );
   }
 }
+
+/// Fork: Stats for nerds, like YouTube's: a panel over the video's top left
+/// that updates every 2 s. Back or the ⋮ menu closes it; the close button is
+/// for the mouse, so the remote's focus stays with the controls.
+class _NerdStatsPanel extends StatelessWidget {
+  const _NerdStatsPanel({required this.rows, required this.accent, required this.onClose});
+
+  final List<(String, String)> rows;
+  final Color accent;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    const label = TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600, height: 1.35);
+    const value = TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace', height: 1.35);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 620),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 12),
+      decoration: BoxDecoration(
+        color: PlayerChrome.of(context).scrim90,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.6)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(YtStrings.statsForNerds, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 24),
+              ExcludeFocus(
+                child: IconButton(
+                  tooltip: YtStrings.hideStatsForNerds,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onClose,
+                  icon: const AppIcon(Symbols.close_rounded, color: Colors.white70, size: 18),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          IntrinsicWidth(
+            child: Table(
+              defaultColumnWidth: const IntrinsicColumnWidth(),
+              children: [
+                for (final (k, v) in rows)
+                  TableRow(
+                    children: [
+                      Padding(padding: const EdgeInsets.only(right: 14), child: Text(k, style: label)),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: Text(v, style: value),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 
 class _SkipToast extends StatelessWidget {
   const _SkipToast({required this.text, required this.accent, required this.onUndo});

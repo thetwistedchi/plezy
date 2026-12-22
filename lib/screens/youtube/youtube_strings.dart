@@ -315,6 +315,33 @@ class YtStrings {
     'Gives the player a higher priority while a video plays, so a game in full screen doesn\'t make it stutter. Can cost the game a little performance.',
     'Gibt dem Player eine höhere Priorität, solange ein Video läuft, damit ein Spiel im Vollbild es nicht ruckeln lässt. Kann das Spiel etwas Leistung kosten.',
   );
+  // Fork: Stats for nerds (⋮ menu).
+  static String get statsForNerds => _t('Stats for nerds', 'Statistiken für Interessierte');
+  static String get hideStatsForNerds => _t('Hide stats for nerds', 'Statistiken ausblenden');
+  static String get nerdViewport => _t('Viewport / frames', 'Ansicht / Frames');
+  static String get nerdResolution => _t('Current / optimal res', 'Aktuelle / optimale Aufl.');
+  static String get nerdColor => _t('Color', 'Farbe');
+  static String get nerdDropped => _t('Dropped frames', 'Verlorene Frames');
+  static String nerdDroppedTotal(int dropped, int total) =>
+      _t('$dropped of $total', '$dropped von $total');
+  static String get nerdDroppedRecent => _t('Recently dropped', 'Zuletzt verloren');
+  static String nerdDroppedLast(int lost, int frames, String percent, int seconds) =>
+      _t('$lost of $frames ($percent %) in $seconds s', '$lost von $frames ($percent %) in $seconds s');
+  static String get nerdConnection => _t('Connection speed', 'Verbindung');
+  static String get nerdNetwork => _t('Network activity', 'Netzwerkaktivität');
+  static String get nerdBuffer => _t('Buffer health', 'Puffer');
+  static String get nerdVolume => _t('Volume / normalized', 'Lautstärke / normalisiert');
+  static String get nerdChosen => _t('chosen', 'gewählt');
+  static String nerdAutoRaised(String level) => _t('auto, raised to $level', 'Auto, erhöht auf $level');
+  static String nerdAutoFallback(String level) =>
+      _t('auto, held at $level after a stall', 'Auto, nach Stocken bei $level gehalten');
+  static String get nerdAutoYouTube => _t("auto, YouTube's choice", 'Auto, Wahl von YouTube');
+  static String get nerdPriority => _t('Player priority', 'Player-Priorität');
+  static String get nerdRaised => _t('raised (smooth playback while gaming)', 'erhöht (flüssige Wiedergabe beim Spielen)');
+  static String get nerdNormal => _t('normal', 'normal');
+  static String get nerdWindow => _t('Plezy window', 'Plezy-Fenster');
+  static String get nerdActive => _t('active', 'aktiv');
+  static String get nerdBackground => _t('in the background', 'im Hintergrund');
   static String get raiseOnlyWhenActive =>
       _t('Raise quality only while Plezy is active', 'Qualität nur erhöhen, während Plezy aktiv ist');
   static String get raiseOnlyWhenActiveSub => _t(

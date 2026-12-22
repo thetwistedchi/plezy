@@ -1037,8 +1037,9 @@ class YouTubeWebView {
         var n = p.getStatsForNerds() || {}, keep = {};
         for (var k in n) {
           var val = n[k];
-          if ((typeof val === 'string' || typeof val === 'number') &&
-              /bandwidth|buffer|codec|resolution|frames|connection|network|bitrate|drop/i.test(k)) keep[k] = String(val).slice(0, 80);
+          // Fork: all of it, for the Stats for nerds panel (the log keeps
+          // only the playback health keys).
+          if ((typeof val === 'string' || typeof val === 'number') && !/^debug|mystery/i.test(k)) keep[k] = String(val).slice(0, 120);
         }
         s.nerd = keep;
       }
