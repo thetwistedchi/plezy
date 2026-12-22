@@ -1,0 +1,1 @@
+- YouTube: pausing a video right after it started no longer makes it play on by itself.

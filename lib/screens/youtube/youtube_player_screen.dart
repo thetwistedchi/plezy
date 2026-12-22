@@ -674,6 +674,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   void _send(Map<String, Object?> command) {
+    // Fork: a pause by the user ends the check that playback started, or it
+    // reloaded the player and played on (e.g. pausing the next video in the
+    // mini player right after it began).
+    if (command['cmd'] == 'pause') _playCheck?.cancel();
     if (!_webReady) return;
     unawaited(_host.post(jsonEncode(command)));
   }
@@ -815,6 +819,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       case 'state':
         final state = (message['s'] as num?)?.toInt() ?? -1;
         setState(() => _state = state);
+        if (state == 1) _playCheck?.cancel();
         _logStateForStalls(state);
         // Fork: higher priority only while it plays or buffers.
         unawaited(_host.setPlaybackBoost(_wantsBoost));
