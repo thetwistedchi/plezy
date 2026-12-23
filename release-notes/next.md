@@ -1,0 +1,1 @@
+- YouTube: Auto quality switches less often: a short trip to the mini player keeps the quality, and videos at 30 fps go straight to the highest quality the connection allows.

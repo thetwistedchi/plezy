@@ -1258,6 +1258,17 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   static const _levelMbps = {'hd720': 4.0, 'hd1080': 7.0, 'hd1440': 13.0, 'hd2160': 26.0, 'hd2880': 40.0, 'highres': 60.0};
 
   DateTime _autoRaisedAt = DateTime(0);
+  DateTime _minimizedAt = DateTime(0);
+
+  /// Fork: [_levelMbps] is for 60 fps; a video at 30 fps or less needs
+  /// about 60 % of that, so it can go straight to the higher level instead
+  /// of one step now and one later.
+  double get _fpsFactor {
+    final nerd = _stats?['nerd'];
+    final raw = nerd is Map ? nerd['resolution']?.toString() : null;
+    final fps = int.tryParse(RegExp(r'@(\d+)').firstMatch(raw ?? '')?.group(1) ?? '');
+    return fps != null && fps > 0 && fps <= 30 ? 0.6 : 1.0;
+  }
 
   /// The picture's height as a level (a wide film by its width).
   int? get _shownHeight {
@@ -1305,8 +1316,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   void _autoTick() {
-    // The mini player is small: YouTube's own choice fits it.
-    if (_minimized) _autoRelease('mini player', giveUp: false);
+    // The mini player is small: YouTube's own choice fits it. Fork: only
+    // after a minute there, so a short trip to the mini player doesn't
+    // switch quality twice (down, and up again after expanding), each with
+    // a pause to load.
+    if (_minimized && DateTime.now().difference(_minimizedAt) > const Duration(minutes: 1)) {
+      _autoRelease('mini player', giveUp: false);
+    }
     if (_wantedQuality != 'auto' || _audioOnly || _minimized || _state != 1) return;
     if (DateTime.now().isBefore(_autoPausedUntil)) return;
     if (_panelPin != null) return;
@@ -1349,7 +1365,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       final h = _levelHeights[q]!;
       if (h <= now || h > _levelHeights[target]!) continue;
       final need = _levelMbps[q];
-      if (need != null && have != null && have < need * _rate * 1.5) break;
+      if (need != null && have != null && have < need * _fpsFactor * _rate * 1.5) break;
       up = q;
     }
     if (up == null) return;
@@ -2378,6 +2394,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _setPanel(_SidePanel.none);
     final mini = _mini ??= _YouTubeMiniSession(this);
     _focusNode.unfocus();
+    _minimizedAt = DateTime.now();
     setState(() => _minimized = true);
     route.minimized = true;
     VideoMiniPlayer.instance.show(mini);
