@@ -1672,6 +1672,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   void _setPanel(_SidePanel panel) {
     final opening = _panel == _SidePanel.none && panel != _SidePanel.none;
     final closing = _panel != _SidePanel.none && panel == _SidePanel.none;
+    // Fork: the player keeps its size while a panel is open and is only
+    // scaled down, so YouTube doesn't switch quality and load the video anew.
+    // Sent before the view shrinks.
+    if (opening || closing) _send({'cmd': 'lockSize', 'on': opening});
     setState(() => _panel = panel);
     if (opening) _pinForPanel();
     if (closing) _unpinAfterPanel();

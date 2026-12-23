@@ -1194,8 +1194,36 @@ setInterval(function(){
     post(m);
   } catch (e) {}
 }, 250);
+// Fork: while a side panel (comments, queue) makes the view smaller, the
+// player keeps its size and is only scaled down to fit. YouTube picks the
+// quality by the player's size, so it doesn't switch and load anew.
+var lockSize = null, lastSize = null, prevSize = null, resizedAt = 0;
+function frameSize(){ return {w: window.innerWidth, h: window.innerHeight}; }
+function fitLocked(){
+  var f = document.getElementById('p');
+  if (!f) return;
+  if (!lockSize) { f.style.width = '100%'; f.style.height = '100%'; f.style.transform = ''; return; }
+  var w = window.innerWidth, h = window.innerHeight;
+  var k = Math.min(w / lockSize.w, h / lockSize.h, 1);
+  f.style.width = lockSize.w + 'px';
+  f.style.height = lockSize.h + 'px';
+  f.style.transformOrigin = '0 0';
+  f.style.transform = 'translate(' + ((w - lockSize.w * k) / 2) + 'px,' + ((h - lockSize.h * k) / 2) + 'px) scale(' + k + ')';
+}
+lastSize = frameSize();
+window.addEventListener('resize', function(){
+  prevSize = lastSize; lastSize = frameSize(); resizedAt = Date.now();
+  fitLocked();
+});
 window.chrome.webview.addEventListener('message', function(e){
   var m = e.data;
+  if (m && m.cmd === 'lockSize') {
+    // The view may already have shrunk when this arrives: then the size
+    // from before that counts.
+    lockSize = !m.on ? null : (Date.now() - resizedAt < 600 && prevSize ? prevSize : frameSize());
+    fitLocked();
+    return;
+  }
   if (!player || !ready || !m) return;
   switch (m.cmd) {
     case 'play': player.playVideo(); break;
