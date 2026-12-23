@@ -131,9 +131,12 @@ jobs:
   # Fallback: when the first build fails, or no macos-15 runner picks it up
   # (GitHub gives up after about 15 minutes when Apple Silicon runners are
   # short), the same steps run once more on a macos-26 runner.
+  # Fork: when the first job failed or got no runner at all (GitHub then
+  # marks it cancelled), once more on an Intel Mac: the Apple Silicon
+  # runners are the ones short of capacity. The release build is universal.
   build-macos-fallback:
     needs: build-macos
-    if: ${{ always() && needs.build-macos.result == 'failure' }}
-    runs-on: macos-26
+    if: ${{ always() && (needs.build-macos.result == 'failure' || needs.build-macos.result == 'cancelled') }}
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps: *build-steps
