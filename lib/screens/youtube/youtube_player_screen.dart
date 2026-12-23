@@ -820,6 +820,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         final state = (message['s'] as num?)?.toInt() ?? -1;
         setState(() => _state = state);
         if (state == 1) _playCheck?.cancel();
+        // Fork: paused: a waiting quality switch loads while nobody watches.
+        if (state == 2) _runAutoPending();
         _logStateForStalls(state);
         // Fork: higher priority only while it plays or buffers.
         unawaited(_host.setPlaybackBoost(_wantsBoost));
@@ -939,6 +941,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _seek(double seconds) {
     final target = _duration > 0 ? seconds.clamp(0, _duration).toDouble() : math.max(0.0, seconds);
+    // Fork: a seek loads anew anyway: a waiting quality switch goes with it.
+    _runAutoPending();
     _send({'cmd': 'seek', 't': target});
     // A seek buffers by itself; that is no sign of a slow line.
     _autoExpectBuffering(const Duration(seconds: 4), why: 'after a seek');
@@ -1221,6 +1225,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   DateTime _lastStatsTime = DateTime.now();
 
   void _resetAuto() {
+    _autoPending = null;
     _autoHeld = null;
     _autoFrom = null;
     _autoFallback = null;
@@ -1258,7 +1263,6 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   static const _levelMbps = {'hd720': 4.0, 'hd1080': 7.0, 'hd1440': 13.0, 'hd2160': 26.0, 'hd2880': 40.0, 'highres': 60.0};
 
   DateTime _autoRaisedAt = DateTime(0);
-  DateTime _minimizedAt = DateTime(0);
 
   /// Fork: [_levelMbps] is for 60 fps; a video at 30 fps or less needs
   /// about 60 % of that, so it can go straight to the higher level instead
@@ -1316,25 +1320,22 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   void _autoTick() {
-    // The mini player is small: YouTube's own choice fits it. Fork: only
-    // after a minute there, so a short trip to the mini player doesn't
-    // switch quality twice (down, and up again after expanding), each with
-    // a pause to load.
-    if (_minimized && DateTime.now().difference(_minimizedAt) > const Duration(minutes: 1)) {
-      _autoRelease('mini player', giveUp: false);
-    }
+    // Fork: the mini player keeps the level: a switch down there, and up
+    // again after expanding, would each pause to load.
     if (_wantedQuality != 'auto' || _audioOnly || _minimized || _state != 1) return;
     if (DateTime.now().isBefore(_autoPausedUntil)) return;
     if (_panelPin != null) return;
     // Fork: the level held after a stall goes back to YouTube's choice once
     // the wait is over.
     if (_autoFallback != null) {
-      appLogger.d('YouTube auto quality: $_autoFallback held long enough, back to YouTube\'s choice');
-      _autoFallback = null;
-      _send({
-        'cmd': 'frame',
-        'msg': {'plezy': 'quality', 'q': 'auto'},
-      });
+      _autoPending = () {
+        appLogger.d('YouTube auto quality: $_autoFallback held long enough, back to YouTube\'s choice');
+        _autoFallback = null;
+        _send({
+          'cmd': 'frame',
+          'msg': {'plezy': 'quality', 'q': 'auto'},
+        });
+      };
       return;
     }
     // Fork: no raise while another window (a game) is in front: a change
@@ -1369,19 +1370,36 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       up = q;
     }
     if (up == null) return;
-    _autoHeld = up;
-    _autoFrom = _levelHeights.entries.where((e) => e.value == now).map((e) => e.key).firstOrNull;
-    _autoRaisedAt = DateTime.now();
-    _autoExpectBuffering(const Duration(seconds: 6), why: 'after a quality change');
-    appLogger.d('YouTube auto quality: $_quality -> $up (screen fits $target)');
-    _send({
-      'cmd': 'frame',
-      'msg': {'plezy': 'quality', 'q': up},
-    });
+    final from = _levelHeights.entries.where((e) => e.value == now).map((e) => e.key).firstOrNull;
+    final raise = up;
+    if (_autoPending == null) appLogger.d('YouTube auto quality: $raise possible, waits for a pause or seek');
+    _autoPending = () {
+      _autoHeld = raise;
+      _autoFrom = from;
+      _autoRaisedAt = DateTime.now();
+      _autoExpectBuffering(const Duration(seconds: 6), why: 'after a quality change');
+      appLogger.d('YouTube auto quality: $_quality -> $raise (screen fits $target)');
+      _send({
+        'cmd': 'frame',
+        'msg': {'plezy': 'quality', 'q': raise},
+      });
+    };
+  }
+
+  /// Fork: a quality switch Plezy makes empties the buffer and pauses to
+  /// load. Unless it is needed (a stall), it waits for a moment where that
+  /// pause doesn't show: the user pausing or seeking.
+  void Function()? _autoPending;
+
+  void _runAutoPending() {
+    final pending = _autoPending;
+    _autoPending = null;
+    if (pending != null && _wantedQuality == 'auto' && !_audioOnly) pending();
   }
 
   void _onBuffering() {
     final now = DateTime.now();
+    if (now.isAfter(_autoBufferOkUntil)) _autoPending = null;
     _autoSmoothSince = now;
     if (now.isBefore(_autoBufferOkUntil)) return;
     _stalls
@@ -2394,7 +2412,6 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _setPanel(_SidePanel.none);
     final mini = _mini ??= _YouTubeMiniSession(this);
     _focusNode.unfocus();
-    _minimizedAt = DateTime.now();
     setState(() => _minimized = true);
     route.minimized = true;
     VideoMiniPlayer.instance.show(mini);
