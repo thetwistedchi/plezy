@@ -1372,7 +1372,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (up == null) return;
     final from = _levelHeights.entries.where((e) => e.value == now).map((e) => e.key).firstOrNull;
     final raise = up;
-    if (_autoPending == null) appLogger.d('YouTube auto quality: $raise possible, waits for a pause or seek');
+    // Fork: below 1080p the picture is poor enough that a raise is worth
+    // the short pause at once; from 1080p up it waits.
+    final urgent = now < 1080;
+    if (!urgent && _autoPending == null) appLogger.d('YouTube auto quality: $raise possible, waits for a pause or seek');
     _autoPending = () {
       _autoHeld = raise;
       _autoFrom = from;
@@ -1384,11 +1387,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         'msg': {'plezy': 'quality', 'q': raise},
       });
     };
+    if (urgent) _runAutoPending();
   }
 
   /// Fork: a quality switch Plezy makes empties the buffer and pauses to
-  /// load. Unless it is needed (a stall), it waits for a moment where that
-  /// pause doesn't show: the user pausing or seeking.
+  /// load. Unless it is needed (a stall, or a picture below 1080p), it waits
+  /// for a moment where that pause doesn't show: the user pausing or seeking.
   void Function()? _autoPending;
 
   void _runAutoPending() {
