@@ -1,1 +1,0 @@
-- YouTube: opening the comments or another side panel no longer makes the video load again.
