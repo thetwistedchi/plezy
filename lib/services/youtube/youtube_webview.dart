@@ -1194,36 +1194,33 @@ setInterval(function(){
     post(m);
   } catch (e) {}
 }, 250);
-// Fork: while a side panel (comments, queue) makes the view smaller, the
-// player keeps its size and is only scaled down to fit. YouTube picks the
-// quality by the player's size, so it doesn't switch and load anew.
-var lockSize = null, lastSize = null, prevSize = null, resizedAt = 0;
-function frameSize(){ return {w: window.innerWidth, h: window.innerHeight}; }
-function fitLocked(){
+// Fork: the player keeps the largest size it had for this video; a smaller
+// view (side panel, leaving fullscreen, a smaller window, the mini player)
+// only scales it down. YouTube picks the quality by the player's size, so
+// it doesn't switch down and pause to load. A new video starts at the
+// view's size.
+var keepSize = null;
+function viewSize(){ return {w: window.innerWidth, h: window.innerHeight}; }
+function fitKept(){
   var f = document.getElementById('p');
-  if (!f) return;
-  if (!lockSize) { f.style.width = '100%'; f.style.height = '100%'; f.style.transform = ''; return; }
-  var w = window.innerWidth, h = window.innerHeight;
-  var k = Math.min(w / lockSize.w, h / lockSize.h, 1);
-  f.style.width = lockSize.w + 'px';
-  f.style.height = lockSize.h + 'px';
-  f.style.transformOrigin = '0 0';
-  f.style.transform = 'translate(' + ((w - lockSize.w * k) / 2) + 'px,' + ((h - lockSize.h * k) / 2) + 'px) scale(' + k + ')';
-}
-lastSize = frameSize();
-window.addEventListener('resize', function(){
-  prevSize = lastSize; lastSize = frameSize(); resizedAt = Date.now();
-  fitLocked();
-});
-window.chrome.webview.addEventListener('message', function(e){
-  var m = e.data;
-  if (m && m.cmd === 'lockSize') {
-    // The view may already have shrunk when this arrives: then the size
-    // from before that counts.
-    lockSize = !m.on ? null : (Date.now() - resizedAt < 600 && prevSize ? prevSize : frameSize());
-    fitLocked();
+  var v = viewSize();
+  if (!f || v.w < 1 || v.h < 1) return;
+  if (!keepSize || v.w * v.h > keepSize.w * keepSize.h) keepSize = v;
+  if (keepSize.w === v.w && keepSize.h === v.h) {
+    f.style.width = '100%'; f.style.height = '100%'; f.style.transform = '';
     return;
   }
+  var k = Math.min(v.w / keepSize.w, v.h / keepSize.h);
+  f.style.width = keepSize.w + 'px';
+  f.style.height = keepSize.h + 'px';
+  f.style.transformOrigin = '0 0';
+  f.style.transform = 'translate(' + ((v.w - keepSize.w * k) / 2) + 'px,' + ((v.h - keepSize.h * k) / 2) + 'px) scale(' + k + ')';
+}
+window.addEventListener('resize', fitKept);
+fitKept();
+window.chrome.webview.addEventListener('message', function(e){
+  var m = e.data;
+  if (m && m.cmd === 'load') { keepSize = null; fitKept(); }
   if (!player || !ready || !m) return;
   switch (m.cmd) {
     case 'play': player.playVideo(); break;

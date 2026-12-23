@@ -6,7 +6,7 @@ import '../../services/settings_service.dart';
 import '../../widgets/mini_player/video_mini_player.dart';
 import '../../mpv/video.dart' show videoSurfaceDetached;
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show Platform, Socket;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -114,7 +114,7 @@ class YouTubePlayerScreen extends StatefulWidget {
     } else if (resume && queue.length == 1) {
       // Fork: resuming a video last played in a playlist goes on in that
       // playlist, so its next video follows.
-      final restored = _playlistFor(queue.single.id);
+      final restored = playlistFor(queue.single.id);
       if (restored != null) {
         queue = restored.videos;
         startIndex = restored.index;
@@ -159,12 +159,15 @@ class YouTubePlayerScreen extends StatefulWidget {
     );
   }
 
+  // Decoded videos per saved playlist (the Resume card asks on every build).
+  static final _sessionVideos = Expando<List<YouTubeVideo>>();
+
   /// Fork: the saved playlist (newest first) that holds [videoId].
-  static ({List<YouTubeVideo> videos, int index})? _playlistFor(String videoId) {
+  static ({List<YouTubeVideo> videos, int index})? playlistFor(String videoId) {
     for (final session in YouTubeSettings.instance.playlistSessions) {
       final raw = session['videos'];
       if (raw is! List) continue;
-      final videos = [
+      final videos = _sessionVideos[session] ??= [
         for (final e in raw)
           if (e is Map<String, dynamic>) ?YouTubeVideo.fromJson(e),
       ];
@@ -561,6 +564,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             description: page?.description ?? v.description,
           ),
         );
+        // Fork: the Resume card shows the real title, not the placeholder
+        // of a video opened from a link.
+        unawaited(_settings.setLastVideo(_video.toJson()));
       }
     }
     final channelId = _video.channelId;
@@ -677,7 +683,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     // Fork: a pause by the user ends the check that playback started, or it
     // reloaded the player and played on (e.g. pausing the next video in the
     // mini player right after it began).
-    if (command['cmd'] == 'pause') _playCheck?.cancel();
+    if (command['cmd'] == 'pause') {
+      _playCheck?.cancel();
+      for (final t in _fullscreenPlays) {
+        t.cancel();
+      }
+    }
     if (!_webReady) return;
     unawaited(_host.post(jsonEncode(command)));
   }
@@ -744,6 +755,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     );
     setState(() => _webReady = false);
     _showPoster();
+    // Fork: the new page starts at YouTube's choice; what auto quality
+    // held or planned is gone with the old one.
+    _autoHeld = null;
+    _autoFrom = null;
+    _autoFallback = null;
+    _autoPending = null;
+    _stalls.clear();
     try {
       if (fresh) await _host.reset();
       _pauseWhenReady = !wasPlaying;
@@ -930,19 +948,39 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   /// start a fresh browser and play from the same spot.
   void _expectPlayback(Duration wait) {
     _playCheck?.cancel();
-    _playCheck = Timer(wait, () {
+    _playCheck = Timer(wait, () async {
       if (!mounted || _playing || _state == 0 || _recovering) return;
       final last = _lastPlayRecovery;
       if (last != null && DateTime.now().difference(last) < const Duration(minutes: 1)) return;
+      // Fork: without internet a new browser can't help; look again later.
+      if (!await _online()) {
+        appLogger.d('YouTube player: not playing, but offline; no reload');
+        if (mounted && !_playing) _expectPlayback(const Duration(seconds: 15));
+        return;
+      }
+      if (!mounted || _playing || _recovering) return;
       _lastPlayRecovery = DateTime.now();
       unawaited(_recover(fresh: true, play: true, reason: 'playback did not start within ${wait.inSeconds} s'));
     });
+  }
+
+  /// Fork: can YouTube be reached at all (a connection, not only a cached
+  /// name lookup)?
+  static Future<bool> _online() async {
+    try {
+      final socket = await Socket.connect('www.youtube.com', 443, timeout: const Duration(seconds: 3));
+      socket.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void _seek(double seconds) {
     final target = _duration > 0 ? seconds.clamp(0, _duration).toDouble() : math.max(0.0, seconds);
     // Fork: a seek loads anew anyway: a waiting quality switch goes with it.
     _runAutoPending();
+    _seekedByUser = true;
     _send({'cmd': 'seek', 't': target});
     // A seek buffers by itself; that is no sign of a slow line.
     _autoExpectBuffering(const Duration(seconds: 4), why: 'after a seek');
@@ -952,6 +990,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   void _seekBy(double delta) => _seek(_position + delta);
+
+  /// Fork: set by every seek; the account's later position doesn't jump
+  /// over a seek the user made.
+  bool _seekedByUser = false;
 
   void _setVolume(int volume) {
     final v = volume.clamp(0, 100);
@@ -1675,6 +1717,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     return track.name;
   }
 
+  List<Timer> _fullscreenPlays = const [];
+
   Future<void> _toggleFullscreen() async {
     if (!_hasFullscreen) return;
     // Changing the window style briefly hides the WebView, and YouTube
@@ -1693,13 +1737,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _enteredFullscreen = next;
     });
     if (wasPlaying) {
-      for (final delay in const [Duration(milliseconds: 350), Duration(milliseconds: 1200)]) {
-        unawaited(
-          Future<void>.delayed(delay, () {
+      // Fork: as timers, so a pause in the meantime cancels them.
+      for (final t in _fullscreenPlays) {
+        t.cancel();
+      }
+      _fullscreenPlays = [
+        for (final delay in const [Duration(milliseconds: 350), Duration(milliseconds: 1200)])
+          Timer(delay, () {
             if (mounted && !_playing) _send({'cmd': 'play'});
           }),
-        );
-      }
+      ];
     }
   }
 
@@ -1710,10 +1757,6 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   void _setPanel(_SidePanel panel) {
     final opening = _panel == _SidePanel.none && panel != _SidePanel.none;
     final closing = _panel != _SidePanel.none && panel == _SidePanel.none;
-    // Fork: the player keeps its size while a panel is open and is only
-    // scaled down, so YouTube doesn't switch quality and load the video anew.
-    // Sent before the view shrinks.
-    if (opening || closing) _send({'cmd': 'lockSize', 'on': opening});
     setState(() => _panel = panel);
     if (opening) _pinForPanel();
     if (closing) _unpinAfterPanel();
@@ -1725,7 +1768,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   String? _panelPin;
 
   void _pinForPanel() {
-    if (_wantedQuality != 'auto' || _audioOnly) return;
+    // Fork: the embedded player keeps its size (see the player page), so
+    // only YouTube's own watch page needs the pin.
+    if (!_onWatchPage || _wantedQuality != 'auto' || _audioOnly) return;
     final shown = _shownHeight ?? _levelHeights[_quality];
     if (shown == null) return;
     String? pin;
@@ -1927,8 +1972,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   Future<void> _catchUpFromAccount() async {
     final id = _video.id;
     if (!_settings.syncHistory) return;
+    // Fork: a video watched to the end here is being watched again: it
+    // starts at the beginning, whatever the account says.
+    if ((_settings.progressFraction(id) ?? 0) >= 0.95) return;
+    _seekedByUser = false;
     final changed = await YouTubeWebView.syncAccountProgress();
-    if (changed == 0 || !mounted || _video.id != id) return;
+    // Fork: a seek of the user's own (back to the start, too) wins.
+    if (changed == 0 || !mounted || _video.id != id || _seekedByUser) return;
     final at = _settings.resumePosition(id);
     if (at == null || at < _position + 15 || _position > 90) return;
     _seek(at);

@@ -707,12 +707,19 @@ class YouTubeSettings extends ChangeNotifier {
   List<Map<String, dynamic>> get playlistSessions {
     final raw = _prefs?.getString(_kPlaylistSessions);
     if (raw == null) return const [];
+    // Read on every Resume card build: decoded once per change.
+    if (identical(raw, _sessionsRaw) || raw == _sessionsRaw) return _sessions;
+    _sessionsRaw = raw;
     try {
-      return [for (final e in jsonDecode(raw) as List) if (e is Map<String, dynamic>) e];
+      _sessions = [for (final e in jsonDecode(raw) as List) if (e is Map<String, dynamic>) e];
     } catch (_) {
-      return const [];
+      _sessions = const [];
     }
+    return _sessions;
   }
+
+  String? _sessionsRaw;
+  List<Map<String, dynamic>> _sessions = const [];
 
   Future<void> savePlaylistSession(String id, String title, List<Map<String, dynamic>> videos) async {
     await load();
