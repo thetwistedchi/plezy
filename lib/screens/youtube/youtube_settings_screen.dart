@@ -591,6 +591,22 @@ if (p == _Page.account) ...[
                               },
                             ),
                           ),
+                          // Fork: Auto quality waits while another window is in front (Windows).
+                          if (YouTubeWebView.isSupported)
+                            SwitchListTile(
+                              title: Text(YtStrings.raiseOnlyWhenActive),
+                              subtitle: Text(YtStrings.raiseOnlyWhenActiveSub),
+                              value: _settings.raiseQualityOnlyWhenActive,
+                              onChanged: (v) => unawaited(_settings.setRaiseQualityOnlyWhenActive(v)),
+                            ),
+                          // Fork: priority boost for the WebView2 player (Windows).
+                          if (YouTubeWebView.isSupported)
+                            SwitchListTile(
+                              title: Text(YtStrings.smoothWhileGaming),
+                              subtitle: Text(YtStrings.smoothWhileGamingSub),
+                              value: _settings.smoothWhileGaming,
+                              onChanged: (v) => unawaited(_settings.setSmoothWhileGaming(v)),
+                            ),
                         ],
                       ),
                       ],

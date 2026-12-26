@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../focus/dpad_navigator.dart';
@@ -39,6 +40,11 @@ class AppMenuItem<T> extends AppMenuEntry<T> {
   final Color? stateLayerColor;
   final String? semanticLabel;
 
+  /// Fork: opens a second menu beside this row (a submenu) instead of
+  /// closing the menu. Gets the row's rectangle on screen; returns true when
+  /// something was picked there, which closes this menu too.
+  final Future<bool> Function(BuildContext context, Rect row)? submenu;
+
   const AppMenuItem({
     required this.value,
     this.label,
@@ -54,6 +60,7 @@ class AppMenuItem<T> extends AppMenuEntry<T> {
     this.foregroundColor,
     this.stateLayerColor,
     this.semanticLabel,
+    this.submenu,
   }) : assert(label != null || child != null, 'AppMenuItem requires either label or child'),
        assert(subtitle == null || subtitleWidget == null, 'Provide subtitle or subtitleWidget, not both'),
        assert(icon == null || leading == null, 'Provide icon or leading, not both');
@@ -487,11 +494,37 @@ class _AppMenuListState<T> extends State<AppMenuList<T>> {
   }
 
   Widget _buildItem(AppMenuItem<T> item, {required bool initialFocusAssigned}) {
+    final submenu = item.submenu;
+    if (submenu != null) {
+      // Fork: a row that opens a submenu beside it (click, OK, or Right).
+      return Builder(
+        builder: (rowContext) {
+          void open() => unawaited(_openSubmenu(rowContext, submenu));
+          return CallbackShortcuts(
+            bindings: {const SingleActivator(LogicalKeyboardKey.arrowRight): open},
+            child: AppMenuItemTile<T>(
+              item: item,
+              focusNode: initialFocusAssigned ? _initialFocusNode : null,
+              onPressed: item.enabled ? open : null,
+            ),
+          );
+        },
+      );
+    }
     return AppMenuItemTile<T>(
       item: item,
       focusNode: initialFocusAssigned ? _initialFocusNode : null,
       onPressed: item.enabled ? () => widget.onSelected(item.value) : null,
     );
+  }
+
+  Future<void> _openSubmenu(BuildContext rowContext, Future<bool> Function(BuildContext, Rect) submenu) async {
+    final box = rowContext.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final row = box.localToGlobal(Offset.zero) & box.size;
+    final picked = await submenu(context, row);
+    // Something was picked: this menu closes as well.
+    if (picked && mounted) Navigator.pop(context);
   }
 }
 

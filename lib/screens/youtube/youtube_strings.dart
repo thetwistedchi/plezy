@@ -309,10 +309,50 @@ class YtStrings {
   static String get deArrowThumbs => _t('DeArrow: better thumbnails', 'DeArrow: bessere Vorschaubilder');
   static String get deArrowSub =>
       _t('Community replacements for clickbait (dearrow.ajay.app)', 'Community-Ersatz für Clickbait (dearrow.ajay.app)');
+  static String get smoothWhileGaming =>
+      _t('Smooth playback while gaming', 'Flüssige Wiedergabe beim Spielen');
+  static String get smoothWhileGamingSub => _t(
+    'Gives the player a higher priority while a video plays, so a game in full screen doesn\'t make it stutter. Can cost the game a little performance.',
+    'Gibt dem Player eine höhere Priorität, solange ein Video läuft, damit ein Spiel im Vollbild es nicht ruckeln lässt. Kann das Spiel etwas Leistung kosten.',
+  );
+  // Fork: Stats for nerds (⋮ menu).
+  static String get statsForNerds => _t('Stats for nerds', 'Statistiken für Interessierte');
+  static String get hideStatsForNerds => _t('Hide stats for nerds', 'Statistiken ausblenden');
+  static String get nerdViewport => _t('Viewport / frames', 'Ansicht / Frames');
+  static String get nerdResolution => _t('Current / optimal res', 'Aktuelle / optimale Aufl.');
+  static String get nerdColor => _t('Color', 'Farbe');
+  static String get nerdDropped => _t('Dropped frames', 'Verlorene Frames');
+  static String nerdDroppedTotal(int dropped, int total) =>
+      _t('$dropped of $total', '$dropped von $total');
+  static String get nerdDroppedRecent => _t('Recently dropped', 'Zuletzt verloren');
+  static String nerdDroppedLast(int lost, int frames, String percent, int seconds) =>
+      _t('$lost of $frames ($percent %) in $seconds s', '$lost von $frames ($percent %) in $seconds s');
+  static String get nerdConnection => _t('Connection speed', 'Verbindung');
+  static String get nerdNetwork => _t('Network activity', 'Netzwerkaktivität');
+  static String get nerdBuffer => _t('Buffer health', 'Puffer');
+  static String get nerdVolume => _t('Volume / normalized', 'Lautstärke / normalisiert');
+  static String get nerdChosen => _t('chosen', 'gewählt');
+  static String nerdAutoRaised(String level) => _t('auto, raised to $level', 'Auto, erhöht auf $level');
+  static String nerdAutoFallback(String level) =>
+      _t('auto, held at $level after a stall', 'Auto, nach Stocken bei $level gehalten');
+  static String get nerdAutoYouTube => _t("auto, YouTube's choice", 'Auto, Wahl von YouTube');
+  static String get nerdPriority => _t('Player priority', 'Player-Priorität');
+  static String get nerdRaised => _t('raised (smooth playback while gaming)', 'erhöht (flüssige Wiedergabe beim Spielen)');
+  static String get nerdNormal => _t('normal', 'normal');
+  static String get nerdWindow => _t('Plezy window', 'Plezy-Fenster');
+  static String get nerdActive => _t('active', 'aktiv');
+  static String get nerdBackground => _t('in the background', 'im Hintergrund');
+  static String get raiseOnlyWhenActive =>
+      _t('Raise quality only while Plezy is active', 'Qualität nur erhöhen, während Plezy aktiv ist');
+  static String get raiseOnlyWhenActiveSub => _t(
+    'Auto quality waits with a higher quality while another window, like a game, is in front. A switch briefly empties the buffer.',
+    'Auto-Qualität wartet mit einer höheren Qualität, solange ein anderes Fenster, etwa ein Spiel, im Vordergrund ist. Ein Wechsel leert kurz den Puffer.',
+  );
   static String get returnDislikes => _t('Return YouTube Dislike', 'Return YouTube Dislike');
   static String get returnDislikesSub =>
       _t('Estimated dislike counts (returnyoutubedislike.com)', 'Geschätzte Dislikes (returnyoutubedislike.com)');
-  static String get historySync => _t('Add watched videos to my YouTube history', 'Gesehene Videos zu meinem YouTube-Verlauf hinzufügen');
+  static String get historySync =>
+      _t('Sync watched videos and progress with my YouTube account', 'Gesehene Videos und Fortschritt mit meinem YouTube-Konto abgleichen');
   static String get historySyncSub => _t(
     'YouTube does not record videos played in the app. With this on, every video you watched for at least 30 seconds is reported to your YouTube history through the sign-in with a code, with the point where you stopped. Videos watched in the app before are added too. It also works the other way: where you got further on another device, Continue watching picks up from there.',
     'YouTube zeichnet in der App abgespielte Videos nicht auf. Ist dies an, wird jedes Video, das du mindestens 30 Sekunden geschaut hast, über die Anmeldung mit Code an deinen YouTube-Verlauf gemeldet, mit der Stelle, an der du aufgehört hast. Zuvor in der App geschaute Videos kommen auch dazu. Das geht auch umgekehrt: Wo du auf einem anderen Gerät weiter gekommen bist, setzt „Weiterschauen“ dort an.',
@@ -554,6 +594,22 @@ class YtStrings {
   static String nextInNamedPlaylist(String title) => _t('Next in: $title', 'Weiter in: $title');
   static String get nextInPlaylist => _t('Next in playlist', 'Weiter in der Playlist');
   static String get accountWatchLater => _t('YouTube Watch later', 'YouTube: Später ansehen');
+  static String get downloadVideo => _t('Download for offline viewing', 'Zum Offline-Ansehen herunterladen');
+  static String downloadQuality(String q) => switch (q) {
+    'best' => _t('Best quality (up to 4K)', 'Beste Qualität (bis 4K)'),
+    'p1080' => _t('1080p', '1080p'),
+    'p720' => _t('720p (smaller file)', '720p (kleinere Datei)'),
+    _ => _t('Sound only (M4A)', 'Nur Ton (M4A)'),
+  };
+  static String get downloadNeedsFfmpeg => _t(
+    'YouTube delivers picture and sound separately in good quality. To join them, Plezy needs ffmpeg, downloaded once (about 100 MB). Without it, only a lower quality is saved.',
+    'YouTube liefert Bild und Ton in guter Qualität getrennt. Zum Zusammenfügen braucht Plezy ffmpeg, das einmalig geladen wird (etwa 100 MB). Ohne ffmpeg wird nur eine niedrigere Qualität gespeichert.',
+  );
+  static String get downloadStarted => _t(
+    'Download started. It shows under Browser › Downloads.',
+    'Download gestartet. Er erscheint unter Browser › Downloads.',
+  );
+  static String get addAllToQueue => _t('Add all to the queue', 'Alle zur Warteschlange hinzufügen');
   static String get addToAccountWatchLater => _t('Add to YouTube Watch later', 'Zu „Später ansehen“ auf YouTube hinzufügen');
   static String get inAccountWatchLater => _t('In YouTube Watch later', 'In „Später ansehen“ auf YouTube');
   static String get accountWatchLaterAdding => _t('Adding to YouTube Watch later…', 'Wird zu „Später ansehen“ hinzugefügt…');
@@ -601,6 +657,10 @@ class YtStrings {
   static String imported(int n) => _t('$n channels imported.', '$n Kanäle importiert.');
   static String added(String title) => _t('Added $title.', '$title hinzugefügt.');
   static String get alreadyFollowed => _t('You already follow this channel.', 'Du folgst diesem Kanal bereits.');
+  static String get volumeBoostUnavailable =>
+      _t('Volume above 100 % is not available here.', 'Lautstärke über 100 % ist hier nicht verfügbar.');
+  static String get videoChannelUnknown =>
+      _t('The channel of this video could not be found.', 'Der Kanal dieses Videos wurde nicht gefunden.');
   static String get channelNotFound => _t('Channel not found. Check the link or handle.',
       'Kanal nicht gefunden. Prüfe den Link oder das Handle.');
   static String get removeChannel => _t('Remove', 'Entfernen');

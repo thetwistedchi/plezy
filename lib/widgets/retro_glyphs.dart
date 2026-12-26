@@ -243,6 +243,9 @@ abstract final class RetroGlyphs {
   static const _gamepad = '<path d="M9.5 3.5h5v5l-2.5 2.5-2.5-2.5ZM9.5 20.5h5v-5L12 13l-2.5 2.5Z"/>|<path d="M3.5 9.5v5h5L11 12 8.5 9.5ZM20.5 9.5v5h-5L13 12l2.5-2.5Z"/>';
   static const _gridView = '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>|<rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/>';
   static const _hardware = '<path d="M5 10.5V6a2 2 0 0 1 2-2h7l4 4v2.5"/>|<path d="M4 10.5h16M12 10.5v9M9 19.5h6"/>';
+  static const _dice = '<rect x="4" y="4" width="16" height="16" rx="3.5"/>|<circle cx="8.5" cy="8.5" r="1.2"/><circle cx="15.5" cy="8.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="8.5" cy="15.5" r="1.2"/><circle cx="15.5" cy="15.5" r="1.2"/>';
+  static const _fourK = '<rect x="3" y="5" width="18" height="14" rx="2.5"/>|<path d="M9.5 9v6M9.5 9 6.5 13.2h4.3M13.5 9v6M17.5 9l-3.8 3 3.8 3"/>';
+  static const _filterSets = '<path d="M3.5 5h12l-4.5 5.6V17l-3-1.5v-4.9Z"/>|<path d="M16.5 11h4v9l-2-1.6-2 1.6Z"/>';
   static const _hd = '<rect x="3" y="5" width="18" height="14" rx="2.5"/>|<path d="M7 9v6M10 9v6M7 12h3M13 9h2a3 3 0 0 1 0 6h-2Z"/>';
   static const _hdr = '<path d="M3.5 9v6M7 9v6M3.5 12H7M10 9h1.5a3 3 0 0 1 0 6H10Z"/>|<path d="M16.5 15V9h2a1.8 1.8 0 0 1 0 3.6h-2M18.6 12.6 20.5 15"/>';
   static const _hdrOff = '<path d="M3.5 9v6M7 9v6M3.5 12H7M10 9h1.5a3 3 0 0 1 0 6H10Z"/>|<path d="M3 3.5l18 17"/>';
@@ -324,6 +327,9 @@ abstract final class RetroGlyphs {
     Symbols.grid_view_rounded: _gridView,
     Symbols.hardware_rounded: _hardware,
     Symbols.hd_rounded: _hd,
+    Symbols.four_k_rounded: _fourK,
+    Symbols.casino_rounded: _dice,
+    Symbols.bookmark_manager_rounded: _filterSets,
     Symbols.hdr_on_rounded: _hdr,
     Symbols.hdr_strong_rounded: _hdr,
     Symbols.hdr_off_rounded: _hdrOff,

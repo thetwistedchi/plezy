@@ -370,7 +370,7 @@ class YouTubeService extends ChangeNotifier {
           v.duration < Duration(minutes: settings.minMinutes)) {
         return false;
       }
-      if (settings.isHidden(v.id) || settings.isMuted(v.channelId)) return false;
+      if (settings.isHidden(v.id) || settings.isMuted(v.channelId, v.channelTitle)) return false;
       if (settings.matchesTitleFilter(v.title)) return false;
       switch (filter) {
         case YouTubeFilter.all:
@@ -545,6 +545,8 @@ class YouTubeService extends ChangeNotifier {
         description: details['shortDescription'] as String?,
         channelId: details['channelId'] as String?,
         channelTitle: details['author'] as String?,
+        title: details['title'] as String?,
+        lengthSeconds: int.tryParse(details['lengthSeconds']?.toString() ?? ''),
       );
     } catch (e) {
       appLogger.d('YouTube watch page failed for $videoId: $e');
@@ -1752,7 +1754,13 @@ class YtWatchInfo {
     required this.description,
     this.channelId,
     this.channelTitle,
+    this.title,
+    this.lengthSeconds,
   });
+
+  /// Fork: title and length, for videos opened from a link.
+  final String? title;
+  final int? lengthSeconds;
 
   /// Fork: the uploader, for videos that came without it (TV lists).
   final String? channelId;

@@ -2530,6 +2530,12 @@ class Translations$videoControls$en {
 	/// en: '${label} (Forced)'
 	String forcedTrack({required Object label}) => '${label} (Forced)';
 
+	/// en: 'detected'
+	String get languageDetected => 'detected';
+
+	/// en: 'Multiple languages'
+	String get languageMultiple => 'Multiple languages';
+
 	/// en: 'Subtitles: Off'
 	String get osdSubtitlesOff => 'Subtitles: Off';
 
@@ -8991,6 +8997,8 @@ extension on Translations {
 			'videoControls.subtitleTrack' => ({required Object n}) => 'Track ${n}',
 			'videoControls.subtitleFile' => ({required Object name}) => 'Subtitle ${name}',
 			'videoControls.forcedTrack' => ({required Object label}) => '${label} (Forced)',
+			'videoControls.languageDetected' => 'detected',
+			'videoControls.languageMultiple' => 'Multiple languages',
 			'videoControls.osdSubtitlesOff' => 'Subtitles: Off',
 			'videoControls.osdSubtitles' => ({required Object track}) => 'Subtitles: ${track}',
 			'videoControls.osdAudio' => ({required Object track}) => 'Audio: ${track}',

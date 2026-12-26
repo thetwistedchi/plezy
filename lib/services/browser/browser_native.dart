@@ -218,8 +218,28 @@ class BrowserNative {
   /// Android: moves a downloaded video into Movies/Plezy; returns where it
   /// is now (a content URI, or a file path before Android 10). Throws when
   /// it couldn't be saved.
-  Future<String> saveVideo(String path, String name, String mime) async =>
-      (await _channel.invokeMethod<String>('saveVideo', {'path': path, 'name': name, 'mime': mime}))!;
+  ///
+  /// Fork: [extras] (subtitle files) are saved next to it under the same
+  /// name as the video ended up with, plus their `suffix` (".de.srt").
+  Future<String> saveVideo(
+    String path,
+    String name,
+    String mime, {
+    List<({String path, String suffix, String mime})> extras = const [],
+  }) async => (await _channel.invokeMethod<String>('saveVideo', {
+    'path': path,
+    'name': name,
+    'mime': mime,
+    'extras': [
+      for (final e in extras) {'path': e.path, 'suffix': e.suffix, 'mime': e.mime},
+    ],
+  }))!;
+
+  /// Fork, Android: joins picture and sound files into one MP4 (or WebM for
+  /// VP8/VP9 with Opus/Vorbis) with the system's muxer, without re-encoding.
+  /// [output] has no extension; returns the written file, or null.
+  Future<String?> muxVideo(List<String> inputs, String output) =>
+      _channel.invokeMethod<String>('muxVideo', {'inputs': inputs, 'output': output}).catchError((_) => null);
 
   /// Android: opens a video saved by [saveVideo] in the app chosen for it.
   Future<bool> openVideo(String location, String mime) async =>

@@ -7,6 +7,7 @@ import '../../../focus/dpad_navigator.dart';
 import '../../../mpv/mpv.dart';
 import '../../../media/media_source_info.dart';
 import '../../../services/sleep_timer_service.dart';
+import '../../../services/subtitle_language_detection_service.dart';
 import '../../../utils/platform_detector.dart';
 import '../../../utils/quality_preset_labels.dart';
 import '../../../i18n/strings.g.dart';
@@ -430,7 +431,9 @@ class TrackChapterControls extends StatelessWidget {
       values.add(
         TrackLabelBuilder.subtitleLabel(
           title: subtitle.title,
-          language: subtitle.language,
+          detectedLanguage: SubtitleLanguageDetectionService.instance.detectedLanguageFor(subtitle),
+          uri: subtitle.uri,
+          language: SubtitleLanguageDetectionService.instance.chosenLanguageFor(subtitle) ?? subtitle.language,
           codec: subtitle.codec,
           forced: subtitle.isForced,
           index: index < 0 ? 0 : index,

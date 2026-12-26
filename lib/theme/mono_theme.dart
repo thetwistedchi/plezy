@@ -457,7 +457,9 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform}) {
 InputDecorationTheme _inputDecorationTheme(Color text, Color textMuted) {
   final unfocusedFill = text.withValues(alpha: 0.08);
   final focusedFill = text.withValues(alpha: 0.18);
-  const border = OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12)), borderSide: BorderSide.none);
+  // Fork: a filled border (not an outline), so a field's label floats
+  // inside the field instead of onto its top edge.
+  const border = _RoundedFillBorder(BorderRadius.all(Radius.circular(12)));
   return InputDecorationTheme(
     filled: true,
     fillColor: WidgetStateColor.resolveWith(
@@ -470,6 +472,49 @@ InputDecorationTheme _inputDecorationTheme(Color text, Color textMuted) {
     focusedBorder: border,
     hintStyle: TextStyle(color: textMuted),
   );
+}
+
+/// Fork: the rounded fill of text fields, without a line. Not an outline
+/// border: [InputDecorator] then keeps a floating label inside the fill
+/// (like Material's filled fields) instead of cutting it into the top edge.
+class _RoundedFillBorder extends InputBorder {
+  const _RoundedFillBorder(this.radius) : super(borderSide: BorderSide.none);
+
+  final BorderRadius radius;
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  _RoundedFillBorder copyWith({BorderSide? borderSide}) => _RoundedFillBorder(radius);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(radius.toRRect(rect));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(radius.toRRect(rect));
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0.0,
+    double gapPercentage = 0.0,
+    TextDirection? textDirection,
+  }) {}
+
+  @override
+  ShapeBorder scale(double t) => _RoundedFillBorder(radius * t);
+
+  @override
+  bool operator ==(Object other) => other is _RoundedFillBorder && other.radius == radius;
+
+  @override
+  int get hashCode => radius.hashCode;
 }
 
 /// Fork: chips (filters, groups, film series) in the retrowave theme.

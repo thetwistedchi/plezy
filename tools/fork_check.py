@@ -209,6 +209,18 @@ def check_settings_backup() -> None:
             report(path, line, f"pref {name} is not in the settings backup list (or add it to BACKUP_EXEMPT in fork_check.py)")
 
 
+def check_settings_search_index() -> None:
+    """The index of the Settings search box must match the settings screens
+    (tools/gen_settings_search.py)."""
+    import subprocess
+    gen = pathlib.Path(__file__).resolve().parent / "gen_settings_search.py"
+    if not gen.exists():
+        return
+    result = subprocess.run([sys.executable, str(gen), "--check"], capture_output=True, text=True)
+    if result.returncode != 0:
+        report(gen, 1, result.stdout.strip() or "settings search index check failed")
+
+
 def check_getter_arrow() -> None:
     """A getter written `get x = ...` instead of `get x => ...` (a replace that
     dropped the arrow) breaks the whole file."""
@@ -245,6 +257,7 @@ def main() -> int:
     check_when_complete()
     check_if_case_and()
     check_settings_backup()
+    check_settings_search_index()
     check_getter_arrow()
     check_conditional_null_index()
     check_release_notes()

@@ -10,6 +10,8 @@ import '../utils/future_extensions.dart';
 import '../utils/app_logger.dart';
 import '../utils/language_codes.dart';
 import '../utils/subtitle_forced_semantics.dart';
+import '../utils/track_label_builder.dart' show effectiveTrackLanguage;
+import 'subtitle_language_detection_service.dart';
 import 'subtitle_preference.dart';
 import 'retrowave/library_language_rules.dart';
 import 'retrowave/series_skip.dart';
@@ -727,6 +729,22 @@ class TrackSelectionService {
     return null;
   }
 
+  /// Fork: tagged tracks first; only when none matches, untagged tracks by
+  /// the language their name, file name or a saved guess gives them.
+  T? _findTrackByLanguageWithHints<T>(
+    List<T> tracks,
+    String preferredLanguage,
+    String? Function(T) getLanguage,
+    String? Function(T) getEffectiveLanguage,
+  ) =>
+      _findTrackByPreferredLanguage(tracks, preferredLanguage, getLanguage) ??
+      _findTrackByPreferredLanguage(tracks, preferredLanguage, getEffectiveLanguage);
+
+  static String? _audioHintLanguage(AudioTrack t) => effectiveTrackLanguage(language: t.language, title: t.title);
+
+  static String? _subtitleHintLanguage(SubtitleTrack t) =>
+      SubtitleLanguageDetectionService.instance.effectiveLanguageFor(t);
+
   /// Generic track matching for audio and subtitle tracks
   /// Returns the best matching track based on hierarchical criteria:
   /// 1. Exact match (id + title + language)
@@ -768,7 +786,12 @@ class TrackSelectionService {
     if (availableTracks.isEmpty || !profile.autoSelectAudio) return null;
     final preferredLanguage = _preferredLanguage(profile, isAudio: true);
     if (preferredLanguage == null) return null;
-    return _findTrackByPreferredLanguage<AudioTrack>(availableTracks, preferredLanguage, (t) => t.language);
+    return _findTrackByLanguageWithHints<AudioTrack>(
+      availableTracks,
+      preferredLanguage,
+      (t) => t.language,
+      _audioHintLanguage,
+    );
   }
 
   SubtitleTrack? _findSubtitleTrackByProfile(
@@ -780,7 +803,12 @@ class TrackSelectionService {
     if (candidates.isEmpty) return null;
     final preferredLanguage = _preferredLanguage(profile, isAudio: false);
     if (preferredLanguage == null) return null;
-    return _findTrackByPreferredLanguage<SubtitleTrack>(candidates, preferredLanguage, (track) => track.language);
+    return _findTrackByLanguageWithHints<SubtitleTrack>(
+      candidates,
+      preferredLanguage,
+      (track) => track.language,
+      _subtitleHintLanguage,
+    );
   }
 
   SubtitleTrack? _findDefaultSubtitleTrack(List<SubtitleTrack> availableTracks) {
@@ -989,7 +1017,12 @@ class TrackSelectionService {
 
     // Fork: the library's audio language.
     if (_libraryRule?.audio case final language?) {
-      final ruled = _findTrackByPreferredLanguage<AudioTrack>(availableTracks, language, (t) => t.language);
+      final ruled = _findTrackByLanguageWithHints<AudioTrack>(
+        availableTracks,
+        language,
+        (t) => t.language,
+        _audioHintLanguage,
+      );
       if (ruled != null) return TrackSelectionResult(ruled, TrackSelectionPriority.profile);
     }
 
@@ -1116,7 +1149,9 @@ class TrackSelectionService {
 
     // Fork: the library's subtitle language, full subtitles before forced.
     if (_libraryRule?.subtitle case final language?) {
-      final matching = availableTracks.where((t) => languageMatches(t.language, language));
+      var matching = availableTracks.where((t) => languageMatches(t.language, language));
+      // Fork: untagged tracks by their name, file name or saved guess.
+      if (matching.isEmpty) matching = availableTracks.where((t) => languageMatches(_subtitleHintLanguage(t), language));
       final ruled = matching.where((t) => !t.effectiveForced).firstOrNull ?? matching.firstOrNull;
       if (ruled != null) return TrackSelectionResult(ruled, TrackSelectionPriority.profile);
     }

@@ -52,6 +52,7 @@ import '../widgets/media_card.dart';
 import '../widgets/media_rating_badge.dart';
 import '../widgets/ratings_links_row.dart';
 import '../services/ratings/title_links_service.dart';
+import '../services/ratings/ratings_snapshot.dart';
 import '../utils/external_ids.dart';
 import '../widgets/fitted_metadata_line.dart';
 import '../i18n/retro_strings.dart';
@@ -64,7 +65,9 @@ import '../widgets/cycling_media_backdrop.dart';
 import '../widgets/optimized_media_image.dart';
 import '../utils/media_image_helper.dart';
 import '../utils/media_quality_labels.dart';
+import '../services/jellyfin_client.dart';
 import '../services/plex_client.dart';
+import '../services/subtitle_language_detection_service.dart';
 import '../media/media_server_client.dart';
 import '../services/media_list_playback_launcher.dart';
 import '../utils/content_utils.dart';
@@ -514,6 +517,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   final Map<String, MediaAudioTrack> _pickedAudioRows = {};
   final Map<String, MediaSubtitleTrack?> _pickedSubtitleRows = {};
   Map<String, TitleLink> _fetchedTitleLinks = const {};
+
+  /// Fork: when the scores shown were fetched (a saved copy at first).
+  DateTime? _ratingsUpdatedAt;
 
   // Inline season tabs
   int _selectedSeasonIndex = 0;
@@ -1021,6 +1027,21 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     );
     if (_metadata.isMovie && ids.imdb != null) unawaited(_loadFilmSeries(client, ids.imdb!));
     if (_metadata.isMovie) unawaited(_loadBoxOffice(ids));
+    // Fork: the scores as last fetched, at once; fresh ones follow.
+    final snapshotKey = RatingsSnapshot.keyFor(_metadata.kind, ids);
+    if (snapshotKey != null) {
+      final saved = await RatingsSnapshot.read(snapshotKey);
+      if (saved != null && _canUseDetail && _fetchedTitleLinks.isEmpty) {
+        final bySource = {for (final r in saved.ratings) r.source: r};
+        setState(() {
+          _fetchedTitleLinks = {
+            for (final link in _titleLinksFor(_metadata))
+              if (bySource[link.source] case final rating?) link.source: link.withRating(rating),
+          };
+          _ratingsUpdatedAt = saved.at;
+        });
+      }
+    }
     final fetched = await TitleLinksService.instance.withFetchedScores(
       _titleLinksFor(_metadata),
       kind: _metadata.kind,
@@ -1030,7 +1051,11 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       isAnime: _metadata.genres?.any((g) => g.toLowerCase() == 'anime') ?? false,
     );
     if (!_canUseDetail) return;
-    setState(() => _fetchedTitleLinks = {for (final link in fetched) link.source: link});
+    setState(() {
+      _fetchedTitleLinks = {for (final link in fetched) link.source: link};
+      _ratingsUpdatedAt = DateTime.now();
+    });
+    if (snapshotKey != null) unawaited(RatingsSnapshot.write(snapshotKey, [for (final link in fetched) ?link.rating]));
     // The poster shows this same median from now on.
     RatingMedianCache.instance.storeFromDetail(
       _metadata,
@@ -1148,10 +1173,55 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                         MaterialPageRoute<void>(builder: (_) => MediaDetailScreen(metadata: entry.owned!)),
                       ),
               ),
+            // Fork: the missing parts onto the watchlist in one go.
+            if (_missingSeriesParts(series).isNotEmpty &&
+                Provider.of<CatalogSourcesProvider?>(context, listen: false)?.watchlistCapableSource != null)
+              ActionChip(
+                avatar: AppIcon.retro(Symbols.bookmark_add_rounded, size: 16),
+                label: Text(RetroStrings.filmSeriesWatchlistMissing),
+                onPressed: _addMissingSeriesToWatchlist,
+              ),
           ],
         ),
       ],
     );
+  }
+
+  static List<FilmSeriesPart> _missingSeriesParts(
+    ({String name, List<({FilmSeriesPart part, MediaItem? owned})> parts}) series,
+  ) => [
+    for (final entry in series.parts)
+      if (entry.owned == null && (entry.part.imdb?.isNotEmpty ?? false)) entry.part,
+  ];
+
+  bool _addingSeriesToWatchlist = false;
+
+  Future<void> _addMissingSeriesToWatchlist() async {
+    final series = _filmSeries;
+    final source = Provider.of<CatalogSourcesProvider?>(context, listen: false)?.watchlistCapableSource;
+    if (series == null || source == null || _addingSeriesToWatchlist) return;
+    _addingSeriesToWatchlist = true;
+    var added = 0;
+    try {
+      for (final part in _missingSeriesParts(series)) {
+        try {
+          final ids = await source.resolveItemIds(MediaKind.movie, ExternalIds(imdb: part.imdb));
+          if (ids == null) continue;
+          await source.addToWatchlist(MediaKind.movie, ids);
+          added++;
+        } catch (e) {
+          appLogger.d('Film series: ${part.title} not added to the watchlist', error: e);
+        }
+      }
+    } finally {
+      _addingSeriesToWatchlist = false;
+    }
+    if (!mounted) return;
+    if (added > 0) {
+      showSuccessSnackBar(context, RetroStrings.filmSeriesWatchlistAdded(added));
+    } else {
+      showErrorSnackBar(context, t.explore.watchlistUpdateFailed);
+    }
   }
 
   /// Fork: German voice actors for the cast, fetched once per title and
@@ -4108,7 +4178,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                               if (!isTv && _titleLinksFor(metadata).isNotEmpty) ...[
                                 Text(t.discover.ratingsAndLinks, style: sectionTitleStyle),
                                 const SizedBox(height: 12),
-                                RatingsLinksRow(links: _titleLinksFor(metadata)),
+                                RatingsLinksRow(links: _titleLinksFor(metadata), updatedAt: _ratingsUpdatedAt),
                                 const SizedBox(height: 20),
                               ],
 

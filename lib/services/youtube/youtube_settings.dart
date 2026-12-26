@@ -55,6 +55,7 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kCacheLimitMb = 'youtube_player_cache_mb';
   static const _kProgress = 'youtube_progress';
   static const _kLastVideo = 'youtube_last_video';
+  static const _kPlaylistSessions = 'youtube_playlist_sessions';
   static const _kResumeDismissed = 'youtube_resume_dismissed';
   static const _kQuality = 'youtube_preferred_quality';
   static const _kSpeed = 'youtube_playback_speed';
@@ -75,6 +76,8 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kDeArrowTitles = 'youtube_dearrow_titles';
   static const _kDeArrowThumbs = 'youtube_dearrow_thumbnails';
   static const _kRyd = 'youtube_return_dislikes';
+  static const _kSmoothGaming = 'youtube_smooth_while_gaming';
+  static const _kRaiseActiveOnly = 'youtube_raise_quality_active_only';
   static const _kHistorySync = 'youtube_history_sync';
   static const _kHistorySynced = 'youtube_history_synced';
   static const _kHiddenButtons = 'youtube_hidden_player_buttons';
@@ -183,6 +186,13 @@ class YouTubeSettings extends ChangeNotifier {
     }
     _hiddenVideos = (prefs.getStringList(_kHiddenVideos) ?? const <String>[]).toSet();
     _mutedChannels = _readMap(prefs.getString(_kMutedChannels));
+    // Fork: an entry without a channel id (muted from a TV tile) becomes a
+    // name entry.
+    final unnamed = _mutedChannels.remove('');
+    if (unnamed != null) {
+      if (unnamed.isNotEmpty) _mutedChannels[_nameKey(unnamed)] = unnamed;
+      unawaited(prefs.setString(_kMutedChannels, jsonEncode(_mutedChannels)));
+    }
     _favoriteChannels = _readMap(prefs.getString(_kFavoriteChannels));
     _hiddenComments = (prefs.getStringList(_kHiddenComments) ?? const <String>[]).toSet();
     _hiddenCommenters = _readMap(prefs.getString(_kHiddenCommenters));
@@ -271,9 +281,24 @@ class YouTubeSettings extends ChangeNotifier {
   Future<void> setDeArrowThumbnails(bool v) => _setBool(_kDeArrowThumbs, v);
   Future<void> setReturnDislikes(bool v) => _setBool(_kRyd, v);
 
+  /// Fork: while a video plays, the player's browser processes get a higher
+  /// CPU and GPU priority, so a full-screen game doesn't make it stutter
+  /// (Windows).
+  bool get smoothWhileGaming => _prefs?.getBool(_kSmoothGaming) ?? true;
+  Future<void> setSmoothWhileGaming(bool v) => _setBool(_kSmoothGaming, v);
+
+  /// Fork: Auto quality raises the level only while the app is the active
+  /// window; a change empties the buffer, and a game in front keeps the PC
+  /// busy.
+  bool get raiseQualityOnlyWhenActive => _prefs?.getBool(_kRaiseActiveOnly) ?? true;
+  Future<void> setRaiseQualityOnlyWhenActive(bool v) => _setBool(_kRaiseActiveOnly, v);
+
   /// Adds watched videos to the account's YouTube history (a report through
-  /// the sign-in with a code, see YouTubeWebView.addToHistory). Off by default.
-  bool get syncHistory => _prefs?.getBool(_kHistorySync) ?? false;
+  /// the sign-in with a code, see YouTubeWebView.addToHistory) and takes
+  /// over positions reached on other devices. Fork: on unless switched off
+  /// (it only acts with the sign-in with a code); off on one device meant
+  /// that device neither told nor heard how far a video got.
+  bool get syncHistory => _prefs?.getBool(_kHistorySync) ?? true;
   Future<void> setSyncHistory(bool v) => _setBool(_kHistorySync, v);
 
   /// Videos already added to the YouTube history (kept to the last 3000).
@@ -332,7 +357,14 @@ class YouTubeSettings extends ChangeNotifier {
   Future<void> setNotifyFavorites(bool v) => _setBool(_kNotify, v);
 
   bool isHidden(String videoId) => _hiddenVideos.contains(videoId);
-  bool isMuted(String channelId) => _mutedChannels.containsKey(channelId);
+  /// Fork: a channel muted from a list that didn't know its id (TV tiles)
+  /// is kept by name; an empty id never matches (one such entry had hidden
+  /// every video without an id).
+  bool isMuted(String channelId, [String? title]) =>
+      (channelId.isNotEmpty && _mutedChannels.containsKey(channelId)) ||
+      (title != null && title.isNotEmpty && _mutedChannels.containsKey(_nameKey(title)));
+
+  static String _nameKey(String title) => 'name:${title.toLowerCase()}';
   bool isFavorite(String channelId) => _favoriteChannels.containsKey(channelId);
   Map<String, String> get mutedChannels => Map.unmodifiable(_mutedChannels);
   Map<String, String> get favoriteChannels => Map.unmodifiable(_favoriteChannels);
@@ -389,6 +421,10 @@ class YouTubeSettings extends ChangeNotifier {
 
   Future<void> setMuted(String channelId, String title, bool muted) async {
     await load();
+    if (channelId.isEmpty) {
+      if (title.isEmpty) return;
+      channelId = _nameKey(title);
+    }
     if (muted) {
       _mutedChannels[channelId] = title;
     } else {
@@ -631,7 +667,8 @@ class YouTubeSettings extends ChangeNotifier {
 
   Future<void> setPlayerVolume(int value) async {
     await load();
-    await _prefs!.setInt(_kVolume, value.clamp(0, 100));
+    // Fork: up to 150 % (boost in the player).
+    await _prefs!.setInt(_kVolume, value.clamp(0, 150));
   }
 
   Future<void> setRefreshMinutes(int value) async {
@@ -663,6 +700,35 @@ class YouTubeSettings extends ChangeNotifier {
     _lastVideo = json;
     await _prefs!.setString(_kLastVideo, jsonEncode(json));
     notifyListeners();
+  }
+
+  /// Fork: the playlists played last (newest first, up to 5), each with its
+  /// id, title and videos (as `YouTubeVideo.toJson`), so resuming one of its
+  /// videos later continues in the playlist.
+  List<Map<String, dynamic>> get playlistSessions {
+    final raw = _prefs?.getString(_kPlaylistSessions);
+    if (raw == null) return const [];
+    // Read on every Resume card build: decoded once per change.
+    if (identical(raw, _sessionsRaw) || raw == _sessionsRaw) return _sessions;
+    _sessionsRaw = raw;
+    try {
+      _sessions = [for (final e in jsonDecode(raw) as List) if (e is Map<String, dynamic>) e];
+    } catch (_) {
+      _sessions = const [];
+    }
+    return _sessions;
+  }
+
+  String? _sessionsRaw;
+  List<Map<String, dynamic>> _sessions = const [];
+
+  Future<void> savePlaylistSession(String id, String title, List<Map<String, dynamic>> videos) async {
+    await load();
+    final sessions = [
+      {'id': id, 'title': title, 'videos': videos.length > 500 ? videos.sublist(0, 500) : videos},
+      ...playlistSessions.where((s) => s['id'] != id).take(4),
+    ];
+    await _prefs!.setString(_kPlaylistSessions, jsonEncode(sessions));
   }
 
   /// Videos whose Resume card was dismissed (kept small).

@@ -44,6 +44,9 @@ class YouTubeWebPlugin : public flutter::Plugin {
   void Dispose();
   void UpdateBounds();
   void SendEvent(const std::string& type, const std::string& data);
+  // Fork: raises (or resets) the priority of the player's GPU and renderer
+  // processes, per boost_.
+  void ApplyBoost();
 
   // The sign-in page (and cookie / cache housekeeping): a second, interactive
   // WebView on the same browser profile, separate from the player so a
@@ -69,6 +72,8 @@ class YouTubeWebPlugin : public flutter::Plugin {
   EventRegistrationToken new_window_token_{};
   EventRegistrationToken process_failed_token_{};
   EventRegistrationToken navigation_token_{};
+  EventRegistrationToken process_infos_token_{};
+  bool boost_ = false;
   // Bumped on dispose so callbacks of a torn-down WebView do nothing.
   int generation_ = 0;
 

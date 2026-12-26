@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../media/media_source_info.dart';
 import '../../../mpv/mpv.dart';
 import '../../../services/playback_subtitle_resolver.dart';
+import '../../../services/subtitle_language_detection_service.dart';
 import '../../../services/track_selection_service.dart';
+import '../../../i18n/retro_strings.dart';
 import '../../../i18n/strings.g.dart';
+import '../../../utils/dialogs.dart';
 import '../../../utils/track_label_builder.dart';
 import '../../../widgets/app_icon.dart';
 import '../../../widgets/focusable_list_tile.dart';
@@ -375,11 +380,53 @@ class _SubtitleColumn extends StatelessWidget {
 
     final selectedIndex = isOffSelected ? null : tracks.indexWhere((t) => t.id == selectedSub.id) + 1;
 
+    final detection = SubtitleLanguageDetectionService.instance..detectAll(tracks);
+
+    // Rebuilds when a language guess for an untagged sidecar arrives.
+    return ValueListenableBuilder<int>(
+      valueListenable: detection.revision,
+      builder: (context, _, _) => _buildColumn(
+        context,
+        detection: detection,
+        isOffSelected: isOffSelected,
+        hasSecondary: hasSecondary,
+        selectedSub: selectedSub,
+        secondarySub: secondarySub,
+        unloadedSourceSidecars: unloadedSourceSidecars,
+        itemCount: itemCount,
+        selectedIndex: selectedIndex,
+      ),
+    );
+  }
+
+  Widget _buildColumn(
+    BuildContext context, {
+    required SubtitleLanguageDetectionService detection,
+    required bool isOffSelected,
+    required bool hasSecondary,
+    required SubtitleTrack? selectedSub,
+    required SubtitleTrack? secondarySub,
+    required List<MediaSubtitleTrack> unloadedSourceSidecars,
+    required int itemCount,
+    required int? selectedIndex,
+  }) {
+    final correctable = tracks.where(detection.canCorrect).toList();
     return SheetSelectionColumn(
       headerLabel: showHeader ? t.videoControls.subtitlesLabel : null,
       itemCount: itemCount,
       initialIndex: selectedIndex,
-      footer: _buildSubtitleSearchFooter(context, trackControlsState),
+      footer: [
+        // Fork: a wrong language guess can be put right.
+        if (correctable.isNotEmpty) ...[
+          Divider(height: 1, color: Theme.of(context).dividerColor),
+          FocusableListTile(
+            leading: const AppIcon(Symbols.translate_rounded),
+            title: Text(RetroStrings.correctSubtitleLanguage),
+            onTap: () => unawaited(_correctLanguage(context, correctable, detection)),
+          ),
+        ],
+        ..._buildSubtitleSearchFooter(context, trackControlsState),
+      ],
       itemBuilder: (context, index, scope) {
         if (index == 0) {
           return TrackSelectionHelper.buildOffTile(
@@ -426,11 +473,13 @@ class _SubtitleColumn extends StatelessWidget {
         }
 
         final track = tracks[trackIndex];
-        final isPrimary = !isOffSelected && track.id == selectedSub.id;
-        final isSecondary = hasSecondary && track.id == secondarySub.id;
+        final isPrimary = !isOffSelected && track.id == selectedSub!.id;
+        final isSecondary = hasSecondary && track.id == secondarySub!.id;
         final label = TrackLabelBuilder.subtitleLabel(
           title: track.title,
-          language: track.language,
+          detectedLanguage: detection.detectedLanguageFor(track),
+          uri: track.uri,
+          language: detection.chosenLanguageFor(track) ?? track.language,
           codec: track.codec,
           forced: track.isForced,
           index: trackIndex,
@@ -488,6 +537,57 @@ class _SubtitleColumn extends StatelessWidget {
       },
     );
   }
+}
+
+/// Fork: languages offered when correcting a guess, by ISO code.
+const _correctionLanguages = [
+  'de', 'en', 'fr', 'es', 'it', 'nl', 'pt', 'sv', 'da', 'nb', 'fi', 'pl', 'cs', 'hu', 'ro', 'tr', 'el', //
+  'ru', 'uk', 'ar', 'he', 'hi', 'ja', 'zh', 'ko', 'th',
+];
+
+/// Fork: which track, then which language (or none). The choice is kept and
+/// never detected over.
+Future<void> _correctLanguage(
+  BuildContext context,
+  List<SubtitleTrack> tracks,
+  SubtitleLanguageDetectionService detection,
+) async {
+  final SubtitleTrack? track;
+  if (tracks.length == 1) {
+    track = tracks.single;
+  } else {
+    track = await showOptionPickerDialog<SubtitleTrack>(
+      context,
+      title: RetroStrings.correctSubtitleLanguage,
+      options: [
+        for (final (i, tr) in tracks.indexed)
+          (
+            icon: null,
+            label: TrackLabelBuilder.subtitleLabel(
+              title: tr.title,
+              detectedLanguage: detection.detectedLanguageFor(tr),
+              uri: tr.uri,
+              language: detection.chosenLanguageFor(tr) ?? tr.language,
+              codec: tr.codec,
+              forced: tr.isForced,
+              index: i,
+            ).joined,
+            value: tr,
+          ),
+      ],
+    );
+  }
+  if (track == null || !context.mounted) return;
+  final language = await showOptionPickerDialog<String>(
+    context,
+    title: RetroStrings.subtitleLanguageIs,
+    options: [
+      for (final code in _correctionLanguages)
+        (icon: null, label: resolveTrackLanguageDisplay(language: code) ?? code, value: code),
+      (icon: null, label: RetroStrings.subtitleLanguageUnknown, value: 'und'),
+    ],
+  );
+  if (language != null) detection.correct(track, language);
 }
 
 List<Widget> _buildSubtitleSearchFooter(BuildContext context, TrackControlsState state) {

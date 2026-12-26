@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../utils/app_logger.dart';
+import 'youtube_service.dart';
 import 'youtube_settings.dart';
 import 'youtube_tv_account.dart';
 import '../../utils/tizen_build.dart';
@@ -741,6 +742,7 @@ class YouTubeWebView {
   }
 
   static DateTime? _progressSyncedAt;
+  static DateTime? _deepSyncedAt;
 
   /// With history sync on: positions reached on other devices (the
   /// account's history, through the sign-in with a code) come into Continue
@@ -755,15 +757,36 @@ class YouTubeWebView {
     await settings.load();
     if (!settings.syncHistory) return 0;
     _progressSyncedAt = DateTime.now();
-    final raw = await tv.browse('FEhistory');
+    // Fork: the long history (many pages of the TV list, a few videos
+    // each) at start, when asked, and every 20 minutes; between those the
+    // first pages (the most recent videos) when a video opens. (The web
+    // client's history answers HTTP 400 to this sign-in.)
+    final deepAt = _deepSyncedAt;
+    final deep = now || deepAt == null || DateTime.now().difference(deepAt) > const Duration(minutes: 20);
+    List<Map<String, dynamic>>? raw;
+    try {
+      raw = await tv.browse('FEhistory', pages: deep ? 40 : 3);
+    } catch (e) {
+      appLogger.d('YouTube history could not be read', error: e);
+    }
     if (raw == null) return 0;
-    final list = [
+    if (deep) _deepSyncedAt = DateTime.now();
+    final source = deep ? 'long history' : 'latest history';
+    var list = [
       for (final i in raw)
         if (((i['p'] as num?) ?? -1) >= 0)
           (id: i['id'] as String, percent: (i['p'] as num).toDouble(), seconds: (i['s'] as num?)?.toInt() ?? 0),
     ];
+    // A length the list didn't show: from the subscription feed.
+    final lengths = {
+      for (final v in YouTubeService.instance.videos)
+        if (v.duration > Duration.zero) v.id: v.duration.inSeconds,
+    };
+    list = [
+      for (final i in list) i.seconds > 0 ? i : (id: i.id, percent: i.percent, seconds: lengths[i.id] ?? 0),
+    ];
     final changed = await settings.mergeAccountProgress(list);
-    appLogger.d('YouTube account progress: ${list.length} videos, $changed taken over');
+    appLogger.d('YouTube account progress ($source): ${list.length} videos, $changed taken over');
     return changed;
   }
 
@@ -863,10 +886,10 @@ class YouTubeWebView {
     location.pathname === '/watch' && location.search.indexOf('plezy=1') >= 0;
   if (!watch && (location.hostname.indexOf('youtube.com') < 0 || location.pathname.indexOf('/embed/') !== 0)) return;
   var desiredRate = null;
-  // Hide YouTube's own overlays: the "More videos" shelf, end screen cards
-  // and the title bar. The player shows its own channel videos instead. The
-  // YouTube logo stays.
-  var css = '.ytp-pause-overlay,.ytp-pause-overlay-container,.ytp-endscreen-content,.ytp-ce-element,' +
+  // Hide YouTube's own overlays: the "More videos" shelf and the title bar.
+  // The player shows its own channel videos instead. The YouTube logo stays.
+  // Fork: the end screen cards stay; the player makes them clickable.
+  var css = '.ytp-pause-overlay,.ytp-pause-overlay-container,.ytp-endscreen-content,' +
     '.ytp-chrome-top,.ytp-gradient-top,.ytp-show-cards-title,.ytp-cards-teaser,.ytp-cards-button,' +
     '.ytp-suggested-action,.ytp-paid-content-overlay,' +
     // Fork: the "Includes paid promotion" label, whatever the embed build
@@ -876,7 +899,10 @@ class YouTubeWebView {
     // Newer embed builds draw the title bar (channel avatar, title) with
     // these instead of .ytp-chrome-top.
     '.ytp-title,.ytp-title-channel,.ytp-title-channel-logo,.ytp-title-expanded-overlay,.ytp-chrome-top-buttons,' +
-    '.ytp-overlay-top-left,.ytp-overlay-top-right,.ytp-impression-link,.ytPlayerOverlayVideoDetailsRendererHost' +
+    '.ytp-overlay-top-left,.ytp-overlay-top-right,.ytp-impression-link,.ytPlayerOverlayVideoDetailsRendererHost,' +
+    // Fork: YouTube's big play button and the play/pause flash; the app has
+    // its own controls, and the mini player shows only the video.
+    '.ytp-large-play-button,.ytp-bezel,.ytp-bezel-text-wrapper' +
     '{display:none!important}';
   function addStyle(){
     if (document.getElementById('plezy-style')) return;
@@ -891,11 +917,46 @@ class YouTubeWebView {
   function applyRate(){ var v = video(); if (v && desiredRate !== null && Math.abs(v.playbackRate - desiredRate) > 0.001) v.playbackRate = desiredRate; }
   document.addEventListener('ratechange', applyRate, true);
   document.addEventListener('loadeddata', applyRate, true);
+  // Fork: volume above 100 % through Web Audio. The video is routed through
+  // a gain only once the audio context runs (else it would go silent); a
+  // context that can't start is reported, and the player stays at 100 %.
+  var boostGain = 1, boostCtx = null, boostNode = null, boostVideo = null, boostStarting = false;
+  function applyBoost(){
+    var v = video();
+    if (!v || (boostGain <= 1 && !boostNode)) return;
+    try {
+      if (!boostCtx) boostCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (boostCtx.state !== 'running') {
+        if (boostStarting) return;
+        boostStarting = true;
+        boostCtx.resume().then(function(){
+          boostStarting = false;
+          window.parent.postMessage({plezyFrame: 'boostState', state: boostCtx.state}, '*');
+          if (boostCtx.state === 'running') applyBoost();
+        }, function(){
+          boostStarting = false;
+          window.parent.postMessage({plezyFrame: 'boostState', state: 'failed'}, '*');
+        });
+        return;
+      }
+      if (boostVideo !== v) {
+        var src = boostCtx.createMediaElementSource(v);
+        boostNode = boostCtx.createGain();
+        src.connect(boostNode);
+        boostNode.connect(boostCtx.destination);
+        boostVideo = v;
+      }
+      boostNode.gain.value = boostGain;
+    } catch (err) {
+      window.parent.postMessage({plezyFrame: 'boostState', state: 'failed'}, '*');
+    }
+  }
   window.addEventListener('message', function(e){
     var m = e.data;
     if (!m || !m.plezy) return;
     var p = player();
     if (m.plezy === 'rate') { desiredRate = m.r; applyRate(); }
+    if (m.plezy === 'boost') { boostGain = Math.max(1, Math.min(1.5, m.g || 1)); applyBoost(); }
     if (m.plezy === 'cc' && p) {
       try { p.loadModule('captions'); } catch (err) {}
       if (m.off) {
@@ -994,6 +1055,74 @@ class YouTubeWebView {
       window.parent.postMessage(payload, '*');
     } catch (err) {}
   }, 1000);
+  // Fork: YouTube's end screen cards (videos, channels, playlists) as
+  // spots the player can make clickable: where they are, as parts of the
+  // view, and where they lead. Also keeps the volume boost on a new video
+  // element.
+  var lastCards = '';
+  setInterval(function(){
+    applyBoost();
+    var cards = [];
+    try {
+      // Any visible link in the player to a video, channel or playlist
+      // (embed builds name the cards differently), but not the YouTube
+      // logo (it links to this video) or the control bar.
+      var W = window.innerWidth, H = window.innerHeight;
+      var root = player() || document;
+      var here = '';
+      try { here = (player().getVideoData() || {}).video_id || ''; } catch (err) {}
+      var byHref = {};
+      root.querySelectorAll('a[href]').forEach(function(a){
+        var href = a.href || '';
+        if (!/(youtube\.com\/(watch|shorts|live|playlist|@|channel\/|c\/|user\/)|youtu\.be\/)/.test(href)) return;
+        if (here && href.indexOf(here) >= 0) return;
+        if (a.closest('.ytp-chrome-bottom,.ytp-chrome-top,.ytp-youtube-button,.ytp-pause-overlay')) return;
+        var r = a.getBoundingClientRect();
+        if (!W || !H || r.width < 30 || r.height < 20 || r.width * r.height > W * H * 0.6) return;
+        if (r.right <= 0 || r.bottom <= 0 || r.left >= W || r.top >= H) return;
+        var st = window.getComputedStyle(a);
+        if (st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0) return;
+        var old = byHref[href];
+        if (old && old.w * old.h >= r.width * r.height) return;
+        byHref[href] = {href: href, l: r.left / W, t: r.top / H, w: r.width / W, h: r.height / H};
+      });
+      for (var k in byHref) cards.push(byHref[k]);
+    } catch (err) {}
+    var key = JSON.stringify(cards);
+    if (key === lastCards) return;
+    lastCards = key;
+    window.parent.postMessage({plezyFrame: 'cards', cards: cards}, '*');
+  }, 1000);
+  // Fork: playback health for the log (stalls, dropped frames, network):
+  // the video element's own counts plus YouTube's "Stats for nerds".
+  setInterval(function(){
+    var p = player(), v = video();
+    if (!p || !v) return;
+    try {
+      var s = {plezyFrame: 'stats', size: v.videoWidth + 'x' + v.videoHeight};
+      if (v.getVideoPlaybackQuality) {
+        var q = v.getVideoPlaybackQuality();
+        s.dropped = q.droppedVideoFrames;
+        s.total = q.totalVideoFrames;
+      }
+      var ahead = 0;
+      for (var i = 0; i < v.buffered.length; i++) {
+        if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
+      }
+      s.ahead = Math.round(ahead * 10) / 10;
+      if (p.getStatsForNerds) {
+        var n = p.getStatsForNerds() || {}, keep = {};
+        for (var k in n) {
+          var val = n[k];
+          // Fork: all of it, for the Stats for nerds panel (the log keeps
+          // only the playback health keys).
+          if ((typeof val === 'string' || typeof val === 'number') && !/^debug|mystery/i.test(k)) keep[k] = String(val).slice(0, 120);
+        }
+        s.nerd = keep;
+      }
+      window.parent.postMessage(s, '*');
+    } catch (err) {}
+  }, 2000);
   if (watch) watchPage();
 
   // Fork: the watch page shows only the video, and talks to Flutter the
@@ -1052,6 +1181,10 @@ class YouTubeWebView {
       var d = e.data;
       if (d && d.plezyFrame === 'quality') post({t: 'quality', levels: d.levels, current: d.current,
         currentLabel: d.currentLabel, data: d.data, cc: d.cc, audio: d.audio, sb: d.sb});
+      if (d && d.plezyFrame === 'stats') post({t: 'stats', size: d.size, dropped: d.dropped, total: d.total,
+        ahead: d.ahead, nerd: d.nerd});
+      if (d && d.plezyFrame === 'cards') post({t: 'cards', cards: d.cards});
+      if (d && d.plezyFrame === 'boostState') post({t: 'boostState', state: d.state});
     });
     document.addEventListener('keydown', function(e){
       post({t: 'key', k: e.key, shift: e.shiftKey});
@@ -1137,8 +1270,33 @@ setInterval(function(){
     post(m);
   } catch (e) {}
 }, 250);
+// Fork: the player keeps the largest size it had for this video; a smaller
+// view (side panel, leaving fullscreen, a smaller window, the mini player)
+// only scales it down. YouTube picks the quality by the player's size, so
+// it doesn't switch down and pause to load. A new video starts at the
+// view's size.
+var keepSize = null;
+function viewSize(){ return {w: window.innerWidth, h: window.innerHeight}; }
+function fitKept(){
+  var f = document.getElementById('p');
+  var v = viewSize();
+  if (!f || v.w < 1 || v.h < 1) return;
+  if (!keepSize || v.w * v.h > keepSize.w * keepSize.h) keepSize = v;
+  if (keepSize.w === v.w && keepSize.h === v.h) {
+    f.style.width = '100%'; f.style.height = '100%'; f.style.transform = '';
+    return;
+  }
+  var k = Math.min(v.w / keepSize.w, v.h / keepSize.h);
+  f.style.width = keepSize.w + 'px';
+  f.style.height = keepSize.h + 'px';
+  f.style.transformOrigin = '0 0';
+  f.style.transform = 'translate(' + ((v.w - keepSize.w * k) / 2) + 'px,' + ((v.h - keepSize.h * k) / 2) + 'px) scale(' + k + ')';
+}
+window.addEventListener('resize', fitKept);
+fitKept();
 window.chrome.webview.addEventListener('message', function(e){
   var m = e.data;
+  if (m && m.cmd === 'load') { keepSize = null; fitKept(); }
   if (!player || !ready || !m) return;
   switch (m.cmd) {
     case 'play': player.playVideo(); break;
@@ -1156,7 +1314,11 @@ window.chrome.webview.addEventListener('message', function(e){
 });
 window.addEventListener('message', function(e){
   if (e.data && e.data.plezyFrame === 'quality') post({t: 'quality', levels: e.data.levels, current: e.data.current,
-    currentLabel: e.data.currentLabel, data: e.data.data, cc: e.data.cc, audio: e.data.audio});
+    currentLabel: e.data.currentLabel, data: e.data.data, cc: e.data.cc, audio: e.data.audio, sb: e.data.sb});
+  if (e.data && e.data.plezyFrame === 'stats') post({t: 'stats', size: e.data.size, dropped: e.data.dropped,
+    total: e.data.total, ahead: e.data.ahead, nerd: e.data.nerd});
+  if (e.data && e.data.plezyFrame === 'cards') post({t: 'cards', cards: e.data.cards});
+  if (e.data && e.data.plezyFrame === 'boostState') post({t: 'boostState', state: e.data.state});
 });
 document.addEventListener('keydown', function(e){
   post({t: 'key', k: e.key, shift: e.shiftKey});

@@ -48,6 +48,7 @@ import '../profiles/profile.dart';
 import '../profiles/profile_activation.dart';
 import '../profiles/profile_avatar.dart';
 import '../services/retrowave/home_row_styles.dart';
+import '../services/retrowave/filter_set_rows.dart';
 import '../services/retrowave/kids_library.dart';
 import '../services/retrowave/upcoming_episodes.dart';
 import '../services/retrowave/upcoming_movies.dart';
@@ -208,6 +209,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     bool,
     List<String>,
     List<MediaHub>,
+    Map<String, List<MediaHub>>,
   )?
   _hubsCacheKey;
   List<MediaHub> _hubsCache = const [];
@@ -218,11 +220,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     // Recommended page, or a card's menu here).
     final hiddenRows = SettingsService.instance.read(SettingsService.libraryHiddenRows);
     final allLibraries = context.read<LibrariesProvider>().libraries;
-    final base = [
+    final setRows = FilterSetRows.instance.rows.value;
+    final base = _withFilterSetRows([
       for (final hub in _discover.hubs)
         if (hiddenRows.isEmpty || !_rowSwitchedOff(hub, allLibraries))
           LibraryRowFilter.retitled(hub, LibraryRowFilter.libraryForHub(hub, allLibraries)),
-    ];
+    ], setRows);
     final results = UpcomingEpisodes.instance.all.value;
     final kids = KidsLibrary.instance.items.value;
     final upcomingOn = SettingsService.instance.read(SettingsService.upcomingOnHome);
@@ -242,6 +245,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       discsOn,
       hiddenRows,
       _discover.hubs,
+      setRows,
     );
     if (key == _hubsCacheKey) return _hubsCache;
     _hubsCacheKey = key;
@@ -325,6 +329,21 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     return _hubsCache = hubs;
   }
 
+  /// Fork: each library's filter-set rows after that library's last row
+  /// (at the end when the library has none on Home).
+  static List<MediaHub> _withFilterSetRows(List<MediaHub> hubs, Map<String, List<MediaHub>> setRows) {
+    if (setRows.isEmpty) return hubs;
+    final result = List<MediaHub>.of(hubs);
+    for (final rows in setRows.values) {
+      final first = rows.first;
+      final last = result.lastIndexWhere(
+        (h) => h.serverId == first.serverId && (h.libraryId ?? h.items.firstOrNull?.libraryId) == first.libraryId,
+      );
+      result.insertAll(last < 0 ? result.length : last + 1, rows);
+    }
+    return result;
+  }
+
   /// Fork: an Upcoming movies / on disc row, if its list has movies.
   static MediaHub? _movieRow(String id, String title, Iterable<UpcomingMovieRelease> releases) {
     final list = UpcomingMovies.instance.visible(releases);
@@ -371,6 +390,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       unawaited(UpcomingMovies.instance.load(UpcomingMovieRelease.disc));
     }
     if (SettingsService.instance.read(SettingsService.kidsOnHome)) unawaited(VirtualLibraries.refreshKids(context));
+    // Fork: saved filter sets shown on Home.
+    unawaited(VirtualLibraries.refreshFilterSetRows(context));
     if (!SettingsService.instance.read(SettingsService.upcomingOnHome)) return;
     MediaServerClient? clientFor(String serverId) => context.tryGetMediaClientForServer(ServerId(serverId));
     unawaited(UpcomingEpisodes.instance.refreshAll(context.read<LibrariesProvider>().libraries, clientFor));
@@ -622,6 +643,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     ])..addListener(_onUpcomingSettingChanged);
     UpcomingMovies.instance.changes.addListener(_onUpcomingChanged);
     KidsLibrary.instance.items.addListener(_onUpcomingChanged);
+    FilterSetRows.instance.rows.addListener(_onUpcomingChanged);
     UpcomingEpisodes.instance.all.addListener(_onUpcomingChanged);
     VirtualLibraries.revision.addListener(_onUpcomingChanged);
     _updateHubKeys();
@@ -747,6 +769,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _moviesListenable?.removeListener(_onUpcomingSettingChanged);
     UpcomingMovies.instance.changes.removeListener(_onUpcomingChanged);
     KidsLibrary.instance.items.removeListener(_onUpcomingChanged);
+    FilterSetRows.instance.rows.removeListener(_onUpcomingChanged);
     UpcomingEpisodes.instance.all.removeListener(_onUpcomingChanged);
     VirtualLibraries.revision.removeListener(_onUpcomingChanged);
     WidgetsBinding.instance.removeObserver(this);

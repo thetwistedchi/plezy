@@ -46,7 +46,7 @@ class YouTubeContinueCard extends StatelessWidget {
         final retro = RetroColors.isActive(context);
         final gradient = PlayerStyle.of(context).progressGradient ?? [theme.colorScheme.primary, theme.colorScheme.primary];
         final title = YouTubeSettings.instance.deArrowTitles ? DeArrow.instance.titleFor(video) : video.title;
-        void open() => unawaited(YouTubePlayerScreen.open(context, [video]));
+        void open() => unawaited(YouTubePlayerScreen.open(context, [video], resume: true));
 
         return SizedBox(
           width: width,

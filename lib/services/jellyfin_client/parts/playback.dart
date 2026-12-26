@@ -695,6 +695,13 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
     );
   }
 
+  /// Fork: an address that returns a text subtitle stream as a file, for
+  /// language detection. Jellyfin extracts embedded text streams too.
+  String? subtitleTextUrl(String itemId, String? mediaSourceId, MediaSubtitleTrack track) {
+    final path = _jellyfinSubtitleFallbackPath(itemId, mediaSourceId ?? itemId, track);
+    return path == null ? null : _withApiKey(path);
+  }
+
   String? _jellyfinSubtitleFallbackPath(String itemId, String? mediaSourceId, MediaSubtitleTrack track) {
     final sourceId = mediaSourceId;
     final streamIndex = track.index ?? track.id;

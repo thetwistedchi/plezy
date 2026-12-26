@@ -31,8 +31,31 @@ Map<String, String> _attributes(String line) {
   return result;
 }
 
+/// Fork: an alternative audio or subtitle track of a master playlist
+/// (`#EXT-X-MEDIA`): its own playlist, a language and a name.
+class HlsRendition {
+  HlsRendition({
+    required this.type,
+    required this.group,
+    required this.uri,
+    this.name,
+    this.language,
+    this.isDefault = false,
+    this.forced = false,
+  });
+
+  /// AUDIO or SUBTITLES.
+  final String type;
+  final String group;
+  final Uri uri;
+  final String? name;
+  final String? language;
+  final bool isDefault;
+  final bool forced;
+}
+
 class HlsVariant {
-  HlsVariant({required this.uri, this.bandwidth, this.width, this.height, this.audioGroup});
+  HlsVariant({required this.uri, this.bandwidth, this.width, this.height, this.audioGroup, this.codecs});
 
   final Uri uri;
   final int? bandwidth;
@@ -41,6 +64,16 @@ class HlsVariant {
 
   /// The AUDIO group this quality plays its sound from, if any.
   final String? audioGroup;
+
+  /// CODECS attribute ("avc1.64001f,mp4a.40.2").
+  final String? codecs;
+
+  /// Fork: a quality without picture (audio-only variant).
+  bool get isAudioOnly {
+    final c = codecs;
+    if (c == null || width != null || height != null) return false;
+    return !c.split(',').any((x) => RegExp(r'^(avc|hvc|hev|vp0|vp9|av01|dvh|dva)', caseSensitive: false).hasMatch(x.trim()));
+  }
 
   /// "1080p", or the bitrate when the size isn't given.
   String get label {
@@ -51,7 +84,10 @@ class HlsVariant {
 }
 
 class HlsMaster extends HlsPlaylist {
-  HlsMaster(this.variants, this.separateAudioGroups);
+  HlsMaster(this.variants, this.separateAudioGroups, [this.renditions = const []]);
+
+  /// Fork: audio and subtitle tracks with their own playlist.
+  final List<HlsRendition> renditions;
 
   /// Best first.
   final List<HlsVariant> variants;
@@ -66,13 +102,28 @@ class HlsMaster extends HlsPlaylist {
     final variants = <HlsVariant>[];
     final audioWithUri = <String>{};
     final audioWithoutUri = <String>{};
+    final renditions = <HlsRendition>[];
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
       if (line.startsWith('#EXT-X-MEDIA:')) {
         final a = _attributes(line);
-        if (a['TYPE'] != 'AUDIO') continue;
+        final type = a['TYPE'];
         final group = a['GROUP-ID'];
         if (group == null) continue;
+        if ((type == 'AUDIO' || type == 'SUBTITLES') && a['URI'] != null) {
+          renditions.add(
+            HlsRendition(
+              type: type!,
+              group: group,
+              uri: base.resolve(a['URI']!),
+              name: a['NAME'],
+              language: a['LANGUAGE'],
+              isDefault: a['DEFAULT'] == 'YES',
+              forced: a['FORCED'] == 'YES',
+            ),
+          );
+        }
+        if (type != 'AUDIO') continue;
         (a['URI'] != null ? audioWithUri : audioWithoutUri).add(group);
       } else if (line.startsWith('#EXT-X-STREAM-INF')) {
         final a = _attributes(line);
@@ -90,6 +141,7 @@ class HlsMaster extends HlsPlaylist {
             width: resolution?.length == 2 ? int.tryParse(resolution![0]) : null,
             height: resolution?.length == 2 ? int.tryParse(resolution![1]) : null,
             audioGroup: a['AUDIO'],
+            codecs: a['CODECS'],
           ),
         );
         i = j;
@@ -106,7 +158,7 @@ class HlsMaster extends HlsPlaylist {
         if (v.height == null || seen.add('${v.height}')) v,
     ];
     // A group with a rendition inside the video counts as muxed.
-    return HlsMaster(unique, audioWithUri.difference(audioWithoutUri));
+    return HlsMaster(unique, audioWithUri.difference(audioWithoutUri), renditions);
   }
 }
 

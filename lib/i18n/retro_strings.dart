@@ -65,12 +65,51 @@ class RetroStrings {
   );
   static String get videoLive =>
       _t("Live streams can't be downloaded.", 'Livestreams können nicht heruntergeladen werden.');
-  static String get videoSeparateAudio => _t(
-    "This stream keeps picture and sound apart; it can't be saved as one file yet.",
-    'Dieser Stream liefert Bild und Ton getrennt; er kann noch nicht als eine Datei gespeichert werden.',
+  static String get upcomingAsCalendar => _t('Calendar', 'Kalender');
+  static String get upcomingAsList => _t('List', 'Liste');
+  static String weekdayShort(int weekday) => _t(
+    const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][weekday - 1],
+    const ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][weekday - 1],
   );
-  static String get videoDash =>
-      _t("This stream format (DASH) can't be downloaded.", 'Dieses Streamformat (DASH) kann nicht heruntergeladen werden.');
+  static String get statsSaveImage => _t('Save as image', 'Als Bild speichern');
+  static String get statsImageSaved => _t('Image saved', 'Bild gespeichert');
+  static String get statsImageFailed => _t("The image couldn't be saved", 'Das Bild konnte nicht gespeichert werden');
+  static String get filmSeriesWatchlistMissing => _t('Missing parts to watchlist', 'Fehlende Teile auf die Merkliste');
+  static String filmSeriesWatchlistAdded(int n) =>
+      _t('$n ${n == 1 ? 'part' : 'parts'} added to the watchlist', '$n ${n == 1 ? 'Teil' : 'Teile'} auf die Merkliste gesetzt');
+
+  /// Fork: under the Ratings & links row.
+  static String ratingsUpdated(DateTime at) {
+    final days = DateTime.now().difference(at).inDays;
+    if (days <= 0) return _t('Scores updated today', 'Wertungen heute aktualisiert');
+    if (days == 1) return _t('Scores updated yesterday', 'Wertungen gestern aktualisiert');
+    return _t('Scores updated $days days ago', 'Wertungen vor $days Tagen aktualisiert');
+  }
+
+  static String get correctSubtitleLanguage => _t('Correct a recognised language', 'Erkannte Sprache korrigieren');
+  static String get subtitleLanguageIs => _t('The subtitle language is', 'Die Untertitelsprache ist');
+  static String get subtitleLanguageUnknown => _t('Unknown', 'Unbekannt');
+  static String get settingsSearchHint => _t('Search settings', 'Einstellungen durchsuchen');
+  static String get settingsSearchNone => _t('No setting found', 'Keine Einstellung gefunden');
+  static String get settingsImportedRestart => _t(
+    'Settings imported. Restart Plezy to apply all of them.',
+    'Einstellungen importiert. Plezy neu starten, damit alle wirksam werden.',
+  );
+  static String get videosOnPage => _t('Videos on this page', 'Videos auf dieser Seite');
+  static String get videoAudio => _t('Sound', 'Ton');
+  static String get videoSubtitles => _t('Subtitles (saved as .srt)', 'Untertitel (als .srt gespeichert)');
+  static String get videoJoining => _t('Joining picture and sound', 'Bild und Ton werden zusammengefügt');
+  static String get videoFetchingYtDlp => _t('Downloading yt-dlp', 'yt-dlp wird geladen');
+  static String get videoFetchingJoinTool => _t('Downloading ffmpeg (once)', 'ffmpeg wird geladen (einmalig)');
+  static String get videoNeedsFfmpegTitle => _t('Save as one file?', 'Als eine Datei speichern?');
+  static String get videoNeedsFfmpeg => _t(
+    'To save this video as one MP4 file, Plezy needs ffmpeg. It is downloaded once (about 100 MB). '
+        'Without it, the video is saved as it comes, with picture and sound as separate files if they are delivered that way.',
+    'Um dieses Video als eine MP4-Datei zu speichern, braucht Plezy ffmpeg. Es wird einmalig geladen (etwa 100 MB). '
+        'Ohne ffmpeg wird das Video so gespeichert, wie es kommt, mit Bild und Ton als getrennte Dateien, wenn sie getrennt geliefert werden.',
+  );
+  static String get videoFfmpegDownload => _t('Download ffmpeg', 'ffmpeg laden');
+  static String get videoSaveWithout => _t('Save without', 'Ohne speichern');
   static String get videoUnreachable =>
       _t("The video couldn't be loaded from the site.", 'Das Video konnte nicht von der Seite geladen werden.');
   static String get playVideo => _t('Play', 'Abspielen');
@@ -336,6 +375,8 @@ class RetroStrings {
   static String audioTimeLeft(String left) => _t('$left left', 'noch $left');
   static String get audioRestartBook => _t('Start from the beginning', 'Von vorn beginnen');
   static String get audioMarkPlayed => _t('Mark as played', 'Als gehört markieren');
+  static String get audioMarkOlderPlayed =>
+      _t('Mark this and older episodes as played', 'Diese und ältere Folgen als gehört markieren');
   static String get audioMarkUnplayed => _t('Mark as not played', 'Als nicht gehört markieren');
   static String get audioSonicallySimilar => _t('Sonically similar', 'Klanglich ähnlich');
   static String get audioNoSonic => _t(

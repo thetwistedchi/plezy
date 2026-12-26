@@ -113,11 +113,31 @@ extension _MediaDetailPlaybackTracksStatus on _MediaDetailScreenState {
       // Only the status repaints: do not rebuild the rail or replace its
       // focused item with a cached probe snapshot.
       _playbackStatusRevision.value++;
+      if (client != null && source != null) _detectSubtitleLanguages(client, item, source);
     } catch (e, stackTrace) {
       appLogger.d('Playback track probe failed for ${target.id}', error: e, stackTrace: stackTrace);
     } finally {
       if (_playbackProbeRequests[key] == request) _playbackProbeRequests.remove(key);
     }
+  }
+
+  /// Fork: subtitles without a language are recognised from their text
+  /// before playback, where the server hands the file out (Plex sidecars;
+  /// Jellyfin sidecars and embedded text). The labels repaint when done.
+  void _detectSubtitleLanguages(MediaServerClient client, MediaItem item, MediaSourceInfo source) {
+    final String? Function(MediaSubtitleTrack track) urlFor;
+    if (client is PlexClient) {
+      urlFor = client.buildExternalSubtitleUrl;
+    } else if (client is JellyfinClient) {
+      urlFor = (track) => client.subtitleTextUrl(item.id, source.mediaSourceId, track);
+    } else {
+      return;
+    }
+    unawaited(
+      SubtitleLanguageDetectionService.instance.detectSources(source.subtitleTracks, urlFor).then((found) {
+        if (found && _canUseDetail) _playbackStatusRevision.value++;
+      }),
+    );
   }
 
   /// Repaints the TV hero only when the scores are new for the episode it
@@ -360,10 +380,10 @@ extension _MediaDetailTrackPickers on _MediaDetailScreenState {
       context,
       title: RetroStrings.audioTrack,
       options: [
-        for (final track in entry.source.audioTracks)
+        for (final (i, track) in entry.source.audioTracks.indexed)
           (
             icon: track.id == current?.id ? Symbols.check_rounded : null,
-            label: track.label.joined,
+            label: track.labelForIndex(i).joined,
             value: track.id,
           ),
       ],
@@ -382,10 +402,10 @@ extension _MediaDetailTrackPickers on _MediaDetailScreenState {
       title: RetroStrings.subtitleTrack,
       options: [
         (icon: current == null ? Symbols.check_rounded : null, label: t.common.off, value: -1),
-        for (final track in entry.source.subtitleTracks)
+        for (final (i, track) in entry.source.subtitleTracks.indexed)
           (
             icon: track.id == current?.id ? Symbols.check_rounded : null,
-            label: track.label.joined,
+            label: track.labelForIndex(i).joined,
             value: track.id,
           ),
       ],
@@ -429,11 +449,13 @@ extension _MediaDetailTrackPickers on _MediaDetailScreenState {
                 _TrackPickerButton<int>(
                   icon: Symbols.volume_up_rounded,
                   tooltip: RetroStrings.audioTrack,
-                  label: audio?.label.joined ?? RetroStrings.audioTrack,
+                  label: audio == null
+                      ? RetroStrings.audioTrack
+                      : audio.labelForIndex(_trackRow(source.audioTracks, audio.id, (t) => t.id)).joined,
                   selected: audio?.id,
                   options: [
-                    for (final track in source.audioTracks)
-                      (value: track.id, label: track.label.primary, detail: track.label.secondary),
+                    for (final (i, track) in source.audioTracks.indexed)
+                      (value: track.id, label: track.labelForIndex(i).primary, detail: track.labelForIndex(i).secondary),
                   ],
                   onSelected: pickAudio,
                 ),
@@ -441,12 +463,14 @@ extension _MediaDetailTrackPickers on _MediaDetailScreenState {
                 _TrackPickerButton<int>(
                   icon: Symbols.subtitles_rounded,
                   tooltip: RetroStrings.subtitleTrack,
-                  label: subtitle?.label.joined ?? t.common.off,
+                  label: subtitle == null
+                      ? t.common.off
+                      : subtitle.labelForIndex(_trackRow(source.subtitleTracks, subtitle.id, (t) => t.id)).joined,
                   selected: subtitle?.id ?? -1,
                   options: [
                     (value: -1, label: t.common.off, detail: null),
-                    for (final track in source.subtitleTracks)
-                      (value: track.id, label: track.label.primary, detail: track.label.secondary),
+                    for (final (i, track) in source.subtitleTracks.indexed)
+                      (value: track.id, label: track.labelForIndex(i).primary, detail: track.labelForIndex(i).secondary),
                   ],
                   onSelected: pickSubtitle,
                 ),
@@ -460,6 +484,12 @@ extension _MediaDetailTrackPickers on _MediaDetailScreenState {
 
 /// A pill showing the current track; opens a menu of every track with its
 /// details.
+/// Fork: a track's row in its list, the number its label falls back to.
+int _trackRow<T>(List<T> tracks, int id, int Function(T track) idOf) {
+  final row = tracks.indexWhere((track) => idOf(track) == id);
+  return row < 0 ? 0 : row;
+}
+
 class _TrackPickerButton<T> extends StatelessWidget {
   const _TrackPickerButton({
     required this.icon,

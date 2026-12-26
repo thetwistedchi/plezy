@@ -35,6 +35,7 @@ import 'browser_history_page.dart';
 import 'browser_settings_screen.dart';
 import '../../services/browser/page_extract.dart';
 import '../../services/browser/video_download/video_downloader.dart';
+import '../../services/browser/video_download/video_muxer.dart';
 import 'reader_screen.dart';
 import 'web_video_player_screen.dart';
 import '../youtube/youtube_player_screen.dart';
@@ -979,8 +980,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
   }
 
-  /// Fork: the page's video for a download: the stream the page plays, the
-  /// address itself, or one named in its markup. YouTube is left out.
+  /// Fork: the page's videos for a download: every stream and file the page
+  /// and its frames loaded, the address itself, or ones named in its markup.
+  /// Several: a list to pick from; then quality, sound and subtitles.
+  /// YouTube is left out.
   Future<void> _downloadPageVideo(String url, Rect anchor) async {
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) => messenger.showSnackBar(SnackBar(content: Text(text)));
@@ -989,25 +992,41 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (PageExtract.youTubeVideoId(url) != null) return say(RetroStrings.videoYouTubeNoDownload);
     say(RetroStrings.checkingVideo);
     try {
-      var video = tab?.mediaUrl;
-      var referer = tab?.mediaReferer ?? url;
-      if (video == null && PageExtract.isMediaUrl(url)) video = url;
-      if (video == null) {
+      final candidates = <({String url, String referer})>[
+        for (final m in tab?.pageMedia ?? const <({String url, String? referer})>[]) (url: m.url, referer: m.referer ?? url),
+      ];
+      if (candidates.isEmpty && PageExtract.isMediaUrl(url)) candidates.add((url: url, referer: url));
+      if (candidates.isEmpty) {
         final found = PageExtract.findVideoUrls(await PageExtract.fetchHtml(url), url);
         if (found.any((v) => PageExtract.youTubeVideoId(v) != null) && !found.any(PageExtract.isMediaUrl)) {
           return say(RetroStrings.videoYouTubeNoDownload);
         }
-        video = found.where(PageExtract.isMediaUrl).firstOrNull;
-        referer = url;
+        candidates.addAll([for (final v in found.where(PageExtract.isMediaUrl)) (url: v, referer: url)]);
       }
-      if (video == null) return say(RetroStrings.noVideoFound);
-      final prepared = await VideoDownloader.instance.prepare(video, referer: referer, title: title);
+      if (candidates.isEmpty) return say(RetroStrings.noVideoFound);
+
+      final (videos, firstProblem) = await _prepareAll(candidates, title);
       if (!mounted) return;
       messenger.hideCurrentSnackBar();
-      final choice = await _pickVideoChoice(prepared, anchor);
-      if (choice == null || !mounted) return;
-      if (prepared.choices.length > 1) unawaited(BrowserSettings.instance.rememberVideoQuality(choice.label));
-      await VideoDownloader.instance.start(prepared, choice);
+      if (videos.isEmpty) throw firstProblem ?? const VideoDownloadException(VideoDownloadProblem.notVideo);
+      final video = videos.length == 1 ? videos.single : await _pickPageVideo(videos, anchor);
+      if (video == null || !mounted) return;
+      final selection = await _pickVideoChoice(video, anchor);
+      if (selection == null || !mounted) return;
+      if (video.choices.length > 1) unawaited(BrowserSettings.instance.rememberVideoQuality(selection.video.label));
+      var mayFetchFfmpeg = true;
+      final needsJoin = selection.audio != null || video.extension == 'ts';
+      if (needsJoin && await VideoMuxer.needsDownload) {
+        if (!mounted) return;
+        mayFetchFfmpeg = await showConfirmDialog(
+          context,
+          title: RetroStrings.videoNeedsFfmpegTitle,
+          message: RetroStrings.videoNeedsFfmpeg,
+          confirmText: RetroStrings.videoFfmpegDownload,
+          cancelText: RetroStrings.videoSaveWithout,
+        );
+      }
+      await VideoDownloader.instance.start(video, selection, mayFetchFfmpeg: mayFetchFfmpeg);
       say(RetroStrings.videoDownloadStarted);
     } on VideoDownloadException catch (e) {
       appLogger.d('Video download refused: $e');
@@ -1015,8 +1034,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
       say(switch (e.problem) {
         VideoDownloadProblem.protected => RetroStrings.videoProtected,
         VideoDownloadProblem.live => RetroStrings.videoLive,
-        VideoDownloadProblem.separateAudio => RetroStrings.videoSeparateAudio,
-        VideoDownloadProblem.dash => RetroStrings.videoDash,
         VideoDownloadProblem.notVideo => RetroStrings.noVideoFound,
         VideoDownloadProblem.unreachable => RetroStrings.videoUnreachable,
       });
@@ -1025,6 +1042,88 @@ class _BrowserScreenState extends State<BrowserScreen> {
       messenger.hideCurrentSnackBar();
       say(RetroStrings.noVideoFound);
     }
+  }
+
+  /// Checks every candidate (a few at a time). Streams already inside
+  /// another one (its qualities and sound tracks) and duplicates are
+  /// dropped; the first refusal is kept to explain an empty result.
+  Future<(List<PreparedVideo>, VideoDownloadException?)> _prepareAll(
+    List<({String url, String referer})> candidates,
+    String title,
+  ) async {
+    final results = List<PreparedVideo?>.filled(candidates.length, null);
+    VideoDownloadException? problem;
+    var next = 0;
+    Future<void> worker() async {
+      while (next < candidates.length) {
+        final i = next++;
+        final c = candidates[i];
+        try {
+          results[i] = await VideoDownloader.instance
+              .prepare(c.url, referer: c.referer, title: title)
+              .timeout(const Duration(seconds: 25));
+        } on VideoDownloadException catch (e) {
+          problem ??= e;
+        } catch (_) {}
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < 3; i++) worker()]);
+    final found = results.nonNulls.toList();
+    final inner = <String>{
+      for (final v in found)
+        for (final u in v.innerUrls)
+          if (u != v.source.toString()) u,
+    };
+    final seen = <String>{};
+    final list = [
+      for (final v in found)
+        if (!inner.contains(v.source.toString()) && seen.add(v.source.toString())) v,
+    ];
+    // Longest first: the programme before trailers and adverts.
+    list.sort((a, b) => b.duration.compareTo(a.duration));
+    return (list, problem);
+  }
+
+  static String _clock(double seconds) {
+    final s = seconds.round();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return s >= 3600 ? '${s ~/ 3600}:${two(s % 3600 ~/ 60)}:${two(s % 60)}' : '${s ~/ 60}:${two(s % 60)}';
+  }
+
+  /// Several videos on the page: which one.
+  Future<PreparedVideo?> _pickPageVideo(List<PreparedVideo> videos, Rect anchor) {
+    return _popup<PreparedVideo>(anchor, width: 420, (context) {
+      final t = tokens(context);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _popupHeader(Symbols.video_library_rounded, RetroStrings.videosOnPage),
+          for (final (i, v) in videos.indexed)
+            ListTile(
+              autofocus: i == 0,
+              dense: true,
+              leading: const BrowserIcon(Symbols.movie_rounded, size: 20),
+              title: Text(
+                [
+                  if (v.choices.first.label.isNotEmpty) v.choices.first.label else v.extension.toUpperCase(),
+                  if (v.duration > 0) _clock(v.duration),
+                  if ((v.choices.first.estimatedBytes ?? 0) > 0) '~${_formatSize(v.choices.first.estimatedBytes!)}',
+                ].join(' · '),
+              ),
+              subtitle: Text(
+                v.source.host,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: t.textMuted, fontSize: 12),
+              ),
+              onTap: () => Navigator.pop(context, v),
+            ),
+          const SizedBox(height: 8),
+        ],
+      );
+    });
   }
 
   /// Index of the choice matching the last picked quality: the same label,
@@ -1040,47 +1139,98 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return below >= 0 ? below : choices.length - 1;
   }
 
-  /// Asks which quality to save (or confirms a single file), in the same
-  /// pop-out as the downloads list and the page menu.
-  Future<VideoChoice?> _pickVideoChoice(PreparedVideo video, Rect anchor) {
+  /// A tick for the picked entries; the same room left empty for the rest.
+  static Widget _mark(bool on) =>
+      on ? const BrowserIcon(Symbols.check_rounded, size: 20) : const SizedBox(width: 20, height: 20);
+
+  /// Quality, sound track and subtitles in one pop-out (same as the
+  /// downloads list and the page menu). With nothing to choose, a single
+  /// Download entry confirms.
+  Future<VideoSelection?> _pickVideoChoice(PreparedVideo video, Rect anchor) {
     String size(int? bytes) => bytes == null || bytes <= 0 ? '' : '~${_formatSize(bytes)}';
-    final preferred = _preferredChoice(video.choices, BrowserSettings.instance.videoQuality);
-    return _popup<VideoChoice>(
-      anchor,
-      width: 400,
-      (context) {
-        final t = tokens(context);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _popupHeader(Symbols.download_for_offline_rounded, RetroStrings.downloadVideo),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-              child: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.textMuted)),
-            ),
-            if (video.choices.length > 1)
+    var quality = _preferredChoice(video.choices, BrowserSettings.instance.videoQuality);
+    AudioChoice? audio;
+    final subtitles = <SubtitleChoice>{};
+    return _popup<VideoSelection>(anchor, width: 420, (context) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          final t = tokens(context);
+          final choice = video.choices[quality];
+          final audios = video.audiosFor(choice);
+          if (audio == null || !audios.contains(audio)) audio = audios.firstOrNull;
+          Widget section(String label) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+            child: Text(label, style: TextStyle(color: t.textMuted, fontSize: 12)),
+          );
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _popupHeader(Symbols.download_for_offline_rounded, RetroStrings.downloadVideo),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
-                child: Text(RetroStrings.videoQuality, style: TextStyle(color: t.textMuted, fontSize: 12)),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                child: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.textMuted)),
               ),
-            for (final (i, c) in video.choices.indexed)
+              if (video.choices.length > 1) ...[
+                section(RetroStrings.videoQuality),
+                for (final (i, c) in video.choices.indexed)
+                  ListTile(
+                    autofocus: i == quality,
+                    selected: i == quality,
+                    dense: true,
+                    leading: _mark(i == quality),
+                    title: Text(c.label),
+                    trailing: size(c.estimatedBytes).isEmpty
+                        ? null
+                        : Text(size(c.estimatedBytes), style: TextStyle(color: t.textMuted, fontSize: 12)),
+                    onTap: () => setState(() => quality = i),
+                  ),
+              ],
+              if (audios.length > 1) ...[
+                section(RetroStrings.videoAudio),
+                for (final a in audios)
+                  ListTile(
+                    selected: a == audio,
+                    dense: true,
+                    leading: _mark(a == audio),
+                    title: Text(a.label),
+                    onTap: () => setState(() => audio = a),
+                  ),
+              ],
+              if (video.subtitles.isNotEmpty) ...[
+                section(RetroStrings.videoSubtitles),
+                for (final s in video.subtitles)
+                  ListTile(
+                    selected: subtitles.contains(s),
+                    dense: true,
+                    leading: _mark(subtitles.contains(s)),
+                    title: Text(s.label),
+                    onTap: () => setState(() => subtitles.contains(s) ? subtitles.remove(s) : subtitles.add(s)),
+                  ),
+              ],
+              const SizedBox(height: 4),
               ListTile(
-                autofocus: i == preferred,
-                selected: video.choices.length > 1 && i == preferred,
-                dense: true,
+                autofocus: video.choices.length < 2,
                 leading: const BrowserIcon(Symbols.download_rounded, size: 20),
-                title: Text(c.label.isEmpty ? '${RetroStrings.videoOriginal} · ${video.extension.toUpperCase()}' : c.label),
-                trailing: size(c.estimatedBytes).isEmpty
+                title: Text(
+                  video.choices.length > 1 || choice.label.isNotEmpty
+                      ? '${RetroStrings.download} · ${choice.label}'
+                      : '${RetroStrings.download} · ${RetroStrings.videoOriginal} · ${video.extension.toUpperCase()}',
+                ),
+                trailing: size(choice.estimatedBytes).isEmpty || video.choices.length > 1
                     ? null
-                    : Text(size(c.estimatedBytes), style: TextStyle(color: t.textMuted, fontSize: 12)),
-                onTap: () => Navigator.pop(context, c),
+                    : Text(size(choice.estimatedBytes), style: TextStyle(color: t.textMuted, fontSize: 12)),
+                onTap: () => Navigator.pop(
+                  context,
+                  VideoSelection(choice, audio: audio, subtitles: [for (final s in video.subtitles) if (subtitles.contains(s)) s]),
+                ),
               ),
-            const SizedBox(height: 8),
-          ],
-        );
-      },
-    );
+              const SizedBox(height: 8),
+            ],
+          );
+        },
+      );
+    });
   }
 
   Future<void> _playYouTube(String id, String pageTitle) async {
@@ -1193,6 +1343,35 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (labels.length <= 2) return host;
     final keep = labels.last.length == 2 && labels[labels.length - 2].length <= 3 ? 3 : 2;
     return labels.length <= keep ? host : labels.sublist(labels.length - keep).join('.');
+  }
+
+  /// Fork: "Download video" for the page's videos, with a dot so it is
+  /// noticed when it appears.
+  Widget _buildPageVideoButton(MonoTokens t, BrowserTabState tab) {
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Builder(
+          builder: (anchor) => _iconButton(Symbols.download_for_offline_rounded, RetroStrings.downloadVideo, () {
+            final rect = _rectOf(anchor);
+            final url = tab.url;
+            if (rect != null && url != null) unawaited(_downloadPageVideo(url, rect));
+          }),
+        ),
+        Positioned(
+          right: 6,
+          top: 6,
+          child: IgnorePointer(
+            child: Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildShieldButton(MonoTokens t, BrowserTabState? tab) {
@@ -2059,6 +2238,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
           const SizedBox(width: 4),
           if (Platform.isAndroid && PlatformDetector.isTV())
             _iconButton(Symbols.phone_android_rounded, RetroStrings.phoneRemote, () => unawaited(_showPhoneRemote())),
+          // Fork: appears as soon as the page has loaded a video.
+          if (tab != null &&
+              tab.pageMedia.isNotEmpty &&
+              !tab.isInternal &&
+              PageExtract.youTubeVideoId(tab.url ?? '') == null)
+            _buildPageVideoButton(t, tab),
           _buildDownloadsButton(t),
           _buildShieldButton(t, tab),
           // Fork: extensions (with Dark Reader among them) in place of the
@@ -2797,6 +2982,8 @@ class _DownloadRow extends StatelessWidget {
       BrowserDownloadState.completed => '${RetroStrings.downloadDone} · ${_size(d.total > 0 ? d.total : d.received)}',
       BrowserDownloadState.failed => RetroStrings.downloadFailed,
       BrowserDownloadState.paused => '${RetroStrings.downloadPaused} · ${_size(d.received)}',
+      // Fork: joining picture and sound, or fetching the tool for it.
+      BrowserDownloadState.running when d.note != null => '${d.note} · ${(d.progress ?? 0) * 100 ~/ 1} %',
       // Fork: HLS videos count pieces; their size is only an estimate.
       BrowserDownloadState.running when d.fraction != null =>
         '${_size(d.received)} · ${(d.fraction! * 100).floor()} %',

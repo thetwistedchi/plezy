@@ -8,7 +8,7 @@
 
 An unofficial fork of [Plezy](https://github.com/edde746/plezy) for Windows and Android / Android TV. It keeps everything Plezy does and adds a retrowave look, ratings from the major movie sites, Plex's free movies and shows, a YouTube tab and a built-in browser.
 
-Current version: **1.5.1.1**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
+Current version: **1.6.0.5**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
 
 ## Download
 
@@ -32,77 +32,75 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 ## What is different from Plezy
 
 **Look**
-- A **Retrowave** theme (night purple, violet, magenta and cyan) as the default. Plezy's other themes are still available.
-- AI-generated **neon-sign icons** throughout the app (cyan tubes with magenta accents and a soft glow), neon poster badges, glowing section titles and a neon details page. On TVs the glow is left out to keep scrolling smooth.
+- A **Retrowave** theme as the default; Plezy's other themes are still available.
+- AI-generated **neon-sign icons**, poster badges and section titles throughout the app (without glow on TVs).
 
 **Details and ratings**
-- A **Ratings & links** row on every movie and show (Letterboxd, Trakt, IMDb, Rotten Tomatoes, TMDB, Metacritic, MyAnimeList) and a **rating median** on posters, with a side-by-side breakdown of every score. Optional MDBList and OMDb keys add more sources.
-- **Similar in your library**: titles from the same library that share genres.
-- **Film series**: every part of a movie's series, with the ones missing from your library marked.
-- **Languages per library**, for example Japanese audio with German subtitles for anime.
-- Quality, HDR and audio language pills on posters, studio, producer and director on the details page, a larger **Play** button, and on desktop a poster preview on hover.
-- **Audio and subtitle pickers** below Play, with a description of each track.
-- **German voice actors** from the Deutsche Synchronkartei under the cast while German audio is selected (can be turned off).
+- **Ratings & links** from the major movie sites on every movie and show, and a **rating median** on posters.
+- **Similar in your library** and **Film series**, with missing parts of a series marked.
+- **Languages per library**, e.g. Japanese audio with German subtitles for anime.
+- Quality, HDR and language pills on posters, more credits and a larger **Play** button.
+- **Audio and subtitle pickers** below Play.
+- **German voice actors** from the Deutsche Synchronkartei while German audio is selected.
 
 **Libraries and Home**
-- Quick filters (unwatched, 4K, HDR, audio language), saved filter sets, **Surprise me**, a search box per library (also by original titles and titles in other languages), an A to Z bar and a startup library.
-- **Hide watched** per Home row, longer rows (40 titles) and **Show all** on Recently added rows.
-- **Row design** per Home row: standard, posters, wide backdrops or small posters.
-- **Rows per library type**: kinds of rows you don't want (like "More by …" or "Most played in …") can be switched off for music, podcasts, audiobooks, movies and so on, on Home and in the libraries.
-- **Keep top bar visible** while scrolling, app-wide or per library (also for the YouTube feed).
-- With several servers, Home and the library list show up as soon as the quick servers answer; slow servers are added when they respond.
-- **Upcoming episodes**, **Upcoming movies**, **Upcoming on disc**, **Kids** and **Free on plex.tv** are entries in the libraries list that can be moved or hidden; the Upcoming entries and Kids can also be Home rows, and TV libraries get an Upcoming tab.
+- Quick filters, saved filter sets, **Surprise me**, search per library, an A to Z bar and a startup library.
+- **Hide watched**, longer rows, **Show all** and a choice of **row design** per Home row.
+- Saved filter sets as **Home rows**.
+- Row types you don't need can be switched off per library type.
+- **Keep top bar visible** while scrolling.
+- Home loads with the fast servers first and adds slow ones as they answer.
+- **Upcoming**, **Kids** and **Free on plex.tv** as entries in the libraries list and as Home rows.
 
 **Player**
-- **Play from start** next to Resume, trailers in the player, audio, subtitles and zoom remembered per title, a 4K / HDR badge and a neon **Skip intro / credits** button, and per-series settings for skipping and audio and subtitle language.
-- **Fit height**: black bars baked into a video are found and cut off, so wide films fill ultrawide screens.
-- A **mini player** bar (Plex and YouTube, Windows) to keep watching while browsing; Back can minimize instead of closing.
-- **HDR and SDR brightness boost** and a brighter HDR tone curve (Windows), click to pause, and badges for the playing quality and audio format.
-- Neon icons for all player controls, in the app's player and the YouTube player alike, or calmer pastel ones as a setting.
-- **Night mode** audio, skipping of Jellyfin recap, preview and ad segments, and subtitle search on Jellyfin and Emby.
+- **Play from start**, trailers, per-title and per-series track memory, and a neon **Skip intro / credits** button.
+- **Fit height** crops black bars baked into a video, for ultrawide screens.
+- A **mini player** bar to keep watching while browsing (Windows).
+- **HDR and SDR brightness boost** and badges for the playing quality and audio format.
+- Neon or pastel icons for all player controls.
+- **Track languages**: tracks without a language tag show the language from their name, file name or subtitle text instead of "Unknown".
+- **Night mode** audio, Jellyfin segment skipping and subtitle search on Jellyfin and Emby.
 
 **Free on plex.tv**
-- Plex's free, ad-supported movies and shows as their own section, with search, the Plex watchlist, continue watching and a season and episode list. Titles play full screen in Plex Web inside the app (Windows and Android), signed in with your Plex account.
+- Plex's free movies and shows as their own section, played in Plex Web inside the app (Windows and Android).
 
 **Browser** (Windows; Android as a beta)
-- Tabs, bookmarks, private tabs, a pop-up blocker, HTTPS upgrades, tracking prevention, Dark Reader and an ad blocker (Brave's adblock-rust with uBlock Origin's lists).
-- Reader view, playing a page's video in the app's player, and importing bookmarks from other browsers.
-- Bookmarks bar, sites pinned to the new tab page and Chrome extensions on Windows (Proton Pass in one click).
-- Downloading a page's video for licence-free, DRM-free content: plain video files and HLS streams (joined into one file, with a choice of quality). Copy-protected videos, live streams and YouTube are not downloaded.
+- Tabs, bookmarks, private tabs, an ad and tracker blocker, Dark Reader and reader view.
+- Chrome extensions on Windows, and playing a page's video in the app's player.
+- Downloading DRM-free videos from web pages, with quality, sound track and subtitles, saved as one MP4.
 
 **Music, audiobooks, audio dramas and podcasts**
-- Music libraries can be marked as audiobooks, audio dramas or podcasts: skip buttons, speed per book, continue where you stopped, chapters, bookmarks, a sleep timer (end of chapter, track or folder) and "Only this track".
-- Recommended rows for books and podcasts (Continue listening, Next in your series, New episodes and more) and sorting of tracks and albums, also in reverse.
-- Podcasts: ad chapters are skipped, a fixed intro and outro can be cut per podcast, and each episode shows its release date.
-- Volume levelling (ReplayGain or automatic), fading between albums, an equalizer, night mode, lyrics from LRCLIB when the server has none, scrobbling to ListenBrainz and Last.fm, music statistics, and Plex radio stations and "Sonically similar".
+- Music libraries can be marked as audiobooks, audio dramas or podcasts, with chapters, bookmarks, speed per book and a sleep timer.
+- Recommended rows such as **Continue listening** and **New episodes**.
+- Podcast ads, intros and outros are skipped.
+- Volume levelling, an equalizer, lyrics, scrobbling and music statistics.
 
 **YouTube** (Windows; Android and Android TV as a beta)
-- A tab with the newest videos of the channels you follow, channel groups, **Continue where you left off**, search, minimum length and word filters, NEW markers, a notification history and a watchlist of your own. No account is needed: channels are added by link or @handle, and channel pages, playlists and video lengths work without one.
-- Played in the app with the retrowave controls: SponsorBlock, DeArrow, chapters, captions, audio tracks, audio only, speed and captions per channel, Play all in different orders, Play next / Play later, the next video of a channel playlist in "More from", and Return YouTube Dislike counts.
-- **Sign in with a code** (as on a TV, no Google Cloud project): your subscriptions in the feed, Watch later, History, your playlists, a **Recommended** row, likes and subscribing, watched videos added to your YouTube history and progress from other devices taken over.
-- Optional Google sign-in for comments (read, write, moderate on your own videos). On Windows, YouTube Premium plays without ads through the player's own sign-in, which also imports bell channels and likes comments.
+- A feed of the channels you follow, with groups, filters, search and a watchlist, no account needed.
+- Played in the app with SponsorBlock, DeArrow, chapters and dislike counts.
+- **Sign in with a code** for subscriptions, Watch later, History, playlists and Recommended.
+- Comments with Google sign-in, and ad-free YouTube Premium on Windows.
+- **Downloads** for offline viewing (Windows).
 
 **Android and Android TV**
-- Free on plex.tv is controlled with the remote.
-- The browser works with the remote: it selects links and buttons, offers an optional pointer, and a phone can be used as remote through a QR code.
-- Holding Back goes to the home screen, and **Remote shortcuts** under Settings lists what each button does.
-- YouTube tab as a beta, laid out for the remote: one row of view, group, sort and filter chips, each video one stop (hold OK for its menu), and player controls that open with Up or Down.
+- Free on plex.tv, the browser and the YouTube tab work with the remote.
+- **Remote shortcuts** under Settings lists what each button does.
 
 **Your viewing**
-- **Kids library**: the kids, family and animation movies and shows of all servers up to an age limit you choose, with filters, as an entry in the libraries list and a Home row, with a "New in Kids" row for titles added lately.
-- **Upcoming episodes**: next air dates of every show in your TV libraries (from TVmaze), plus the shows you follow on Trakt when signed in to Trakt. Aired episodes stay listed for a chosen number of days, and reminders announce new episodes of chosen shows when they air.
-- **Upcoming movies** and **Upcoming on disc**: entries in the libraries list (like Upcoming episodes) with the movies coming to cinemas, streaming and Blu-ray/DVD over the next three months, by day (from Trakt, no sign-in needed). Home rows with Today/Tomorrow marks, release-day reminders and hiding single movies.
-- **Watch statistics** (sidebar, above Settings): hours, films, episodes, streaks, most watched shows, rewatches, directors and actors with pictures, genres, decades and a year in review. Every number opens the titles behind it.
-- **Trakt history import** (Settings).
+- **Kids library**: kids and family titles of all servers up to a chosen age limit.
+- **Upcoming episodes** (list or week calendar), **Upcoming movies** and **Upcoming on disc**, with reminders.
+- **Watch statistics** with a year in review, saved as an image to share.
+- **Trakt history import**.
 
 **General**
+- **Search** in Settings, and a backup that includes the fork's own settings.
 - Press **?** for all keyboard shortcuts.
-- Game controller input can be turned off under **Settings > Controls** (desktop).
-- A lighter visual-effects tier for weak TV sticks, chosen automatically or by hand.
-- The log is kept in a file; after an unexpected close the app offers the previous session's log.
+- Game controller input can be turned off (desktop).
+- A lighter visual-effects tier for weak TV sticks.
+- After an unexpected close, the app offers the previous session's log.
 
 **Updates**
-- The app checks this fork's releases and updates itself (Windows installer and Android in place, the portable build opens the download page). After an update it shows what is new.
+- The app updates itself from this fork's releases and shows what is new.
 
 ## Known limitations
 

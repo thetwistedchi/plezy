@@ -52,6 +52,7 @@ import '../folder_tree_view.dart';
 import '../filters_bottom_sheet.dart';
 import '../filters/filter_summary.dart';
 import '../filters/quick_filters.dart';
+import '../../../services/retrowave/virtual_libraries.dart';
 import '../../../utils/dialogs.dart';
 import '../../../utils/media_navigation_helper.dart';
 import '../../../utils/snackbar_helper.dart';
@@ -1287,7 +1288,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
       header(FilterStrings.more),
       if (_isFiltersChipVisible || _isSortChipVisible)
         FocusableListTile(
-          leading: const AppIcon(Symbols.bookmarks_rounded, fill: 1),
+          leading: const AppIcon(Symbols.bookmark_manager_rounded, fill: 1),
           title: Text(FilterStrings.saved),
           trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
           onTap: () => unawaited(_showSavedSetsPage(controller)),
@@ -1351,7 +1352,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
     unawaited(controller.push<void>(
       builder: (_) => BottomSheetPageScaffold(
         title: FilterStrings.saved,
-        icon: Symbols.bookmarks_rounded,
+        icon: Symbols.bookmark_manager_rounded,
         onBack: () => controller.pop(),
         child: ListView(
           primary: false,
@@ -2317,7 +2318,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
             OptionsChipDescriptor(
               anchorKey: _savedChipKey,
               focusNode: _savedChipFocusNode,
-              icon: Symbols.bookmarks_rounded,
+              icon: Symbols.bookmark_manager_rounded,
               label: FilterStrings.saved,
               onPressed: () => unawaited(_showSavedSetsMenu()),
             ),
@@ -2474,6 +2475,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
 
   static final Object _saveSetValue = Object();
   static final Object _deleteSetValue = Object();
+  static final Object _homeSetValue = Object();
 
   Future<void> _showSavedSetsMenu() async {
     final libraryKey = widget.library.globalKey;
@@ -2499,6 +2501,16 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
           ),
         const AppMenuDivider(),
         AppMenuItem<Object>(value: _saveSetValue, label: FilterStrings.saveCurrent, icon: Symbols.bookmark_add_rounded),
+        // Fork: a set as a Home row.
+        // Opens beside this menu, like a submenu.
+        if (sets.isNotEmpty)
+          AppMenuItem<Object>(
+            value: _homeSetValue,
+            label: FilterStrings.homeRows,
+            icon: Symbols.home_rounded,
+            trailing: const AppIcon(Symbols.chevron_right_rounded, size: 18),
+            submenu: (menuContext, row) => _showHomeSetsSubmenu(menuContext, row, libraryKey, sets),
+          ),
         if (sets.isNotEmpty)
           AppMenuItem<Object>(value: _deleteSetValue, label: FilterStrings.deleteSaved, icon: Symbols.delete_rounded),
       ],
@@ -2520,6 +2532,33 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
       );
       if (victim != null) await SavedFilterSets.remove(libraryKey, victim.name);
     }
+  }
+
+  /// Fork: which sets show as Home rows, in a menu beside the filter-set
+  /// menu (aligned with its row). True when one was switched.
+  Future<bool> _showHomeSetsSubmenu(
+    BuildContext menuContext,
+    Rect row,
+    String libraryKey,
+    List<SavedFilterSet> sets,
+  ) async {
+    final set = await showAppMenu<SavedFilterSet>(
+      menuContext,
+      anchorRect: Rect.fromLTWH(row.right + 2, row.top - 4, 0, 0),
+      focusFirstItem: InputModeTracker.isKeyboardMode(menuContext, listen: false),
+      entries: [
+        for (final set in sets)
+          AppMenuItem<SavedFilterSet>(
+            value: set,
+            label: set.name,
+            icon: set.onHome ? Symbols.check_rounded : Symbols.add_rounded,
+          ),
+      ],
+    );
+    if (set == null) return false;
+    await SavedFilterSets.setOnHome(libraryKey, set.name, !set.onHome);
+    if (mounted) unawaited(VirtualLibraries.refreshFilterSetRows(context));
+    return true;
   }
 
   Future<void> _saveCurrentSet() async {

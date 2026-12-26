@@ -15,13 +15,18 @@ import '../utils/app_version.dart';
 import '../utils/formatters.dart';
 import '../utils/platform_detector.dart';
 import 'file_picker_service.dart';
+import 'retrowave/fork_backup.dart';
 import 'settings_service.dart';
 import 'storage_service.dart';
 
 class ImportResult {
   final int keysImported;
   final int keysSkipped;
-  const ImportResult({required this.keysImported, required this.keysSkipped});
+
+  /// Fork: entries of the fork's own settings and lists taken over
+  /// ([ForkBackup]); they apply fully after a restart.
+  final int forkImported;
+  const ImportResult({required this.keysImported, required this.keysSkipped, this.forkImported = 0});
 }
 
 class SettingsExportException implements Exception {
@@ -446,6 +451,12 @@ class SettingsExportService {
     final storage = await StorageService.getInstance();
     final appVersion = (await AppVersion.current()).versionOrUnknown;
     final exportMap = buildExportMap(prefs, currentUserUuid: storage.activeUserScope(), appVersion: appVersion);
+    // Fork: the fork's own settings and lists.
+    try {
+      exportMap['retrowave'] = await ForkBackup.export();
+    } catch (e) {
+      appLogger.w('Fork settings not exported', error: e);
+    }
     final jsonString = const JsonEncoder.withIndent('  ').convert(exportMap);
     final bytes = Uint8List.fromList(utf8.encode(jsonString));
     final fileName = await _defaultFileName();
@@ -519,6 +530,14 @@ class SettingsExportService {
     final data = decoded;
 
     final prefs = (await SettingsService.getInstance()).prefs;
-    return applyImportMap(data, prefs, currentUserUuid: uuid);
+    final result = await applyImportMap(data, prefs, currentUserUuid: uuid);
+    // Fork: the fork's own settings and lists (exports from 1.5.3 on).
+    var fork = 0;
+    try {
+      fork = await ForkBackup.import(data['retrowave']);
+    } catch (e) {
+      appLogger.w('Fork settings not imported', error: e);
+    }
+    return ImportResult(keysImported: result.keysImported, keysSkipped: result.keysSkipped, forkImported: fork);
   }
 }

@@ -6,7 +6,7 @@ import '../../services/settings_service.dart';
 import '../../widgets/mini_player/video_mini_player.dart';
 import '../../mpv/video.dart' show videoSurfaceDetached;
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show Platform, Socket;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -23,6 +23,7 @@ import '../../services/fullscreen_state_manager.dart';
 import '../../services/discord_rpc_service.dart';
 import '../../services/music/music_playback_service.dart';
 import '../../services/youtube/sponsorblock.dart';
+import '../../services/youtube/youtube_channels.dart';
 import '../../services/youtube/youtube_extras.dart';
 import '../../services/youtube/youtube_player_host.dart';
 import '../../services/youtube/youtube_service.dart';
@@ -41,8 +42,11 @@ import '../browser/browser_screen.dart';
 import 'youtube_channel_panel.dart';
 import 'youtube_channel_screen.dart';
 import 'youtube_comments_panel.dart';
+import 'youtube_linkified_text.dart';
 import 'youtube_description_panel.dart';
 import 'youtube_queue_panel.dart';
+import '../../services/youtube/yt_dlp_tool.dart';
+import 'youtube_download_action.dart';
 import 'youtube_strings.dart';
 import 'youtube_watch_later_action.dart';
 import 'youtube_routes.dart';
@@ -99,8 +103,24 @@ class YouTubePlayerScreen extends StatefulWidget {
     int startIndex = 0,
     bool fromWatchlist = false,
     bool fromPlaylist = false,
+    ({String id, String title})? playlist,
+    bool resume = false,
   }) async {
     if (queue.isEmpty) return;
+    if (playlist != null) {
+      unawaited(
+        YouTubeSettings.instance.savePlaylistSession(playlist.id, playlist.title, [for (final v in queue) v.toJson()]),
+      );
+    } else if (resume && queue.length == 1) {
+      // Fork: resuming a video last played in a playlist goes on in that
+      // playlist, so its next video follows.
+      final restored = playlistFor(queue.single.id);
+      if (restored != null) {
+        queue = restored.videos;
+        startIndex = restored.index;
+        fromPlaylist = true;
+      }
+    }
     final video = queue[startIndex];
     unawaited(YouTubeSettings.instance.markOpened(video.id, video.channelId));
     unawaited(YouTubeSettings.instance.setLastVideo(video.toJson()));
@@ -137,6 +157,24 @@ class YouTubePlayerScreen extends StatefulWidget {
         ),
       ),
     );
+  }
+
+  // Decoded videos per saved playlist (the Resume card asks on every build).
+  static final _sessionVideos = Expando<List<YouTubeVideo>>();
+
+  /// Fork: the saved playlist (newest first) that holds [videoId].
+  static ({List<YouTubeVideo> videos, int index})? playlistFor(String videoId) {
+    for (final session in YouTubeSettings.instance.playlistSessions) {
+      final raw = session['videos'];
+      if (raw is! List) continue;
+      final videos = _sessionVideos[session] ??= [
+        for (final e in raw)
+          if (e is Map<String, dynamic>) ?YouTubeVideo.fromJson(e),
+      ];
+      final index = videos.indexWhere((v) => v.id == videoId);
+      if (index >= 0 && videos.length > 1) return (videos: videos, index: index);
+    }
+    return null;
   }
 
   @override
@@ -238,7 +276,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       await _host.open(
         YouTubeWebView.playerUrl(
           _video.id,
-          start: _settings.resumePosition(_video.id) ?? 0,
+          start: _takeStart(),
           language: LocaleSettings.currentLocale.languageCode,
         ),
         reload: true,
@@ -409,6 +447,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _posterTimer = Timer(const Duration(seconds: 12), _hidePoster);
     _volume = _settings.playerVolume;
     _rate = _settings.playbackSpeed;
+    _smoothGaming = _settings.smoothWhileGaming;
+    _settings.addListener(_onSettingsChanged);
     _fullscreen = FullscreenStateManager().isFullscreen;
     unawaited(_init());
     unawaited(_loadMeta());
@@ -417,6 +457,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   @override
   void dispose() {
     if (_current == this) _current = null;
+    _settings.removeListener(_onSettingsChanged);
     final mini = _mini;
     if (mini != null) VideoMiniPlayer.instance.clear(mini);
     _syncHistory();
@@ -500,7 +541,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     // the channel button and the playlist lookup work for them too.
     // One read of the watch page serves both this and the captions below.
     final watchPage = service.watchPageInfo(videoId);
-    if (_video.channelId.isEmpty) {
+    if (_video.channelId.isEmpty || _video.title.isEmpty) {
       final page = await watchPage;
       if (!mounted || generation != _metaGeneration) return;
       final id = page?.channelId;
@@ -509,20 +550,23 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         setState(
           () => _queue[_index] = YouTubeVideo(
             id: v.id,
-            title: v.title,
+            title: v.title.isNotEmpty ? v.title : (page?.title ?? ''),
             channelId: id,
             channelTitle: v.channelTitle.isNotEmpty ? v.channelTitle : (page?.channelTitle ?? ''),
             thumbnailUrl: v.thumbnailUrl,
             publishedAt: page?.publishDate ?? v.publishedAt,
             viewCount: page?.viewCount ?? v.viewCount,
             isShort: v.isShort,
-            duration: v.duration,
+            duration: v.duration > Duration.zero ? v.duration : Duration(seconds: page?.lengthSeconds ?? 0),
             isUpcoming: v.isUpcoming,
             isLive: v.isLive,
             hasDetails: v.hasDetails,
             description: page?.description ?? v.description,
           ),
         );
+        // Fork: the Resume card shows the real title, not the placeholder
+        // of a video opened from a link.
+        unawaited(_settings.setLastVideo(_video.toJson()));
       }
     }
     final channelId = _video.channelId;
@@ -636,6 +680,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   void _send(Map<String, Object?> command) {
+    // Fork: a pause by the user ends the check that playback started, or it
+    // reloaded the player and played on (e.g. pausing the next video in the
+    // mini player right after it began).
+    if (command['cmd'] == 'pause') {
+      _playCheck?.cancel();
+      for (final t in _fullscreenPlays) {
+        t.cancel();
+      }
+    }
     if (!_webReady) return;
     unawaited(_host.post(jsonEncode(command)));
   }
@@ -664,7 +717,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _recovering = true;
       Timer(const Duration(seconds: 3), () {
         _recovering = false;
-        if (mounted) unawaited(_recover(fresh: true));
+        if (mounted) unawaited(_recover(fresh: true, reason: 'the device slept'));
       });
     } else if (_webReady &&
         (_state == 1 || _state == 3) &&
@@ -682,7 +735,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           if (alive) {
             _lastMessage = DateTime.now();
           } else {
-            unawaited(_recover(fresh: _recoveries > 0));
+            unawaited(_recover(fresh: _recoveries > 0, reason: 'the page stopped answering for over 10 s'));
           }
         }),
       );
@@ -691,14 +744,24 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   /// Reloads the player at the current position, keeping it paused if it
   /// was. [fresh] also replaces the WebView itself.
-  Future<void> _recover({required bool fresh, bool play = false}) async {
+  Future<void> _recover({required bool fresh, required String reason, bool play = false}) async {
     _recovering = true;
     _recoveries++;
     final wasPlaying = play || _playing;
     final position = _position;
-    appLogger.i('YouTube player not responding, restarting (fresh: $fresh)');
+    appLogger.i(
+      'YouTube player reloads: $reason (new browser: $fresh, reload $_recoveries for this player, '
+      'at ${_formatTime(position)}, ${_playbackContext()})',
+    );
     setState(() => _webReady = false);
     _showPoster();
+    // Fork: the new page starts at YouTube's choice; what auto quality
+    // held or planned is gone with the old one.
+    _autoHeld = null;
+    _autoFrom = null;
+    _autoFallback = null;
+    _autoPending = null;
+    _stalls.clear();
     try {
       if (fresh) await _host.reset();
       _pauseWhenReady = !wasPlaying;
@@ -743,14 +806,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           _send({'cmd': 'pause'});
         }
         _recoveries = 0;
-        _send({'cmd': 'volume', 'v': _volume});
+        _sendVolume();
         // Fork: a speed remembered for this channel wins over the default.
         _rate = _settings.channelSpeed(_video.channelId) ?? _settings.playbackSpeed;
         if (_rate != 1) _applyRate(_rate);
         setState(() => _errorCode = null);
       case 'time':
         final duration = (message['dur'] as num?)?.toDouble() ?? _duration;
-        final volume = (message['vol'] as num?)?.round() ?? _volume;
+        // Fork: YouTube's own volume ends at 100; above, the boost adds on.
+        final reported = (message['vol'] as num?)?.round() ?? _volume;
+        final volume = _volume > 100 && reported >= 100 ? _volume : reported;
         final muted = message['muted'] as bool? ?? _muted;
         _position = (message['cur'] as num?)?.toDouble() ?? _position;
         _buffered = (message['buf'] as num?)?.toDouble() ?? _buffered;
@@ -774,6 +839,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       case 'state':
         final state = (message['s'] as num?)?.toInt() ?? -1;
         setState(() => _state = state);
+        if (state == 1) _playCheck?.cancel();
+        // Fork: paused: a waiting quality switch loads while nobody watches.
+        if (state == 2) _runAutoPending();
+        _logStateForStalls(state);
+        // Fork: higher priority only while it plays or buffers.
+        unawaited(_host.setPlaybackBoost(_wantsBoost));
         if (state == 3) _onBuffering();
         if (state == 1 || state == 2) {
           // A short delay so the first frame is drawn before the poster goes.
@@ -842,8 +913,14 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           // the previous video's level (a manual pick, audio only).
           _applyQuality(_effectiveQuality == 'auto' ? 'auto' : _pickQuality(levels, _effectiveQuality));
         }
+      case 'stats':
+        _onStats(message);
+      case 'cards':
+        _onCards(message['cards']);
+      case 'boostState':
+        _onBoostState(message['state'] as String?);
       case 'processFailed':
-        if (!_recovering) unawaited(_recover(fresh: true));
+        if (!_recovering) unawaited(_recover(fresh: true, reason: 'the browser process ended (${message['kind'] ?? 'unknown'})'));
       case 'key':
         _handleKey(message['k'] as String? ?? '', shift: message['shift'] as bool? ?? false);
     }
@@ -877,20 +954,42 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   /// start a fresh browser and play from the same spot.
   void _expectPlayback(Duration wait) {
     _playCheck?.cancel();
-    _playCheck = Timer(wait, () {
+    _playCheck = Timer(wait, () async {
       if (!mounted || _playing || _state == 0 || _recovering) return;
       final last = _lastPlayRecovery;
       if (last != null && DateTime.now().difference(last) < const Duration(minutes: 1)) return;
+      // Fork: without internet a new browser can't help; look again later.
+      if (!await _online()) {
+        appLogger.d('YouTube player: not playing, but offline; no reload');
+        if (mounted && !_playing) _expectPlayback(const Duration(seconds: 15));
+        return;
+      }
+      if (!mounted || _playing || _recovering) return;
       _lastPlayRecovery = DateTime.now();
-      unawaited(_recover(fresh: true, play: true));
+      unawaited(_recover(fresh: true, play: true, reason: 'playback did not start within ${wait.inSeconds} s'));
     });
+  }
+
+  /// Fork: can YouTube be reached at all (a connection, not only a cached
+  /// name lookup)?
+  static Future<bool> _online() async {
+    try {
+      final socket = await Socket.connect('www.youtube.com', 443, timeout: const Duration(seconds: 3));
+      socket.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void _seek(double seconds) {
     final target = _duration > 0 ? seconds.clamp(0, _duration).toDouble() : math.max(0.0, seconds);
+    // Fork: a seek loads anew anyway: a waiting quality switch goes with it.
+    _runAutoPending();
+    _seekedByUser = true;
     _send({'cmd': 'seek', 't': target});
     // A seek buffers by itself; that is no sign of a slow line.
-    _autoExpectBuffering(const Duration(seconds: 4));
+    _autoExpectBuffering(const Duration(seconds: 4), why: 'after a seek');
     setState(() => _position = target);
     _updateDiscord();
     _showControls();
@@ -898,16 +997,91 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _seekBy(double delta) => _seek(_position + delta);
 
+  /// Fork: set by every seek; the account's later position doesn't jump
+  /// over a seek the user made.
+  bool _seekedByUser = false;
+
+  /// Fork: up to 150 %: YouTube's volume to 100, the rest as a boost in
+  /// the page (Web Audio).
+  static const _maxVolume = 150;
+  bool _boostUnavailable = false;
+
+  void _sendVolume() {
+    _send({'cmd': 'volume', 'v': math.min(_volume, 100)});
+    _send({
+      'cmd': 'frame',
+      'msg': {'plezy': 'boost', 'g': _volume > 100 ? _volume / 100 : 1},
+    });
+  }
+
   void _setVolume(int volume) {
-    final v = volume.clamp(0, 100);
-    _send({'cmd': 'volume', 'v': v});
+    final v = volume.clamp(0, _boostUnavailable ? 100 : _maxVolume);
     if (_muted && v > 0) _send({'cmd': 'mute', 'on': false});
     setState(() {
       _volume = v;
       if (v > 0) _muted = false;
     });
+    _sendVolume();
     unawaited(_settings.setPlayerVolume(v));
   }
+
+  void _onBoostState(String? state) {
+    if (state == 'running' || _boostUnavailable) return;
+    appLogger.w('YouTube volume boost unavailable ($state)');
+    _boostUnavailable = true;
+    if (_volume > 100) _setVolume(100);
+    _snack(YtStrings.volumeBoostUnavailable);
+  }
+
+  // ---- Fork: clickable end screen cards ----
+
+  List<({String href, Rect rect})> _endCards = const [];
+
+  void _onCards(Object? raw) {
+    final cards = <({String href, Rect rect})>[];
+    if (raw is List) {
+      for (final c in raw) {
+        if (c is! Map) continue;
+        final href = c['href'];
+        double n(String k) => (c[k] as num?)?.toDouble() ?? 0;
+        if (href is! String || href.isEmpty) continue;
+        cards.add((href: href, rect: Rect.fromLTWH(n('l'), n('t'), n('w'), n('h'))));
+      }
+    }
+    if (cards.isEmpty && _endCards.isEmpty) return;
+    setState(() => _endCards = cards);
+  }
+
+  void _openCard(String href) {
+    final uri = Uri.tryParse(href);
+    if (uri == null) return;
+    final video = youTubeVideoLink(uri);
+    if (video != null) {
+      _openLinkedVideo(video.id, video.start);
+    } else if (isYouTubeChannelLink(uri)) {
+      unawaited(_openLinkedChannel(href));
+    } else {
+      unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
+    }
+  }
+
+  Widget _buildEndCards() => LayoutBuilder(
+    builder: (context, box) => Stack(
+      children: [
+        for (final card in _endCards)
+          Positioned(
+            left: card.rect.left * box.maxWidth,
+            top: card.rect.top * box.maxHeight,
+            width: card.rect.width * box.maxWidth,
+            height: card.rect.height * box.maxHeight,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _openCard(card.href)),
+            ),
+          ),
+      ],
+    ),
+  );
 
   void _toggleMute() {
     _send({'cmd': 'mute', 'on': !_muted});
@@ -959,23 +1133,232 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     'highres': 4320,
   };
   String? _autoHeld;
-  bool _autoGaveUp = false;
+  // Fork: the level a raise started from, and after a raised level stalled,
+  // that level held until [_autoPausedUntil] (YouTube's own choice could
+  // stay at the level that just stalled).
+  String? _autoFrom;
+  String? _autoFallback;
+  // Fork: after Auto handed back (a real stall, a low buffer), it may raise
+  // again later: after 2 minutes, then 4, 8, 16 (YouTube's own choice
+  // often stayed at 480p for the rest of the video).
+  DateTime _autoPausedUntil = DateTime(0);
+  int _autoFailures = 0;
   DateTime _autoSmoothSince = DateTime.now();
   // The first seconds of a video buffer by themselves.
   DateTime _autoBufferOkUntil = DateTime.now().add(const Duration(seconds: 8));
   final List<DateTime> _stalls = [];
 
-  void _resetAuto() {
-    _autoHeld = null;
-    _autoGaveUp = false;
-    _stalls.clear();
-    _autoSmoothSince = DateTime.now();
-    _autoExpectBuffering(const Duration(seconds: 8));
+  // ---- Fork: playback health log ----
+  // Stalls (with how long, how much was buffered and the network numbers
+  // YouTube reports), dropped frames every 30 s, and every reload with its
+  // reason, to find out why playback buffers, stutters or restarts.
+
+  Map<dynamic, dynamic>? _stats;
+  // Fork: the Stats for nerds panel (⋮ menu) and its recent frame counts.
+  bool _nerdStats = false;
+  final List<(DateTime, int, int)> _frameSamples = [];
+  int? _lastDropped;
+  int? _lastTotal;
+  DateTime _lastStatsLog = DateTime.now();
+  DateTime? _stallStart;
+  bool _stallExpected = false;
+  String _stallWhy = '';
+  String _expectWhy = 'after the start';
+  String _stallBefore = '';
+
+  String _playbackContext() => [
+    'quality ${_currentQualityLabel.isNotEmpty ? _currentQualityLabel : _quality}${_wantedQuality == 'auto' ? ' (auto)' : ''}',
+    if (_audioOnly) 'audio only',
+    if (_rate != 1) 'speed ${_trim(_rate)}',
+    if (_onWatchPage) 'YouTube page',
+    if (_minimized) 'minimized',
+    if (_controlsVisible) 'controls shown',
+  ].join(', ');
+
+  /// Fork: the Stats for nerds rows: the video, YouTube's own numbers, and
+  /// what the app does (auto quality, priority, window).
+  List<(String, String)> _nerdRows() {
+    final s = _stats;
+    final raw = s?['nerd'];
+    final Map<dynamic, dynamic> nerd = raw is Map ? raw : const {};
+    String? n(String key) {
+      final v = nerd[key]?.toString();
+      return v == null || v.isEmpty ? null : v;
+    }
+
+    final dropped = (s?['dropped'] as num?)?.toInt();
+    final total = (s?['total'] as num?)?.toInt();
+    String? recent;
+    if (_frameSamples.length >= 2) {
+      final a = _frameSamples.first;
+      final b = _frameSamples.last;
+      final frames = b.$3 - a.$3;
+      if (frames > 0) {
+        final lost = b.$2 - a.$2;
+        recent = YtStrings.nerdDroppedLast(lost, frames, (lost * 100 / frames).toStringAsFixed(1), b.$1.difference(a.$1).inSeconds);
+      }
+    }
+    final auto = _wantedQuality != 'auto'
+        ? YtStrings.nerdChosen
+        : _autoHeld != null
+        ? YtStrings.nerdAutoRaised(_autoHeld!)
+        : _autoFallback != null
+        ? YtStrings.nerdAutoFallback(_autoFallback!)
+        : YtStrings.nerdAutoYouTube;
+    const known = {
+      'video_id_and_cpn',
+      'dims_and_frames',
+      'resolution',
+      'codecs',
+      'color',
+      'bandwidth_kbps',
+      'network_activity_bytes',
+      'buffer_health_seconds',
+      'volume',
+    };
+    final ahead = s?['ahead'];
+    final color = n('color');
+    final volume = n('volume');
+    return [
+      ('Video ID', n('video_id_and_cpn') ?? _video.id),
+      (YtStrings.nerdViewport, n('dims_and_frames') ?? '-'),
+      (YtStrings.nerdResolution, n('resolution') ?? '${s?['size'] ?? '-'}'),
+      (YtStrings.quality, '${_currentQualityLabel.isNotEmpty ? _currentQualityLabel : _quality} ($auto)'),
+      ('Codecs', n('codecs') ?? '-'),
+      if (color != null) (YtStrings.nerdColor, color),
+      (YtStrings.speed, '${_trim(_rate)}×'),
+      (YtStrings.nerdDropped, dropped == null || total == null ? '-' : YtStrings.nerdDroppedTotal(dropped, total)),
+      if (recent != null) (YtStrings.nerdDroppedRecent, recent),
+      (YtStrings.nerdConnection, n('bandwidth_kbps') ?? '-'),
+      (YtStrings.nerdNetwork, n('network_activity_bytes') ?? '-'),
+      (YtStrings.nerdBuffer, n('buffer_health_seconds') ?? (ahead == null ? '-' : '$ahead s')),
+      if (volume != null) (YtStrings.nerdVolume, volume),
+      for (final e in nerd.entries)
+        // YouTube's layout values ("..._style: display:none") and the clock
+        // say nothing about playback.
+        if (!known.contains(e.key) &&
+            '${e.value}'.isNotEmpty &&
+            !'${e.key}'.endsWith('_style') &&
+            e.key != 'date')
+          ('${e.key}', '${e.value}'),
+      if (Platform.isWindows) (YtStrings.nerdPriority, _wantsBoost ? YtStrings.nerdRaised : YtStrings.nerdNormal),
+      (
+        YtStrings.nerdWindow,
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed ? YtStrings.nerdActive : YtStrings.nerdBackground,
+      ),
+    ];
   }
 
-  void _autoExpectBuffering(Duration d) {
+
+  String _statsText(Map<dynamic, dynamic>? s) {
+    if (s == null) return 'no stats yet';
+    final nerd = s['nerd'];
+    final parts = [
+      'video ${s['size']}',
+      'buffered ahead ${s['ahead']} s',
+      if (nerd is Map)
+        for (final e in nerd.entries)
+          if ('${e.value}'.isNotEmpty && _logNerdKey.hasMatch('${e.key}')) '${e.key} ${e.value}',
+    ];
+    return parts.join(', ');
+  }
+
+  static final _logNerdKey = RegExp('bandwidth|buffer|codec|resolution|frames|connection|network|bitrate|drop', caseSensitive: false);
+
+  void _logStateForStalls(int state) {
+    final now = DateTime.now();
+    if (state == 3) {
+      if (_stallStart != null) return;
+      _stallStart = now;
+      _stallExpected = now.isBefore(_autoBufferOkUntil);
+      _stallWhy = _stallExpected ? _expectWhy : 'while playing';
+      _stallBefore = _statsText(_stats);
+      return;
+    }
+    final start = _stallStart;
+    if (start == null) return;
+    _stallStart = null;
+    final took = now.difference(start).inMilliseconds / 1000;
+    final why = _stallWhy;
+    final line =
+        'YouTube buffering ${took.toStringAsFixed(1)} s $why at ${_formatTime(_position)} '
+        '(${_playbackContext()}; before: $_stallBefore)';
+    if (_stallExpected && took < 3) {
+      appLogger.d(line);
+    } else {
+      appLogger.i(line);
+    }
+  }
+
+  void _onStats(Map<dynamic, dynamic> message) {
+    _stats = message;
+    final sampleDropped = (message['dropped'] as num?)?.toInt();
+    final sampleTotal = (message['total'] as num?)?.toInt();
+    if (sampleDropped != null && sampleTotal != null) {
+      final now = DateTime.now();
+      if (_frameSamples.isNotEmpty && sampleTotal < _frameSamples.last.$3) _frameSamples.clear();
+      _frameSamples
+        ..add((now, sampleDropped, sampleTotal))
+        ..removeWhere((e) => now.difference(e.$1) > const Duration(seconds: 12));
+    }
+    if (_nerdStats && mounted) setState(() {});
+    // Fork: a raised level whose buffer runs low goes back before it stalls.
+    final ahead = _bufferAhead;
+    if (_autoHeld != null &&
+        _state == 1 &&
+        ahead != null &&
+        ahead < 4 &&
+        DateTime.now().difference(_autoRaisedAt) > const Duration(seconds: 20)) {
+      _autoRelease('buffer down to ${ahead.toStringAsFixed(1)} s');
+    }
+    final dropped = (message['dropped'] as num?)?.toInt();
+    final total = (message['total'] as num?)?.toInt();
+    if (dropped == null || total == null) return;
+    final now = DateTime.now();
+    if (now.difference(_lastStatsLog) < const Duration(seconds: 30)) return;
+    final lastDropped = _lastDropped;
+    final lastTotal = _lastTotal;
+    _lastDropped = dropped;
+    _lastTotal = total;
+    _lastStatsLog = now;
+    // A new video starts its counts at zero.
+    if (lastDropped == null || lastTotal == null || total < lastTotal || dropped < lastDropped) {
+      _lastStatsTime = now;
+      return;
+    }
+    final frames = total - lastTotal;
+    final lost = dropped - lastDropped;
+    if (frames <= 0) return;
+    final percent = lost * 100 / frames;
+    final line =
+        'YouTube frames: $lost of $frames dropped (${percent.toStringAsFixed(1)} %) in the last '
+        '${now.difference(_lastStatsTime).inSeconds} s (${_playbackContext()}; ${_statsText(message)})';
+    _lastStatsTime = now;
+    if (percent >= 1) {
+      appLogger.i(line);
+    } else {
+      appLogger.d(line);
+    }
+  }
+
+  DateTime _lastStatsTime = DateTime.now();
+
+  void _resetAuto() {
+    _autoPending = null;
+    _autoHeld = null;
+    _autoFrom = null;
+    _autoFallback = null;
+    _autoPausedUntil = DateTime(0);
+    _autoFailures = 0;
+    _stalls.clear();
+    _autoSmoothSince = DateTime.now();
+    _autoExpectBuffering(const Duration(seconds: 8), why: 'after the start');
+  }
+
+  void _autoExpectBuffering(Duration d, {required String why}) {
     final until = DateTime.now().add(d);
     if (until.isAfter(_autoBufferOkUntil)) _autoBufferOkUntil = until;
+    _expectWhy = why;
     _autoSmoothSince = DateTime.now();
   }
 
@@ -995,39 +1378,162 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     return levels.last;
   }
 
-  void _autoTick() {
-    if (_wantedQuality != 'auto' || _audioOnly || _autoGaveUp || _minimized || _state != 1) return;
-    final target = _autoTarget();
-    final now = _levelHeights[_quality];
-    if (target == null || now == null || now >= _levelHeights[target]!) return;
-    if (DateTime.now().difference(_autoSmoothSince) < const Duration(seconds: 15)) return;
-    final up = _levelsByHeight.firstWhere((q) => _levelHeights[q]! > now, orElse: () => target);
-    _autoHeld = up;
-    _autoExpectBuffering(const Duration(seconds: 6));
-    appLogger.d('YouTube auto quality: $_quality -> $up (screen fits $target)');
+  /// Fork: rough data rate a level needs (Mbit/s at 60 fps, AV1/VP9).
+  static const _levelMbps = {'hd720': 4.0, 'hd1080': 7.0, 'hd1440': 13.0, 'hd2160': 26.0, 'hd2880': 40.0, 'highres': 60.0};
+
+  DateTime _autoRaisedAt = DateTime(0);
+
+  /// Fork: [_levelMbps] is for 60 fps; a video at 30 fps or less needs
+  /// about 60 % of that, so it can go straight to the higher level instead
+  /// of one step now and one later.
+  double get _fpsFactor {
+    final nerd = _stats?['nerd'];
+    final raw = nerd is Map ? nerd['resolution']?.toString() : null;
+    final fps = int.tryParse(RegExp(r'@(\d+)').firstMatch(raw ?? '')?.group(1) ?? '');
+    return fps != null && fps > 0 && fps <= 30 ? 0.6 : 1.0;
+  }
+
+  /// The picture's height as a level (a wide film by its width).
+  int? get _shownHeight {
+    final m = RegExp(r'^(\d+)x(\d+)$').firstMatch('${_stats?['size'] ?? ''}');
+    if (m == null) return null;
+    final w = int.parse(m.group(1)!);
+    final h = int.parse(m.group(2)!);
+    if (w == 0 || h == 0) return null;
+    return math.max(h, (w * 9 / 16).round());
+  }
+
+  double? get _bufferAhead => (_stats?['ahead'] as num?)?.toDouble();
+
+  /// YouTube's measured bandwidth in Mbit/s ("21324 Kbps").
+  double? get _bandwidthMbps {
+    final nerd = _stats?['nerd'];
+    final raw = nerd is Map ? nerd['bandwidth_kbps']?.toString() : null;
+    final kbps = raw == null ? null : double.tryParse(RegExp(r'[\d.]+').firstMatch(raw)?.group(0) ?? '');
+    return kbps == null ? null : kbps / 1000;
+  }
+
+  /// Hands the choice back to YouTube ([giveUp]: for the rest of the video).
+  void _autoRelease(String why, {bool giveUp = true}) {
+    if (_autoHeld == null) return;
+    final from = giveUp ? _autoFrom : null;
+    appLogger.d(
+      from == null
+          ? 'YouTube auto quality: $why at $_autoHeld, back to YouTube\'s choice'
+          : 'YouTube auto quality: $why at $_autoHeld, back to $from',
+    );
+    _autoHeld = null;
+    _autoFrom = null;
+    _autoFallback = from;
+    if (giveUp) {
+      final wait = Duration(minutes: 2 << math.min(_autoFailures, 3));
+      _autoFailures++;
+      _autoPausedUntil = DateTime.now().add(wait);
+      appLogger.d('YouTube auto quality: may raise again in ${wait.inMinutes} min');
+    }
+    _stalls.clear();
     _send({
       'cmd': 'frame',
-      'msg': {'plezy': 'quality', 'q': up},
+      'msg': {'plezy': 'quality', 'q': from ?? 'auto'},
     });
+  }
+
+  void _autoTick() {
+    // Fork: the mini player keeps the level: a switch down there, and up
+    // again after expanding, would each pause to load.
+    if (_wantedQuality != 'auto' || _audioOnly || _minimized || _state != 1) return;
+    if (DateTime.now().isBefore(_autoPausedUntil)) return;
+    if (_panelPin != null) return;
+    // Fork: the level held after a stall goes back to YouTube's choice once
+    // the wait is over.
+    if (_autoFallback != null) {
+      _autoPending = () {
+        appLogger.d('YouTube auto quality: $_autoFallback held long enough, back to YouTube\'s choice');
+        _autoFallback = null;
+        _send({
+          'cmd': 'frame',
+          'msg': {'plezy': 'quality', 'q': 'auto'},
+        });
+      };
+      return;
+    }
+    // Fork: no raise while another window (a game) is in front: a change
+    // empties the buffer, and the PC is busy with the other app.
+    if (_settings.raiseQualityOnlyWhenActive &&
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    final target = _autoTarget();
+    // Fork: what is really shown counts: YouTube's reported level can lag
+    // behind its own switch (it said 1080p while 2160p played, and a
+    // "step up" to 1440p was really a step down).
+    final reported = _levelHeights[_quality];
+    final shown = _shownHeight;
+    final now = reported == null ? shown : (shown == null ? reported : math.max(reported, shown));
+    if (target == null || now == null || now >= _levelHeights[target]!) return;
+    if (DateTime.now().difference(_autoSmoothSince) < const Duration(seconds: 15)) return;
+    // Fork: only with a full buffer and a line fast enough (with room to
+    // spare, and for the playback speed): a change starts loading anew, and
+    // a held level can't drop by itself. Every change pauses briefly, so it
+    // goes straight to the highest level the line carries, up to the
+    // screen's, instead of one step at a time.
+    final ahead = _bufferAhead;
+    if (ahead != null && ahead < 15) return;
+    final have = _bandwidthMbps;
+    String? up;
+    for (final q in _levelsByHeight) {
+      final h = _levelHeights[q]!;
+      if (h <= now || h > _levelHeights[target]!) continue;
+      final need = _levelMbps[q];
+      if (need != null && have != null && have < need * _fpsFactor * _rate * 1.5) break;
+      up = q;
+    }
+    if (up == null) return;
+    final from = _levelHeights.entries.where((e) => e.value == now).map((e) => e.key).firstOrNull;
+    final raise = up;
+    // Fork: below 1080p the picture is poor enough that a raise is worth
+    // the short pause at once; from 1080p up it waits.
+    final urgent = now < 1080;
+    if (!urgent && _autoPending == null) appLogger.d('YouTube auto quality: $raise possible, waits for a pause or seek');
+    _autoPending = () {
+      _autoHeld = raise;
+      _autoFrom = from;
+      _autoRaisedAt = DateTime.now();
+      _autoExpectBuffering(const Duration(seconds: 6), why: 'after a quality change');
+      appLogger.d('YouTube auto quality: $_quality -> $raise (screen fits $target)');
+      _send({
+        'cmd': 'frame',
+        'msg': {'plezy': 'quality', 'q': raise},
+      });
+    };
+    if (urgent) _runAutoPending();
+  }
+
+  /// Fork: a quality switch Plezy makes empties the buffer and pauses to
+  /// load. Unless it is needed (a stall, or a picture below 1080p), it waits
+  /// for a moment where that pause doesn't show: the user pausing or seeking.
+  void Function()? _autoPending;
+
+  void _runAutoPending() {
+    final pending = _autoPending;
+    _autoPending = null;
+    if (pending != null && _wantedQuality == 'auto' && !_audioOnly) pending();
   }
 
   void _onBuffering() {
     final now = DateTime.now();
+    if (now.isAfter(_autoBufferOkUntil)) _autoPending = null;
     _autoSmoothSince = now;
     if (now.isBefore(_autoBufferOkUntil)) return;
     _stalls
       ..add(now)
       ..removeWhere((t) => now.difference(t) > const Duration(minutes: 1));
-    if (_wantedQuality == 'auto' && _autoHeld != null && _stalls.length >= 2) {
-      appLogger.d('YouTube auto quality: stalled at $_autoHeld, back to YouTube\'s choice');
-      _autoHeld = null;
-      _autoGaveUp = true;
-      _stalls.clear();
-      _send({
-        'cmd': 'frame',
-        'msg': {'plezy': 'quality', 'q': 'auto'},
-      });
-    }
+    // Fork: one real stall at a raised level is enough. A pause with plenty
+    // still buffered is no sign of a slow line (YouTube pauses briefly at
+    // times anyway), so it doesn't count.
+    final ahead = _bufferAhead;
+    if (ahead != null && ahead >= 5) return;
+    if (_wantedQuality == 'auto' && _autoHeld != null) _autoRelease('stalled');
   }
 
   void _applyQuality(String quality) {
@@ -1288,6 +1794,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     return track.name;
   }
 
+  List<Timer> _fullscreenPlays = const [];
+
   Future<void> _toggleFullscreen() async {
     if (!_hasFullscreen) return;
     // Changing the window style briefly hides the WebView, and YouTube
@@ -1306,13 +1814,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _enteredFullscreen = next;
     });
     if (wasPlaying) {
-      for (final delay in const [Duration(milliseconds: 350), Duration(milliseconds: 1200)]) {
-        unawaited(
-          Future<void>.delayed(delay, () {
+      // Fork: as timers, so a pause in the meantime cancels them.
+      for (final t in _fullscreenPlays) {
+        t.cancel();
+      }
+      _fullscreenPlays = [
+        for (final delay in const [Duration(milliseconds: 350), Duration(milliseconds: 1200)])
+          Timer(delay, () {
             if (mounted && !_playing) _send({'cmd': 'play'});
           }),
-        );
-      }
+      ];
     }
   }
 
@@ -1320,7 +1831,56 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   void _togglePanel(_SidePanel panel) => _setPanel(_panel == panel ? _SidePanel.none : panel);
 
-  void _setPanel(_SidePanel panel) => setState(() => _panel = panel);
+  void _setPanel(_SidePanel panel) {
+    final opening = _panel == _SidePanel.none && panel != _SidePanel.none;
+    final closing = _panel != _SidePanel.none && panel == _SidePanel.none;
+    setState(() => _panel = panel);
+    if (opening) _pinForPanel();
+    if (closing) _unpinAfterPanel();
+  }
+
+  // Fork: a side panel makes the video smaller, and YouTube then picks a
+  // lower quality, which pauses to load anew. While a panel is open, "Auto"
+  // keeps the level that plays; closing it hands back.
+  String? _panelPin;
+
+  void _pinForPanel() {
+    // Fork: the embedded player keeps its size (see the player page), so
+    // only YouTube's own watch page needs the pin.
+    if (!_onWatchPage || _wantedQuality != 'auto' || _audioOnly) return;
+    final shown = _shownHeight ?? _levelHeights[_quality];
+    if (shown == null) return;
+    String? pin;
+    for (final q in _levelsByHeight) {
+      if (_levelHeights[q]! <= shown) pin = q;
+    }
+    if (pin == null) return;
+    _panelPin = pin;
+    _send({
+      'cmd': 'frame',
+      'msg': {'plezy': 'quality', 'q': pin},
+    });
+  }
+
+  // Fork: "Smooth playback while gaming" applies at once, also mid-video.
+  late bool _smoothGaming;
+  bool get _wantsBoost => (_state == 1 || _state == 3) && _settings.smoothWhileGaming;
+
+  void _onSettingsChanged() {
+    if (_settings.smoothWhileGaming == _smoothGaming) return;
+    _smoothGaming = _settings.smoothWhileGaming;
+    unawaited(_host.setPlaybackBoost(_wantsBoost));
+  }
+
+  void _unpinAfterPanel() {
+    if (_panelPin == null) return;
+    _panelPin = null;
+    if (_wantedQuality != 'auto' || _audioOnly) return;
+    _send({
+      'cmd': 'frame',
+      'msg': {'plezy': 'quality', 'q': _autoHeld ?? _autoFallback ?? 'auto'},
+    });
+  }
 
   /// Fork: closes the side panel and puts the selection back on the
   /// controls (the panel's controls go away with it).
@@ -1400,7 +1960,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     unawaited(YouTubeWatchlist.instance.add(video));
   }
 
-  Future<void> _openChannel() async {
+  Future<void> _openChannel({String? channelId, String? channelTitle}) async {
     // Fork: the video keeps playing in the mini player while the channel
     // page is open, and comes back full size when you return. Without a
     // minimizable route the native view is only hidden.
@@ -1412,8 +1972,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     }
     final picked = await Navigator.of(context).push<YouTubeVideo>(
       ytRoute('channel', (_) => YouTubeChannelScreen(
-          channelId: _video.channelId,
-          channelTitle: _video.channelTitle,
+          channelId: channelId ?? _video.channelId,
+          channelTitle: channelTitle ?? _video.channelTitle,
           returnPickedVideo: true,
         ),
       ),
@@ -1427,6 +1987,48 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _focusNode.requestFocus();
     }
     if (picked != null) _playNow(picked);
+  }
+
+  // ---- Fork: YouTube links in the description and comments ----
+
+  /// A start for the next video loaded (a link's t=), instead of the kept one.
+  double? _startOverride;
+
+  double _takeStart() {
+    final start = _startOverride;
+    _startOverride = null;
+    return start ?? _settings.resumePosition(_video.id) ?? 0;
+  }
+
+  void _openLinkedVideo(String id, double start) {
+    if (id == _video.id) {
+      if (start > 0) _seek(start);
+      return;
+    }
+    _startOverride = start > 0 ? start : null;
+    _setPanel(_SidePanel.none);
+    _playNow(
+      YouTubeVideo(
+        id: id,
+        title: '',
+        channelId: '',
+        channelTitle: '',
+        thumbnailUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
+        publishedAt: DateTime.now(),
+        viewCount: 0,
+        isShort: false,
+      ),
+    );
+  }
+
+  Future<void> _openLinkedChannel(String link) async {
+    final channel = await YouTubeChannels.instance.resolve(link);
+    if (!mounted) return;
+    if (channel == null) {
+      _snack(YtStrings.channelNotFound);
+      return;
+    }
+    await _openChannel(channelId: channel.id, channelTitle: channel.title);
   }
 
   /// With the setting on, the video goes into the account's YouTube history
@@ -1447,8 +2049,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   Future<void> _catchUpFromAccount() async {
     final id = _video.id;
     if (!_settings.syncHistory) return;
+    // Fork: a video watched to the end here is being watched again: it
+    // starts at the beginning, whatever the account says.
+    if ((_settings.progressFraction(id) ?? 0) >= 0.95) return;
+    _seekedByUser = false;
     final changed = await YouTubeWebView.syncAccountProgress();
-    if (changed == 0 || !mounted || _video.id != id) return;
+    // Fork: a seek of the user's own (back to the start, too) wins.
+    if (changed == 0 || !mounted || _video.id != id || _seekedByUser) return;
     final at = _settings.resumePosition(id);
     if (at == null || at < _position + 15 || _position > 90) return;
     _seek(at);
@@ -1491,6 +2098,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _currentQualityLabel = '';
       _qualityApplied = false;
       _audioOnlyOverride = null;
+      _endCards = const [];
     });
     _resetAuto();
     _watchTried = false;
@@ -1501,7 +2109,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       // Fork: each video tries the embedded player first again.
       unawaited(_reopenPlayerPage());
     } else {
-      _send({'cmd': 'load', 'id': _video.id, 't': _settings.resumePosition(_video.id) ?? 0});
+      _send({'cmd': 'load', 'id': _video.id, 't': _takeStart()});
     }
     unawaited(_catchUpFromAccount());
     _expectPlayback(const Duration(seconds: 8));
@@ -1988,18 +2596,25 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _initError == null;
 
   Widget _buildScreen(BuildContext context) {
-    return PopScope(
+    return YouTubeLinkScope(
+      // Fork: YouTube links in the description and comments stay in the app.
+      onVideo: _openLinkedVideo,
+      onChannel: (link) => unawaited(_openLinkedChannel(link)),
+      child: PopScope(
       // Fork: an open side panel closes first (system back on phones).
-      canPop: !_backMinimizes && _panel == _SidePanel.none,
+      canPop: !_backMinimizes && _panel == _SidePanel.none && !_nerdStats,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_panel != _SidePanel.none) {
+        if (_nerdStats) {
+          setState(() => _nerdStats = false);
+        } else if (_panel != _SidePanel.none) {
           _closePanelToControls();
         } else {
           _minimize();
         }
       },
       child: _buildScaffold(context),
+    ),
     );
   }
 
@@ -2108,6 +2723,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 onTap: _onVideoTap,
                 onDoubleTap: _hasFullscreen ? () => unawaited(_toggleFullscreen()) : null,
               ),
+              // Fork: YouTube's end screen cards lead to their video or
+              // channel in the app.
+              if (_endCards.isNotEmpty && !_audioOnly && !_minimized) _buildEndCards(),
             ],
             // Fork: audio only: the picture is covered (and played at the
             // lowest quality).
@@ -2158,6 +2776,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 ),
               ),
             ),
+            if (_nerdStats && !_minimized)
+              Positioned(
+                top: 92,
+                left: 28,
+                child: _NerdStatsPanel(
+                  rows: _nerdRows(),
+                  accent: accent,
+                  onClose: () => setState(() => _nerdStats = false),
+                ),
+              ),
             if (_toastSegment != null)
               Positioned(
                 top: 92,
@@ -2572,8 +3200,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                     thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                   ),
                   child: Slider(
-                    value: (_muted ? 0 : _volume).toDouble(),
-                    max: 100,
+                    value: (_muted ? 0 : _volume).clamp(0, _maxVolume).toDouble(),
+                    max: _boostUnavailable ? 100 : _maxVolume.toDouble(),
                     onChanged: (v) => _setVolume(v.round()),
                   ),
                 ),
@@ -2890,7 +3518,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       if (!_show('volume')) ('volume', _muted ? YtStrings.unmute : YtStrings.mute),
       if (_hasFullscreen && !_show('fullscreen')) ('fullscreen', _fullscreen ? YtStrings.exitFullscreen : YtStrings.fullscreen),
       if (!_show('share')) ('share', YtStrings.copyLink),
+      // Fork: saved for watching offline (Windows).
+      if (YtDlpTool.isSupported) ('download', YtStrings.downloadVideo),
       if (!_show('openOnYouTube')) ('openOnYouTube', YtStrings.openOnYouTube),
+      ('nerdStats', _nerdStats ? YtStrings.hideStatsForNerds : YtStrings.statsForNerds),
     ];
     if (items.isEmpty) return null;
     return _FocusRing(
@@ -2913,10 +3544,14 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   Future<void> _runMore(String id, YtChapter? chapter) async {
     switch (id) {
+      case 'nerdStats':
+        setState(() => _nerdStats = !_nerdStats);
       case 'watchlist':
         _togglePanel(_SidePanel.queue);
       case 'accountWatchLater':
         await addToYouTubeWatchLater(context, _video);
+      case 'download':
+        if (mounted) await downloadYouTubeVideo(context, _video);
       case 'comments':
         _togglePanel(_SidePanel.comments);
       case 'channelVideos':
@@ -3261,6 +3896,75 @@ class _NeonSkipButton extends StatelessWidget {
     );
   }
 }
+
+/// Fork: Stats for nerds, like YouTube's: a panel over the video's top left
+/// that updates every 2 s. Back or the ⋮ menu closes it; the close button is
+/// for the mouse, so the remote's focus stays with the controls.
+class _NerdStatsPanel extends StatelessWidget {
+  const _NerdStatsPanel({required this.rows, required this.accent, required this.onClose});
+
+  final List<(String, String)> rows;
+  final Color accent;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    const label = TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600, height: 1.35);
+    const value = TextStyle(color: Colors.white, fontSize: 12, fontFamily: 'monospace', height: 1.35);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 620),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 12),
+      decoration: BoxDecoration(
+        color: PlayerChrome.of(context).scrim90,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.6)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(YtStrings.statsForNerds, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 24),
+              ExcludeFocus(
+                child: IconButton(
+                  tooltip: YtStrings.hideStatsForNerds,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onClose,
+                  icon: const AppIcon(Symbols.close_rounded, color: Colors.white70, size: 18),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          IntrinsicWidth(
+            child: Table(
+              defaultColumnWidth: const IntrinsicColumnWidth(),
+              children: [
+                for (final (k, v) in rows)
+                  TableRow(
+                    children: [
+                      Padding(padding: const EdgeInsets.only(right: 14), child: Text(k, style: label)),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 440),
+                          child: Text(v, style: value),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 
 class _SkipToast extends StatelessWidget {
   const _SkipToast({required this.text, required this.accent, required this.onUndo});
@@ -3995,7 +4699,7 @@ class _YouTubeMiniSession implements VideoMiniSession {
   bool get canNext => _screen._index < _screen._queue.length - 1;
 
   @override
-  double get volume => _screen._muted ? 0 : _screen._volume / 100;
+  double get volume => _screen._muted ? 0 : math.min(1, _screen._volume / 100);
 
   @override
   void togglePlay() {

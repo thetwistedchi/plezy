@@ -26,13 +26,14 @@ class FilterStrings {
   static String get audioAny => _t('Audio', 'Ton');
   static String get anyLanguage => _t('Any language', 'Alle Sprachen');
   static String get recent => _t('Added recently', 'Neu hinzugefügt');
-  static String get saved => _t('Saved', 'Gespeichert');
+  static String get saved => _t('Filter sets', 'Filter-Sets');
   static String get quickFilters => _t('Quick filters', 'Schnellfilter');
   static String get activeFilters => _t('Active filters (tap to remove)', 'Aktive Filter (tippen zum Entfernen)');
   static String get more => _t('More', 'Mehr');
   static String get saveCurrent => _t('Save current filters…', 'Aktuelle Filter speichern…');
   static String get deleteSaved => _t('Delete a saved set…', 'Gespeichertes Set löschen…');
   static String deleteNamed(String name) => _t('Delete "$name"', '"$name" löschen');
+  static String get homeRows => _t('Show sets on Home…', 'Sets auf der Startseite zeigen…');
   static String get nameTitle => _t('Save filter set', 'Filter-Set speichern');
   static String get nameLabel => _t('Name', 'Name');
   static String get noSaved =>
@@ -328,13 +329,26 @@ class SavedFilterSet {
   final String? sortKey;
   final bool descending;
 
-  const SavedFilterSet({required this.name, required this.filters, this.sortKey, this.descending = false});
+  /// Fork: shown as a row on Home.
+  final bool onHome;
+
+  const SavedFilterSet({
+    required this.name,
+    required this.filters,
+    this.sortKey,
+    this.descending = false,
+    this.onHome = false,
+  });
+
+  SavedFilterSet withOnHome(bool value) =>
+      SavedFilterSet(name: name, filters: filters, sortKey: sortKey, descending: descending, onHome: value);
 
   Map<String, Object?> toJson() => {
     'name': name,
     'filters': encodeLibraryFilterSelection(filters),
     'sort': ?sortKey,
     'desc': descending,
+    if (onHome) 'home': true,
   };
 
   static SavedFilterSet? fromJson(Object? raw) {
@@ -347,6 +361,7 @@ class SavedFilterSet {
       filters: filters is String ? decodeLibraryFilterSelection(filters) : const [],
       sortKey: raw['sort'] as String?,
       descending: raw['desc'] == true,
+      onHome: raw['home'] == true,
     );
   }
 }
@@ -378,11 +393,19 @@ abstract final class SavedFilterSets {
     await JsonStore.write(_key(libraryKey), json.encode(sets.map((s) => s.toJson()).toList()));
   }
 
-  /// Adds [set], replacing one with the same name (case-insensitive).
+  /// Adds [set], replacing one with the same name (case-insensitive; a
+  /// replaced set keeps its Home row).
   static Future<void> upsert(String libraryKey, SavedFilterSet set) async {
     final sets = [...await load(libraryKey)];
+    final old = sets.where((s) => s.name.toLowerCase() == set.name.toLowerCase()).firstOrNull;
     sets.removeWhere((s) => s.name.toLowerCase() == set.name.toLowerCase());
-    sets.add(set);
+    sets.add(old?.onHome == true ? set.withOnHome(true) : set);
+    await save(libraryKey, sets);
+  }
+
+  /// Fork: shows [name] as a Home row, or not.
+  static Future<void> setOnHome(String libraryKey, String name, bool onHome) async {
+    final sets = [for (final s in await load(libraryKey)) s.name == name ? s.withOnHome(onHome) : s];
     await save(libraryKey, sets);
   }
 

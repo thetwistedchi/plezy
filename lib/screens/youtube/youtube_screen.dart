@@ -35,6 +35,8 @@ import 'youtube_playlist_screen.dart';
 import 'youtube_resume.dart';
 import 'youtube_settings_screen.dart';
 import 'youtube_tv_sign_in_dialog.dart';
+import '../../services/youtube/yt_dlp_tool.dart';
+import 'youtube_download_action.dart';
 import 'youtube_strings.dart';
 import 'youtube_watch_later_action.dart';
 import 'youtube_channel_groups_bar.dart';
@@ -160,7 +162,12 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   }
 
   @override
-  void focusActiveTabIfReady() => _focusInto(attempt: 0, from: FocusManager.instance.primaryFocus);
+  void focusActiveTabIfReady() {
+    _focusInto(attempt: 0, from: FocusManager.instance.primaryFocus);
+    // Fork: back on the tab: positions from other devices (at most once a
+    // minute, the long history every 20 minutes).
+    unawaited(YouTubeWebView.syncAccountProgress());
+  }
 
   /// Fork: tries again for a few seconds while the page is still loading
   /// (nothing to select yet on the first visit).
@@ -244,7 +251,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     });
     final results = await _service.search(query);
     if (!mounted || generation != _searchGeneration) return;
-    setState(() => _results = results.where((v) => !_settings.isMuted(v.channelId)).toList());
+    setState(() => _results = results.where((v) => !_settings.isMuted(v.channelId, v.channelTitle)).toList());
   }
 
   /// Fork: search on Android: a dialog, opened from the top bar.
@@ -456,7 +463,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     );
   }
 
-  Future<void> _open(YouTubeVideo video) => YouTubePlayerScreen.open(context, [video]);
+  // Fork: from Continue watching, a video last played in a playlist goes on
+  // in that playlist.
+  Future<void> _open(YouTubeVideo video) =>
+      YouTubePlayerScreen.open(context, [video], resume: _filter == YouTubeFilter.continueWatching);
 
   Future<void> _playWatchlist({int startIndex = 0}) =>
       YouTubePlayerScreen.open(context, _watchlist.items, startIndex: startIndex, fromWatchlist: true);
@@ -1177,9 +1187,22 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   }
 
   Future<void> _openChannel(YouTubeVideo video) async {
-    if (video.channelId.isEmpty) return;
+    var channelId = video.channelId;
+    var channelTitle = video.channelTitle;
+    // Fork: videos from the TV lists (Recommended) come without the
+    // channel; the watch page names it.
+    if (channelId.isEmpty) {
+      final info = await YouTubeService.instance.watchPageInfo(video.id);
+      channelId = info?.channelId ?? '';
+      if (channelTitle.isEmpty) channelTitle = info?.channelTitle ?? '';
+      if (!mounted) return;
+      if (channelId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(YtStrings.videoChannelUnknown)));
+        return;
+      }
+    }
     await Navigator.of(context).push(
-      ytRoute<void>('channel', (_) => YouTubeChannelScreen(channelId: video.channelId, channelTitle: video.channelTitle)),
+      ytRoute<void>('channel', (_) => YouTubeChannelScreen(channelId: channelId, channelTitle: channelTitle)),
     );
   }
 
@@ -1209,6 +1232,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
           PopupMenuItem(value: 'playLater', child: Text(YtStrings.playLater)),
         ],
         PopupMenuItem(value: 'channel', child: Text(YtStrings.openChannel)),
+        // Fork: saved for watching offline (Windows).
+        if (YtDlpTool.isSupported && !video.isLive && !video.isUpcoming)
+          PopupMenuItem(value: 'download', child: Text(YtStrings.downloadVideo)),
         PopupMenuItem(value: 'share', child: Text(YtStrings.copyLink)),
         if (resumeAt != null) PopupMenuItem(value: 'shareAt', child: Text(YtStrings.copyLinkAt(_clock(resumeAt)))),
         PopupMenuItem(
@@ -1238,6 +1264,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
         }
       case 'channel':
         await _openChannel(video);
+      case 'download':
+        await downloadYouTubeVideo(context, video);
       case 'share' || 'shareAt':
         final url = Uri.https('youtu.be', '/${video.id}', {if (action == 'shareAt' && resumeAt != null) 't': '$resumeAt'});
         await Clipboard.setData(ClipboardData(text: url.toString()));
@@ -1518,7 +1546,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                   video: video,
                   progress: progress,
                   onTap: () => unawaited(YouTubePlayerScreen.open(context, _history.items, startIndex: i)),
-                  onChannel: video.channelId.isEmpty ? null : () => unawaited(_openChannel(video)),
+                  onChannel: () => unawaited(_openChannel(video)),
                 );
               },
             ),
@@ -2570,7 +2598,7 @@ class _ResumeCardState extends State<_ResumeCard> {
     final style = PlayerStyle.of(context);
     final fraction = (progress.position / progress.duration).clamp(0.0, 1.0);
     final title = YouTubeSettings.instance.deArrowTitles ? DeArrow.instance.titleFor(video) : video.title;
-    void resume() => unawaited(YouTubePlayerScreen.open(context, [video]));
+    void resume() => unawaited(YouTubePlayerScreen.open(context, [video], resume: true));
 
     final accent = playerActiveColor(context);
     return _RemoveOnRight(child: AnimatedContainer(

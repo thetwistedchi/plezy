@@ -3,6 +3,7 @@
 #include <flutter/plugin_registrar_windows.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cwctype>
 #include <optional>
 #include <thread>
@@ -311,6 +312,7 @@ void BrowserWebPlugin::PreparePage(BrowserTab& tab, const std::wstring& uri) {
   tab.page_url = ToUtf8(uri.c_str());
   tab.media_url.clear();
   tab.media_is_manifest = false;
+  tab.media_seen.clear();
   tab.blocked = 0;
   tab.blocked_report = 0;
   tab.checked = 0;
@@ -408,9 +410,10 @@ void BrowserWebPlugin::OnResourceRequested(int id, ICoreWebView2WebResourceReque
   ReportBlocked(*tab, false);
 }
 
-// Fork: remembers video streams by their address (.m3u8 / .mpd manifests,
-// or .mp4 / .webm / .mkv files) and tells Dart with the Referer the page
-// sent, which hosts often require.
+// Fork: notes video streams by their address (.m3u8 / .mpd manifests, or
+// .mp4 / .webm / .mkv files) and tells Dart with the Referer the page sent,
+// which hosts often require. Every one is reported (each once per page), so
+// "Download video" can list all videos of a page.
 void BrowserWebPlugin::NoteMedia(BrowserTab& tab, const std::wstring& uri, ICoreWebView2WebResourceRequest* request) {
   std::wstring path = Lower(uri);
   const size_t cut = path.find_first_of(L"?#");
@@ -422,11 +425,63 @@ void BrowserWebPlugin::NoteMedia(BrowserTab& tab, const std::wstring& uri, ICore
   const bool manifest = ends(L".m3u8") || ends(L".mpd");
   const bool file = ends(L".mp4") || ends(L".webm") || ends(L".mkv") || ends(L".m4v");
   if (!manifest && !file) return;
-  // The first manifest is usually the master playlist with every quality;
-  // later ones are variant or audio-only renditions (audio without picture).
-  if (uri == tab.media_url || tab.media_is_manifest) return;
-  tab.media_url = uri;
-  tab.media_is_manifest = manifest;
+  ReportMedia(tab, uri, request, manifest);
+}
+
+// Fork: streams whose address doesn't say what they are (players often load
+// "/manifest?id=..." or "/video/123"): recognised by the type the server
+// answers with. Pieces of a stream (MPEG-TS, MP4 fragments) are left out;
+// whole video files count from 1 MB on.
+void BrowserWebPlugin::OnResponseReceived(int id, ICoreWebView2WebResourceResponseReceivedEventArgs* args) {
+  BrowserTab* tab = Find(id);
+  if (!tab) return;
+  ComPtr<ICoreWebView2WebResourceRequest> request;
+  ComPtr<ICoreWebView2WebResourceResponseView> response;
+  if (FAILED(args->get_Request(&request)) || !request || FAILED(args->get_Response(&response)) || !response) return;
+  int status = 0;
+  response->get_StatusCode(&status);
+  if (status != 200 && status != 206) return;
+  ComPtr<ICoreWebView2HttpResponseHeaders> headers;
+  if (FAILED(response->get_Headers(&headers)) || !headers) return;
+  auto header = [&headers](const wchar_t* name) {
+    std::wstring value;
+    LPWSTR raw = nullptr;
+    if (SUCCEEDED(headers->GetHeader(name, &raw)) && raw) {
+      value = raw;
+      ::CoTaskMemFree(raw);
+    }
+    return Lower(value);
+  };
+  const std::wstring type = header(L"Content-Type");
+  const bool manifest = type.find(L"mpegurl") != std::wstring::npos || type.find(L"dash+xml") != std::wstring::npos;
+  bool file = false;
+  if (!manifest && (type.rfind(L"video/mp4", 0) == 0 || type.rfind(L"video/webm", 0) == 0 ||
+                    type.rfind(L"video/x-matroska", 0) == 0 || type.rfind(L"video/quicktime", 0) == 0)) {
+    // The whole file's size: Content-Range "bytes 0-1023/52428800", else
+    // Content-Length.
+    long long size = 0;
+    const std::wstring range = header(L"Content-Range");
+    const size_t slash = range.rfind(L'/');
+    if (slash != std::wstring::npos) size = _wtoi64(range.c_str() + slash + 1);
+    if (size <= 0) size = _wtoi64(header(L"Content-Length").c_str());
+    file = size >= 1024 * 1024;
+  }
+  if (!manifest && !file) return;
+  LPWSTR raw = nullptr;
+  request->get_Uri(&raw);
+  const std::wstring uri = raw ? raw : L"";
+  if (raw) ::CoTaskMemFree(raw);
+  if (!StartsWith(Lower(uri), L"http")) return;
+  ReportMedia(*tab, uri, request.Get(), manifest);
+}
+
+void BrowserWebPlugin::ReportMedia(BrowserTab& tab, const std::wstring& uri, ICoreWebView2WebResourceRequest* request,
+                                   bool manifest) {
+  if (tab.media_seen.size() >= 60 || !tab.media_seen.insert(uri).second) return;
+  if (tab.media_url.empty() || (manifest && !tab.media_is_manifest)) {
+    tab.media_url = uri;
+    tab.media_is_manifest = manifest;
+  }
   std::wstring referer;
   ComPtr<ICoreWebView2HttpRequestHeaders> headers;
   if (SUCCEEDED(request->get_Headers(&headers)) && headers) {
@@ -438,7 +493,8 @@ void BrowserWebPlugin::NoteMedia(BrowserTab& tab, const std::wstring& uri, ICore
   }
   Send(tab.id, "media",
        {{flutter::EncodableValue("url"), flutter::EncodableValue(ToUtf8(uri.c_str()))},
-        {flutter::EncodableValue("referer"), flutter::EncodableValue(ToUtf8(referer.c_str()))}});
+        {flutter::EncodableValue("referer"), flutter::EncodableValue(ToUtf8(referer.c_str()))},
+        {flutter::EncodableValue("manifest"), flutter::EncodableValue(manifest)}});
 }
 
 BrowserTab* BrowserWebPlugin::Find(int id) {
@@ -1675,6 +1731,20 @@ void BrowserWebPlugin::Wire(BrowserTab& tab) {
       &token);
   tab.tokens.push_back({13, token});
 
+  // Fork: streams recognised by the type the server answers with.
+  ComPtr<ICoreWebView2_2> webview2;
+  if (SUCCEEDED(webview.As(&webview2))) {
+    webview2->add_WebResourceResponseReceived(
+        Callback<ICoreWebView2WebResourceResponseReceivedEventHandler>(
+            [this, id](ICoreWebView2*, ICoreWebView2WebResourceResponseReceivedEventArgs* args) -> HRESULT {
+              OnResponseReceived(id, args);
+              return S_OK;
+            })
+            .Get(),
+        &token);
+    tab.tokens.push_back({16, token});
+  }
+
   ComPtr<ICoreWebView2_15> webview15;
   if (SUCCEEDED(webview.As(&webview15))) {
     webview15->add_FaviconChanged(Callback<ICoreWebView2FaviconChangedEventHandler>(
@@ -1983,6 +2053,11 @@ void BrowserWebPlugin::CloseTab(int id) {
         case 15: {
           ComPtr<ICoreWebView2_11> webview11;
           if (SUCCEEDED(tab.webview.As(&webview11))) webview11->remove_ContextMenuRequested(token);
+          break;
+        }
+        case 16: {
+          ComPtr<ICoreWebView2_2> webview2;
+          if (SUCCEEDED(tab.webview.As(&webview2))) webview2->remove_WebResourceResponseReceived(token);
           break;
         }
         default: break;

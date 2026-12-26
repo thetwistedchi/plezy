@@ -918,6 +918,9 @@ class SettingsService extends BaseSharedPreferencesService {
   static const actionMessageSeconds = IntPref('retrowave_action_message_seconds', defaultValue: 5);
   static const upcomingKeepAiredDays = IntPref('retrowave_upcoming_keep_aired_days', defaultValue: 3);
 
+  /// Fork: Upcoming episodes as a week calendar instead of a list.
+  static const upcomingCalendar = BoolPref('retrowave_upcoming_calendar');
+
   /// Fork: shows to be reminded of when a new episode airs (lowercase titles).
   static const upcomingReminders = StringListPref('retrowave_upcoming_reminders');
 
@@ -1679,6 +1682,7 @@ class SettingsService extends BaseSharedPreferencesService {
     upcomingServersOff,
     upcomingHiddenShows,
     upcomingKeepAiredDays,
+    upcomingCalendar,
     actionMessageSeconds,
     upcomingReminders,
     upcomingMoviesOnHome,

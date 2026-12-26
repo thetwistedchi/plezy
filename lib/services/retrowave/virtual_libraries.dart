@@ -14,6 +14,7 @@ import '../../providers/libraries_provider.dart';
 import '../../screens/free_on_plex_screen.dart' show FreeOnPlexScreen;
 import '../../screens/retrowave/upcoming_episodes_screen.dart';
 import '../../utils/provider_extensions.dart';
+import 'filter_set_rows.dart';
 import 'kids_library.dart';
 import '../../utils/tizen_build.dart';
 
@@ -148,6 +149,18 @@ class VirtualLibraries {
 
   /// Fork: starts (or reuses) the Kids library scan for the current
   /// libraries; hidden libraries are left out.
+  /// Fork: the Home rows of saved filter sets.
+  static Future<void> refreshFilterSetRows(BuildContext context) {
+    final hidden = context.read<HiddenLibrariesProvider>().hiddenLibraryKeys;
+    final libraries = [
+      for (final l in context.read<LibrariesProvider>().libraries)
+        if (!hidden.contains(l.globalKey)) l,
+    ];
+    MediaServerClient? clientFor(MediaLibrary library) =>
+        library.serverId == null ? null : context.tryGetMediaClientForServer(ServerId(library.serverId!));
+    return FilterSetRows.instance.refresh(libraries, clientFor);
+  }
+
   static Future<void> refreshKids(BuildContext context, {bool force = false}) {
     final libraries = context.read<LibrariesProvider>().libraries;
     final hidden = context.read<HiddenLibrariesProvider>().hiddenLibraryKeys;
