@@ -38,6 +38,8 @@ import '../services/offline_watch_sync_service.dart';
 import '../services/settings_service.dart';
 import '../services/storage_service.dart';
 import '../services/system_shelf_service.dart';
+import '../utils/tizen_build.dart';
+import '../widgets/retrowave/tv_screensaver.dart';
 import '../utils/app_logger.dart';
 import '../watch_together/providers/watch_together_provider.dart';
 import '../watch_together/watch_together.dart' show WatchNoticeListener;
@@ -332,10 +334,12 @@ class _ProfileSessionScreenState extends State<ProfileSessionScreen> {
             ],
             child: WatchNoticeListener(
               child: CoveredRouteFocusBoundary(
-                child: _ProfileSessionNavigator(
-                  isOfflineMode: widget.isOfflineMode,
-                  initialPromptHandled: initialPromptHandled,
-                  profileShellBuilder: widget.profileShellBuilder,
+                child: _withTvScreensaver(
+                  _ProfileSessionNavigator(
+                    isOfflineMode: widget.isOfflineMode,
+                    initialPromptHandled: initialPromptHandled,
+                    profileShellBuilder: widget.profileShellBuilder,
+                  ),
                 ),
               ),
             ),
@@ -487,3 +491,6 @@ class _ProfileSessionNavigatorState extends State<_ProfileSessionNavigator> {
     );
   }
 }
+
+/// Fork: Samsung TVs get a screensaver while audio plays.
+Widget _withTvScreensaver(Widget child) => kTizenBuild ? TvScreensaver(child: child) : child;

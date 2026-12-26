@@ -14,6 +14,9 @@ enum AudioMode {
   bool get isSpoken => this != music;
 }
 
+/// Screensaver on Samsung TVs while audio plays (see TvScreensaver).
+enum TvScreensaverStyle { off, cover, logo, clock, black }
+
 /// Volume levelling for music.
 enum AudioLevelling { off, track, album, automatic }
 
@@ -50,6 +53,15 @@ abstract final class AudioSettings {
 
   /// Seconds of fade out and in between tracks of different albums; 0 = off.
   static const fadeSeconds = IntPref('retrowave_audio_fade_seconds', defaultValue: 0);
+
+  /// Samsung TVs: the screensaver while audio plays, and the minutes without
+  /// a remote button before it starts.
+  static const screensaver = EnumPref<TvScreensaverStyle>(
+    'retrowave_tv_screensaver',
+    values: TvScreensaverStyle.values,
+    defaultValue: TvScreensaverStyle.cover,
+  );
+  static const screensaverMinutes = IntPref('retrowave_tv_screensaver_minutes', defaultValue: 5);
   static const musicNightMode = BoolPref('retrowave_audio_night_mode');
   static const eqMusic = EnumPref<AudioEqPreset>(
     'retrowave_audio_eq_music',

@@ -11,6 +11,7 @@ A build of Plezy Retrowave for Samsung TVs with Tizen 6.0 (2021) or newer, kept 
 | DTS, TrueHD, FLAC and ALAC sound in videos | The TV can't decode them: another track in the same language is used, otherwise the server converts only the audio |
 | AAC sound that cuts out | Some AAC tracks go silent at a fixed spot on Samsung TVs. **Fix audio** in the player's settings has the server convert the sound of that series or movie to Dolby Digital and copies the picture. Settings > Video Playback has a switch for all AAC sound |
 | Files the TV refuses | If the TV's player rejects a file before the first frame, the app reopens it once as a server stream (MPEG-TS), so it plays with a slightly longer start |
+| Screensaver | While audio plays and no button is pressed: moving cover, moving app logo, clock or black screen, after 1 to 15 minutes (Settings > Audio player). Any button ends it without doing anything else |
 | Subtitles | Embedded text subtitles work, as plain captions with the app's size, color and position. Image subtitles (PGS, VobSub), ASS styling and separate subtitle files don't; have the server burn them in |
 | Left out | Browser, YouTube, Free on plex.tv, downloads, update check |
 | Hidden settings | Everything that needs mpv: audio and subtitle delay, night mode, equalizer, normalization, channel limit, HDR brightness, fit height, shaders, mpv.conf |

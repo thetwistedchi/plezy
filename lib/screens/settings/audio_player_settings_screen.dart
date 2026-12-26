@@ -27,6 +27,36 @@ class AudioPlayerSettingsScreen extends StatelessWidget {
     return SettingsPage(
       title: Text(RetroStrings.audioSettings),
       children: [
+        // Samsung TVs only: elsewhere the system's own screensaver applies.
+        if (kTizenBuild)
+          SettingsGroup(
+            title: RetroStrings.screensaver,
+            children: [
+              SettingSelectionTile<TvScreensaverStyle>(
+                pref: AudioSettings.screensaver,
+                icon: Symbols.wallpaper_rounded,
+                title: RetroStrings.screensaver,
+                subtitleBuilder: RetroStrings.screensaverStyle,
+                options: [
+                  for (final style in TvScreensaverStyle.values)
+                    DialogOption(
+                      value: style,
+                      title: RetroStrings.screensaverStyle(style),
+                      subtitle: style == TvScreensaverStyle.off ? null : RetroStrings.screensaverHint,
+                    ),
+                ],
+              ),
+              SettingSelectionTile<int>(
+                pref: AudioSettings.screensaverMinutes,
+                icon: Symbols.timer_rounded,
+                title: RetroStrings.screensaverDelay,
+                subtitleBuilder: RetroStrings.screensaverMinutes,
+                options: [
+                  for (final n in const [1, 2, 5, 10, 15]) DialogOption(value: n, title: RetroStrings.screensaverMinutes(n)),
+                ],
+              ),
+            ],
+          ),
         SettingsGroup(
           title: RetroStrings.statsMusic,
           children: [

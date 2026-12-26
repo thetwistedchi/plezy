@@ -971,4 +971,20 @@ class RetroStrings {
     'The server converts AAC sound to Dolby Digital; the picture stays untouched. Only needed if the sound often cuts out. For a single series or movie, use "Fix audio" in the player.',
     'Der Server wandelt AAC-Ton in Dolby Digital um, das Bild bleibt unverändert. Nur nötig, wenn der Ton öfter aussetzt. Für einzelne Serien oder Filme gibt es im Player „Ton reparieren“.',
   );
+
+  // Fork: screensaver on Samsung TVs.
+  static String get screensaver => _t('Screensaver', 'Bildschirmschoner');
+  static String get screensaverHint => _t(
+    'While music, podcasts or audiobooks play and no button is pressed. Any button ends it.',
+    'Während Musik, Podcasts oder Hörbücher laufen und keine Taste gedrückt wird. Jede Taste beendet ihn.',
+  );
+  static String screensaverStyle(TvScreensaverStyle style) => switch (style) {
+    TvScreensaverStyle.off => _t('Off', 'Aus'),
+    TvScreensaverStyle.cover => _t('Moving cover', 'Wanderndes Cover'),
+    TvScreensaverStyle.logo => _t('Moving app logo', 'Wanderndes App-Logo'),
+    TvScreensaverStyle.clock => _t('Clock', 'Uhr'),
+    TvScreensaverStyle.black => _t('Black screen', 'Schwarzer Bildschirm'),
+  };
+  static String get screensaverDelay => _t('Start screensaver after', 'Bildschirmschoner starten nach');
+  static String screensaverMinutes(int minutes) => _t('$minutes min', '$minutes Min.');
 }
