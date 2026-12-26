@@ -667,7 +667,8 @@ class YouTubeSettings extends ChangeNotifier {
 
   Future<void> setPlayerVolume(int value) async {
     await load();
-    await _prefs!.setInt(_kVolume, value.clamp(0, 100));
+    // Fork: up to 150 % (boost in the player).
+    await _prefs!.setInt(_kVolume, value.clamp(0, 150));
   }
 
   Future<void> setRefreshMinutes(int value) async {

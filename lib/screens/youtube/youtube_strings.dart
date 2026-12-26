@@ -657,6 +657,8 @@ class YtStrings {
   static String imported(int n) => _t('$n channels imported.', '$n Kanäle importiert.');
   static String added(String title) => _t('Added $title.', '$title hinzugefügt.');
   static String get alreadyFollowed => _t('You already follow this channel.', 'Du folgst diesem Kanal bereits.');
+  static String get volumeBoostUnavailable =>
+      _t('Volume above 100 % is not available here.', 'Lautstärke über 100 % ist hier nicht verfügbar.');
   static String get videoChannelUnknown =>
       _t('The channel of this video could not be found.', 'Der Kanal dieses Videos wurde nicht gefunden.');
   static String get channelNotFound => _t('Channel not found. Check the link or handle.',

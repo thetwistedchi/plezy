@@ -885,10 +885,10 @@ class YouTubeWebView {
     location.pathname === '/watch' && location.search.indexOf('plezy=1') >= 0;
   if (!watch && (location.hostname.indexOf('youtube.com') < 0 || location.pathname.indexOf('/embed/') !== 0)) return;
   var desiredRate = null;
-  // Hide YouTube's own overlays: the "More videos" shelf, end screen cards
-  // and the title bar. The player shows its own channel videos instead. The
-  // YouTube logo stays.
-  var css = '.ytp-pause-overlay,.ytp-pause-overlay-container,.ytp-endscreen-content,.ytp-ce-element,' +
+  // Hide YouTube's own overlays: the "More videos" shelf and the title bar.
+  // The player shows its own channel videos instead. The YouTube logo stays.
+  // Fork: the end screen cards stay; the player makes them clickable.
+  var css = '.ytp-pause-overlay,.ytp-pause-overlay-container,.ytp-endscreen-content,' +
     '.ytp-chrome-top,.ytp-gradient-top,.ytp-show-cards-title,.ytp-cards-teaser,.ytp-cards-button,' +
     '.ytp-suggested-action,.ytp-paid-content-overlay,' +
     // Fork: the "Includes paid promotion" label, whatever the embed build
@@ -916,11 +916,46 @@ class YouTubeWebView {
   function applyRate(){ var v = video(); if (v && desiredRate !== null && Math.abs(v.playbackRate - desiredRate) > 0.001) v.playbackRate = desiredRate; }
   document.addEventListener('ratechange', applyRate, true);
   document.addEventListener('loadeddata', applyRate, true);
+  // Fork: volume above 100 % through Web Audio. The video is routed through
+  // a gain only once the audio context runs (else it would go silent); a
+  // context that can't start is reported, and the player stays at 100 %.
+  var boostGain = 1, boostCtx = null, boostNode = null, boostVideo = null, boostStarting = false;
+  function applyBoost(){
+    var v = video();
+    if (!v || (boostGain <= 1 && !boostNode)) return;
+    try {
+      if (!boostCtx) boostCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (boostCtx.state !== 'running') {
+        if (boostStarting) return;
+        boostStarting = true;
+        boostCtx.resume().then(function(){
+          boostStarting = false;
+          window.parent.postMessage({plezyFrame: 'boostState', state: boostCtx.state}, '*');
+          if (boostCtx.state === 'running') applyBoost();
+        }, function(){
+          boostStarting = false;
+          window.parent.postMessage({plezyFrame: 'boostState', state: 'failed'}, '*');
+        });
+        return;
+      }
+      if (boostVideo !== v) {
+        var src = boostCtx.createMediaElementSource(v);
+        boostNode = boostCtx.createGain();
+        src.connect(boostNode);
+        boostNode.connect(boostCtx.destination);
+        boostVideo = v;
+      }
+      boostNode.gain.value = boostGain;
+    } catch (err) {
+      window.parent.postMessage({plezyFrame: 'boostState', state: 'failed'}, '*');
+    }
+  }
   window.addEventListener('message', function(e){
     var m = e.data;
     if (!m || !m.plezy) return;
     var p = player();
     if (m.plezy === 'rate') { desiredRate = m.r; applyRate(); }
+    if (m.plezy === 'boost') { boostGain = Math.max(1, Math.min(1.5, m.g || 1)); applyBoost(); }
     if (m.plezy === 'cc' && p) {
       try { p.loadModule('captions'); } catch (err) {}
       if (m.off) {
@@ -1019,6 +1054,44 @@ class YouTubeWebView {
       window.parent.postMessage(payload, '*');
     } catch (err) {}
   }, 1000);
+  // Fork: YouTube's end screen cards (videos, channels, playlists) as
+  // spots the player can make clickable: where they are, as parts of the
+  // view, and where they lead. Also keeps the volume boost on a new video
+  // element.
+  var lastCards = '';
+  setInterval(function(){
+    applyBoost();
+    var cards = [];
+    try {
+      // Any visible link in the player to a video, channel or playlist
+      // (embed builds name the cards differently), but not the YouTube
+      // logo (it links to this video) or the control bar.
+      var W = window.innerWidth, H = window.innerHeight;
+      var root = player() || document;
+      var here = '';
+      try { here = (player().getVideoData() || {}).video_id || ''; } catch (err) {}
+      var byHref = {};
+      root.querySelectorAll('a[href]').forEach(function(a){
+        var href = a.href || '';
+        if (!/(youtube\.com\/(watch|shorts|live|playlist|@|channel\/|c\/|user\/)|youtu\.be\/)/.test(href)) return;
+        if (here && href.indexOf(here) >= 0) return;
+        if (a.closest('.ytp-chrome-bottom,.ytp-chrome-top,.ytp-youtube-button,.ytp-pause-overlay')) return;
+        var r = a.getBoundingClientRect();
+        if (!W || !H || r.width < 30 || r.height < 20 || r.width * r.height > W * H * 0.6) return;
+        if (r.right <= 0 || r.bottom <= 0 || r.left >= W || r.top >= H) return;
+        var st = window.getComputedStyle(a);
+        if (st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0) return;
+        var old = byHref[href];
+        if (old && old.w * old.h >= r.width * r.height) return;
+        byHref[href] = {href: href, l: r.left / W, t: r.top / H, w: r.width / W, h: r.height / H};
+      });
+      for (var k in byHref) cards.push(byHref[k]);
+    } catch (err) {}
+    var key = JSON.stringify(cards);
+    if (key === lastCards) return;
+    lastCards = key;
+    window.parent.postMessage({plezyFrame: 'cards', cards: cards}, '*');
+  }, 1000);
   // Fork: playback health for the log (stalls, dropped frames, network):
   // the video element's own counts plus YouTube's "Stats for nerds".
   setInterval(function(){
@@ -1109,6 +1182,8 @@ class YouTubeWebView {
         currentLabel: d.currentLabel, data: d.data, cc: d.cc, audio: d.audio, sb: d.sb});
       if (d && d.plezyFrame === 'stats') post({t: 'stats', size: d.size, dropped: d.dropped, total: d.total,
         ahead: d.ahead, nerd: d.nerd});
+      if (d && d.plezyFrame === 'cards') post({t: 'cards', cards: d.cards});
+      if (d && d.plezyFrame === 'boostState') post({t: 'boostState', state: d.state});
     });
     document.addEventListener('keydown', function(e){
       post({t: 'key', k: e.key, shift: e.shiftKey});
@@ -1241,6 +1316,8 @@ window.addEventListener('message', function(e){
     currentLabel: e.data.currentLabel, data: e.data.data, cc: e.data.cc, audio: e.data.audio, sb: e.data.sb});
   if (e.data && e.data.plezyFrame === 'stats') post({t: 'stats', size: e.data.size, dropped: e.data.dropped,
     total: e.data.total, ahead: e.data.ahead, nerd: e.data.nerd});
+  if (e.data && e.data.plezyFrame === 'cards') post({t: 'cards', cards: e.data.cards});
+  if (e.data && e.data.plezyFrame === 'boostState') post({t: 'boostState', state: e.data.state});
 });
 document.addEventListener('keydown', function(e){
   post({t: 'key', k: e.key, shift: e.shiftKey});

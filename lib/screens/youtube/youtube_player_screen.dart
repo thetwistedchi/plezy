@@ -806,14 +806,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           _send({'cmd': 'pause'});
         }
         _recoveries = 0;
-        _send({'cmd': 'volume', 'v': _volume});
+        _sendVolume();
         // Fork: a speed remembered for this channel wins over the default.
         _rate = _settings.channelSpeed(_video.channelId) ?? _settings.playbackSpeed;
         if (_rate != 1) _applyRate(_rate);
         setState(() => _errorCode = null);
       case 'time':
         final duration = (message['dur'] as num?)?.toDouble() ?? _duration;
-        final volume = (message['vol'] as num?)?.round() ?? _volume;
+        // Fork: YouTube's own volume ends at 100; above, the boost adds on.
+        final reported = (message['vol'] as num?)?.round() ?? _volume;
+        final volume = _volume > 100 && reported >= 100 ? _volume : reported;
         final muted = message['muted'] as bool? ?? _muted;
         _position = (message['cur'] as num?)?.toDouble() ?? _position;
         _buffered = (message['buf'] as num?)?.toDouble() ?? _buffered;
@@ -913,6 +915,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         }
       case 'stats':
         _onStats(message);
+      case 'cards':
+        _onCards(message['cards']);
+      case 'boostState':
+        _onBoostState(message['state'] as String?);
       case 'processFailed':
         if (!_recovering) unawaited(_recover(fresh: true, reason: 'the browser process ended (${message['kind'] ?? 'unknown'})'));
       case 'key':
@@ -995,16 +1001,87 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   /// over a seek the user made.
   bool _seekedByUser = false;
 
+  /// Fork: up to 150 %: YouTube's volume to 100, the rest as a boost in
+  /// the page (Web Audio).
+  static const _maxVolume = 150;
+  bool _boostUnavailable = false;
+
+  void _sendVolume() {
+    _send({'cmd': 'volume', 'v': math.min(_volume, 100)});
+    _send({
+      'cmd': 'frame',
+      'msg': {'plezy': 'boost', 'g': _volume > 100 ? _volume / 100 : 1},
+    });
+  }
+
   void _setVolume(int volume) {
-    final v = volume.clamp(0, 100);
-    _send({'cmd': 'volume', 'v': v});
+    final v = volume.clamp(0, _boostUnavailable ? 100 : _maxVolume);
     if (_muted && v > 0) _send({'cmd': 'mute', 'on': false});
     setState(() {
       _volume = v;
       if (v > 0) _muted = false;
     });
+    _sendVolume();
     unawaited(_settings.setPlayerVolume(v));
   }
+
+  void _onBoostState(String? state) {
+    if (state == 'running' || _boostUnavailable) return;
+    appLogger.w('YouTube volume boost unavailable ($state)');
+    _boostUnavailable = true;
+    if (_volume > 100) _setVolume(100);
+    _snack(YtStrings.volumeBoostUnavailable);
+  }
+
+  // ---- Fork: clickable end screen cards ----
+
+  List<({String href, Rect rect})> _endCards = const [];
+
+  void _onCards(Object? raw) {
+    final cards = <({String href, Rect rect})>[];
+    if (raw is List) {
+      for (final c in raw) {
+        if (c is! Map) continue;
+        final href = c['href'];
+        double n(String k) => (c[k] as num?)?.toDouble() ?? 0;
+        if (href is! String || href.isEmpty) continue;
+        cards.add((href: href, rect: Rect.fromLTWH(n('l'), n('t'), n('w'), n('h'))));
+      }
+    }
+    if (cards.isEmpty && _endCards.isEmpty) return;
+    setState(() => _endCards = cards);
+  }
+
+  void _openCard(String href) {
+    final uri = Uri.tryParse(href);
+    if (uri == null) return;
+    final video = youTubeVideoLink(uri);
+    if (video != null) {
+      _openLinkedVideo(video.id, video.start);
+    } else if (isYouTubeChannelLink(uri)) {
+      unawaited(_openLinkedChannel(href));
+    } else {
+      unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
+    }
+  }
+
+  Widget _buildEndCards() => LayoutBuilder(
+    builder: (context, box) => Stack(
+      children: [
+        for (final card in _endCards)
+          Positioned(
+            left: card.rect.left * box.maxWidth,
+            top: card.rect.top * box.maxHeight,
+            width: card.rect.width * box.maxWidth,
+            height: card.rect.height * box.maxHeight,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _openCard(card.href)),
+            ),
+          ),
+      ],
+    ),
+  );
 
   void _toggleMute() {
     _send({'cmd': 'mute', 'on': !_muted});
@@ -2021,6 +2098,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _currentQualityLabel = '';
       _qualityApplied = false;
       _audioOnlyOverride = null;
+      _endCards = const [];
     });
     _resetAuto();
     _watchTried = false;
@@ -2645,6 +2723,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 onTap: _onVideoTap,
                 onDoubleTap: _hasFullscreen ? () => unawaited(_toggleFullscreen()) : null,
               ),
+              // Fork: YouTube's end screen cards lead to their video or
+              // channel in the app.
+              if (_endCards.isNotEmpty && !_audioOnly && !_minimized) _buildEndCards(),
             ],
             // Fork: audio only: the picture is covered (and played at the
             // lowest quality).
@@ -3119,8 +3200,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                     thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                   ),
                   child: Slider(
-                    value: (_muted ? 0 : _volume).toDouble(),
-                    max: 100,
+                    value: (_muted ? 0 : _volume).clamp(0, _maxVolume).toDouble(),
+                    max: _boostUnavailable ? 100 : _maxVolume.toDouble(),
                     onChanged: (v) => _setVolume(v.round()),
                   ),
                 ),
@@ -4618,7 +4699,7 @@ class _YouTubeMiniSession implements VideoMiniSession {
   bool get canNext => _screen._index < _screen._queue.length - 1;
 
   @override
-  double get volume => _screen._muted ? 0 : _screen._volume / 100;
+  double get volume => _screen._muted ? 0 : math.min(1, _screen._volume / 100);
 
   @override
   void togglePlay() {
