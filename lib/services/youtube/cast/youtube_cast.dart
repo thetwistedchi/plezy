@@ -18,6 +18,7 @@ import '../youtube_service.dart';
 import '../youtube_settings.dart';
 import '../youtube_tv_account.dart';
 import '../youtube_webview.dart';
+import 'companion_handoff.dart';
 import 'dial_server.dart';
 import 'lounge_session.dart';
 
@@ -151,6 +152,7 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
   final _settings = YouTubeSettings.instance;
   LoungeSession? _session;
   DialServer? _dial;
+  final _handoff = CompanionHandoff(call: YouTubeTvAccount.instance.innertubeRaw);
   bool _initialized = false;
   Timer? _backgroundStop;
   bool _stoppedForBackground = false;
@@ -280,19 +282,6 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
         friendlyName: screenName,
         onLaunch: _onDialLaunch,
         isRunning: () => _session?.state.value == LoungeState.online,
-        screenData: () {
-          final session = _session;
-          if (session == null) return null;
-          return {
-            'brand': 'Plezy',
-            'model': _model,
-            'screenId': session.screenId ?? '',
-            'theme': 'cl',
-            'deviceId': session.identity.deviceId,
-            'loungeToken': session.loungeToken ?? '',
-            'loungeTokenRefreshIntervalMs': '1500000',
-          };
-        },
       );
       _dial = dial;
       await dial.start();
@@ -305,6 +294,7 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _stop() async {
+    unawaited(_handoff.withdraw());
     _backgroundStop?.cancel();
     _poll?.cancel();
     _poll = null;
@@ -319,18 +309,15 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  String get _model => _deviceName.isEmpty ? 'Plezy Retrowave' : _deviceName;
-
   Map<String, Object?> _deviceInfo() => {
     'brand': 'Plezy',
-    'model': _model,
+    'model': _deviceName.isEmpty ? 'Plezy Retrowave' : _deviceName,
     'year': 0,
     'os': Platform.isAndroid ? 'Android' : (Platform.isWindows ? 'Windows' : Platform.operatingSystem),
     'osVersion': '',
     'chipset': '',
     'clientName': 'TVHTML5',
-    // The network discovery gives the screen's details (as smart TVs do).
-    'dialAdditionalDataSupportLevel': 'supported',
+    'dialAdditionalDataSupportLevel': 'unsupported',
     'mdxDialServerType': 'MDX_DIAL_SERVER_TYPE_UNKNOWN',
   };
 
@@ -809,10 +796,30 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
   static const _autoplay = LoungeOutgoing('onAutoplayModeChanged', {'autoplayMode': 'UNSUPPORTED'});
 
   /// Compares the player with what was told last and sends the difference.
+  /// What a phone with the same account needs to connect here (only while
+  /// the session runs as the signed-in account).
+  HandoffScreen? _handoffScreen(LoungeSession session) {
+    final screenId = session.screenId;
+    final token = session.loungeToken;
+    if (!session.withAccount || screenId == null || token == null || token.isEmpty) return null;
+    return HandoffScreen(
+      discoveryDeviceId: _dial?.uuid ?? session.identity.deviceId,
+      screenId: screenId,
+      loungeToken: token,
+      brand: 'Plezy',
+    );
+  }
+
   void _report() {
     final session = _session;
     if (session == null || session.state.value != LoungeState.online) return;
     final s = YouTubePlayerScreen.castState();
+    _handoff.update(
+      open: s != null,
+      playing: s?.state == 1,
+      phoneConnected: _remotes.isNotEmpty,
+      screen: _handoffScreen(session),
+    );
     final out = <LoungeOutgoing>[];
     if (s == null) {
       if (!_reportedEmpty) {

@@ -222,32 +222,49 @@ class YouTubeTvAccount extends ChangeNotifier {
       // decoded off the UI thread so lists don't stutter meanwhile.
       return compute(_decodeJson, r.bodyBytes);
     }
-    final r = await _http.post(
-      Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-        'X-Youtube-Client-Name': '7',
-        'X-Youtube-Client-Version': _tvClientVersion,
-        'User-Agent': 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version',
-      },
-      body: jsonEncode({
-        'context': {
-          'client': {
-            'clientName': 'TVHTML5',
-            'clientVersion': _tvClientVersion,
-            // Fork: English, so counts and ages ("3 days ago") can be read.
-            'hl': 'en',
-          },
-        },
-        ...body,
-      }),
-    );
+    final r = await _tvPost(endpoint, token, body);
     if (r.statusCode != 200) {
       appLogger.d('YouTube TV $endpoint: HTTP ${r.statusCode}');
       return null;
     }
     return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  Future<http.Response> _tvPost(String endpoint, String token, Map<String, dynamic> body) => _http.post(
+    Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+      'X-Youtube-Client-Name': '7',
+      'X-Youtube-Client-Version': _tvClientVersion,
+      'User-Agent': 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version',
+    },
+    body: jsonEncode({
+      'context': {
+        'client': {
+          'clientName': 'TVHTML5',
+          'clientVersion': _tvClientVersion,
+          // Fork: English, so counts and ages ("3 days ago") can be read.
+          'hl': 'en',
+        },
+      },
+      ...body,
+    }),
+  );
+
+  /// Fork: an InnerTube request as the TV app, answered whatever its status
+  /// (the cast screen reads YouTube's reasons); null when signed out or the
+  /// request failed.
+  Future<({int status, String body})?> innertubeRaw(String endpoint, Map<String, dynamic> body) async {
+    try {
+      final token = await _token();
+      if (token == null) return null;
+      final r = await _tvPost(endpoint, token, body);
+      return (status: r.statusCode, body: utf8.decode(r.bodyBytes, allowMalformed: true));
+    } catch (e) {
+      appLogger.d('YouTube TV $endpoint failed', error: e);
+      return null;
+    }
   }
 
   /// Fork: the access token of the sign-in (null when signed out), for the
