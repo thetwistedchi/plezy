@@ -282,6 +282,21 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
         friendlyName: screenName,
         onLaunch: _onDialLaunch,
         isRunning: () => _session?.state.value == LoungeState.online,
+        // As smart TVs: phones on the network know the screen without a
+        // launch, and match it to the account's offer by its device id.
+        screenData: () {
+          final session = _session;
+          if (session == null) return null;
+          return {
+            'brand': 'Plezy',
+            'model': _deviceName.isEmpty ? 'Plezy Retrowave' : _deviceName,
+            'screenId': session.screenId ?? '',
+            'theme': 'cl',
+            'deviceId': session.identity.deviceId,
+            'loungeToken': session.loungeToken ?? '',
+            'loungeTokenRefreshIntervalMs': '1500000',
+          };
+        },
       );
       _dial = dial;
       await dial.start();
@@ -317,7 +332,8 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
     'osVersion': '',
     'chipset': '',
     'clientName': 'TVHTML5',
-    'dialAdditionalDataSupportLevel': 'unsupported',
+    // The network discovery gives the screen's details (as smart TVs do).
+    'dialAdditionalDataSupportLevel': 'supported',
     'mdxDialServerType': 'MDX_DIAL_SERVER_TYPE_UNKNOWN',
   };
 
@@ -450,15 +466,13 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
       case 'dpadCommand':
         unawaited(_dpad(m.text('key')));
       case 'getDiscoveryDeviceId':
-        // Lets the phones match this screen to the one found on the network.
-        final dial = _dial;
+        // Lets the phones match this screen to the one found on the network
+        // (the device id in its network details).
         final session = _session;
-        if (dial != null && session != null) {
+        if (session != null) {
+          final id = session.identity.deviceId;
           _send([
-            LoungeOutgoing('setDiscoveryDeviceId', {
-              'discoveryDeviceId': dial.uuid,
-              'loungeDeviceId': session.identity.deviceId,
-            }),
+            LoungeOutgoing('setDiscoveryDeviceId', {'discoveryDeviceId': id, 'loungeDeviceId': id}),
           ]);
         }
       case 'getSubtitlesTrack' || 'setSubtitlesTrack':
@@ -803,7 +817,8 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
     final token = session.loungeToken;
     if (!session.withAccount || screenId == null || token == null || token.isEmpty) return null;
     return HandoffScreen(
-      discoveryDeviceId: _dial?.uuid ?? session.identity.deviceId,
+      // The id phones know it by on the network (its network details).
+      discoveryDeviceId: session.identity.deviceId,
       screenId: screenId,
       loungeToken: token,
       brand: 'Plezy',

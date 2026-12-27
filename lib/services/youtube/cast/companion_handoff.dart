@@ -27,9 +27,9 @@ class HandoffScreen {
 class CompanionHandoff {
   CompanionHandoff({required this.call});
 
-  /// An InnerTube request as the TV app (or the web client), signed in:
-  /// status and body (null: signed out or no answer).
-  final Future<({int status, String body})?> Function(String endpoint, Map<String, dynamic> body, {bool web}) call;
+  /// An InnerTube request as the TV app, signed in: status and body (null:
+  /// signed out or no answer).
+  final Future<({int status, String body})?> Function(String endpoint, Map<String, dynamic> body) call;
 
   static const _autoconnect = 'HANDOFF_FEATURE_TYPE_LR_AUTOCONNECT';
 
@@ -42,7 +42,6 @@ class CompanionHandoff {
   static int _candidate = 0;
   static Set<String> _dropped = {};
   static bool _gaveUp = false;
-  static bool _checked = false;
 
   String? _actionId;
   bool _offered = false;
@@ -110,10 +109,6 @@ class CompanionHandoff {
             '${_dropped.isEmpty ? '' : ', without ${_dropped.join(', ')}'}${_actionId == null ? ', no action id' : ''})',
           );
           appLogger.d('YouTube cast: auto connect offer reply: ${_brief(r.body)}');
-          if (!_checked) {
-            _checked = true;
-            unawaited(_check());
-          }
           return;
         }
         final message = _errorOf(r.body);
@@ -141,27 +136,6 @@ class CompanionHandoff {
       appLogger.d('YouTube cast: auto connect offer failed', error: e);
     } finally {
       _busy = false;
-    }
-  }
-
-  /// Asks YouTube once what a phone opening the app would be told (its
-  /// question on opening: pending hand-offs for the account), as the TV app
-  /// and as the web client, and logs the answers: whether the offer reaches
-  /// the phones.
-  Future<void> _check() async {
-    await Future<void>.delayed(const Duration(seconds: 3));
-    for (final web in [false, true]) {
-      try {
-        final r = await call('mdx/handoff', {
-          'handoffParams': {'callType': 5, 'actionType': 'HANDOFF_FEATURE_TYPE_UNKNOWN'},
-        }, web: web);
-        appLogger.i(
-          'YouTube cast: auto connect check (${web ? 'web' : 'TV'}): '
-          '${r == null ? 'no answer' : 'HTTP ${r.status} ${_brief(r.body)}'}',
-        );
-      } catch (e) {
-        appLogger.d('YouTube cast: auto connect check failed', error: e);
-      }
     }
   }
 
