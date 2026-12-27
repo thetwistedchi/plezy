@@ -121,10 +121,13 @@ class RetroStrings {
   );
   static String get notInLibrary => _t('Not in your library', 'Nicht in deiner Mediathek');
   static String get yourViewing => _t('Your viewing', 'Dein Schauen');
+  // Fork: groups in the item menu (rarer entries of a kind together).
+  static String get menuPlayOptions => _t('Play options', 'Wiedergabeoptionen');
+  static String get menuInfoAndLinks => _t('Info & links', 'Infos & Links');
+  static String get menuManage => _t('Manage', 'Verwalten');
+
   // Fork: the Plezy watchlist (a list of its own, apart from Plex, Trakt etc.).
   static String get plezyWatchlist => _t('Plezy Watchlist', 'Plezy-Merkliste');
-  static String get watchlistAdd => _t('Add to Plezy Watchlist', 'Zur Plezy-Merkliste hinzufügen');
-  static String get watchlistRemove => _t('Remove from Plezy Watchlist', 'Von der Plezy-Merkliste entfernen');
   static String get watchlistAdded => _t('Added to the Plezy Watchlist', 'Zur Plezy-Merkliste hinzugefügt');
   static String get watchlistRemoved => _t('Removed from the Plezy Watchlist', 'Von der Plezy-Merkliste entfernt');
   static String get watchlistFailed =>

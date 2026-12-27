@@ -509,21 +509,23 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
           _buildWatchedToggleButton(metadata, actionButtonStyle, tvScale, showFocus: state.showFocus),
     );
 
-    // Watchlist toggle for the connected catalog sources (Trakt, MAL).
-    // Membership reads each source's session snapshot — no per-open API
-    // call. Filled when the item is on ANY source's watchlist; with several
-    // candidates the press opens a source chooser.
+    // Watchlist toggle for the connected catalog sources (Trakt, MAL) and,
+    // fork, Plezy's own watchlist. Membership reads each source's session
+    // snapshot — no per-open API call. Filled when the item is on ANY
+    // watchlist; with several the press opens a chooser.
     // Not in the compact tiers: on narrow screens it drops away first and
     // stays reachable through the ⋮ menu's watchlist entry.
+    final plezyOffered = _plezyWatchlistOffered(metadata);
     final watchlistStates = [
       for (final candidate in _watchlistCandidates) candidate.source.isOnWatchlist(metadata.kind, candidate.ids),
+      if (plezyOffered) PlezyWatchlist.instance.contains(metadata),
     ];
     final bool? onWatchlist = watchlistStates.contains(true)
         ? true
         : watchlistStates.contains(false)
         ? false
         : null;
-    final watchlistAction = _watchlistCandidates.isEmpty
+    final watchlistAction = _watchlistCandidates.isEmpty && !plezyOffered
         ? null
         : FocusableAction(
             debugLabel: 'detail_watchlist',
@@ -539,25 +541,6 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
                 ),
                 tooltip: (onWatchlist ?? false) ? t.explore.removeFromWatchlist : t.explore.addToWatchlist,
               ),
-            ),
-          );
-
-    // Fork: Plezy's own watchlist. Like the one above it drops away first on
-    // narrow screens and stays reachable through the ⋮ menu.
-    final onPlezyWatchlist = PlezyWatchlist.instance.contains(metadata);
-    final plezyWatchlistAction = widget.isOffline || !PlezyWatchlist.supports(metadata)
-        ? null
-        : FocusableAction(
-            debugLabel: 'detail_plezy_watchlist',
-            onPressed: () => unawaited(_togglePlezyWatchlist(metadata)),
-            builder: (context, state) => iconActionButton(
-              state,
-              onPressed: () => unawaited(_togglePlezyWatchlist(metadata)),
-              icon: AppIcon(
-                onPlezyWatchlist ? Symbols.playlist_add_check_rounded : Symbols.playlist_add_rounded,
-                fill: 1,
-              ),
-              tooltip: onPlezyWatchlist ? RetroStrings.watchlistRemove : RetroStrings.watchlistAdd,
             ),
           );
 
@@ -623,7 +606,6 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       ?downloadAction,
       watchedAction,
       ?watchlistAction,
-      ?plezyWatchlistAction,
       ?seriesSkipAction,
       ?moreActionsAction,
     ];
@@ -703,13 +685,8 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         final tvActions = isTv && maxWidth.isFinite && estimatedRowWidth(allActions) > maxWidth
             ? [for (final a in allActions) if (!identical(a, seriesSkipAction)) a]
             : allActions;
-        // Off TV the Plezy watchlist button gives way before the row turns
-        // compact.
-        final withoutPlezyWatchlist = [for (final a in allActions) if (!identical(a, plezyWatchlistAction)) a];
         final actions = isTv || !maxWidth.isFinite || estimatedRowWidth(allActions) <= maxWidth
             ? tvActions
-            : estimatedRowWidth(withoutPlezyWatchlist) <= maxWidth
-            ? withoutPlezyWatchlist
             : compactActionsFor(maxWidth);
         final status = tracksStatusFor(actions, maxWidth);
         // Fork: on TV every action stays; when the hero column is too narrow
@@ -748,10 +725,15 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     }
   }
 
+  /// Fork: Plezy's own watchlist is one of the watchlists (online titles
+  /// the list can hold).
+  bool _plezyWatchlistOffered(MediaItem metadata) => !widget.isOffline && PlezyWatchlist.supports(metadata);
+
   Future<void> _handleWatchlistTogglePressed(MediaItem metadata) async {
-    if (!_canUseDetail) return;
-    final candidates = _watchlistCandidates;
-    if (candidates.isEmpty || _watchlistMutationInFlight) return;
+    if (!_canUseDetail || _watchlistMutationInFlight) return;
+    final plezyOffered = _plezyWatchlistOffered(metadata);
+    var candidates = _watchlistCandidates;
+    if (candidates.isEmpty && !plezyOffered) return;
     // Parity with the disabled pointer button: while every membership is
     // still unknown, a dpad press kicks the snapshot loads instead of
     // opening a chooser whose selection would silently no-op.
@@ -759,26 +741,37 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       for (final candidate in candidates) {
         unawaited(candidate.source.ensureWatchlistLoaded());
       }
-      return;
+      // Fork: Plezy's list is known; the sources follow on the next press.
+      if (!plezyOffered) return;
+      candidates = const [];
     }
-    if (candidates.length == 1) {
+    if (!plezyOffered && candidates.length == 1) {
       await _toggleWatchlistOn(metadata, candidates.single);
       return;
     }
+    if (candidates.isEmpty) {
+      await _togglePlezyWatchlist(metadata);
+      return;
+    }
 
-    // Several providers can hold this item: choose per press. Each entry
-    // shows that source's current membership.
+    // Several watchlists can hold this item: choose per press. Each entry
+    // shows its current membership.
     final renderBox = _watchlistButtonKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
     final choice = await showWatchlistSourceChooser(
       context,
       kind: metadata.kind,
       candidates: candidates,
+      plezyListed: plezyOffered ? PlezyWatchlist.instance.contains(metadata) : null,
       anchorRect: renderBox.localToGlobal(Offset.zero) & renderBox.size,
       focusFirstItem: true,
     );
     if (choice == null || !_canUseDetail) return;
-    await _toggleWatchlistOn(metadata, choice);
+    if (choice is PlezyWatchlistChoice) {
+      await _togglePlezyWatchlist(metadata);
+    } else if (choice is WatchlistCandidate) {
+      await _toggleWatchlistOn(metadata, choice);
+    }
   }
 
   Future<void> _toggleWatchlistOn(MediaItem metadata, WatchlistCandidate candidate) async {
@@ -853,18 +846,21 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         MediaMenuExtraEntry(
           icon: Symbols.content_copy_rounded,
           label: RetroStrings.copyTitle,
+          link: true,
           onSelected: () => copy(year != null && (metadata.isMovie || metadata.isShow) ? '$title ($year)' : title),
         ),
       if (imdb != null && RegExp(r'^tt\d+$').hasMatch(imdb))
         MediaMenuExtraEntry(
           icon: Symbols.link_rounded,
           label: RetroStrings.copyImdbLink,
+          link: true,
           onSelected: () => copy('https://www.imdb.com/title/$imdb/'),
         ),
       if (tmdb != null && tmdb > 0 && tmdbKind != null)
         MediaMenuExtraEntry(
           icon: Symbols.link_rounded,
           label: RetroStrings.copyTmdbLink,
+          link: true,
           onSelected: () => copy('https://www.themoviedb.org/$tmdbKind/$tmdb'),
         ),
       // Fork: Skip Intro / Skip Credits for this series only.

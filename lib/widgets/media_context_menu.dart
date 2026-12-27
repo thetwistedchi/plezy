@@ -27,6 +27,7 @@ import '../services/catalog/library_watchlist_candidates.dart';
 import '../utils/content_utils.dart';
 import '../utils/delete_impact.dart';
 import '../utils/download_utils.dart';
+import '../focus/input_mode_tracker.dart';
 import '../utils/focus_utils.dart';
 import '../utils/global_key_utils.dart';
 import '../providers/download_provider.dart';
@@ -59,6 +60,7 @@ import '../widgets/deep_link_dialog.dart';
 import '../widgets/tag_edit_dialog.dart';
 import '../widgets/file_info_bottom_sheet.dart';
 import '../widgets/overlay_sheet.dart';
+import 'app_icon.dart';
 import 'watchlist_source_chooser.dart';
 import '../widgets/rating_bottom_sheet.dart';
 import '../i18n/strings.g.dart';
@@ -77,8 +79,27 @@ class _MenuAction {
   final String label;
   final bool destructive;
 
-  _MenuAction({required this.value, required this.icon, required this.label, this.destructive = false});
+  /// Fork: a group: these entries open beside the row (in a sheet, as a
+  /// second sheet).
+  final List<_MenuAction>? children;
+
+  /// Fork: picking it opens a choice (shown with an arrow).
+  final bool more;
+
+  _MenuAction({
+    required this.value,
+    required this.icon,
+    required this.label,
+    this.destructive = false,
+    this.children,
+    this.more = false,
+  });
 }
+
+/// Fork: entries that belong together as one row that opens them; a single
+/// one stays a plain row.
+List<_MenuAction> _grouped(String value, IconData icon, String label, List<_MenuAction> children) =>
+    children.length < 2 ? children : [_MenuAction(value: value, icon: icon, label: label, children: children)];
 
 /// What [MediaContextMenuState] resolves before it can build an entry list:
 /// the item (or playlist) as the card shows it, the account and backend
@@ -236,7 +257,11 @@ class MediaMenuExtraEntry {
   final String label;
   final VoidCallback onSelected;
 
-  const MediaMenuExtraEntry({required this.icon, required this.label, required this.onSelected});
+  /// Fork: shown in the item menu's "Info & links" group (copy and link
+  /// entries) instead of at the end.
+  final bool link;
+
+  const MediaMenuExtraEntry({required this.icon, required this.label, required this.onSelected, this.link = false});
 }
 
 class MediaContextMenu extends StatefulWidget {
@@ -289,6 +314,14 @@ class MediaContextMenuState extends State<MediaContextMenu> {
 
   bool _openedFromKeyboard = false;
   bool _isContextMenuOpen = false;
+
+  /// Fork: what was picked in a group's submenu (that closes the menu
+  /// without a value of its own).
+  String? _submenuPick;
+
+  /// Fork: where a choice opened from a menu row (the watchlist) appears:
+  /// beside that row, as a submenu would. Null: at the menu's position.
+  Rect? _choiceAnchor;
 
   bool get isContextMenuOpen => _isContextMenuOpen;
 
@@ -419,13 +452,21 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       return;
     }
 
+    final itemMenu = !menu.isDownloadsFolder && !menu.isCollection && !menu.isPlaylist;
+    // Fork: the caller's copy and link entries join the item's info and links.
+    final linkExtras = [
+      for (var i = 0; i < widget.extraEntries.length; i++)
+        if (itemMenu && widget.extraEntries[i].link)
+          _MenuAction(value: 'extra_$i', icon: widget.extraEntries[i].icon, label: widget.extraEntries[i].label),
+    ];
     final menuActions = menu.isDownloadsFolder
         ? _buildDownloadsFolderMenuActions(menu.mediaItem!)
         : menu.isCollection || menu.isPlaylist
         ? _buildListMenuActions(context, menu)
-        : _buildItemMenuActions(context, menu);
+        : _buildItemMenuActions(context, menu, linkExtras: linkExtras);
     for (var i = 0; i < widget.extraEntries.length; i++) {
       final entry = widget.extraEntries[i];
+      if (itemMenu && entry.link) continue;
       menuActions.add(_MenuAction(value: 'extra_$i', icon: entry.icon, label: entry.label));
     }
 
@@ -443,14 +484,30 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     // below any screen-level OverlaySheetHost, while callers often pass a
     // screen context from ABOVE its host (which would skip the host and
     // fall back to a hostless modal sheet).
-    final selected = await showAdaptiveAppMenu<String>(
+    _submenuPick = null;
+    _choiceAnchor = null;
+    var selected = await showAdaptiveAppMenu<String>(
       this.context,
       title: _itemMenuTitle(),
-      entries: _menuEntries(menuActions),
+      entries: _menuEntries(this.context, menuActions),
       position: position,
       focusFirstItem: openedFromKeyboard,
       isScrollControlled: true,
     );
+    selected ??= _submenuPick;
+    _submenuPick = null;
+    // Fork: in a sheet a group's entries open as a second sheet.
+    final group = menuActions.where((a) => a.children != null && a.value == selected).firstOrNull;
+    if (group != null && mounted) {
+      selected = await showAdaptiveAppMenu<String>(
+        this.context,
+        title: group.label,
+        entries: _menuEntries(this.context, group.children!),
+        position: position,
+        focusFirstItem: openedFromKeyboard,
+        isScrollControlled: true,
+      );
+    }
 
     final outcome = _MenuOutcome();
     try {
@@ -631,19 +688,18 @@ class MediaContextMenuState extends State<MediaContextMenu> {
   }
 
   /// Entries for a single media item, in display order.
-  List<_MenuAction> _buildItemMenuActions(BuildContext context, _MenuContext menu) {
+  List<_MenuAction> _buildItemMenuActions(
+    BuildContext context,
+    _MenuContext menu, {
+    List<_MenuAction> linkExtras = const [],
+  }) {
     final mediaItem = menu.mediaItem!;
     // Fork: an upcoming episode card stands for a show not yet aired, so
     // only the entries that make sense for it.
     if (UpcomingLabelScope.active(context)) {
       return [
         _MenuAction(value: 'details', icon: Symbols.info_rounded, label: t.mediaMenu.viewDetails),
-        if (menu.showWatchlistEntry)
-          _MenuAction(
-            value: 'toggle_watchlist',
-            icon: menu.watchlistRemoveOffered ? Symbols.bookmark_remove_rounded : Symbols.bookmark_add_rounded,
-            label: menu.watchlistRemoveOffered ? t.explore.removeFromWatchlist : t.explore.addToWatchlist,
-          ),
+        ?_watchlistMenuAction(menu, mediaItem),
         if (canLinkItem(mediaItem))
           _MenuAction(value: 'show_link', icon: Symbols.link_rounded, label: t.deepLinks.showLink),
         if (UpcomingEpisodes.instance.reminds(mediaItem))
@@ -651,6 +707,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         else
           _MenuAction(value: 'upcoming_remind', icon: Symbols.notifications_active_rounded, label: RetroStrings.upcomingRemind),
         _MenuAction(value: 'upcoming_hide', icon: Symbols.visibility_off_rounded, label: RetroStrings.upcomingHide),
+        ...linkExtras,
       ];
     }
     final mediaKind = mediaItem.kind;
@@ -670,10 +727,42 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     final itemSeriesKey = mediaKind == MediaKind.episode ? mediaItem.grandparentId : mediaItem.parentId;
 
     // Fork: grouped as play, go to, watch state, the user's lists and
-    // downloads, then file and admin tools; deletes always come last.
+    // downloads, then file and admin tools; deletes always come last. Rarer
+    // entries of a kind sit together in a row that opens them.
     final media = _mediaSourceMenuActions(menu, mediaItem);
     final playbackSource = [for (final a in media) if (a.value != 'fileinfo') a];
     final fileInfo = [for (final a in media) if (a.value == 'fileinfo') a];
+    final playOptions = [
+      // Trailer playback. The detail row may hide its trailer button on small
+      // screens, so surface it here whenever the screen wires up onPlayTrailer.
+      if (widget.onPlayTrailer != null)
+        _MenuAction(value: 'play_trailer', icon: Symbols.theaters_rounded, label: t.tooltips.playTrailer),
+      ...playbackSource,
+    ];
+    final infoAndLinks = [
+      ...fileInfo,
+      if (canLinkItem(mediaItem))
+        _MenuAction(value: 'show_link', icon: Symbols.link_rounded, label: t.deepLinks.showLink),
+      ...linkExtras,
+    ];
+    final manage = [
+      // Edit Metadata — admin-only and backend-capability gated.
+      if (menu.canEditMetadata)
+        _MenuAction(value: 'edit_metadata', icon: Symbols.edit_rounded, label: t.metadataEdit.editMetadata),
+      // Quick Tag — same admin/capability gate as Edit Metadata, restricted to
+      // the kinds whose schema carries a 'label' field on both backends.
+      if (menu.canEditMetadata && isMovieOrShow)
+        _MenuAction(value: 'quick_tag', icon: Symbols.label_rounded, label: t.metadataEdit.quickTag),
+      // Match / Unmatch — Plex-only (MediaBrowser servers don't expose match agents).
+      if (menu.isPlex && menu.isAdmin && isMovieOrShow) ...[
+        _MenuAction(
+          value: 'match',
+          icon: Symbols.search_rounded,
+          label: isUnmatched ? t.matchScreen.match : t.matchScreen.fixMatch,
+        ),
+        if (!isUnmatched) _MenuAction(value: 'unmatch', icon: Symbols.link_off_rounded, label: t.matchScreen.unmatch),
+      ],
+    ];
     return [
       if (mediaKind.isMusic) ..._musicMenuActions(context, menu, mediaItem),
       // Play
@@ -681,11 +770,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         _MenuAction(value: 'play_from_beginning', icon: Symbols.replay_rounded, label: t.mediaMenu.playFromBeginning),
       if (mediaKind == MediaKind.show || mediaKind == MediaKind.season)
         _MenuAction(value: 'shuffle_play', icon: Symbols.shuffle_rounded, label: t.mediaMenu.shufflePlay),
-      // Trailer playback. The detail row may hide its trailer button on small
-      // screens, so surface it here whenever the screen wires up onPlayTrailer.
-      if (widget.onPlayTrailer != null)
-        _MenuAction(value: 'play_trailer', icon: Symbols.theaters_rounded, label: t.tooltips.playTrailer),
-      ...playbackSource,
+      ..._grouped('group_play', Symbols.play_circle_rounded, RetroStrings.menuPlayOptions, playOptions),
       // Go to
       if (widget.isInContinueWatching && isVideoKind)
         _MenuAction(value: 'details', icon: Symbols.info_rounded, label: t.mediaMenu.viewDetails),
@@ -721,26 +806,35 @@ class MediaContextMenuState extends State<MediaContextMenu> {
           label: t.collections.removeFromCollection,
         ),
       // File and admin tools
-      ...fileInfo,
-      if (canLinkItem(mediaItem))
-        _MenuAction(value: 'show_link', icon: Symbols.link_rounded, label: t.deepLinks.showLink),
-      // Edit Metadata — admin-only and backend-capability gated.
-      if (menu.canEditMetadata)
-        _MenuAction(value: 'edit_metadata', icon: Symbols.edit_rounded, label: t.metadataEdit.editMetadata),
-      // Quick Tag — same admin/capability gate as Edit Metadata, restricted to
-      // the kinds whose schema carries a 'label' field on both backends.
-      if (menu.canEditMetadata && isMovieOrShow)
-        _MenuAction(value: 'quick_tag', icon: Symbols.label_rounded, label: t.metadataEdit.quickTag),
-      // Match / Unmatch — Plex-only (MediaBrowser servers don't expose match agents).
-      if (menu.isPlex && menu.isAdmin && isMovieOrShow) ...[
-        _MenuAction(
-          value: 'match',
-          icon: Symbols.search_rounded,
-          label: isUnmatched ? t.matchScreen.match : t.matchScreen.fixMatch,
-        ),
-        if (!isUnmatched) _MenuAction(value: 'unmatch', icon: Symbols.link_off_rounded, label: t.matchScreen.unmatch),
-      ],
+      ..._grouped('group_info', Symbols.info_rounded, RetroStrings.menuInfoAndLinks, infoAndLinks),
+      ..._grouped('group_manage', Symbols.tune_rounded, RetroStrings.menuManage, manage),
     ];
+  }
+
+  /// Fork: Plezy's own watchlist is offered for titles it can hold while
+  /// their server answers.
+  bool _plezyWatchlistOffered(_MenuContext menu, MediaItem mediaItem) =>
+      menu.itemServerOnline && PlezyWatchlist.supports(mediaItem);
+
+  /// Fork: one watchlist entry for the connected sources (Trakt, Plex, ...)
+  /// and Plezy's own list; with several it opens a chooser.
+  _MenuAction? _watchlistMenuAction(_MenuContext menu, MediaItem mediaItem) {
+    final plezy = _plezyWatchlistOffered(menu, mediaItem);
+    if (!menu.showWatchlistEntry && !plezy) return null;
+    if (menu.showWatchlistEntry && plezy) {
+      return _MenuAction(
+        value: 'toggle_watchlist',
+        icon: Symbols.bookmarks_rounded,
+        label: t.explore.rows.watchlist,
+        more: true,
+      );
+    }
+    final listed = plezy ? PlezyWatchlist.instance.contains(mediaItem) : menu.watchlistRemoveOffered;
+    return _MenuAction(
+      value: 'toggle_watchlist',
+      icon: listed ? Symbols.bookmark_remove_rounded : Symbols.bookmark_add_rounded,
+      label: listed ? t.explore.removeFromWatchlist : t.explore.addToWatchlist,
+    );
   }
 
   /// Music (artist/album/track) playback + navigation actions. Queue
@@ -847,25 +941,7 @@ class MediaContextMenuState extends State<MediaContextMenu> {
           hasAnyDownload: downloadProvider.getProgress(mediaItem.globalKey) != null,
           downloadValue: 'download',
         ),
-      if (menu.showWatchlistEntry)
-        _MenuAction(
-          value: 'toggle_watchlist',
-          icon: menu.watchlistRemoveOffered ? Symbols.bookmark_remove_rounded : Symbols.bookmark_add_rounded,
-          label: menu.watchlistRemoveOffered ? t.explore.removeFromWatchlist : t.explore.addToWatchlist,
-        ),
-      // Fork: Plezy's own watchlist.
-      if (menu.itemServerOnline && PlezyWatchlist.supports(mediaItem))
-        PlezyWatchlist.instance.contains(mediaItem)
-            ? _MenuAction(
-                value: 'plezy_watchlist_remove',
-                icon: Symbols.playlist_remove_rounded,
-                label: RetroStrings.watchlistRemove,
-              )
-            : _MenuAction(
-                value: 'plezy_watchlist_add',
-                icon: Symbols.playlist_add_rounded,
-                label: RetroStrings.watchlistAdd,
-              ),
+      ?_watchlistMenuAction(menu, mediaItem),
       // Add to... (for episodes, movies, shows, and seasons). Every backend
       // implements the playlist and collection create/add calls; which
       // destinations are offered follows [_MenuContext.canManageCollections].
@@ -991,9 +1067,6 @@ class MediaContextMenuState extends State<MediaContextMenu> {
           showAppSnackBar(context, RetroStrings.upcomingReminding(mediaItem.title ?? ''));
         }
         break;
-      case 'plezy_watchlist_add' || 'plezy_watchlist_remove':
-        await setOnPlezyWatchlist(context, mediaItem, listed: selected == 'plezy_watchlist_add');
-        break;
       case 'kids_hide':
         await KidsLibrary.instance.hide(mediaItem);
         break;
@@ -1056,10 +1129,12 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         await _handleWatchlistToggle(
           context,
           mediaItem,
-          menu.catalogSources!,
+          menu.showWatchlistEntry ? menu.catalogSources : null,
           menu.mediaClient,
+          plezy: _plezyWatchlistOffered(menu, mediaItem),
           removeOffered: menu.watchlistRemoveOffered,
           position: position,
+          anchorRect: _choiceAnchor,
           openedFromKeyboard: openedFromKeyboard,
         );
         break;
@@ -1202,13 +1277,35 @@ class MediaContextMenuState extends State<MediaContextMenu> {
 
   /// Fork: destructive entries always come last, after a divider, so
   /// caller extras (like the row design on Home) never follow a delete.
-  List<AppMenuEntry<String>> _menuEntries(List<_MenuAction> actions) {
-    AppMenuItem<String> item(_MenuAction action) => AppMenuItem<String>(
-      value: action.value,
-      icon: action.icon,
-      label: action.label,
-      destructive: action.destructive,
-    );
+  List<AppMenuEntry<String>> _menuEntries(BuildContext context, List<_MenuAction> actions) {
+    final platform = Theme.of(context).platform;
+    // As [showAdaptiveAppMenu]: a sheet on Android (TV too) and iOS.
+    final sheet = platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+    AppMenuItem<String> item(_MenuAction action) {
+      final children = action.children;
+      return AppMenuItem<String>(
+        value: action.value,
+        icon: action.icon,
+        label: action.label,
+        destructive: action.destructive,
+        trailing: children != null || action.more ? const AppIcon(Symbols.chevron_right_rounded, size: 18) : null,
+        // Fork: a group opens beside the menu (click, OK or Right); in a
+        // sheet it comes back as the pick and opens as a second sheet. A
+        // choice (the watchlist) opens beside the row once the menu closes.
+        submenu: sheet
+            ? null
+            : children != null
+            ? (menuContext, row) => _openGroup(menuContext, row, children)
+            : action.more
+            ? (_, row) async {
+                _choiceAnchor = Rect.fromLTWH(row.right + 2, row.top - 4, 0, 0);
+                _submenuPick = action.value;
+                return true;
+              }
+            : null,
+      );
+    }
+
     final safe = [for (final a in actions) if (!a.destructive) a];
     final destructive = [for (final a in actions) if (a.destructive) a];
     return [
@@ -1218,53 +1315,91 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     ];
   }
 
+  /// Fork: a group's entries beside its row; true when one was picked (then
+  /// in [_submenuPick]).
+  Future<bool> _openGroup(BuildContext menuContext, Rect row, List<_MenuAction> children) async {
+    final picked = await showAppMenu<String>(
+      menuContext,
+      anchorRect: Rect.fromLTWH(row.right + 2, row.top - 4, 0, 0),
+      focusFirstItem: InputModeTracker.isKeyboardMode(menuContext, listen: false),
+      entries: _menuEntries(menuContext, children),
+    );
+    if (picked == null) return false;
+    _submenuPick = picked;
+    return true;
+  }
+
   /// Resolve-then-mutate for the watchlist entry. [removeOffered] pins the
   /// intent the user saw: an entry labeled "Add" always adds (idempotent
   /// when the item was already listed) — resolution finishing after the
   /// menu was built must not flip a press into a removal. With several
   /// capable sources a chooser opens and the picked source toggles by its
   /// own (by now resolved) membership, mirroring the detail screen.
+  ///
+  /// Fork: [plezy] adds Plezy's own watchlist to the choice; [catalogSources]
+  /// is null when no connected source is offered.
   Future<void> _handleWatchlistToggle(
     BuildContext context,
     MediaItem item,
-    CatalogSourcesProvider catalogSources,
+    CatalogSourcesProvider? catalogSources,
     MediaServerClient? client, {
+    required bool plezy,
     required bool removeOffered,
     required Offset? position,
+    Rect? anchorRect,
     required bool openedFromKeyboard,
   }) async {
-    List<WatchlistCandidate> candidates;
-    try {
-      candidates = await catalogSources.watchlistCandidatesFor(item, client: client);
-    } catch (e, st) {
-      appLogger.w('Watchlist candidate resolution failed', error: e, stackTrace: st);
-      if (context.mounted) showErrorSnackBar(context, t.explore.watchlistUpdateFailed);
-      return;
+    var candidates = const <WatchlistCandidate>[];
+    if (catalogSources != null) {
+      try {
+        candidates = await catalogSources.watchlistCandidatesFor(item, client: client);
+      } catch (e, st) {
+        appLogger.w('Watchlist candidate resolution failed', error: e, stackTrace: st);
+        // Fork: Plezy's list is still there to choose.
+        if (!plezy) {
+          if (context.mounted) showErrorSnackBar(context, t.explore.watchlistUpdateFailed);
+          return;
+        }
+      }
     }
     if (!context.mounted) return;
-    if (candidates.isEmpty) {
+    if (!plezy && candidates.isEmpty) {
       showAppSnackBar(context, t.explore.watchlistNoMatch);
       return;
     }
 
-    final WatchlistCandidate candidate;
-    final bool add;
-    if (candidates.length == 1) {
-      candidate = candidates.single;
-      add = !removeOffered;
-    } else {
-      final choice = await showWatchlistSourceChooser(
-        context,
-        kind: item.kind,
-        candidates: candidates,
-        position: position,
-        focusFirstItem: openedFromKeyboard,
-      );
-      if (choice == null || !context.mounted) return;
-      candidate = choice;
-      add = !(choice.source.isOnWatchlist(item.kind, choice.ids) ?? false);
+    if (!plezy && candidates.length == 1) {
+      await _mutateWatchlist(context, item, candidates.single, add: !removeOffered);
+      return;
     }
+    if (candidates.isEmpty) {
+      await setOnPlezyWatchlist(context, item, listed: !PlezyWatchlist.instance.contains(item));
+      return;
+    }
+    final choice = await showWatchlistSourceChooser(
+      context,
+      kind: item.kind,
+      candidates: candidates,
+      plezyListed: plezy ? PlezyWatchlist.instance.contains(item) : null,
+      anchorRect: anchorRect,
+      position: anchorRect == null ? position : null,
+      focusFirstItem: openedFromKeyboard || InputModeTracker.isKeyboardMode(context, listen: false),
+    );
+    if (choice == null || !context.mounted) return;
+    if (choice is PlezyWatchlistChoice) {
+      await setOnPlezyWatchlist(context, item, listed: !PlezyWatchlist.instance.contains(item));
+    } else if (choice is WatchlistCandidate) {
+      final listed = choice.source.isOnWatchlist(item.kind, choice.ids) ?? false;
+      await _mutateWatchlist(context, item, choice, add: !listed);
+    }
+  }
 
+  Future<void> _mutateWatchlist(
+    BuildContext context,
+    MediaItem item,
+    WatchlistCandidate candidate, {
+    required bool add,
+  }) async {
     try {
       // Membership updates optimistically inside the source; Explore rows
       // and open detail screens listening to watchlistChanges follow.
