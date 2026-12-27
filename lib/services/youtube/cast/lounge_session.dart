@@ -137,6 +137,16 @@ abstract class LoungeIdentity {
 
 enum LoungeState { stopped, connecting, online, failed }
 
+/// Fork: the YouTube account the screen connects as (the TV sign-in), so
+/// that the phones of the same account know it as theirs.
+abstract class LoungeAccount {
+  /// A valid access token; null when signed out.
+  Future<String?> accessToken();
+
+  /// The account's id on the channel; null when unknown.
+  Future<String?> obfuscatedGaiaId();
+}
+
 class _TokenExpired implements Exception {
   const _TokenExpired();
 }
@@ -166,6 +176,7 @@ class LoungeSession {
     required this.onMessages,
     required this.capabilities,
     this.onOnline,
+    this.account,
     this.screenApp = 'plezy',
   });
 
@@ -184,6 +195,20 @@ class LoungeSession {
 
   /// A new session is up (after a start or a reconnect).
   final VoidCallback? onOnline;
+
+  /// Connects as this account when signed in (an attempt: not documented
+  /// by YouTube; without it when YouTube refuses).
+  final LoungeAccount? account;
+
+  /// The account's id the session runs with; null without the account.
+  String? _gaia;
+  bool _accountRefused = false;
+
+  /// Whether the session runs as the signed-in account.
+  bool get withAccount => _gaia != null;
+
+  // As YouTube's own TV app when connected as the account.
+  String get _app => _gaia != null ? 'lb-v4' : screenApp;
 
   final state = ValueNotifier<LoungeState>(LoungeState.stopped);
   String? lastError;
@@ -404,9 +429,9 @@ class LoungeSession {
   Map<String, String> _common() => {
     'device': 'LOUNGE_SCREEN',
     'id': identity.deviceId,
-    'obfuscatedGaiaId': '',
+    'obfuscatedGaiaId': _gaia ?? '',
     'name': screenName,
-    'app': screenApp,
+    'app': _app,
     'theme': 'cl',
     'capabilities': capabilities,
     'cst': 'm',
@@ -421,6 +446,32 @@ class LoungeSession {
 
   Uri _bindUri(Map<String, String> params) => Uri.https(_host, '/api/lounge/bc/bind', params);
 
+  /// The account's sign-in on the channel's requests (none without it).
+  Future<Map<String, String>> _authHeaders() async {
+    if (_gaia == null) return const {};
+    final token = await account?.accessToken();
+    return token == null ? const {} : {'Authorization': 'Bearer $token'};
+  }
+
+  /// Takes the account for the next session, when signed in and not refused.
+  Future<void> _takeAccount() async {
+    _gaia = null;
+    final source = account;
+    if (source == null || _accountRefused) return;
+    try {
+      final token = await source.accessToken();
+      if (token == null) return;
+      final gaia = await source.obfuscatedGaiaId();
+      if (gaia == null || gaia.isEmpty) {
+        appLogger.d('YouTube cast: account id unknown, screen without the account');
+        return;
+      }
+      _gaia = gaia;
+    } catch (e) {
+      appLogger.d('YouTube cast: account not available', error: e);
+    }
+  }
+
   /// A new session: the channel names it (SID, gsessionid) and sends the
   /// lounge's state (which phones are there).
   Future<void> _bind() async {
@@ -430,8 +481,26 @@ class LoungeSession {
     _aid = 0;
     _rebuild = false;
     _rid = 41000 + _random.nextInt(9000);
+    await _takeAccount();
     final uri = _bindUri({..._common(), 'deviceInfo': jsonEncode(deviceInfo), 'RID': '${_rid++}', 'CVER': '1'});
-    final r = await _client.post(uri, body: {'count': '0'}).timeout(_requestTimeout);
+    final r = await _client
+        .post(uri, headers: await _authHeaders(), body: {'count': '0'})
+        .timeout(_requestTimeout);
+    final code = r.statusCode;
+    if (_gaia != null && (code == 400 || code == 401 || code == 403)) {
+      // Maybe the channel doesn't take the account: once more without it.
+      _accountRefused = true;
+      try {
+        await _bind();
+      } catch (_) {
+        // Fails without the account too: not the account's doing.
+        _accountRefused = false;
+        rethrow;
+      }
+      appLogger.i('YouTube cast: session as the account refused (HTTP $code), on without the account');
+      return;
+    }
+    if (_gaia != null) appLogger.i('YouTube cast: session as the signed-in account');
     if (r.statusCode == 401) throw const _TokenExpired();
     if (r.statusCode != 200) {
       final text = r.body.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -483,7 +552,8 @@ class LoungeSession {
         'gsessionid': _gsession ?? '',
         'TYPE': 'xmlhttp',
       });
-      final response = await client.send(http.Request('GET', uri)).timeout(_requestTimeout);
+      final request = http.Request('GET', uri)..headers.addAll(await _authHeaders());
+      final response = await client.send(request).timeout(_requestTimeout);
       final code = response.statusCode;
       if (code == 401) return _PollEnd.tokenExpired;
       if (code == 400 || code == 404 || code == 410) {
@@ -611,7 +681,7 @@ class LoungeSession {
         body['req${i}_${e.key}'] = e.value;
       }
     }
-    final r = await _client.post(uri, body: body).timeout(_requestTimeout);
+    final r = await _client.post(uri, headers: await _authHeaders(), body: body).timeout(_requestTimeout);
     if (r.statusCode == 200) _ofs += batch.length;
     return r.statusCode;
   }
@@ -629,7 +699,7 @@ class LoungeSession {
           Uri.https(_host, '/api/lounge/pairing/get_pairing_code', {'ctx': 'pair'}),
           body: {
             'access_type': 'permanent',
-            'app': screenApp,
+            'app': _app,
             'lounge_token': token,
             'screen_id': screenId,
             ..._secret(),
@@ -656,7 +726,7 @@ class LoungeSession {
           Uri.https(_host, '/api/lounge/pairing/register_pairing_code'),
           body: {
             'access_type': 'permanent',
-            'app': screenApp,
+            'app': _app,
             'pairing_code': code,
             'screen_id': screenId,
             ..._secret(),

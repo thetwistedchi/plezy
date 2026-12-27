@@ -798,6 +798,8 @@ class YtStrings {
   static String get castStatusOff => _t('Off', 'Aus');
   static String get castStatusConnecting => _t('Connecting to YouTube…', 'Verbinde mit YouTube…');
   static String get castStatusReady => _t('Ready', 'Bereit');
+  static String get castStatusReadyAccount =>
+      _t('Ready, connected as your YouTube account', 'Bereit, verbunden als dein YouTube-Konto');
   static String get castStatusFailed => _t('YouTube can\'t be reached; trying again', 'YouTube nicht erreichbar; neuer Versuch läuft');
   static String get castStatusBackground =>
       _t('Paused while Plezy is in the background', 'Pausiert, solange Plezy im Hintergrund ist');

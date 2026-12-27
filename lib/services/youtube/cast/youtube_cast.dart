@@ -16,6 +16,7 @@ import '../../../utils/app_logger.dart';
 import '../../../utils/device_identity.dart';
 import '../youtube_service.dart';
 import '../youtube_settings.dart';
+import '../youtube_tv_account.dart';
 import '../youtube_webview.dart';
 import 'dial_server.dart';
 import 'lounge_session.dart';
@@ -62,13 +63,17 @@ class YouTubeCastPlayerState {
 
 /// Fork: a phone (or browser) connected to the cast screen.
 class CastRemote {
-  const CastRemote({required this.id, required this.name, this.user});
+  const CastRemote({required this.id, required this.name, this.user, this.identity});
 
   final String id;
   final String name;
 
   /// The account name the phone shows, when it sends one.
   final String? user;
+
+  /// Whether the phone's account is the screen's (YouTube's
+  /// "receiverIdentityMatchStatus": MATCHES_RECEIVER or not).
+  final String? identity;
 
   String get label => user != null && user!.isNotEmpty && user != name ? '$name ($user)' : name;
 
@@ -78,11 +83,28 @@ class CastRemote {
     if (id.isEmpty) return null;
     final name = '${raw['name'] ?? raw['clientName'] ?? ''}'.trim();
     final user = raw['user'] == null ? null : '${raw['user']}'.trim();
-    return CastRemote(id: id, name: name.isEmpty ? 'YouTube' : name, user: user);
+    final identity = raw['receiverIdentityMatchStatus']?.toString();
+    return CastRemote(id: id, name: name.isEmpty ? 'YouTube' : name, user: user, identity: identity);
   }
 }
 
 enum CastStatus { off, connecting, ready, failed }
+
+/// The TV sign-in as the cast screen's account.
+class _Account implements LoungeAccount {
+  const _Account();
+
+  @override
+  Future<String?> accessToken() async {
+    final account = YouTubeTvAccount.instance;
+    await account.load();
+    if (!account.isSignedIn) return null;
+    return account.accessToken();
+  }
+
+  @override
+  Future<String?> obfuscatedGaiaId() => YouTubeTvAccount.instance.obfuscatedGaiaId();
+}
 
 class _Identity implements LoungeIdentity {
   _Identity(this.deviceId);
@@ -150,6 +172,9 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
       LoungeState.stopped => CastStatus.off,
     };
   }
+
+  /// Whether the screen runs as the signed-in YouTube account.
+  bool get withAccount => _session?.withAccount ?? false;
 
   /// Whether phones on the network can find the screen by themselves.
   bool get discoverable => _dial?.isListening ?? false;
@@ -245,6 +270,7 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
         capabilities: Platform.isAndroid ? 'dsp,dpa,ntb' : 'dsp,ntb',
         onMessages: _onMessages,
         onOnline: _onOnline,
+        account: const _Account(),
       );
       session.state.addListener(_onSessionState);
       _session = session;
@@ -359,7 +385,11 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
   /// Placeholders for videos the phone named, filled in with titles.
   final Map<String, YouTubeVideo> _videos = {};
 
+  bool _screenLogged = false;
+
   void _onOnline() {
+    _screenLogged = false;
+    notifyListeners();
     // A new session: everything is told again.
     _resetReport();
     _report();
@@ -431,6 +461,11 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
       final devices = raw is String ? jsonDecode(raw) : raw;
       if (devices is List) {
         for (final d in devices) {
+          if (d is Map && d['type'] == 'LOUNGE_SCREEN' && !_screenLogged) {
+            // What YouTube knows of this screen (field names only).
+            _screenLogged = true;
+            appLogger.d('YouTube cast: screen in the lounge with ${d.keys.join(', ')}');
+          }
           if (d is Map && d['type'] == 'REMOTE_CONTROL') {
             final remote = CastRemote.fromJson(d);
             if (remote != null) remotes.add(remote);
@@ -452,7 +487,7 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
     final left = [for (final r in _remotes) if (!after.contains(r.id)) r];
     _remotes = List.unmodifiable(remotes);
     for (final r in joined) {
-      appLogger.i('YouTube cast: ${r.label} connected');
+      appLogger.i('YouTube cast: ${r.label} connected (account ${r.identity ?? 'unknown'})');
       _notice(YtStrings.castConnected(r.name));
     }
     for (final r in left) {

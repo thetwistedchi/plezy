@@ -141,6 +141,7 @@ class YouTubeTvAccount extends ChangeNotifier {
   void cancelSignIn() => _cancelled = true;
 
   Future<void> signOut() async {
+    _gaiaId = null;
     await load();
     final token = _refreshToken;
     _refreshToken = '';
@@ -247,6 +248,39 @@ class YouTubeTvAccount extends ChangeNotifier {
       return null;
     }
     return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  /// Fork: the access token of the sign-in (null when signed out), for the
+  /// cast screen to connect as this account.
+  Future<String?> accessToken() async {
+    try {
+      return await _token();
+    } catch (e) {
+      appLogger.d('YouTube TV token failed', error: e);
+      return null;
+    }
+  }
+
+  String? _gaiaId;
+
+  /// Fork: the account's id as YouTube's cast channel names it
+  /// ("obfuscatedGaiaId", from the account list); null when unknown.
+  Future<String?> obfuscatedGaiaId() async {
+    if (_gaiaId != null) return _gaiaId;
+    final r = await _innertube('account/accounts_list', const {});
+    String? id;
+    _walk(r, (o) {
+      final v = o['obfuscatedGaiaId'];
+      if (id == null && v is String && v.isNotEmpty) id = v;
+    });
+    // The web client's datasync id starts with it ("id||…").
+    if (id == null) {
+      final datasync = (r?['responseContext'] as Map?)?['mainAppWebResponseContext'] as Map?;
+      final value = datasync?['datasyncId'];
+      if (value is String && value.contains('||')) id = value.split('||').first;
+    }
+    _gaiaId = id;
+    return id;
   }
 
   Future<void> _loadAccountName() async {

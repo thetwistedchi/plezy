@@ -1324,7 +1324,7 @@ class _CastPage extends StatelessWidget {
             : switch (status) {
                 CastStatus.off => YtStrings.castStatusOff,
                 CastStatus.connecting => YtStrings.castStatusConnecting,
-                CastStatus.ready => YtStrings.castStatusReady,
+                CastStatus.ready => cast.withAccount ? YtStrings.castStatusReadyAccount : YtStrings.castStatusReady,
                 CastStatus.failed => YtStrings.castStatusFailed,
               };
         final notes = [
