@@ -125,7 +125,11 @@ class LoungeChunkParser {
 /// Fork: the receiver's stored identity (kept on the device, not in backups).
 abstract class LoungeIdentity {
   String? get screenId;
-  Future<void> setScreenId(String id);
+
+  /// The secret YouTube gave with the screen id; required by now on every
+  /// call for the screen.
+  String? get screenIdSecret;
+  Future<void> setScreen(String id, String? secret);
 
   /// The receiver's own device id on the channel.
   String get deviceId;
@@ -299,20 +303,23 @@ class LoungeSession {
   Future<void> _ensureToken() async {
     final expiry = _tokenExpiry;
     if (_token != null && expiry != null && expiry.isAfter(DateTime.now().add(const Duration(hours: 1)))) return;
-    final stored = identity.screenId;
-    var id = stored ?? await _newScreenId();
+    // A screen from before the secrets (YouTube refuses those now): a new one.
+    final stored = identity.screenIdSecret == null ? null : identity.screenId;
+    var id = stored != null ? (id: stored, secret: identity.screenIdSecret) : await _newScreenId();
     Map<String, Object?> screen;
     try {
-      screen = await _tokenFor(id);
+      screen = await _tokenFor(id.id);
     } on _ScreenRejected catch (e) {
       // A stored id YouTube no longer knows (not a network error): a new
       // one; phones linked with the TV code link again.
       if (stored == null) rethrow;
       appLogger.w('YouTube cast: stored screen not accepted, using a new one', error: e);
       id = await _newScreenId();
-      screen = await _tokenFor(id);
+      screen = await _tokenFor(id.id);
     }
-    if (identity.screenId != id) await identity.setScreenId(id);
+    if (identity.screenId != id.id || identity.screenIdSecret != id.secret) {
+      await identity.setScreen(id.id, id.secret);
+    }
     _token = '${screen['loungeToken']}';
     final expiration = (screen['expiration'] as num?)?.toInt();
     _tokenExpiry = expiration != null
@@ -341,14 +348,35 @@ class LoungeSession {
     restart();
   }
 
-  Future<String> _newScreenId() async {
-    final r = await _client.get(Uri.https(_host, '/api/lounge/pairing/generate_screen_id')).timeout(_requestTimeout);
-    final id = r.body.trim();
-    if (r.statusCode != 200 || id.isEmpty || id.length > 200) {
-      throw http.ClientException('screen id: HTTP ${r.statusCode}');
+  /// A new screen: its id and its secret (the answer is JSON with both;
+  /// a bare id, as it was before, still works).
+  Future<({String id, String? secret})> _newScreenId() async {
+    final r = await _client
+        .get(Uri.https(_host, '/api/lounge/pairing/generate_screen_id', {'enable_screen_id_secret_generation': 'true'}))
+        .timeout(_requestTimeout);
+    final body = r.body.trim();
+    if (r.statusCode != 200 || body.isEmpty) throw http.ClientException('screen id: HTTP ${r.statusCode}');
+    String? id;
+    String? secret;
+    if (body.startsWith('{')) {
+      final json = jsonDecode(body);
+      if (json is Map) {
+        id = json['screenId']?.toString();
+        secret = json['screenIdSecret']?.toString();
+      }
+    } else if (body.length <= 200 && !body.contains(RegExp(r'\s'))) {
+      id = body;
     }
-    appLogger.i('YouTube cast: new screen id');
-    return id;
+    if (id == null || id.isEmpty) throw http.ClientException('screen id: none in the answer');
+    appLogger.i('YouTube cast: new screen id${secret == null ? ' (without a secret)' : ''}');
+    return (id: id, secret: secret == null || secret.isEmpty ? null : secret);
+  }
+
+  /// The screen's secret for a call (none for a screen without one).
+  Map<String, String> _secret() {
+    final secret = identity.screenIdSecret;
+    if (secret == null) return const {};
+    return {'screenIdSecret': secret, 'enforce_screen_id_secret_validation': 'true'};
   }
 
   Future<Map<String, Object?>> _tokenFor(String screenId) async {
@@ -388,6 +416,7 @@ class LoungeSession {
     'v': '2',
     'zx': _zx(),
     't': '1',
+    ..._secret(),
   };
 
   Uri _bindUri(Map<String, String> params) => Uri.https(_host, '/api/lounge/bc/bind', params);
@@ -404,7 +433,12 @@ class LoungeSession {
     final uri = _bindUri({..._common(), 'deviceInfo': jsonEncode(deviceInfo), 'RID': '${_rid++}', 'CVER': '1'});
     final r = await _client.post(uri, body: {'count': '0'}).timeout(_requestTimeout);
     if (r.statusCode == 401) throw const _TokenExpired();
-    if (r.statusCode != 200) throw http.ClientException('session: HTTP ${r.statusCode}');
+    if (r.statusCode != 200) {
+      final text = r.body.replaceAll(RegExp(r'\s+'), ' ').trim();
+      throw http.ClientException(
+        'session: HTTP ${r.statusCode}${text.isEmpty ? '' : ': ${text.length > 200 ? text.substring(0, 200) : text}'}',
+      );
+    }
     _handle(LoungeChunkParser().feed(r.body));
     if (_sid == null || _gsession == null) throw http.ClientException('session: no session id in answer');
   }
@@ -598,8 +632,10 @@ class LoungeSession {
             'app': screenApp,
             'lounge_token': token,
             'screen_id': screenId,
+            ..._secret(),
             'screen_name': screenName,
             'device_id': identity.deviceId,
+            'qr': '1',
           },
         )
         .timeout(_requestTimeout);
@@ -623,6 +659,7 @@ class LoungeSession {
             'app': screenApp,
             'pairing_code': code,
             'screen_id': screenId,
+            ..._secret(),
             'screen_name': screenName,
             'device_id': identity.deviceId,
           },

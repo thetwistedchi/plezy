@@ -97,7 +97,13 @@ class _Identity implements LoungeIdentity {
   }
 
   @override
-  Future<void> setScreenId(String id) => YouTubeSettings.instance.setCastScreenId(id);
+  String? get screenIdSecret {
+    final secret = YouTubeSettings.instance.castScreenSecret;
+    return secret == null || secret.isEmpty ? null : secret;
+  }
+
+  @override
+  Future<void> setScreen(String id, String? secret) => YouTubeSettings.instance.setCastScreen(id, secret ?? '');
 }
 
 /// Fork: Plezy as a screen for the YouTube apps, like YouTube on a smart TV:
@@ -195,7 +201,7 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
 
   /// A new screen id: every linked phone has to link again.
   Future<void> unlinkAll() async {
-    await _settings.setCastScreenId('');
+    await _settings.setCastScreen('', '');
     _session?.forgetToken();
     _session?.restart();
     _remotes = const [];

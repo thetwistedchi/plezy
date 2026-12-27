@@ -99,6 +99,7 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kCastEnabled = 'youtube_cast_enabled';
   static const _kCastName = 'youtube_cast_name';
   static const _kCastScreenId = 'youtube_cast_id_screen';
+  static const _kCastScreenSecret = 'youtube_cast_id_secret';
   static const _kCastDeviceId = 'youtube_cast_id_device';
   static const _kCastDialId = 'youtube_cast_id_dial';
   static const List<int> minMinutesChoices = [0, 1, 3, 5, 10, 20];
@@ -325,7 +326,12 @@ class YouTubeSettings extends ChangeNotifier {
   Future<void> setCastName(String v) => _setString(_kCastName, v.trim());
 
   String? get castScreenId => _prefs?.getString(_kCastScreenId);
-  Future<void> setCastScreenId(String v) => _setString(_kCastScreenId, v);
+  String? get castScreenSecret => _prefs?.getString(_kCastScreenSecret);
+
+  Future<void> setCastScreen(String id, String secret) async {
+    await _setString(_kCastScreenSecret, secret);
+    await _setString(_kCastScreenId, id);
+  }
 
   /// A stable id for this device (created on first use).
   Future<String> castId({required bool dial}) async {
