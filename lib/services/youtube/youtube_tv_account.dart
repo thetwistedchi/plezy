@@ -256,21 +256,6 @@ class YouTubeTvAccount extends ChangeNotifier {
     );
   }
 
-  /// Fork: an InnerTube request as the TV app, answered whatever its status
-  /// (the cast screen reads YouTube's reasons); null when signed out or the
-  /// request failed.
-  Future<({int status, String body})?> innertubeRaw(String endpoint, Map<String, dynamic> body) async {
-    try {
-      final token = await _token();
-      if (token == null) return null;
-      final r = await _tvPost(endpoint, token, body);
-      return (status: r.statusCode, body: utf8.decode(r.bodyBytes, allowMalformed: true));
-    } catch (e) {
-      appLogger.d('YouTube TV $endpoint failed', error: e);
-      return null;
-    }
-  }
-
   /// Fork: the access token of the sign-in (null when signed out), for the
   /// cast screen to connect as this account.
   Future<String?> accessToken() async {

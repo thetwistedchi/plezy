@@ -12,13 +12,7 @@ import '../../../utils/app_logger.dart';
 /// 239.255.255.250:1900) with a small web server that describes the screen
 /// and takes the phone's "launch YouTube" with its pairing code.
 class DialServer {
-  DialServer({
-    required this.uuid,
-    required this.friendlyName,
-    required this.onLaunch,
-    required this.isRunning,
-    this.screenData,
-  });
+  DialServer({required this.uuid, required this.friendlyName, required this.onLaunch, required this.isRunning});
 
   /// This device's DIAL id (stable, so phones recognize it again).
   final String uuid;
@@ -29,14 +23,6 @@ class DialServer {
 
   /// Whether the cast screen is ready (the app is "running" to DIAL).
   final bool Function() isRunning;
-
-  /// The screen's details for the phones (screen id, lounge token, device
-  /// id), as smart TVs give them: phones on the network then know the
-  /// screen without a launch. Null or incomplete: not given (a partial set
-  /// makes the phones drop the connection).
-  final Map<String, String>? Function()? screenData;
-
-  static const _screenKeys = ['screenId', 'loungeToken', 'deviceId'];
 
   static const _group = '239.255.255.250';
   static const _ssdpPort = 1900;
@@ -57,7 +43,6 @@ class DialServer {
   List<InternetAddress> _addresses = const [];
   DateTime _addressesAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _launching = false;
-  final Set<String> _gaveDetails = {};
   final List<DateTime> _launches = [];
 
   bool get isListening => _udp != null && _http != null;
@@ -345,7 +330,7 @@ class DialServer {
           response.statusCode = HttpStatus.noContent;
         case ('GET', '/apps/YouTube'):
           response.headers.contentType = ContentType('application', 'xml', charset: 'utf-8');
-          response.write(_appDescription(remote));
+          response.write(_appDescription());
         case ('POST', '/apps/YouTube'):
           await _launch(request, response, base);
         case ('DELETE', '/apps/YouTube/run'):
@@ -458,30 +443,8 @@ class DialServer {
 </root>
 ''';
 
-  String _appDescription(InternetAddress remote) {
+  String _appDescription() {
     final running = isRunning();
-    final data = running ? screenData?.call() : null;
-    if (data != null && _screenKeys.every((k) => (data[k] ?? '').isNotEmpty)) {
-      if (_gaveDetails.add(remote.address)) {
-        appLogger.i('YouTube cast: screen details read by a phone on the network (${remote.address})');
-      }
-      final fields = data.entries
-          .where((e) => e.value.isNotEmpty)
-          .map((e) => '    <${e.key}>${_xml(e.value)}</${e.key}>')
-          .join('\n');
-      return '''
-<?xml version="1.0" encoding="UTF-8"?>
-<service xmlns="urn:dial-multiscreen-org:schemas:dial" dialVer="2.1">
-  <name>YouTube</name>
-  <options allowStop="false"/>
-  <state>running</state>
-  <link rel="run" href="run"/>
-  <additionalData>
-$fields
-  </additionalData>
-</service>
-''';
-    }
     return '''
 <?xml version="1.0" encoding="UTF-8"?>
 <service xmlns="urn:dial-multiscreen-org:schemas:dial" dialVer="1.7">
