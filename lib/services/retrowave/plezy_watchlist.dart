@@ -71,9 +71,15 @@ class PlezyWatchlist {
 
   void _attach(BuildContext context) {
     _servers = Provider.of<MultiServerProvider?>(context, listen: false)?.serverManager;
-    _watchEvents ??= WatchStateNotifier().stream.listen(_onWatched);
     final profile = Provider.of<ActiveProfileProvider?>(context, listen: false)?.activeId ?? '';
-    if (profile == _profile) return;
+    if (profile == _profile) {
+      _watchEvents ??= WatchStateNotifier().stream.listen(_onWatched);
+      return;
+    }
+    // Listened to anew per profile: what the previous one watched no longer
+    // counts.
+    unawaited(_watchEvents?.cancel());
+    _watchEvents = WatchStateNotifier().stream.listen(_onWatched);
     _profile = profile;
     _restored = false;
     _at = null;
