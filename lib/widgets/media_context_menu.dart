@@ -64,6 +64,8 @@ import '../widgets/rating_bottom_sheet.dart';
 import '../i18n/strings.g.dart';
 import '../utils/error_message_utils.dart';
 import '../services/retrowave/kids_library.dart';
+import '../services/retrowave/plezy_watchlist.dart';
+import 'plezy_watchlist_toggle.dart';
 import '../services/retrowave/upcoming_episodes.dart';
 import '../i18n/retro_strings.dart';
 import '../services/retrowave/audio/audio_extras.dart';
@@ -547,6 +549,12 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       }
     }
 
+    // Fork: so the Plezy watchlist entry knows by the next open what is
+    // listed (Home reads the list only while its row is on).
+    if (itemServerOnline && mediaItem != null && PlezyWatchlist.supports(mediaItem)) {
+      unawaited(PlezyWatchlist.instance.refresh(context));
+    }
+
     // Deletion is the one gate that asks the server per menu open; see
     // [isMediaDeletionAllowed]. Only kinds that can actually be deleted pay
     // for the round trip, and on Plex only accounts that may delete at all:
@@ -845,6 +853,19 @@ class MediaContextMenuState extends State<MediaContextMenu> {
           icon: menu.watchlistRemoveOffered ? Symbols.bookmark_remove_rounded : Symbols.bookmark_add_rounded,
           label: menu.watchlistRemoveOffered ? t.explore.removeFromWatchlist : t.explore.addToWatchlist,
         ),
+      // Fork: Plezy's own watchlist.
+      if (menu.itemServerOnline && PlezyWatchlist.supports(mediaItem))
+        PlezyWatchlist.instance.contains(mediaItem)
+            ? _MenuAction(
+                value: 'plezy_watchlist_remove',
+                icon: Symbols.playlist_remove_rounded,
+                label: RetroStrings.watchlistRemove,
+              )
+            : _MenuAction(
+                value: 'plezy_watchlist_add',
+                icon: Symbols.playlist_add_rounded,
+                label: RetroStrings.watchlistAdd,
+              ),
       // Add to... (for episodes, movies, shows, and seasons). Every backend
       // implements the playlist and collection create/add calls; which
       // destinations are offered follows [_MenuContext.canManageCollections].
@@ -969,6 +990,9 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         if (selected == 'upcoming_remind' && context.mounted) {
           showAppSnackBar(context, RetroStrings.upcomingReminding(mediaItem.title ?? ''));
         }
+        break;
+      case 'plezy_watchlist_add' || 'plezy_watchlist_remove':
+        await setOnPlezyWatchlist(context, mediaItem, listed: selected == 'plezy_watchlist_add');
         break;
       case 'kids_hide':
         await KidsLibrary.instance.hide(mediaItem);

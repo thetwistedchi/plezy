@@ -79,6 +79,7 @@ import '../services/settings_service.dart';
 import '../services/retrowave/synchronkartei.dart';
 import '../services/retrowave/library_language_rules.dart';
 import '../services/retrowave/series_languages.dart';
+import '../services/retrowave/plezy_watchlist.dart';
 import '../services/retrowave/series_skip.dart';
 import '../widgets/series_skip_dialog.dart';
 import '../services/playback_subtitle_resolver.dart';
@@ -110,6 +111,7 @@ import '../widgets/system_clock.dart';
 import '../utils/desktop_window_padding.dart';
 import '../widgets/horizontal_scroll_with_arrows.dart';
 import '../widgets/media_context_menu.dart';
+import '../widgets/plezy_watchlist_toggle.dart';
 import '../widgets/watchlist_source_chooser.dart';
 import 'libraries/state_messages.dart';
 import '../widgets/overlay_sheet.dart';
@@ -488,6 +490,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   List<CatalogSource> _watchlistListenedSources = const [];
   final GlobalKey _watchlistButtonKey = GlobalKey();
   bool _watchlistMutationInFlight = false;
+  bool _plezyWatchlistBusy = false;
 
   // The connected trackers' scores for this title, merged as each answers
   // (see [_initCommunityRatings]); empty until then.
@@ -976,6 +979,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     _loadFullMetadata();
     unawaited(_listenForPlaybackVersionChanges());
     _initWatchlistState();
+    PlezyWatchlist.instance.items.addListener(_onWatchlistSourceChanged);
+    if (!widget.isOffline && PlezyWatchlist.supports(_metadata)) unawaited(PlezyWatchlist.instance.refresh(context));
     _initCommunityRatings();
     unawaited(_initTitleLinks());
   }
@@ -1654,6 +1659,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     for (final source in _watchlistListenedSources) {
       source.watchlistChanges.removeListener(_onWatchlistSourceChanged);
     }
+    PlezyWatchlist.instance.items.removeListener(_onWatchlistSourceChanged);
     _routeObserver?.unsubscribe(this);
     _tvDetailRouteAnimation?.removeStatusListener(_onTvDetailRouteStatus);
     _scrollController.dispose();

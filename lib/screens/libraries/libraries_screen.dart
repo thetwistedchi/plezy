@@ -21,9 +21,11 @@ import '../../providers/libraries_provider.dart';
 import '../../providers/multi_server_provider.dart';
 import '../../services/settings_service.dart';
 import '../../services/retrowave/top_bar_pin.dart';
+import '../../services/retrowave/plezy_watchlist.dart';
 import '../../services/retrowave/virtual_libraries.dart';
 import '../retrowave/kids_library_view.dart';
 import '../retrowave/upcoming_episodes_screen.dart';
+import '../retrowave/plezy_watchlist_view.dart';
 import '../retrowave/upcoming_movies_screen.dart';
 import '../../widgets/frosted_bar.dart';
 import '../../widgets/settings_builder.dart';
@@ -714,7 +716,9 @@ class _LibrariesScreenState extends State<LibrariesScreen>
   @override
   void manualRefresh() {
     if (VirtualLibraries.inlineFor(_selectedLibraryGlobalKey) case final virtual?) {
-      if (virtual.id == VirtualLibraries.kidsId) {
+      if (virtual.id == VirtualLibraries.watchlistId) {
+        unawaited(PlezyWatchlist.instance.refresh(context, force: true));
+      } else if (virtual.id == VirtualLibraries.kidsId) {
         unawaited(VirtualLibraries.refreshKids(context, force: true));
       } else if (virtual.id == VirtualLibraries.moviesId || virtual.id == VirtualLibraries.discsId) {
         UpcomingMoviesScreen.refreshAll(physical: virtual.id == VirtualLibraries.discsId);
@@ -1194,6 +1198,7 @@ class _LibrariesScreenState extends State<LibrariesScreen>
           ),
           SliverFillRemaining(
             child: switch (inline.id) {
+              VirtualLibraries.watchlistId => const PlezyWatchlistView(),
               VirtualLibraries.kidsId => const KidsLibraryView(),
               VirtualLibraries.moviesId => const UpcomingMoviesScreen(key: ValueKey('movies')),
               VirtualLibraries.discsId => const UpcomingMoviesScreen(key: ValueKey('discs'), physical: true),

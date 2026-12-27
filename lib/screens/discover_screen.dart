@@ -50,6 +50,7 @@ import '../profiles/profile_avatar.dart';
 import '../services/retrowave/home_row_styles.dart';
 import '../services/retrowave/filter_set_rows.dart';
 import '../services/retrowave/kids_library.dart';
+import '../services/retrowave/plezy_watchlist.dart';
 import '../services/retrowave/upcoming_episodes.dart';
 import '../services/retrowave/upcoming_movies.dart';
 import '../services/retrowave/library_row_filter.dart';
@@ -201,6 +202,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     List<MediaHub>,
     List<UpcomingEpisode>?,
     List<MediaItem>?,
+    List<MediaItem>?,
     int,
     bool,
     bool,
@@ -228,6 +230,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     ], setRows);
     final results = UpcomingEpisodes.instance.all.value;
     final kids = KidsLibrary.instance.items.value;
+    // Fork: the Plezy watchlist (null when its row is off).
+    final watchlist = SettingsService.instance.read(SettingsService.watchlistOnHome)
+        ? PlezyWatchlist.instance.items.value
+        : null;
     final upcomingOn = SettingsService.instance.read(SettingsService.upcomingOnHome);
     final kidsOn = SettingsService.instance.read(SettingsService.kidsOnHome);
     final kidsRow = kidsOn ? _kidsRowItems(kids) : const <MediaItem>[];
@@ -237,6 +243,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       base,
       results,
       kids,
+      watchlist,
       VirtualLibraries.revision.value,
       upcomingOn,
       kidsOn,
@@ -274,6 +281,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         if (_movieRow(UpcomingMovies.discsHubIdentifier, RetroStrings.upcomingDiscs, const [UpcomingMovieRelease.disc])
             case final hub?)
           (VirtualLibraries.discsId, hub),
+      if (watchlist != null && watchlist.isNotEmpty)
+        (
+          VirtualLibraries.watchlistId,
+          MediaHub(
+            id: PlezyWatchlist.hubIdentifier,
+            title: RetroStrings.plezyWatchlist,
+            type: 'mixed',
+            identifier: PlezyWatchlist.hubIdentifier,
+            size: watchlist.length,
+            items: watchlist,
+          ),
+        ),
       if (kidsRow.isNotEmpty)
         (
           VirtualLibraries.kidsId,
@@ -382,6 +401,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   void _startUpcomingScan() {
+    if (SettingsService.instance.read(SettingsService.watchlistOnHome)) {
+      unawaited(PlezyWatchlist.instance.refresh(context));
+    }
     if (SettingsService.instance.read(SettingsService.upcomingMoviesOnHome)) {
       unawaited(UpcomingMovies.instance.load(UpcomingMovieRelease.cinema));
       unawaited(UpcomingMovies.instance.load(UpcomingMovieRelease.streaming));
@@ -633,6 +655,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       ..addListener(_onUpcomingSettingChanged);
     _kidsListenable = Listenable.merge([
       SettingsService.instance.listenable(SettingsService.kidsOnHome),
+      SettingsService.instance.listenable(SettingsService.watchlistOnHome),
       SettingsService.instance.listenable(SettingsService.kidsMaxAge),
     ])..addListener(_onUpcomingSettingChanged);
     _moviesListenable = Listenable.merge([
@@ -643,6 +666,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     ])..addListener(_onUpcomingSettingChanged);
     UpcomingMovies.instance.changes.addListener(_onUpcomingChanged);
     KidsLibrary.instance.items.addListener(_onUpcomingChanged);
+    PlezyWatchlist.instance.items.addListener(_onUpcomingChanged);
     FilterSetRows.instance.rows.addListener(_onUpcomingChanged);
     UpcomingEpisodes.instance.all.addListener(_onUpcomingChanged);
     VirtualLibraries.revision.addListener(_onUpcomingChanged);
@@ -769,6 +793,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _moviesListenable?.removeListener(_onUpcomingSettingChanged);
     UpcomingMovies.instance.changes.removeListener(_onUpcomingChanged);
     KidsLibrary.instance.items.removeListener(_onUpcomingChanged);
+    PlezyWatchlist.instance.items.removeListener(_onUpcomingChanged);
     FilterSetRows.instance.rows.removeListener(_onUpcomingChanged);
     UpcomingEpisodes.instance.all.removeListener(_onUpcomingChanged);
     VirtualLibraries.revision.removeListener(_onUpcomingChanged);
@@ -795,6 +820,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       // Stale hubs refetch on every resume — cheap timestamp check, and a
       // desktop window-focus gain after hours away should refresh too (#1646).
       final startedFullPass = _discover.refreshIfStale();
+      // Fork: titles added on another device meanwhile.
+      if (SettingsService.instance.read(SettingsService.watchlistOnHome)) {
+        unawaited(PlezyWatchlist.instance.refresh(context));
+      }
       // Refresh continue watching on mobile only
       // (on desktop, "resumed" fires on every window focus gain)
       if (!startedFullPass && (Platform.isIOS || Platform.isAndroid)) {

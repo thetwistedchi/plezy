@@ -106,8 +106,14 @@ mixin _JellyfinPlaylistMethods on _JellyfinClientInternals {
     return _pagedItems(response.data, offset: offset, requestedSize: pageSize, map: _mapItems);
   }
 
+  /// [private] (fork): only this user sees the playlist. Jellyfin makes new
+  /// ones visible to every user unless told otherwise.
   @override
-  Future<MediaPlaylist?> createPlaylist({required String title, required List<MediaItem> items}) async {
+  Future<MediaPlaylist?> createPlaylist({
+    required String title,
+    required List<MediaItem> items,
+    bool private = false,
+  }) async {
     // MediaType stamps the playlist's kind server-side; derive it from the
     // seed items so music selections create Audio playlists (which is what
     // fetchPlaylistsPage filters on). Empty seeds keep the Video default.
@@ -120,6 +126,7 @@ mixin _JellyfinPlaylistMethods on _JellyfinClientInternals {
         'UserId': connection.userId,
         'MediaType': isMusic ? 'Audio' : 'Video',
       },
+      body: private && dialect == MediaBrowserDialect.jellyfin ? const {'IsPublic': false} : null,
     );
     throwIfHttpError(response);
     final data = response.data;

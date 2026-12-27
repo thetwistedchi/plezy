@@ -19,7 +19,7 @@ import 'kids_library.dart';
 
 
 /// Fork: app pages that sit in the libraries list like a library: Upcoming
-/// episodes, the Kids library and Free on Plex. They can be moved and hidden in Manage
+/// episodes, the Plezy watchlist, the Kids library and Free on Plex. They can be moved and hidden in Manage
 /// libraries like real ones; their place among the real libraries is kept
 /// here (the server libraries' own order stays where it was).
 class VirtualLibraries {
@@ -27,6 +27,7 @@ class VirtualLibraries {
 
   static const upcomingId = 'retrowave-upcoming';
   static const freeOnPlexId = 'retrowave-freeonplex';
+  static const watchlistId = 'retrowave-watchlist';
   static const kidsId = 'retrowave-kids';
   static const moviesId = 'retrowave-upcoming-movies';
   static const discsId = 'retrowave-upcoming-discs';
@@ -44,6 +45,12 @@ class VirtualLibraries {
 
   static List<MediaLibrary> entries({required bool withPlex}) => [
     MediaLibrary(id: upcomingId, backend: MediaBackend.plex, title: RetroStrings.upcomingEpisodes, kind: MediaKind.show),
+    MediaLibrary(
+      id: watchlistId,
+      backend: MediaBackend.plex,
+      title: RetroStrings.plezyWatchlist,
+      kind: MediaKind.movie,
+    ),
     MediaLibrary(id: kidsId, backend: MediaBackend.plex, title: RetroStrings.kidsLibrary, kind: MediaKind.movie),
     MediaLibrary(id: moviesId, backend: MediaBackend.plex, title: RetroStrings.upcomingMovies, kind: MediaKind.movie),
     MediaLibrary(id: discsId, backend: MediaBackend.plex, title: RetroStrings.upcomingDiscs, kind: MediaKind.movie),
@@ -62,6 +69,7 @@ class VirtualLibraries {
 
   static IconData iconFor(MediaLibrary library) => switch (library.id) {
     upcomingId => Symbols.calendar_month_rounded,
+    watchlistId => Symbols.playlist_add_check_rounded,
     kidsId => Symbols.child_care_rounded,
     moviesId => Symbols.upcoming_rounded,
     discsId => Symbols.album_rounded,
@@ -128,7 +136,7 @@ class VirtualLibraries {
   /// App pages shown inside the libraries page (selected like a library)
   /// rather than as a page of their own.
   static bool opensInline(MediaLibrary library) =>
-      library.id == upcomingId || library.id == kidsId || library.id == moviesId || library.id == discsId;
+      library.id == upcomingId || library.id == watchlistId || library.id == kidsId || library.id == moviesId || library.id == discsId;
 
   /// The app page with [globalKey] that [opensInline], if it is one.
   static MediaLibrary? inlineFor(String? globalKey) {

@@ -105,6 +105,9 @@ abstract final class RetroGlyphs {
   static const _openInBrowser = '<path d="M9 19.5H5.5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H15"/>|<path d="M12 21v-8.5M8.5 16 12 12.5l3.5 3.5"/>';
   static const _bookmark = '|<path d="M6.5 4.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16l-5.5-4-5.5 4Z"/>';
   static const _bookmarkAdd = '<g transform="translate(-1.75 0.5)"><path d="M13 3.5H7.5a1 1 0 0 0-1 1v16l5.5-4 5.5 4V11"/></g>|<g transform="translate(-1.75 0.5)"><path d="M18 2.5v6M15 5.5h6"/></g>';
+  static const _listAdd = '<path d="M4 6.5h12M4 11.5h12M4 16.5h6"/>|<path d="M17 13.5v7M13.5 17h7"/>';
+  static const _listCheck = '<path d="M4 6.5h12M4 11.5h12M4 16.5h6"/>|<path d="M13 17.5l2.5 2.5 5-5.5"/>';
+  static const _listRemove = '<path d="M4 6.5h12M4 11.5h12M4 16.5h6"/>|<path d="M14 14.5l5.5 5.5M19.5 14.5 14 20"/>';
   static const _bookmarks = '<path d="M8 6.5h11v14l-5.5-3.5L8 20.5Z"/>|<path d="M5 17V3.5h10"/>';
   static const _arrowBack = '<path d="M20 12H5"/>|<path d="M10.5 6.5 5 12l5.5 5.5"/>';
   static const _add = '|<path d="M12 5v14M5 12h14"/>';
@@ -560,6 +563,9 @@ abstract final class RetroGlyphs {
     Symbols.open_in_browser_rounded: _openInBrowser,
     Symbols.bookmark_add_rounded: _bookmarkAdd,
     Symbols.bookmarks_rounded: _bookmarks,
+    Symbols.playlist_add_rounded: _listAdd,
+    Symbols.playlist_add_check_rounded: _listCheck,
+    Symbols.playlist_remove_rounded: _listRemove,
     Symbols.arrow_back_rounded: _arrowBack,
     Symbols.add_rounded: _add,
     Symbols.close_rounded: _close,

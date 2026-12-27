@@ -121,6 +121,23 @@ class RetroStrings {
   );
   static String get notInLibrary => _t('Not in your library', 'Nicht in deiner Mediathek');
   static String get yourViewing => _t('Your viewing', 'Dein Schauen');
+  // Fork: the Plezy watchlist (a list of its own, apart from Plex, Trakt etc.).
+  static String get plezyWatchlist => _t('Plezy Watchlist', 'Plezy-Merkliste');
+  static String get watchlistAdd => _t('Add to Plezy Watchlist', 'Zur Plezy-Merkliste hinzufügen');
+  static String get watchlistRemove => _t('Remove from Plezy Watchlist', 'Von der Plezy-Merkliste entfernen');
+  static String get watchlistAdded => _t('Added to the Plezy Watchlist', 'Zur Plezy-Merkliste hinzugefügt');
+  static String get watchlistRemoved => _t('Removed from the Plezy Watchlist', 'Von der Plezy-Merkliste entfernt');
+  static String get watchlistFailed =>
+      _t('The Plezy Watchlist could not be updated', 'Die Plezy-Merkliste konnte nicht aktualisiert werden');
+  static String get watchlistRemoveWatched => _t('Remove when watched', 'Gesehenes entfernen');
+  static String get watchlistRemoveWatchedHint => _t(
+    'Titles leave the list once you finish them; shows after the last episode',
+    'Titel verlassen die Liste, sobald du sie gesehen hast; Serien nach der letzten Folge',
+  );
+  static String get watchlistEmpty => _t(
+    'Nothing here yet. Add movies and shows from their page or card menu. The list is the same on all your devices.',
+    'Noch nichts hier. Füge Filme und Serien auf ihrer Seite oder im Kartenmenü hinzu. Die Liste ist auf all deinen Geräten gleich.',
+  );
   static String get kidsLibrary => _t('Kids', 'Kinder');
   static String get detailInfo => _t('Info', 'Info');
   static String personNotFound(String name) =>

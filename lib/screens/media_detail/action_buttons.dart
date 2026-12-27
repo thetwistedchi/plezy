@@ -542,6 +542,25 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
             ),
           );
 
+    // Fork: Plezy's own watchlist. Like the one above it drops away first on
+    // narrow screens and stays reachable through the ⋮ menu.
+    final onPlezyWatchlist = PlezyWatchlist.instance.contains(metadata);
+    final plezyWatchlistAction = widget.isOffline || !PlezyWatchlist.supports(metadata)
+        ? null
+        : FocusableAction(
+            debugLabel: 'detail_plezy_watchlist',
+            onPressed: () => unawaited(_togglePlezyWatchlist(metadata)),
+            builder: (context, state) => iconActionButton(
+              state,
+              onPressed: () => unawaited(_togglePlezyWatchlist(metadata)),
+              icon: AppIcon(
+                onPlezyWatchlist ? Symbols.playlist_add_check_rounded : Symbols.playlist_add_rounded,
+                fill: 1,
+              ),
+              tooltip: onPlezyWatchlist ? RetroStrings.watchlistRemove : RetroStrings.watchlistAdd,
+            ),
+          );
+
     // Fork: Skip Intro / Skip Credits for this series, next to the ⋮ menu.
     // Not in the compact tiers; there the ⋮ menu entry stays the way in.
     final seriesSkipKey = widget.isOffline ? null : SeriesSkip.keyOf(metadata);
@@ -604,6 +623,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       ?downloadAction,
       watchedAction,
       ?watchlistAction,
+      ?plezyWatchlistAction,
       ?seriesSkipAction,
       ?moreActionsAction,
     ];
@@ -683,8 +703,13 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         final tvActions = isTv && maxWidth.isFinite && estimatedRowWidth(allActions) > maxWidth
             ? [for (final a in allActions) if (!identical(a, seriesSkipAction)) a]
             : allActions;
+        // Off TV the Plezy watchlist button gives way before the row turns
+        // compact.
+        final withoutPlezyWatchlist = [for (final a in allActions) if (!identical(a, plezyWatchlistAction)) a];
         final actions = isTv || !maxWidth.isFinite || estimatedRowWidth(allActions) <= maxWidth
             ? tvActions
+            : estimatedRowWidth(withoutPlezyWatchlist) <= maxWidth
+            ? withoutPlezyWatchlist
             : compactActionsFor(maxWidth);
         final status = tracksStatusFor(actions, maxWidth);
         // Fork: on TV every action stays; when the hero column is too narrow
@@ -711,6 +736,16 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         );
       },
     );
+  }
+
+  Future<void> _togglePlezyWatchlist(MediaItem metadata) async {
+    if (!_canUseDetail || _plezyWatchlistBusy) return;
+    _plezyWatchlistBusy = true;
+    try {
+      await setOnPlezyWatchlist(context, metadata, listed: !PlezyWatchlist.instance.contains(metadata));
+    } finally {
+      _plezyWatchlistBusy = false;
+    }
   }
 
   Future<void> _handleWatchlistTogglePressed(MediaItem metadata) async {

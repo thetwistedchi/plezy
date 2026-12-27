@@ -901,6 +901,11 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Fork: the Kids library as a Home row.
   static const kidsOnHome = BoolPref('retrowave_kids_on_home', defaultValue: true);
 
+  /// Fork: the Plezy watchlist as a Home row, and titles leaving it once
+  /// watched.
+  static const watchlistOnHome = BoolPref('retrowave_watchlist_on_home', defaultValue: true);
+  static const watchlistRemoveWatched = BoolPref('retrowave_watchlist_remove_watched');
+
   /// Fork: highest age rating (years) in the Kids library.
   static const kidsMaxAge = IntPref('retrowave_kids_max_age', defaultValue: 6);
 
@@ -1671,6 +1676,8 @@ class SettingsService extends BaseSharedPreferencesService {
     nightModeAudio,
     upcomingOnHome,
     kidsOnHome,
+    watchlistOnHome,
+    watchlistRemoveWatched,
     kidsMaxAge,
     kidsHidden,
     homeRowCardStyles,

@@ -15,6 +15,7 @@ IconData hubIconFor(MediaHub hub) {
   final title = hub.title.toLowerCase();
   // Fork: the Upcoming episodes row.
   if (hub.identifier == '_retrowave_upcoming_') return Symbols.calendar_month_rounded;
+  if (hub.identifier == '_retrowave_watchlist_') return Symbols.playlist_add_check_rounded;
 
   if (hub.isContinueWatchingHub || title.contains('continue watching') || title.contains('on deck')) {
     return Symbols.play_circle_rounded;

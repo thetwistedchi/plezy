@@ -50,7 +50,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - Row types you don't need can be switched off per library type.
 - **Keep top bar visible** while scrolling.
 - Home loads with the fast servers first and adds slow ones as they answer.
-- **Upcoming**, **Kids** and **Free on plex.tv** as entries in the libraries list and as Home rows.
+- **Plezy Watchlist**, **Upcoming**, **Kids** and **Free on plex.tv** as entries in the libraries list and as Home rows.
 
 **Player**
 - **Play from start**, trailers, per-title and per-series track memory, and a neon **Skip intro / credits** button.
@@ -89,6 +89,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - **Remote shortcuts** under Settings lists what each button does.
 
 **Your viewing**
+- **Plezy Watchlist**: your own list of movies and shows, the same on all your devices, optionally as a Home row.
 - **Kids library**: kids and family titles of all servers up to a chosen age limit.
 - **Upcoming episodes** (list or week calendar), **Upcoming movies** and **Upcoming on disc**, with reminders.
 - **Watch statistics** with a year in review, saved as an image to share.
