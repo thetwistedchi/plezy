@@ -280,6 +280,19 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
         friendlyName: screenName,
         onLaunch: _onDialLaunch,
         isRunning: () => _session?.state.value == LoungeState.online,
+        screenData: () {
+          final session = _session;
+          if (session == null) return null;
+          return {
+            'brand': 'Plezy',
+            'model': _model,
+            'screenId': session.screenId ?? '',
+            'theme': 'cl',
+            'deviceId': session.identity.deviceId,
+            'loungeToken': session.loungeToken ?? '',
+            'loungeTokenRefreshIntervalMs': '1500000',
+          };
+        },
       );
       _dial = dial;
       await dial.start();
@@ -306,15 +319,18 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  String get _model => _deviceName.isEmpty ? 'Plezy Retrowave' : _deviceName;
+
   Map<String, Object?> _deviceInfo() => {
     'brand': 'Plezy',
-    'model': _deviceName.isEmpty ? 'Plezy Retrowave' : _deviceName,
+    'model': _model,
     'year': 0,
     'os': Platform.isAndroid ? 'Android' : (Platform.isWindows ? 'Windows' : Platform.operatingSystem),
     'osVersion': '',
     'chipset': '',
     'clientName': 'TVHTML5',
-    'dialAdditionalDataSupportLevel': 'unsupported',
+    // The network discovery gives the screen's details (as smart TVs do).
+    'dialAdditionalDataSupportLevel': 'supported',
     'mdxDialServerType': 'MDX_DIAL_SERVER_TYPE_UNKNOWN',
   };
 
@@ -446,6 +462,24 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
         _send([const LoungeOutgoing('onAutoplayModeChanged', {'autoplayMode': 'UNSUPPORTED'})]);
       case 'dpadCommand':
         unawaited(_dpad(m.text('key')));
+      case 'getDiscoveryDeviceId':
+        // Lets the phones match this screen to the one found on the network.
+        final dial = _dial;
+        final session = _session;
+        if (dial != null && session != null) {
+          _send([
+            LoungeOutgoing('setDiscoveryDeviceId', {
+              'discoveryDeviceId': dial.uuid,
+              'loungeDeviceId': session.identity.deviceId,
+            }),
+          ]);
+        }
+      case 'getSubtitlesTrack' || 'setSubtitlesTrack':
+        // Subtitles aren't switched from the phone: it is told there are none.
+        final id = YouTubePlayerScreen.castState()?.videoId;
+        if (id != null) _send([LoungeOutgoing('onSubtitlesTrackChanged', {'videoId': id})]);
+      case 'getPartyGamesMode':
+        _send([const LoungeOutgoing('onPartyGamesModeChanged', {'isActive': 'false'})]);
       case 'onUserActivity' || 'playlistModified' || 'onAdStateChange' || 'skipAd':
         break;
       default:
