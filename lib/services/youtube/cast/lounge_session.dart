@@ -419,6 +419,76 @@ class LoungeSession {
 
   static const _requestTimeout = Duration(seconds: 20);
 
+  static bool _probed = false;
+
+  /// Fork: looks once at what the lounge tells about this screen, with and
+  /// without the account's sign-in (to find what marks a screen as signed in
+  /// for the phones' companion connection). Only logged: field names, and
+  /// values that are flags, numbers or short words.
+  Future<void> _probeScreenRecord() async {
+    final id = identity.screenId;
+    final token = _token;
+    if (id == null || token == null) return;
+    try {
+      final auth = await _authHeaders();
+      for (final signedIn in [false, true]) {
+        final headers = signedIn ? auth : const <String, String>{};
+        final batch = await _client
+            .post(
+              Uri.https(_host, '/api/lounge/pairing/get_lounge_token_batch'),
+              headers: headers,
+              body: {'screen_ids': id, ..._secret()},
+            )
+            .timeout(_requestTimeout);
+        final availability = await _client
+            .post(
+              Uri.https(_host, '/api/lounge/pairing/get_screen_availability'),
+              headers: headers,
+              body: {'lounge_token': token},
+            )
+            .timeout(_requestTimeout);
+        final who = signedIn ? 'with' : 'without';
+        appLogger.i(
+          'YouTube cast: screen record ($who the account): HTTP ${batch.statusCode} ${_outline(batch.body)}',
+        );
+        appLogger.i(
+          'YouTube cast: screen availability ($who the account): '
+          'HTTP ${availability.statusCode} ${_outline(availability.body)}',
+        );
+      }
+    } catch (e) {
+      appLogger.d('YouTube cast: screen record failed', error: e);
+    }
+  }
+
+  /// A JSON answer's shape for the log: names, flags, numbers and short
+  /// words; other text only by its length (no ids or tokens).
+  static String _outline(String body) {
+    Object? json;
+    try {
+      json = jsonDecode(body);
+    } catch (_) {
+      return '(not JSON, ${body.length} characters)';
+    }
+    String walk(Object? v, int depth) {
+      if (v is Map) {
+        if (depth > 3) return '{...}';
+        return '{${v.entries.map((e) => '${e.key}: ${walk(e.value, depth + 1)}').join(', ')}}';
+      }
+      if (v is List) {
+        if (v.isEmpty) return '[]';
+        return '[${walk(v.first, depth + 1)}${v.length > 1 ? ', +${v.length - 1}' : ''}]';
+      }
+      if (v is bool || v is num || v == null) return '$v';
+      final text = '$v';
+      final word = text.length <= 16 && RegExp(r'^[A-Za-z_ ]+$').hasMatch(text);
+      return word ? '"$text"' : '(text ${text.length})';
+    }
+
+    final out = walk(json, 0);
+    return out.length > 1500 ? '${out.substring(0, 1500)}...' : out;
+  }
+
   // ---- Channel ----
 
   String _zx() {
@@ -500,7 +570,13 @@ class LoungeSession {
       appLogger.i('YouTube cast: session as the account refused (HTTP $code), on without the account');
       return;
     }
-    if (_gaia != null) appLogger.i('YouTube cast: session as the signed-in account');
+    if (_gaia != null) {
+      appLogger.i('YouTube cast: session as the signed-in account');
+      if (!_probed) {
+        _probed = true;
+        unawaited(_probeScreenRecord());
+      }
+    }
     if (r.statusCode == 401) throw const _TokenExpired();
     if (r.statusCode != 200) {
       final text = r.body.replaceAll(RegExp(r'\s+'), ' ').trim();
