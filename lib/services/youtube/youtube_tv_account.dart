@@ -197,23 +197,7 @@ class YouTubeTvAccount extends ChangeNotifier {
     // Fork: the same sign-in as the web client, for pages the TV app shows
     // with less (the bell's choices).
     if (web) {
-      const version = '2.20251210.01.00';
-      final r = await _http.post(
-        Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-          'X-Youtube-Client-Name': '1',
-          'X-Youtube-Client-Version': version,
-          'Origin': 'https://www.youtube.com',
-        },
-        body: jsonEncode({
-          'context': {
-            'client': {'clientName': 'WEB', 'clientVersion': version, 'hl': 'en'},
-          },
-          ...body,
-        }),
-      );
+      final r = await _webPost(endpoint, token, body);
       if (r.statusCode != 200) {
         appLogger.d('YouTube web $endpoint: HTTP ${r.statusCode}');
         return null;
@@ -252,14 +236,38 @@ class YouTubeTvAccount extends ChangeNotifier {
     }),
   );
 
+  Future<http.Response> _webPost(String endpoint, String token, Map<String, dynamic> body) {
+    const version = '2.20251210.01.00';
+    return _http.post(
+      Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        'X-Youtube-Client-Name': '1',
+        'X-Youtube-Client-Version': version,
+        'Origin': 'https://www.youtube.com',
+      },
+      body: jsonEncode({
+        'context': {
+          'client': {'clientName': 'WEB', 'clientVersion': version, 'hl': 'en'},
+        },
+        ...body,
+      }),
+    );
+  }
+
   /// Fork: an InnerTube request as the TV app, answered whatever its status
   /// (the cast screen reads YouTube's reasons); null when signed out or the
   /// request failed.
-  Future<({int status, String body})?> innertubeRaw(String endpoint, Map<String, dynamic> body) async {
+  Future<({int status, String body})?> innertubeRaw(
+    String endpoint,
+    Map<String, dynamic> body, {
+    bool web = false,
+  }) async {
     try {
       final token = await _token();
       if (token == null) return null;
-      final r = await _tvPost(endpoint, token, body);
+      final r = web ? await _webPost(endpoint, token, body) : await _tvPost(endpoint, token, body);
       return (status: r.statusCode, body: utf8.decode(r.bodyBytes, allowMalformed: true));
     } catch (e) {
       appLogger.d('YouTube TV $endpoint failed', error: e);

@@ -467,7 +467,7 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
         if (id != null) _send([LoungeOutgoing('onSubtitlesTrackChanged', {'videoId': id})]);
       case 'getPartyGamesMode':
         _send([const LoungeOutgoing('onPartyGamesModeChanged', {'isActive': 'false'})]);
-      case 'onUserActivity' || 'playlistModified' || 'onAdStateChange' || 'skipAd':
+      case 'onUserActivity' || 'playlistModified' || 'onAdStateChange' || 'skipAd' || 'onSetDiscoveryDeviceId':
         break;
       default:
         appLogger.d('YouTube cast: not handled: ${m.name}');
