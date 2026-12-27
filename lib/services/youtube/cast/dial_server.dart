@@ -332,7 +332,7 @@ class DialServer {
           response.headers.contentType = ContentType('application', 'xml', charset: 'utf-8');
           response.write(_appDescription());
         case ('POST', '/apps/YouTube'):
-          await _launch(request, base);
+          await _launch(request, response, base);
         case ('DELETE', '/apps/YouTube/run'):
           response.statusCode = HttpStatus.methodNotAllowed;
         case ('POST', '/apps/YouTube/dial_data'):
@@ -362,8 +362,8 @@ class DialServer {
     return 'http://${host ?? '127.0.0.1'}:$port';
   }
 
-  Future<void> _launch(HttpRequest request, String base) async {
-    final response = request.response;
+  /// [response] is closed by [_handle].
+  Future<void> _launch(HttpRequest request, HttpResponse response, String base) async {
     final bytes = <int>[];
     await for (final chunk in request) {
       bytes.addAll(chunk);
