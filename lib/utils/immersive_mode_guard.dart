@@ -46,13 +46,32 @@ abstract final class ImmersiveModeGuard {
     if (identical(_owner, owner)) _owner = null;
   }
 
+  /// Fork: outside a player, the bars a swipe brings up are hidden again by
+  /// Android when they aren't used (touching them keeps them up). Answering
+  /// at once hid them while they were being used; only bars still up after
+  /// a while (shown for good, as after a fold) are hidden from here.
+  static Timer? _rehide;
+
+  @visibleForTesting
+  static Duration appRehideAfter = const Duration(seconds: 10);
+
   static Future<void> _onSystemUiChange(bool systemOverlaysAreVisible) async {
-    if (!systemOverlaysAreVisible || (_owner == null && !_heldForApp)) return;
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _rehide?.cancel();
+    if (!systemOverlaysAreVisible) return;
+    if (_owner != null) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      return;
+    }
+    if (!_heldForApp) return;
+    _rehide = Timer(appRehideAfter, () {
+      if (_owner == null && !_heldForApp) return;
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+    });
   }
 
   @visibleForTesting
   static void resetForTesting() {
+    _rehide?.cancel();
     _owner = null;
     _heldForApp = false;
     _listening = false;

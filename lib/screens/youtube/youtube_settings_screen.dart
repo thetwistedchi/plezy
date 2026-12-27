@@ -14,6 +14,8 @@ import '../../services/youtube/youtube_account_history.dart';
 import '../../services/youtube/youtube_tv_account.dart';
 import '../../services/youtube/youtube_webview.dart';
 import '../../services/youtube/youtube_account_watch_later.dart';
+import '../../services/youtube/cast/youtube_cast.dart';
+import '../../services/youtube/youtube_background_audio.dart';
 import '../../theme/mono_tokens.dart';
 import '../../theme/player_style.dart';
 import '../../utils/app_logger.dart';
@@ -39,6 +41,9 @@ enum YouTubeSettingsPage {
 
   /// Fork: the player's button switches, opened from the Player page.
   playerButtons,
+
+  /// Fork: Plezy as a cast screen for the YouTube apps.
+  cast,
 }
 
 typedef _Page = YouTubeSettingsPage;
@@ -491,6 +496,7 @@ if (p == _Page.account) ...[
                       const SizedBox(height: 24),
                       ],
                       ],
+                      if (p == _Page.cast && YouTubeCast.isSupported) const _CastPage(),
                       if (p == _Page.feed) ...[
                       _SectionTitle(YtStrings.library),
                       _Card(
@@ -591,6 +597,18 @@ if (p == _Page.account) ...[
                               },
                             ),
                           ),
+                          // Fork: sound with the screen off (Android phones and tablets).
+                          if (YouTubeBackgroundAudio.isSupported)
+                            SwitchListTile(
+                              title: Text(YtStrings.backgroundPlay),
+                              subtitle: Text(YtStrings.backgroundPlaySub),
+                              isThreeLine: true,
+                              value: _settings.backgroundPlay,
+                              onChanged: (v) async {
+                                await _settings.setBackgroundPlay(v);
+                                YouTubeBackgroundAudio.instance.playerChanged();
+                              },
+                            ),
                           // Fork: Auto quality waits while another window is in front (Windows).
                           if (YouTubeWebView.isSupported)
                             SwitchListTile(
@@ -999,6 +1017,7 @@ extension on _YouTubeSettingsScreenState {
     YouTubeSettingsPage.community => YtStrings.settingsCommunity,
     YouTubeSettingsPage.advanced => YtStrings.settingsAdvanced,
     YouTubeSettingsPage.playerButtons => YtStrings.playerButtons,
+    YouTubeSettingsPage.cast => YtStrings.settingsCast,
   };
 
   /// Fork: the settings' first page: one row per page, account first.
@@ -1035,6 +1054,8 @@ extension on _YouTubeSettingsScreenState {
                   ),
                   row(YouTubeSettingsPage.feed, Symbols.dynamic_feed_rounded, YtStrings.settingsFeedSub),
                   if (hasPlayer) row(YouTubeSettingsPage.player, Symbols.smart_display_rounded, YtStrings.settingsPlayerSub),
+                  if (YouTubeCast.isSupported)
+                    row(YouTubeSettingsPage.cast, Symbols.cast_rounded, YtStrings.settingsCastSub),
                   row(YouTubeSettingsPage.channels, Symbols.star_rounded, YtStrings.settingsChannelsSub),
                   row(
                     YouTubeSettingsPage.community,
@@ -1282,3 +1303,258 @@ const Map<String, String> _languageChoices = {
   'hi': 'हिन्दी',
   'ar': 'العربية',
 };
+
+/// Fork: the cast screen's page: on/off, its name, how it is doing, the TV
+/// code for phones elsewhere, and the phones connected now.
+class _CastPage extends StatelessWidget {
+  const _CastPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final cast = YouTubeCast.instance;
+    final theme = Theme.of(context);
+    final mono = tokens(context);
+    return ListenableBuilder(
+      listenable: cast,
+      builder: (context, _) {
+        final enabled = YouTubeSettings.instance.castEnabled;
+        final status = cast.status;
+        final statusText = cast.stoppedForBackground
+            ? YtStrings.castStatusBackground
+            : switch (status) {
+                CastStatus.off => YtStrings.castStatusOff,
+                CastStatus.connecting => YtStrings.castStatusConnecting,
+                CastStatus.ready => YtStrings.castStatusReady,
+                CastStatus.failed => YtStrings.castStatusFailed,
+              };
+        final notes = [
+          if (status == CastStatus.ready && !cast.discoverable) YtStrings.castNotDiscoverable,
+          if (Platform.isWindows) YtStrings.castFirewallHint,
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Card(
+              children: [
+                SwitchListTile(
+                  autofocus: true,
+                  title: Text(YtStrings.castEnable),
+                  subtitle: Text(YtStrings.castEnableSub),
+                  isThreeLine: true,
+                  value: enabled,
+                  onChanged: (v) => unawaited(cast.setEnabled(v)),
+                ),
+                if (enabled) ...[
+                  ListTile(
+                    title: Text(YtStrings.castName),
+                    subtitle: Text(cast.screenName),
+                    trailing: AppIcon(Symbols.edit_rounded, color: mono.textMuted),
+                    onTap: () => unawaited(_rename(context)),
+                  ),
+                  ListTile(
+                    title: Text(YtStrings.castStatus),
+                    subtitle: Text([statusText, ...notes].join('\n')),
+                    isThreeLine: notes.isNotEmpty,
+                  ),
+                ],
+              ],
+            ),
+            if (enabled) ...[
+              const SizedBox(height: 24),
+              _SectionTitle(YtStrings.castDevices),
+              _Card(
+                children: [
+                  if (cast.remotes.isEmpty)
+                    ListTile(
+                      leading: AppIcon(Symbols.smartphone_rounded, color: mono.textMuted),
+                      title: Text(YtStrings.castNoDevices, style: TextStyle(color: mono.textMuted)),
+                    ),
+                  for (final remote in cast.remotes)
+                    ListTile(
+                      leading: AppIcon(Symbols.smartphone_rounded, color: playerActiveColor(context)),
+                      title: Text(remote.name),
+                      subtitle: remote.user == null || remote.user!.isEmpty ? null : Text(remote.user!),
+                    ),
+                  ListTile(
+                    leading: AppIcon(Symbols.pin_rounded, color: playerActiveColor(context)),
+                    title: Text(YtStrings.castLink),
+                    subtitle: Text(YtStrings.castLinkSub),
+                    enabled: status == CastStatus.ready,
+                    onTap: () => unawaited(_showCode(context)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              _Card(
+                children: [
+                  ListTile(
+                    leading: AppIcon(Symbols.link_off_rounded, color: theme.colorScheme.error),
+                    title: Text(YtStrings.castUnlinkAll),
+                    subtitle: Text(YtStrings.castUnlinkAllSub),
+                    onTap: () => unawaited(_unlinkAll(context)),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _rename(BuildContext context) async {
+    final cast = YouTubeCast.instance;
+    final controller = TextEditingController(text: cast.screenName);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(YtStrings.castName),
+        content: SizedBox(
+          width: 420,
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 60,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(border: OutlineInputBorder()),
+            onSubmitted: (v) => Navigator.of(dialogContext).pop(v),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(''), child: Text(YtStrings.castNameReset)),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(YtStrings.cancel)),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(controller.text), child: Text(YtStrings.save)),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null) return;
+    await cast.rename(name.trim());
+  }
+
+  Future<void> _unlinkAll(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(YtStrings.castUnlinkAll),
+        content: Text(YtStrings.castUnlinkAllConfirm),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(YtStrings.cancel)),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: Text(YtStrings.castUnlink)),
+        ],
+      ),
+    );
+    if (ok == true) await YouTubeCast.instance.unlinkAll();
+  }
+
+  Future<void> _showCode(BuildContext context) =>
+      showDialog<void>(context: context, builder: (_) => const _CastCodeDialog());
+}
+
+/// Fork: the TV code to type into the YouTube app; renewed while open, and
+/// closed by itself once a phone connects.
+class _CastCodeDialog extends StatefulWidget {
+  const _CastCodeDialog();
+
+  @override
+  State<_CastCodeDialog> createState() => _CastCodeDialogState();
+}
+
+class _CastCodeDialogState extends State<_CastCodeDialog> {
+  final _cast = YouTubeCast.instance;
+  String? _code;
+  bool _loading = true;
+  Timer? _renew;
+  final Set<String> _remotesAtStart = {for (final r in YouTubeCast.instance.remotes) r.id};
+
+  @override
+  void initState() {
+    super.initState();
+    _cast.addListener(_onCast);
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _renew?.cancel();
+    _cast.removeListener(_onCast);
+    super.dispose();
+  }
+
+  bool _closed = false;
+
+  void _onCast() {
+    // A phone that wasn't there before: linked, the code is done.
+    if (_closed || !mounted || !_cast.remotes.any((r) => !_remotesAtStart.contains(r.id))) return;
+    _closed = true;
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final code = await _cast.pairingCode();
+    if (!mounted) return;
+    setState(() {
+      _code = code;
+      _loading = false;
+    });
+    _renew?.cancel();
+    // Codes last about five minutes; a fresh one a little before.
+    _renew = Timer(code == null ? const Duration(seconds: 15) : const Duration(minutes: 4), () => unawaited(_load()));
+  }
+
+  static String _format(String code) {
+    final groups = <String>[];
+    for (var i = 0; i < code.length; i += 3) {
+      groups.add(code.substring(i, i + 3 > code.length ? code.length : i + 3));
+    }
+    return groups.join(' ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mono = tokens(context);
+    final code = _code;
+    return AlertDialog(
+      title: Text(YtStrings.castLink),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(YtStrings.castLinkHelp),
+            const SizedBox(height: 20),
+            if (code != null)
+              SelectableText(
+                _format(code),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 2,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: playerActiveColor(context),
+                ),
+              )
+            else
+              Text(
+                _loading ? YtStrings.castLinkWaiting : YtStrings.castLinkFailed,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+            const SizedBox(height: 16),
+            Text(
+              YtStrings.castLinkRenews,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        FilledButton(autofocus: true, onPressed: () => Navigator.of(context).pop(), child: Text(YtStrings.close)),
+      ],
+    );
+  }
+}

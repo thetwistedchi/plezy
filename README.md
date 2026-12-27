@@ -8,7 +8,7 @@
 
 An unofficial fork of [Plezy](https://github.com/edde746/plezy) for Windows and Android / Android TV. It keeps everything Plezy does and adds a retrowave look, ratings from the major movie sites, Plex's free movies and shows, a YouTube tab and a built-in browser.
 
-Current version: **1.6.0.5**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
+Current version: **1.7**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
 
 ## Download
 
@@ -81,6 +81,8 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - **Sign in with a code** for subscriptions, Watch later, History, playlists and Recommended.
 - Comments with Google sign-in, and ad-free YouTube Premium on Windows.
 - **Downloads** for offline viewing (Windows).
+- **Cast from your phone**: Plezy shows up as a screen in the YouTube app; play and control videos from the phone and read comments there.
+- Sound keeps playing with the screen off on Android phones and tablets.
 
 **Android and Android TV**
 - Free on plex.tv, the browser and the YouTube tab work with the remote.
@@ -109,7 +111,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - The browser on Android is a beta: file downloads can't be paused (video downloads can), websites get no camera, microphone or location access, and private tabs need a recent Android System WebView.
 - Free on plex.tv plays in Plex Web with Plex's ads, not in the app's own player.
 - Upcoming movies and Upcoming on disc use Trakt's dates, which are mostly the US release.
-- Letterboxd scores, the YouTube player, the sign-in with a code and the YouTube channel pages rely on unofficial interfaces and can stop working when those sites change.
+- Letterboxd scores, the YouTube player, the sign-in with a code, casting from the YouTube app and the YouTube channel pages rely on unofficial interfaces and can stop working when those sites change.
 - The builds are not code-signed, so Windows and macOS warn on first launch (see Download).
 
 ## Building

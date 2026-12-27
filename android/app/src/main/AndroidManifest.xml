@@ -7,6 +7,10 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:installLocation="auto">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Fork: YouTube cast screen, found by phones on Wi-Fi (SSDP multicast). -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <!-- Fork: YouTube sound and stream go on with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Fork updater: install a downloaded release APK (user confirms). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
@@ -562,6 +566,11 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- Fork: YouTube keeps playing as sound with the screen off (phones and tablets). -->
+        <service
+            android:name=".youtube.YouTubeAudioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
         <!-- Setting this stops FlutterLoader from appending its half-of-RAM default after
              PlezyActivity's shell args, where it would override the low-RAM cap. PlezyActivity
              always passes the per-device value; this one applies only if another engine

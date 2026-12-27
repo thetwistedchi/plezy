@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../utils/app_logger.dart';
 import 'secure_token_store.dart';
@@ -91,6 +92,15 @@ class YouTubeSettings extends ChangeNotifier {
   static const _kTitleFilters = 'youtube_title_filters';
   static const _kChannelCaptions = 'youtube_channel_captions';
   static const _kAudioOnlyChannels = 'youtube_audio_only_channels';
+  // Fork: the sound plays on with the screen off (Android phones, tablets).
+  static const _kBackgroundPlay = 'youtube_background_play';
+  // Fork: cast screen for the YouTube apps. The ids are this device's own
+  // (kept out of backups, see ForkBackup), the name is set per device too.
+  static const _kCastEnabled = 'youtube_cast_enabled';
+  static const _kCastName = 'youtube_cast_name';
+  static const _kCastScreenId = 'youtube_cast_id_screen';
+  static const _kCastDeviceId = 'youtube_cast_id_device';
+  static const _kCastDialId = 'youtube_cast_id_dial';
   static const List<int> minMinutesChoices = [0, 1, 3, 5, 10, 20];
 
   /// Player controls that can be hidden in the settings, in display order.
@@ -300,6 +310,33 @@ class YouTubeSettings extends ChangeNotifier {
   /// that device neither told nor heard how far a video got.
   bool get syncHistory => _prefs?.getBool(_kHistorySync) ?? true;
   Future<void> setSyncHistory(bool v) => _setBool(_kHistorySync, v);
+
+  /// Fork: a video plays on as sound with the screen off or the app in the
+  /// background (Android phones and tablets).
+  bool get backgroundPlay => _prefs?.getBool(_kBackgroundPlay) ?? true;
+  Future<void> setBackgroundPlay(bool v) => _setBool(_kBackgroundPlay, v);
+
+  /// Fork: Plezy shows up as a screen to cast to in the YouTube apps.
+  bool get castEnabled => _prefs?.getBool(_kCastEnabled) ?? false;
+  Future<void> setCastEnabled(bool v) => _setBool(_kCastEnabled, v);
+
+  /// The screen's name in the YouTube apps ('' for the default).
+  String get castName => _prefs?.getString(_kCastName) ?? '';
+  Future<void> setCastName(String v) => _setString(_kCastName, v.trim());
+
+  String? get castScreenId => _prefs?.getString(_kCastScreenId);
+  Future<void> setCastScreenId(String v) => _setString(_kCastScreenId, v);
+
+  /// A stable id for this device (created on first use).
+  Future<String> castId({required bool dial}) async {
+    await load();
+    final key = dial ? _kCastDialId : _kCastDeviceId;
+    final existing = _prefs!.getString(key);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final id = const Uuid().v4();
+    await _prefs!.setString(key, id);
+    return id;
+  }
 
   /// Videos already added to the YouTube history (kept to the last 3000).
   /// Fork: video id → seconds it was put into the YouTube history at.

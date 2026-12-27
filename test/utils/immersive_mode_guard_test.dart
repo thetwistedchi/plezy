@@ -24,6 +24,7 @@ void main() {
 
   tearDown(() {
     ImmersiveModeGuard.resetForTesting();
+    ImmersiveModeGuard.appRehideAfter = const Duration(seconds: 10);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
       null,
@@ -54,11 +55,22 @@ void main() {
   });
 
   test('held for the app, a player releasing does not let the bars back', () async {
+    ImmersiveModeGuard.appRehideAfter = Duration.zero;
     final player = Object();
     ImmersiveModeGuard.holdForApp();
     ImmersiveModeGuard.acquire(player);
     ImmersiveModeGuard.release(player);
     await systemShowsOverlays();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(immersiveRequests(), hasLength(1));
+  });
+
+  test('held for the app, bars a swipe shows stay up a while', () async {
+    ImmersiveModeGuard.appRehideAfter = const Duration(milliseconds: 50);
+    ImmersiveModeGuard.holdForApp();
+    await systemShowsOverlays();
+    expect(immersiveRequests(), isEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
     expect(immersiveRequests(), hasLength(1));
   });
 

@@ -15,14 +15,15 @@ import '../settings_service.dart';
 /// fork's own data files. Left out: sign-ins and keys (tokens, secrets,
 /// sessions), account data the server or YouTube has anyway, caches that
 /// are rebuilt (they end in a version like `_v2`), timestamps and update
-/// state. Open browser tabs and history stay on the device.
+/// state. Open browser tabs and history stay on the device, and so do the
+/// cast screen's identity and name (each device is its own screen).
 abstract final class ForkBackup {
   static const _prefixes = ['retrowave_', 'retro_', 'browser.', 'youtube_'];
 
   static final _excluded = RegExp(
     r'(token|secret|session|api_?key|client_id|client_secret|password|cookie|granted_scopes|login|'
     r'account_|tv_client|tv_account|_v\d+$|_at$|(^|_)cache($|_v)|last_run|update_|feed_seen|last_video|'
-    r'history_synced|livetv_denied|^browser\.tabs|^browser\.history)',
+    r'history_synced|livetv_denied|cast_id|cast_name|^browser\.tabs|^browser\.history)',
     caseSensitive: false,
   );
 

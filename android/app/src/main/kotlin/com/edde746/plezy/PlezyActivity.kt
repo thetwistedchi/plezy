@@ -56,6 +56,47 @@ import kotlin.math.roundToInt
  * of them.
  */
 class PlezyActivity : FlutterActivity() {
+  // Fork: held while the YouTube cast screen listens for phones.
+  private var castMulticastLock: android.net.wifi.WifiManager.MulticastLock? = null
+
+  private fun setCastMulticast(on: Boolean) {
+    try {
+      if (on) {
+        if (castMulticastLock?.isHeld == true) return
+        val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager ?: return
+        castMulticastLock = wifi.createMulticastLock("plezy-youtube-cast").apply {
+          setReferenceCounted(false)
+          acquire()
+        }
+      } else {
+        castMulticastLock?.let { if (it.isHeld) it.release() }
+        castMulticastLock = null
+      }
+    } catch (e: Exception) {
+      Log.w("PlezyActivity", "Cast multicast lock: ${e.message}")
+    }
+  }
+
+  private fun injectCastKey(key: String?): Boolean {
+    if (key == "BACK") {
+      @Suppress("DEPRECATION")
+      onBackPressed()
+      return true
+    }
+    val code = when (key) {
+      "UP" -> KeyEvent.KEYCODE_DPAD_UP
+      "DOWN" -> KeyEvent.KEYCODE_DPAD_DOWN
+      "LEFT" -> KeyEvent.KEYCODE_DPAD_LEFT
+      "RIGHT" -> KeyEvent.KEYCODE_DPAD_RIGHT
+      "ENTER" -> KeyEvent.KEYCODE_DPAD_CENTER
+      else -> return false
+    }
+    val now = SystemClock.uptimeMillis()
+    dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+    dispatchKeyEvent(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
+    return true
+  }
+
 
   companion object {
     private const val TAG = "PlezyActivity"
@@ -672,6 +713,7 @@ class PlezyActivity : FlutterActivity() {
   }
 
   override fun onDestroy() {
+    setCastMulticast(false)
     externalPlayerChannel.dispose()
     systemBarsInsetsHost?.setOnApplyWindowInsetsListener(null)
     systemBarsInsetsHost = null
@@ -940,6 +982,13 @@ class PlezyActivity : FlutterActivity() {
         }
         // Fork: what the app costs right now (YouTube playback log).
         "resources" -> result.success(ResourceProbe.sample(this))
+        // Fork: YouTube cast screen: phones find it on Wi-Fi (multicast),
+        // and their remote's d-pad and Back act like the TV remote.
+        "castMulticast" -> {
+          setCastMulticast(call.argument<Boolean>("on") ?: false)
+          result.success(null)
+        }
+        "castKey" -> result.success(injectCastKey(call.argument<String>("key")))
         else -> result.notImplemented()
       }
     }

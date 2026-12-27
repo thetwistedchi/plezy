@@ -49,6 +49,7 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
   companion object {
     private const val TAG = "YouTubeWeb"
     const val CHANNEL = "com.plezy.retrowave/youtube_web"
+    const val AUDIO_CHANNEL = "com.plezy.retrowave/youtube_audio"
     const val VIEW_TYPE = "com.plezy.retrowave/youtube_player_view"
 
     /** WebView2's chrome.webview for the player page. */
@@ -65,7 +66,67 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
   private var events: EventChannel.EventSink? = null
   private val main = Handler(Looper.getMainLooper())
 
-  private var web: WebView? = null
+  private var web: PlayerWebView? = null
+  private var audioChannel: MethodChannel? = null
+
+  /** Fork: playback goes on with the screen off (YouTubeAudioService). */
+  private var keepPlaying = false
+
+  /**
+   * Fork: the WebView pauses its video when its window is no longer shown
+   * (screen off, app in the background). While [keepPlaying], it keeps
+   * being told the window is shown, so the sound plays on.
+   */
+  private class PlayerWebView(context: Context) : WebView(context) {
+    var keepPlaying = false
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+      if (keepPlaying && visibility != View.VISIBLE) return
+      super.onWindowVisibilityChanged(visibility)
+    }
+
+    // Also while a page opened from the player covers it.
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+      if (keepPlaying && visibility != View.VISIBLE) return
+      super.onVisibilityChanged(changedView, visibility)
+    }
+  }
+
+  private fun applyKeepPlaying() {
+    web?.keepPlaying = keepPlaying
+  }
+
+  private fun audioState(call: MethodCall) = YouTubeAudioService.State(
+    title = call.argument<String>("title") ?: "",
+    artist = call.argument<String>("artist") ?: "",
+    artUrl = call.argument<String>("artUrl"),
+    playing = call.argument<Boolean>("playing") ?: false,
+    positionMs = (call.argument<Number>("positionMs") ?: 0).toLong(),
+    durationMs = (call.argument<Number>("durationMs") ?: 0).toLong(),
+    speed = (call.argument<Number>("speed") ?: 1.0).toFloat(),
+    hasNext = call.argument<Boolean>("hasNext") ?: false,
+    hasPrevious = call.argument<Boolean>("hasPrevious") ?: false,
+  )
+
+  private fun onAudioCall(call: MethodCall, result: MethodChannel.Result) {
+    when (call.method) {
+      "keepPlaying" -> {
+        keepPlaying = call.argument<Boolean>("on") ?: false
+        applyKeepPlaying()
+        result.success(null)
+      }
+      "start" -> result.success(YouTubeAudioService.start(appContext, audioState(call)))
+      "update" -> {
+        YouTubeAudioService.update(audioState(call))
+        result.success(YouTubeAudioService.isRunning)
+      }
+      "stop" -> {
+        YouTubeAudioService.stop()
+        result.success(null)
+      }
+      else -> result.notImplemented()
+    }
+  }
   private var hostName = ""
   private var hostFolder: File? = null
   private var slot: FrameLayout? = null
@@ -74,6 +135,12 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
   override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     appContext = binding.applicationContext
     channel = MethodChannel(binding.binaryMessenger, CHANNEL).also { it.setMethodCallHandler(this) }
+    audioChannel = MethodChannel(binding.binaryMessenger, AUDIO_CHANNEL).also { audio ->
+      audio.setMethodCallHandler { call, result -> onAudioCall(call, result) }
+      YouTubeAudioService.commandListener = { command, position ->
+        audio.invokeMethod("command", mapOf("cmd" to command, "pos" to position))
+      }
+    }
     EventChannel(binding.binaryMessenger, "$CHANNEL/events").setStreamHandler(object : EventChannel.StreamHandler {
       override fun onListen(arguments: Any?, sink: EventChannel.EventSink?) {
         events = sink
@@ -91,6 +158,10 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     channel?.setMethodCallHandler(null)
     channel = null
+    audioChannel?.setMethodCallHandler(null)
+    audioChannel = null
+    YouTubeAudioService.commandListener = null
+    YouTubeAudioService.stop()
     dispose()
   }
 
@@ -177,7 +248,7 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
     hostName = call.argument<String>("hostName") ?: ""
     hostFolder = call.argument<String>("hostFolder")?.let { File(it) }
     if (web != null) return
-    val view = WebView(activity ?: appContext)
+    val view = PlayerWebView(activity ?: appContext)
     view.setBackgroundColor(Color.BLACK)
     // The remote and touches stay with Flutter's controls.
     view.isFocusable = false
@@ -238,6 +309,7 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
     }
     view.visibility = if (visible) View.VISIBLE else View.INVISIBLE
     web = view
+    applyKeepPlaying()
     slot?.let { adopt(it) } ?: park()
   }
 

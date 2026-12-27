@@ -34,6 +34,8 @@ import '../../services/youtube/youtube_watchlist.dart';
 import '../../services/youtube/youtube_recommended.dart';
 import '../../services/youtube/youtube_tv_account.dart';
 import '../../services/youtube/youtube_webview.dart';
+import '../../services/youtube/cast/youtube_cast.dart';
+import '../../services/youtube/youtube_background_audio.dart';
 import '../../theme/gapped_track_shape.dart';
 import '../../theme/player_style.dart';
 import '../../utils/app_logger.dart';
@@ -62,10 +64,14 @@ class YouTubePlayerScreen extends StatefulWidget {
     this.startIndex = 0,
     this.fromWatchlist = false,
     this.fromPlaylist = false,
+    this.startAt,
   });
 
   final List<YouTubeVideo> queue;
   final int startIndex;
+
+  /// Fork: where the first video starts (seconds); null: where it was left.
+  final double? startAt;
 
   /// Started from the watchlist. (Finished videos leave the watchlist
   /// wherever they were started.)
@@ -105,6 +111,7 @@ class YouTubePlayerScreen extends StatefulWidget {
     bool fromPlaylist = false,
     ({String id, String title})? playlist,
     bool resume = false,
+    double? startAt,
   }) async {
     if (queue.isEmpty) return;
     if (playlist != null) {
@@ -135,6 +142,7 @@ class YouTubePlayerScreen extends StatefulWidget {
     // One player at a time: they share a single WebView.
     final current = _YouTubePlayerScreenState._current;
     if (current != null && current.mounted) {
+      if (startAt != null) current._startOverride = startAt;
       // Fork: a whole list ("Play all", the watchlist) replaces the open
       // player's queue; before, only its first video was slipped in and the
       // rest never played.
@@ -154,9 +162,71 @@ class YouTubePlayerScreen extends StatefulWidget {
           startIndex: startIndex,
           fromWatchlist: fromWatchlist,
           fromPlaylist: fromPlaylist,
+          startAt: startAt,
         ),
       ),
     );
+  }
+
+  // ---- Fork: the cast screen (YouTubeCast): phones control the player ----
+
+  static _YouTubePlayerScreenState? get _open {
+    final current = _YouTubePlayerScreenState._current;
+    return current != null && current.mounted ? current : null;
+  }
+
+  /// The open player's state for the phones (null when none is open).
+  static YouTubeCastPlayerState? castState() {
+    final s = _open;
+    if (s == null) return null;
+    final video = s._video;
+    return YouTubeCastPlayerState(
+      videoId: video.id,
+      title: s._settings.deArrowTitles ? DeArrow.instance.titleFor(video) : (s._info?.title ?? video.title),
+      channel: video.channelTitle,
+      position: s._position,
+      duration: s._duration > 0 ? s._duration : video.duration.inMilliseconds / 1000,
+      buffered: s._buffered,
+      state: s._state,
+      volume: s._volume,
+      muted: s._muted,
+      rate: s._rate,
+      index: s._index,
+      queueIds: [for (final v in s._queue) v.id],
+    );
+  }
+
+  /// Plays [queue] from [index] in the open player, from [start] seconds
+  /// (null: where the video was left). False when no player is open.
+  static bool castLoad(List<YouTubeVideo> queue, int index, double? start) {
+    final s = _open;
+    if (s == null || queue.isEmpty) return false;
+    s._castLoad(queue, index.clamp(0, queue.length - 1), start);
+    return true;
+  }
+
+  /// The queue changed on the phone; false when the video on screen is no
+  /// longer in it.
+  static bool castSetQueue(List<YouTubeVideo> queue, {int? index}) => _open?._castSetQueue(queue, index) ?? false;
+
+  static void castPlay() => _open?._castPlay();
+  static void castPause() => _open?._send({'cmd': 'pause'});
+  static void castSeek(double seconds) => _open?._seek(seconds);
+  static void castVolume(int volume, {required bool muted}) => _open?._castVolume(volume, muted: muted);
+  static void castNext() => _open?._castNext();
+  static void castPrevious() => _open?._castPrevious();
+  static void castRate(double rate) => _open?._castRate(rate);
+  static void castStop() => _open?._stopMinimized();
+
+  /// Titles of queued videos came in.
+  static void castRefresh() => _open?._castRefresh();
+
+  /// Shows [text] over the player; false when it isn't on screen.
+  static bool castNotice(String text) {
+    final s = _open;
+    if (s == null || s._minimized) return false;
+    s._snack(text);
+    return true;
   }
 
   // Decoded videos per saved playlist (the Resume card asks on every build).
@@ -185,6 +255,13 @@ enum _SidePanel { none, comments, channel, queue, description }
 
 class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   static _YouTubePlayerScreenState? _current;
+
+  /// Fork: the phones (cast screen) and the notification (background play)
+  /// follow the player.
+  static void _playerChanged() {
+    YouTubeCast.instance.playerChanged();
+    YouTubeBackgroundAudio.instance.playerChanged();
+  }
 
   /// Fork: only a desktop window has a fullscreen to switch; on Android the
   /// player always fills the screen.
@@ -439,6 +516,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     super.initState();
     VideoMiniPlayer.instance.stopOtherThan('youtube');
     _current = this;
+    _startOverride = widget.startAt;
+    _playerChanged();
     _watchdog = Timer.periodic(const Duration(seconds: 4), (_) {
       _checkHealth();
       _autoTick();
@@ -457,6 +536,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   @override
   void dispose() {
     if (_current == this) _current = null;
+    _playerChanged();
     _settings.removeListener(_onSettingsChanged);
     final mini = _mini;
     if (mini != null) VideoMiniPlayer.instance.clear(mini);
@@ -495,7 +575,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _messages = _host.messages.listen(_onMessage);
       final url = YouTubeWebView.playerUrl(
         _video.id,
-        start: _settings.resumePosition(_video.id) ?? 0,
+        start: _takeStart(),
         language: LocaleSettings.currentLocale.languageCode,
       );
       try {
@@ -839,6 +919,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       case 'state':
         final state = (message['s'] as num?)?.toInt() ?? -1;
         setState(() => _state = state);
+        _playerChanged();
         if (state == 1) _playCheck?.cancel();
         // Fork: paused: a waiting quality switch loads while nobody watches.
         if (state == 2) _runAutoPending();
@@ -1994,9 +2075,14 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   /// A start for the next video loaded (a link's t=), instead of the kept one.
   double? _startOverride;
 
+  /// Fork: the video started at a given time (a link's t=, a phone): the
+  /// account's position doesn't move it.
+  bool _explicitStart = false;
+
   double _takeStart() {
     final start = _startOverride;
     _startOverride = null;
+    _explicitStart = start != null;
     return start ?? _settings.resumePosition(_video.id) ?? 0;
   }
 
@@ -2048,7 +2134,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   /// comes in, as long as little was watched here yet.
   Future<void> _catchUpFromAccount() async {
     final id = _video.id;
-    if (!_settings.syncHistory) return;
+    if (!_settings.syncHistory || _explicitStart) return;
     // Fork: a video watched to the end here is being watched again: it
     // starts at the beginning, whatever the account says.
     if ((_settings.progressFraction(id) ?? 0) >= 0.95) return;
@@ -2115,7 +2201,98 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _expectPlayback(const Duration(seconds: 8));
     unawaited(_loadMeta());
     _showControls();
+    _playerChanged();
   }
+
+  // ---- Fork: commands from the YouTube apps (cast screen) ----
+
+  /// [queue] with the videos already known here kept (their titles and
+  /// channels), as the phone only names the videos.
+  List<YouTubeVideo> _castMerge(List<YouTubeVideo> queue) {
+    final known = {for (final v in _queue) v.id: v};
+    return [for (final v in queue) (v.title.isEmpty ? known[v.id] : null) ?? v];
+  }
+
+  void _castLoad(List<YouTubeVideo> queue, int index, double? start) {
+    final merged = _castMerge(queue);
+    if (merged[index].id == _video.id) {
+      // The video on screen: only the queue around it changes.
+      setState(() {
+        _queue
+          ..clear()
+          ..addAll(merged);
+        _index = index;
+        _fromWatchlist = false;
+        _fromPlaylist = false;
+      });
+      if (start != null && (start - _position).abs() > 3) {
+        _seek(start);
+      } else if (_state == 0) {
+        _seek(0);
+      }
+      _castPlay();
+    } else {
+      _startOverride = start;
+      _replaceQueue(merged, index, fromWatchlist: false);
+    }
+    // A page opened from the player (a channel) closes: the cast video shows.
+    final route = ModalRoute.of(context);
+    if (!_minimized && route != null && route.isActive && !route.isCurrent) {
+      Navigator.of(context).popUntil((r) => r == route);
+    }
+    _expand();
+  }
+
+  bool _castSetQueue(List<YouTubeVideo> queue, int? index) {
+    final merged = _castMerge(queue);
+    final i = index != null && index >= 0 && index < merged.length && merged[index].id == _video.id
+        ? index
+        : merged.indexWhere((v) => v.id == _video.id);
+    if (i < 0) return false;
+    setState(() {
+      _queue
+        ..clear()
+        ..addAll(merged);
+      _index = i;
+    });
+    return true;
+  }
+
+  void _castPlay() {
+    if (!_playing) _togglePlay();
+  }
+
+  void _castVolume(int volume, {required bool muted}) {
+    if (muted) {
+      if (!_muted) _toggleMute();
+      return;
+    }
+    final v = volume.clamp(0, 100);
+    if (v != math.min(_volume, 100)) {
+      _setVolume(v);
+    } else if (_muted) {
+      _toggleMute();
+    }
+  }
+
+  void _castNext() {
+    if (_index < _queue.length - 1) _playIndex(_index + 1);
+  }
+
+  void _castPrevious() {
+    if (_index > 0) {
+      _playIndex(_index - 1);
+    } else {
+      _seek(0);
+    }
+  }
+
+  void _castRate(double rate) {
+    _applyRate(rate);
+    setState(() => _rate = rate);
+  }
+
+  void _castRefresh() => setState(() {});
 
   void _updateDiscord() {
     if (!DiscordRPCService.isAvailable) return;
@@ -2417,6 +2594,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _playFocus.context != null) _playFocus.requestFocus();
       });
+      return KeyEventResult.handled;
+    }
+    // Fork: a skip button (intro, self-promotion, …) is up: OK skips.
+    if (key.isSelectKey && event is KeyDownEvent && _buttonSegment != null) {
+      _skipButtonSegment();
       return KeyEventResult.handled;
     }
     if (key.isSelectKey && event is KeyDownEvent) {
@@ -2830,6 +3012,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   label: YtStrings.skipCategory(_buttonSegment!.category),
                   color: style.skipButtonBorder ?? accent,
                   onPressed: _skipButtonSegment,
+                  // Fork: on a TV, OK on the video takes it; shown selected.
+                  selected: _tv && (!_controlsVisible || _focusNode.hasPrimaryFocus),
                 ),
               ),
             _fade(
@@ -3867,27 +4051,30 @@ class _RatingPill extends StatelessWidget {
 }
 
 class _NeonSkipButton extends StatelessWidget {
-  const _NeonSkipButton({required this.label, required this.color, required this.onPressed});
+  const _NeonSkipButton({required this.label, required this.color, required this.onPressed, this.selected = false});
 
   final String label;
   final Color color;
   final VoidCallback onPressed;
+
+  /// Fork: OK on the remote presses it (drawn like a selected control).
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 20)],
+        boxShadow: [BoxShadow(color: color.withValues(alpha: selected ? 0.85 : 0.5), blurRadius: selected ? 28 : 20)],
       ),
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 22),
-          backgroundColor: PlayerChrome.of(context).scrim75,
+          backgroundColor: selected ? Color.lerp(PlayerChrome.of(context).scrim75, color, 0.35) : PlayerChrome.of(context).scrim75,
           foregroundColor: Colors.white,
-          side: BorderSide(color: color, width: 2),
+          side: BorderSide(color: selected ? Colors.white : color, width: selected ? 3 : 2),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.2),
         ),

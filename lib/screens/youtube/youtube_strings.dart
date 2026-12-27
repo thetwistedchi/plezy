@@ -780,4 +780,66 @@ class YtStrings {
     'Categories come from the YouTube account. Sign in and refresh to get suggestions.',
     'Kategorien kommen vom YouTube-Konto. Anmelden und aktualisieren, um Vorschläge zu erhalten.',
   );
+
+  // Fork: the cast screen (YouTube app on the phone > Plezy).
+  static String get settingsCast => _t('Cast from your phone', 'Vom Handy übertragen');
+  static String get settingsCastSub => _t(
+    'Plezy as a screen in the YouTube app: play videos here from your phone and see what plays here',
+    'Plezy als Bildschirm in der YouTube-App: Videos vom Handy hier abspielen und sehen, was hier läuft',
+  );
+  static String get castEnable => _t('Show up in the YouTube app', 'In der YouTube-App anzeigen');
+  static String get castEnableSub => _t(
+    'Phones on the same network find this device when you tap Cast in the YouTube app. Comments and the description of what plays here can then be read on the phone.',
+    'Handys im selben Netzwerk finden dieses Gerät, wenn du in der YouTube-App auf Streamen tippst. Kommentare und Beschreibung des laufenden Videos lassen sich dann auf dem Handy lesen.',
+  );
+  static String get castName => _t('Name in the YouTube app', 'Name in der YouTube-App');
+  static String get castNameReset => _t('Use the default name', 'Standardnamen verwenden');
+  static String get castStatus => _t('Status', 'Status');
+  static String get castStatusOff => _t('Off', 'Aus');
+  static String get castStatusConnecting => _t('Connecting to YouTube…', 'Verbinde mit YouTube…');
+  static String get castStatusReady => _t('Ready', 'Bereit');
+  static String get castStatusFailed => _t('YouTube can\'t be reached; trying again', 'YouTube nicht erreichbar; neuer Versuch läuft');
+  static String get castStatusBackground =>
+      _t('Paused while Plezy is in the background', 'Pausiert, solange Plezy im Hintergrund ist');
+  static String get castNotDiscoverable => _t(
+    'Not findable on the network (the port is taken or blocked); linking with the TV code still works.',
+    'Im Netzwerk nicht auffindbar (Port belegt oder blockiert); Verbinden per TV-Code geht trotzdem.',
+  );
+  static String get castFirewallHint => _t(
+    'If Windows asks, allow Plezy on private networks so phones can find this PC.',
+    'Wenn Windows fragt, Plezy für private Netzwerke zulassen, damit Handys diesen PC finden.',
+  );
+  static String get castDevices => _t('Connected phones', 'Verbundene Handys');
+  static String get castNoDevices => _t('No phone connected right now', 'Gerade kein Handy verbunden');
+  static String castConnected(String name) => _t('$name connected', '$name verbunden');
+  static String get castLink => _t('Link with TV code', 'Mit TV-Code verbinden');
+  static String get castLinkSub => _t(
+    'For a phone on another network, or when Plezy doesn\'t show up in its list',
+    'Für ein Handy in einem anderen Netzwerk oder wenn Plezy nicht in der Liste erscheint',
+  );
+  static String get castLinkHelp => _t(
+    'In the YouTube app on your phone: Settings › Watch on TV › Enter TV code, then type this code.',
+    'In der YouTube-App auf dem Handy: Einstellungen › Auf Fernseher ansehen › TV-Code eingeben, dann diesen Code eintippen.',
+  );
+  static String get castLinkWaiting => _t('Getting a code…', 'Code wird geholt…');
+  static String get castLinkFailed =>
+      _t('No code right now. Is the screen ready?', 'Gerade kein Code. Ist der Bildschirm bereit?');
+  static String get castLinkRenews => _t('A new code comes every few minutes.', 'Alle paar Minuten kommt ein neuer Code.');
+  static String get castUnlinkAll => _t('Unlink all phones', 'Alle Handys trennen');
+  static String get castUnlinkAllSub => _t(
+    'Phones linked with the TV code have to link again',
+    'Per TV-Code verbundene Handys müssen sich neu verbinden',
+  );
+  static String get castUnlinkAllConfirm => _t(
+    'Unlink all phones? They can link again with a new TV code.',
+    'Alle Handys trennen? Sie können sich mit einem neuen TV-Code wieder verbinden.',
+  );
+  static String get castUnlink => _t('Unlink', 'Trennen');
+
+  // Fork: background play (Android phones and tablets).
+  static String get backgroundPlay => _t('Play on in the background', 'Im Hintergrund weiterspielen');
+  static String get backgroundPlaySub => _t(
+    'With the screen off or another app open, the sound keeps playing. Pause, skip and seek from the notification or the lock screen.',
+    'Bei ausgeschaltetem Bildschirm oder in einer anderen App läuft der Ton weiter. Pause, Weiter und Spulen über die Benachrichtigung oder den Sperrbildschirm.',
+  );
 }
