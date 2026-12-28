@@ -114,6 +114,7 @@ class BrowserWebPlugin : public flutter::Plugin {
   void Wire(BrowserTab& tab);
   void OpenPopup(int id, const std::wstring& uri, bool allowed);
   void SendFavicon(int id);
+  void ApplyBackground(BrowserTab& tab, const std::wstring& uri);
   // Fork: [then] runs once the script is registered (the first page of a
   // new tab waits for it, or it loaded without dark mode).
   void InstallDarkScript(BrowserTab& tab, std::function<void()> then = nullptr);
@@ -175,6 +176,8 @@ class BrowserWebPlugin : public flutter::Plugin {
   UINT adblock_message_ = 0;
   // Dark mode for websites (Dark Reader), run in every new page; empty = off.
   std::wstring dark_script_;
+  // Sites that stay light in dark mode (without "www.").
+  std::vector<std::wstring> dark_excluded_;
   int dark_generation_ = 0;
 
   // Downloads the user allowed, by request id, until they finish.

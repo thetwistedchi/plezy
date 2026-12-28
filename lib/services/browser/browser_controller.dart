@@ -659,24 +659,41 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
   String? _darkLibrary;
 
   /// Dark mode for websites: Dark Reader runs in every page unless the site
-  /// is excluded. Kept out of the page's view (no global DarkReader).
+  /// is excluded. Kept out of the page's view (no global DarkReader), and out
+  /// of the windows extensions show in a page (a password manager's list).
   Future<String> _darkScript() async {
     if (!_settings.darkMode) return '';
     final lib = _darkLibrary ??= await rootBundle.loadString('assets/browser/darkreader.min.js');
     final excluded = jsonEncode(_settings.darkExcluded);
-    return '(()=>{try{if(window.__plezyDark){window.__plezyDark.disable();}}catch(e){}'
-        'const h=location.hostname.replace(/^www\\./,"");'
-        'if($excluded.some(s=>h===s||h.endsWith("."+s)))return;'
-        'var exports={},module={exports:{}},define=undefined;\n'
+    return '(()=>{if(location.protocol==="chrome-extension:")return;'
+        // A frame follows the page it is in.
+        'const hosts=[location.hostname];'
+        'try{const a=location.ancestorOrigins;if(a.length)hosts.push(new URL(a[a.length-1]).hostname);}catch(e){}'
+        'const light=hosts.some(n=>{const h=n.replace(/^www\\./,"");'
+        'return $excluded.some(s=>h===s||h.endsWith("."+s));});'
+        'try{if(window.__plezyDark){window.__plezyDark.disable(!light);}}catch(e){}'
+        'if(light)return;'
+        // A "chrome" of its own: Dark Reader replaces chrome.runtime.sendMessage
+        // with one that returns nothing, which broke extensions' messages.
+        'var exports={},module={exports:{}},define=undefined,chrome={};\n'
         '$lib\n'
         ';const D=exports;try{D.setFetchMethod(window.fetch.bind(window));}catch(e){}'
-        'D.enable({brightness:${_settings.darkBrightness},contrast:${_settings.darkContrast},sepia:0});'
-        'try{Object.defineProperty(window,"__plezyDark",{value:D,configurable:true});}catch(e){}'
+        'const opts={brightness:${_settings.darkBrightness},contrast:${_settings.darkContrast},sepia:0};'
+        // Switched off in the page: its frames too, unless it starts again.
+        'let off=false;const P={disable(again){off=true;try{D.disable();}catch(e){}if(again)return;'
+        'for(const f of document.querySelectorAll("iframe")){'
+        'try{f.contentWindow.postMessage("plezy-dark-off","*");}catch(e){}}}};'
+        'addEventListener("message",e=>{if(e.data==="plezy-dark-off")P.disable();});'
+        'try{Object.defineProperty(window,"__plezyDark",{value:P,configurable:true});}catch(e){}'
+        // At the very start the page has no <html> yet, which Dark Reader
+        // needs: it starts as soon as that is there, before anything is drawn.
+        'const on=()=>{if(!off)D.enable(opts);};'
+        'if(document.documentElement)on();else new MutationObserver((_,o)=>{'
+        'if(document.documentElement){o.disconnect();on();}}).observe(document,{childList:true});'
         // Fork: some sites (e.g. React or Next.js pages) replace the head
         // while they start and drop Dark Reader's styles; it is switched on
         // again when its styles are missing after loading.
-        'const opts={brightness:${_settings.darkBrightness},contrast:${_settings.darkContrast},sepia:0};'
-        'const check=()=>{try{if(window.__plezyDark!==D)return;'
+        'const check=()=>{try{if(off||window.__plezyDark!==P)return;'
         'if(!document.querySelector("style.darkreader")){D.disable();D.enable(opts);}}catch(e){}};'
         'if(document.readyState!=="complete")window.addEventListener("load",()=>setTimeout(check,50),{once:true});'
         'document.addEventListener("DOMContentLoaded",()=>setTimeout(check,50),{once:true});'
@@ -686,7 +703,7 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _syncDark() async {
     try {
-      await _native.setDarkScript(await _darkScript());
+      await _native.setDarkScript(await _darkScript(), _settings.darkExcluded);
     } catch (e) {
       appLogger.w('Browser dark mode', error: e);
     }

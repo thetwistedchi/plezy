@@ -128,7 +128,10 @@ class BrowserNative {
   Future<void> adblockSetEnabled(bool value) => _call('adblockSetEnabled', {'value': value});
   Future<void> adblockSetOffSites(List<String> sites) => _call('adblockSetOffSites', {'sites': sites});
   Future<void> proceedBlocked(int id, String url) => _call('proceedBlocked', {'id': id, 'url': url});
-  Future<void> setDarkScript(String script) => _call('setDarkScript', {'script': script});
+
+  /// [excluded]: sites that stay light, also behind the page while it loads.
+  Future<void> setDarkScript(String script, List<String> excluded) =>
+      _call('setDarkScript', {'script': script, 'excluded': excluded});
   Future<void> setTrackingPrevention(int level) => _call('setTrackingPrevention', {'level': level});
   Future<void> cancelDownload(int download) => _call('cancelDownload', {'download': download});
   Future<void> pauseDownload(int download) => _call('pauseDownload', {'download': download});

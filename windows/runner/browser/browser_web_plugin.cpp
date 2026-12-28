@@ -769,10 +769,18 @@ void BrowserWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
   }
   if (method == "setDarkScript") {
     dark_script_ = ToWide(GetString(args, "script").value_or(""));
+    dark_excluded_.clear();
+    const auto it = args.find(flutter::EncodableValue("excluded"));
+    if (it != args.end() && std::holds_alternative<flutter::EncodableList>(it->second)) {
+      for (const auto& v : std::get<flutter::EncodableList>(it->second)) {
+        if (std::holds_alternative<std::string>(v)) dark_excluded_.push_back(Lower(ToWide(std::get<std::string>(v))));
+      }
+    }
     ++dark_generation_;
     for (auto& [tab_id, tab] : tabs_) {
       InstallDarkScript(*tab);
       if (!tab->webview) continue;
+      ApplyBackground(*tab, ToWide(tab->page_url));
       // Open pages change right away; the script itself undoes an earlier run.
       if (dark_script_.empty()) {
         tab->webview->ExecuteScript(L"try{window.__plezyDark&&window.__plezyDark.disable();}catch(e){}", nullptr);
@@ -992,6 +1000,7 @@ void BrowserWebPlugin::CreateTab(int id, const std::wstring& url, bool in_privat
           if (SUCCEEDED(settings.As(&settings8))) settings8->put_IsReputationCheckingRequired(TRUE);
         }
         ApplyTracking(*tab);
+        ApplyBackground(*tab, url);
         Wire(*tab);
         // The host may have been placed before the WebView existed.
         tab->placed_once = false;
@@ -1039,6 +1048,30 @@ void BrowserWebPlugin::ApplyTracking(BrowserTab& tab) {
         COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED, COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT};
     profile3->put_PreferredTrackingPreventionLevel(levels[(std::min)(3, (std::max)(0, tracking_level_))]);
   }
+}
+
+// The color behind the page, which shows until the page has drawn something:
+// dark in dark mode, or every page would start with a white flash. White for
+// sites that stay light, as they may count on it.
+void BrowserWebPlugin::ApplyBackground(BrowserTab& tab, const std::wstring& uri) {
+  ComPtr<ICoreWebView2Controller2> controller2;
+  if (!tab.controller || FAILED(tab.controller.As(&controller2))) return;
+  bool dark = !dark_script_.empty() && !StartsWith(Lower(uri), L"chrome-extension:");
+  if (dark) {
+    std::wstring host = HostOf(uri);
+    if (StartsWith(host, L"www.")) host = host.substr(4);
+    for (const auto& site : dark_excluded_) {
+      const std::wstring suffix = L"." + site;
+      if (host == site ||
+          (host.size() > suffix.size() && host.compare(host.size() - suffix.size(), suffix.size(), suffix) == 0)) {
+        dark = false;
+        break;
+      }
+    }
+  }
+  // Dark Reader's own page color, or white.
+  controller2->put_DefaultBackgroundColor(dark ? COREWEBVIEW2_COLOR{255, 0x18, 0x1A, 0x1B}
+                                               : COREWEBVIEW2_COLOR{255, 0xFF, 0xFF, 0xFF});
 }
 
 void BrowserWebPlugin::InstallDarkScript(BrowserTab& tab, std::function<void()> then) {
@@ -1566,6 +1599,7 @@ void BrowserWebPlugin::Wire(BrowserTab& tab) {
               }
               tab->pending_nav = uri;
               PreparePage(*tab, uri);
+              ApplyBackground(*tab, uri);
               ReportBlocked(*tab, true);
             }
             Send(id, "loading", {{flutter::EncodableValue("url"), flutter::EncodableValue(ToUtf8(uri.c_str()))}});
@@ -1609,11 +1643,12 @@ void BrowserWebPlugin::Wire(BrowserTab& tab) {
                       {flutter::EncodableValue("ms"), flutter::EncodableValue(ms)}});
               }
             }
-            // Fork: dark mode is applied once more after every page load,
-            // the same way switching it off and on did. Some sites (e.g.
-            // kinogrid.com) stayed light with only the early script.
+            // Fork: pages where dark mode is not running after loading get it
+            // now. Where it runs it is left alone (starting it again flashes).
             if (auto* t = Find(id); t && t->webview && success && !dark_script_.empty()) {
-              t->webview->ExecuteScript(dark_script_.c_str(), nullptr);
+              const std::wstring js =
+                  L"if(!(window.__plezyDark&&document.querySelector('style.darkreader'))){" + dark_script_ + L"}";
+              t->webview->ExecuteScript(js.c_str(), nullptr);
             }
             Send(id, "loaded",
                  {{flutter::EncodableValue("ok"), flutter::EncodableValue(success == TRUE)},

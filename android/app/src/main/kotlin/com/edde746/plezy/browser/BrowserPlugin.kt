@@ -119,6 +119,9 @@ class BrowserPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHand
     const val VIEW_TYPE = "plezy/browser_page"
     const val PLAYER_VIEW_TYPE = "plezy/plex_player"
     private const val PLAYER_TAB = -1
+
+    /** Dark Reader's page color. */
+    private const val DARK_PAGE = 0xFF181A1B.toInt()
     private const val PRIVATE_PROFILE = "Private"
     private const val BRIDGE = "plezyBridge"
 
@@ -260,6 +263,9 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
   private var tracking = 2
   private var popupSites = emptySet<String>()
   private var darkScript = ""
+
+  /** Sites that stay light in dark mode (without "www."). */
+  private var darkExcluded = emptyList<String>()
 
   @Volatile private var adblock = 0L
   @Volatile private var adblockEnabled = true
@@ -843,6 +849,16 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
     }
   }
 
+  /**
+   * The color behind the page, which shows until the page has drawn
+   * something: dark in dark mode, or pages start with a white flash.
+   */
+  private fun applyBackground(tab: Tab, url: String) {
+    val host = hostOf(url).removePrefix("www.")
+    val dark = documentStart && darkScript.isNotEmpty() && darkExcluded.none { host == it || host.endsWith(".$it") }
+    tab.webView?.setBackgroundColor(if (dark) DARK_PAGE else Color.WHITE)
+  }
+
   /** Mutes or unmutes the tab's media, in every frame (see MEDIA_SCRIPT). */
   private fun applyMute(tab: Tab) {
     val muted = if (tab.muted) "true" else "false"
@@ -1032,6 +1048,7 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
         // Back, forward and reloads skip shouldOverrideUrlLoading.
         if (url.startsWith("http") && tab.preparedFor != siteOf(hostOf(url))) preparePage(tab, url, runNow = true)
         else tab.pageUrl = url
+        applyBackground(tab, url)
         reportBlocked(tab, true)
         send(tab.id, "loading", mapOf("url" to url))
         sendState(tab)
@@ -1171,6 +1188,7 @@ document.addEventListener(t,e=>{if(muted&&t!=='volumechange'&&e.target&&'muted' 
     tab.webView = web
     installPrivacyScript(tab)
     installDarkScript(tab)
+    applyBackground(tab, tab.pageUrl)
     return web
   }
 
@@ -1755,8 +1773,10 @@ e.dispatchEvent(new Event('change',{bubbles:true}));}})"""
       }
       "setDarkScript" -> {
         darkScript = call.argument<String>("script") ?: ""
+        darkExcluded = call.argument<List<String>>("excluded") ?: emptyList()
         for (tab in tabs.values) {
           installDarkScript(tab)
+          applyBackground(tab, tab.pageUrl)
           val web = tab.webView ?: continue
           web.evaluateJavascript(
             darkScript.ifEmpty { "try{window.__plezyDark&&window.__plezyDark.disable();}catch(e){}" }, null,
