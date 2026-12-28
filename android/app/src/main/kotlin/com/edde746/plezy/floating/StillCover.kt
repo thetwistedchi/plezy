@@ -43,6 +43,24 @@ class StillCover(context: Context) : View(context) {
     if (rootView.width != picture.width || rootView.height != picture.height) return
     getLocationInWindow(at)
     canvas.drawBitmap(picture, -at[0].toFloat(), -at[1].toFloat(), null)
+    drawnOnce?.let { main.post(it) }
+    drawnOnce = null
+  }
+
+  private var drawnOnce: Runnable? = null
+
+  /** Runs [then] once this was drawn, or after [atMost] ms: a hidden window doesn't draw. */
+  fun onceDrawn(atMost: Long, then: () -> Unit) {
+    var waiting = true
+    val once = Runnable {
+      if (waiting) {
+        waiting = false
+        then()
+      }
+    }
+    drawnOnce = once
+    main.postDelayed(once, atMost)
+    invalidate()
   }
 
   /** Fades out and goes; [then] runs afterwards. */

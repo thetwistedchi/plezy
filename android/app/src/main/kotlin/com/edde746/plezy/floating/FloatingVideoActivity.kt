@@ -206,7 +206,15 @@ class FloatingVideoActivity : Activity() {
   override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
     super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
     Log.i(TAG, "Small: $isInPictureInPictureMode (${newConfig.screenWidthDp}x${newConfig.screenHeightDp} dp)")
-    if (done || isInPictureInPictureMode) return
+    if (done) return
+    if (isInPictureInPictureMode) {
+      // Back at full size this window would hide Plezy completely: Android
+      // then stops Plezy and shows its last picture of it while it starts
+      // again (its page flashed over the video). Behind a window that counts
+      // as see-through, Plezy goes on.
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setTranslucent(true)
+      return
+    }
     // The cross stops the screen, the full-size button doesn't. Some systems
     // stop it only after this call.
     main.postDelayed({

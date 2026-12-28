@@ -949,14 +949,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         final state = (message['s'] as num?)?.toInt() ?? -1;
         // Fork: paused by the change of windows, not by anyone here.
         if (state == 2 && _windowChanging) {
-          appLogger.d('YouTube: paused while changing windows, playing on');
+          appLogger.i('YouTube: paused while changing windows, playing on');
           _send({'cmd': 'play'});
         }
         setState(() => _state = state);
         _playerChanged();
         if (state == 1) _playCheck?.cancel();
         // Fork: paused: a waiting quality switch loads while nobody watches.
-        if (state == 2) _runAutoPending();
+        // Not in a pause that ends right away (see above).
+        if (state == 2 && !_windowChanging) _runAutoPending();
         _logStateForStalls(state);
         // Fork: higher priority only while it plays or buffers.
         unawaited(_host.setPlaybackBoost(_wantsBoost));
@@ -1636,7 +1637,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _autoFrom = from;
       _autoRaisedAt = DateTime.now();
       _autoExpectBuffering(const Duration(seconds: 6), why: 'after a quality change');
-      appLogger.d('YouTube auto quality: $_quality -> $raise (screen fits $target)');
+      appLogger.i('YouTube auto quality: $_quality -> $raise (screen fits $target)');
       _send({
         'cmd': 'frame',
         'msg': {'plezy': 'quality', 'q': raise},

@@ -65,6 +65,7 @@ object FloatingVideo {
    */
   const val ON_SCREEN_MS = 50L
   private const val HOST_TIMEOUT_MS = 1000L
+  private const val COVER_DRAWN_MS = 100L
 
   /** However long the way back takes, the page is not covered for longer. */
   private const val HOST_COVER_TIMEOUT_MS = 2500L
@@ -303,14 +304,20 @@ object FloatingVideo {
       // Closed, or taken back already.
       if (window !== activity) return@take
       expanding = true
-      if (taken != null) coverHost(taken)
-      bringHostToFront(activity)
-      listener?.invoke(if (failed) "failed" else "expand")
+      val goOn = {
+        if (window === activity) {
+          bringHostToFront(activity)
+          listener?.invoke(if (failed) "failed" else "expand")
+        }
+      }
+      // Plezy comes to the front with the picture on it, not with its page.
+      val cover = taken?.let { coverHost(it) }
+      if (cover != null) cover.onceDrawn(COVER_DRAWN_MS, goOn) else goOn()
     }
   }
 
-  private fun coverHost(taken: Bitmap) {
-    val content = host.get()?.takeUnless { it.isDestroyed }?.findViewById<ViewGroup>(android.R.id.content) ?: return
+  private fun coverHost(taken: Bitmap): StillCover? {
+    val content = host.get()?.takeUnless { it.isDestroyed }?.findViewById<ViewGroup>(android.R.id.content) ?: return null
     hostCover?.lift()
     val cover = StillCover(content.context).apply { picture = taken }
     hostCover = cover
@@ -319,6 +326,7 @@ object FloatingVideo {
       if (hostCover === cover) hostCover = null
       cover.lift()
     }, HOST_COVER_TIMEOUT_MS)
+    return cover
   }
 
   /** Closed with its cross, or by the system. */
