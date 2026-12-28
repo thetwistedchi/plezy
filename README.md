@@ -8,7 +8,7 @@
 
 An unofficial fork of [Plezy](https://github.com/edde746/plezy) for Windows and Android / Android TV. It keeps everything Plezy does and adds a retrowave look, ratings from the major movie sites, Plex's free movies and shows, a YouTube tab and a built-in browser.
 
-Current version: **1.7.1**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
+Current version: **1.7.2**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
 
 ## Download
 
@@ -67,7 +67,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 
 **Browser** (Windows; Android as a beta)
 - Tabs, bookmarks, private tabs, an ad and tracker blocker, Dark Reader and reader view.
-- Chrome extensions on Windows, and playing a page's video in the app's player.
+- Chrome extensions on Windows, also in private tabs, and playing a page's video in the app's player.
 - Downloading DRM-free videos from web pages, with quality, sound track and subtitles, saved as one MP4.
 
 **Music, audiobooks, audio dramas and podcasts**
