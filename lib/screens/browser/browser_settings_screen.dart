@@ -624,6 +624,22 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
   void _report(String? error) =>
       widget.onMessage(error == null ? RetroStrings.extensionAdded : '${RetroStrings.extensionFailed}: $error');
 
+  Future<void> _checkUpdates() async {
+    final found = await _extensions.checkUpdates(now: true);
+    if (found == null) widget.onMessage(RetroStrings.extensionUpdateFailed);
+    if (found == 0) widget.onMessage(RetroStrings.extensionUpdateNone);
+  }
+
+  /// Version, a waiting update, and what to know about it.
+  static String _about(BrowserExtension e) => [
+    if (e.version.isNotEmpty) RetroStrings.extensionVersion(e.version),
+    if (e.update case final update?)
+      update.permissions.isEmpty
+          ? RetroStrings.extensionUpdateReady(update.version)
+          : RetroStrings.extensionUpdateAsks(update.version, update.permissions.join(', ')),
+    if (e.id == BrowserExtensions.protonVpnId) RetroStrings.protonVpnHint,
+  ].join('\n');
+
   Future<void> _addFile() async {
     final picked = await FilePickerService.instance.pickFiles(
       type: FileType.custom,
@@ -662,11 +678,11 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
           children: [
             ListTile(title: Text(RetroStrings.extensions), subtitle: Text(RetroStrings.extensionsHint)),
             // The engine's built-in extensions (nothing to open) stay out.
-            for (final e in items.where((e) => e.openUrl != null))
+            for (final e in items.where((e) => e.openUrl != null)) ...[
               ListTile(
                 leading: const BrowserIcon(Symbols.extension_rounded, size: 20),
                 title: Text(e.name),
-                subtitle: e.id == BrowserExtensions.protonVpnId ? Text(RetroStrings.protonVpnHint) : null,
+                subtitle: Text(_about(e)),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -686,6 +702,29 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
                   ],
                 ),
               ),
+              if (e.update != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 56, bottom: 4),
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        final error = await _extensions.installUpdate(e.id);
+                        if (error != null) widget.onMessage('${RetroStrings.extensionFailed}: $error');
+                      },
+                      child: Text(RetroStrings.extensionUpdateNow),
+                    ),
+                  ),
+                ),
+              SwitchListTile(
+                dense: true,
+                contentPadding: const EdgeInsetsDirectional.only(start: 56, end: 16),
+                title: Text(RetroStrings.extensionInPrivate),
+                subtitle: Text(RetroStrings.extensionInPrivateHint),
+                value: e.inPrivate,
+                onChanged: e.enabled ? (v) => unawaited(_extensions.setInPrivate(e.id, v)) : null,
+              ),
+            ],
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Wrap(
@@ -699,6 +738,13 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
                     onPressed: () => unawaited(_addFolder()),
                     child: Text(RetroStrings.addExtensionFolder),
                   ),
+                  if (items.any((e) => e.openUrl != null))
+                    OutlinedButton(
+                      onPressed: _extensions.checking ? null : () => unawaited(_checkUpdates()),
+                      child: Text(
+                        _extensions.checking ? RetroStrings.extensionUpdateChecking : RetroStrings.extensionUpdateCheck,
+                      ),
+                    ),
                 ],
               ),
             ),

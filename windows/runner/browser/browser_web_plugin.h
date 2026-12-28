@@ -57,6 +57,8 @@ struct BrowserTab {
   std::wstring last_link;
   ULONGLONG link_at = 0;
   bool in_private = false;
+  // A private tab in the profile extensions run in (see PreparePrivate).
+  bool own_profile = false;
   // Ad blocking: the page the tab shows (UTF-8), requests blocked on it, its
   // per-page script, generic hiding exceptions, hosts let through once.
   std::string page_url;
@@ -100,7 +102,7 @@ class BrowserWebPlugin : public flutter::Plugin {
 
   void HandleMethodCall(const flutter::MethodCall<flutter::EncodableValue>& call, Result result);
   void Initialize(const flutter::EncodableMap& args, Result result);
-  void CreateTab(int id, const std::wstring& url, bool in_private, Result result);
+  void CreateTab(int id, const std::wstring& url, bool in_private, bool with_extensions, Result result);
   void ApplyTracking(BrowserTab& tab);
   void WatchDownload(int request);
   void SendDownload(int request, const char* state);
@@ -156,7 +158,42 @@ class BrowserWebPlugin : public flutter::Plugin {
   HWND popup_host_ = nullptr;
   Microsoft::WRL::ComPtr<ICoreWebView2Controller> popup_controller_;
   int popup_generation_ = 0;
-  void OpenExtensionPopup(const std::wstring& url, Result result);
+  // Fork: private tabs with extensions. InPrivate can't run them (there is
+  // no way to allow it), so these tabs use a profile of their own that is
+  // cleared before the first and after the last of them.
+  struct PrivateExtension {
+    std::string id;
+    std::wstring folder;  // Empty: not allowed (any more).
+    bool enabled = true;
+    // Already installed there from this very folder: left running, so that a
+    // VPN covers the first page too.
+    bool current = false;
+    bool present = false;
+  };
+  std::vector<PrivateExtension> private_extensions_;
+  bool private_ready_ = false;
+  bool private_busy_ = false;
+  // Counts preparing and clearing, so a late answer to an earlier one is
+  // told apart.
+  int private_run_ = 0;
+  bool disposing_ = false;
+  // Views waiting for the profile, with what to do then.
+  std::vector<std::pair<Microsoft::WRL::ComPtr<ICoreWebView2>, std::function<void()>>> private_waiters_;
+  // The last private tab (or a hidden view), kept while its profile is
+  // cleared.
+  HWND wiping_host_ = nullptr;
+  Microsoft::WRL::ComPtr<ICoreWebView2Controller> wiping_controller_;
+  void PreparePrivate(ICoreWebView2* webview, std::function<void()> then);
+  void PreparePrivateNow();
+  void InstallPrivateExtensions(Microsoft::WRL::ComPtr<ICoreWebView2Profile7> profile, int run);
+  void PrivateReady(bool ok, int run);
+  void RemoveDisallowed(Microsoft::WRL::ComPtr<ICoreWebView2Profile7> profile, std::function<void()> then);
+  void WipePrivate(HWND host, Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller);
+  void WipeNow(int run);
+  void WipeDone(int run, bool ok);
+  void ClearPrivate();
+  void EndWipe();
+  void OpenExtensionPopup(const std::wstring& url, bool in_private, Result result);
   void PlaceExtensionPopup(RECT rect);
   void CloseExtensionPopup();
   std::vector<std::pair<ProfileAction, std::function<void(const std::string&)>>> profile_waiters_;

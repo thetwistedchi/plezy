@@ -937,9 +937,43 @@ class RetroStrings {
   static String get addProtonPass => _t('Add Proton Pass', 'Proton Pass hinzufügen');
   static String get addProtonVpn => _t('Add Proton VPN', 'Proton VPN hinzufügen');
   static String get protonVpnHint => _t(
-    'Covers websites only: video downloads, the YouTube tab and your media servers don\'t use it. Don\'t rely on it in private tabs.',
-    'Gilt nur für Webseiten: Video-Downloads, der YouTube-Tab und deine Medienserver nutzen es nicht. In privaten Tabs nicht darauf verlassen.',
+    'Covers websites only: video downloads, the YouTube tab and your media servers don\'t use it.',
+    'Gilt nur für Webseiten: Video-Downloads, der YouTube-Tab und deine Medienserver nutzen es nicht.',
   );
+  static String extensionVersion(String version) => _t('Version $version', 'Version $version');
+  static String get extensionInPrivate => _t('Also in private tabs', 'Auch in privaten Tabs');
+  static String get extensionInPrivateHint => _t(
+    'With a sign-in of its own there. Private tabs then use their own profile, which Plezy clears when the last one closes. Applies once no private tab is open.',
+    'Mit eigener Anmeldung dort. Private Tabs nutzen dann ein eigenes Profil, das Plezy leert, sobald der letzte geschlossen wird. Gilt, sobald kein privater Tab offen ist.',
+  );
+  static String get noExtensionsInPrivate => _t(
+    'No extension runs in private tabs. You can allow them in the browser settings.',
+    'In privaten Tabs läuft keine Erweiterung. Erlauben kannst du sie in den Browser-Einstellungen.',
+  );
+  static String privateTabExtensions(String names) => _t(
+    'These extensions run in private tabs: $names. Cookies, history and site data are deleted when the last private tab closes, or at the next start if Plezy ends first. Downloads and bookmarks stay.',
+    'Diese Erweiterungen laufen in privaten Tabs: $names. Cookies, Verlauf und Websitedaten werden gelöscht, sobald der letzte private Tab geschlossen wird, oder beim nächsten Start, falls Plezy vorher beendet wird. Downloads und Lesezeichen bleiben.',
+  );
+  static String get privateTabNoVpn => _t(
+    'Proton VPN does not cover private tabs. You can allow it there in the browser settings.',
+    'Proton VPN gilt nicht für private Tabs. Du kannst es dort in den Browser-Einstellungen erlauben.',
+  );
+  static String get privateExtensionsFailed =>
+      _t('An extension did not start in private tabs', 'Eine Erweiterung ist in privaten Tabs nicht gestartet');
+  static String extensionUpdateReady(String version) => _t(
+    'Version $version installs when the browser next starts',
+    'Version $version wird beim nächsten Start des Browsers installiert',
+  );
+  static String extensionUpdateAsks(String version, String permissions) => _t(
+    'Version $version asks for more access: $permissions',
+    'Version $version verlangt weitere Zugriffe: $permissions',
+  );
+  static String get extensionUpdateNow => _t('Update now', 'Jetzt aktualisieren');
+  static String get extensionUpdateCheck => _t('Check for updates', 'Nach Updates suchen');
+  static String get extensionUpdateChecking => _t('Checking…', 'Suche läuft…');
+  static String get extensionUpdateNone => _t('All extensions are up to date', 'Alle Erweiterungen sind aktuell');
+  static String get extensionUpdateFailed =>
+      _t('The Chrome Web Store did not answer', 'Der Chrome Web Store hat nicht geantwortet');
   static String get addExtensionFile => _t('Add .crx / .zip file', '.crx- / .zip-Datei hinzufügen');
   static String get addExtensionFolder => _t('Add unpacked folder', 'Entpackten Ordner hinzufügen');
   static String get removeExtension => _t('Remove extension', 'Erweiterung entfernen');

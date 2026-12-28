@@ -190,6 +190,9 @@ document.addEventListener('DOMContentLoaded',()=>{queue();const o=new ResizeObse
 o.observe(document.documentElement);if(document.body)o.observe(document.body);});
 })();)JS";
 
+// The profile of private tabs with extensions.
+constexpr wchar_t kPrivateProfile[] = L"PrivateTabs";
+
 constexpr wchar_t kLinkPrefix[] = L"plezy-link:";
 constexpr wchar_t kPopupSizePrefix[] = L"plezy-size:";
 constexpr wchar_t kCosmeticPrefix[] = L"plezy-cosm:";
@@ -832,7 +835,38 @@ void BrowserWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
 
   const int id = GetInt(args, "id");
   if (method == "extensionPopupOpen") {
-    OpenExtensionPopup(ToWide(GetString(args, "url").value_or("")), std::move(result));
+    OpenExtensionPopup(ToWide(GetString(args, "url").value_or("")), GetBool(args, "private", false), std::move(result));
+    return;
+  }
+  if (method == "extensionsInPrivate") {
+    private_extensions_.clear();
+    const auto it = args.find(flutter::EncodableValue("extensions"));
+    if (it != args.end() && std::holds_alternative<flutter::EncodableList>(it->second)) {
+      for (const auto& v : std::get<flutter::EncodableList>(it->second)) {
+        if (!std::holds_alternative<flutter::EncodableMap>(v)) continue;
+        const auto& entry = std::get<flutter::EncodableMap>(v);
+        private_extensions_.push_back(
+            {GetString(entry, "id").value_or(""), ToWide(GetString(entry, "folder").value_or("")),
+             GetBool(entry, "enabled", true), GetBool(entry, "current", false)});
+      }
+    }
+    // Open private tabs keep what they started with.
+    const bool in_use =
+        std::any_of(tabs_.begin(), tabs_.end(), [](const auto& tab) { return tab.second->own_profile; });
+    if (!in_use) private_ready_ = false;
+    result->Success();
+    return;
+  }
+  if (method == "privateClear") {
+    ClearPrivate();
+    result->Success();
+    return;
+  }
+  if (method == "engineVersion") {
+    std::string version;
+    LPWSTR text = nullptr;
+    if (environment_ && SUCCEEDED(environment_->get_BrowserVersionString(&text))) version = TakeString(text);
+    result->Success(flutter::EncodableValue(version));
     return;
   }
   if (method == "extensionPopupPlace") {
@@ -852,7 +886,8 @@ void BrowserWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
     return;
   }
   if (method == "createTab") {
-    CreateTab(id, ToWide(GetString(args, "url").value_or("")), GetBool(args, "private", false), std::move(result));
+    CreateTab(id, ToWide(GetString(args, "url").value_or("")), GetBool(args, "private", false),
+              GetBool(args, "extensions", false), std::move(result));
     return;
   }
   if (method == "closeTab") {
@@ -977,7 +1012,8 @@ void BrowserWebPlugin::Initialize(const flutter::EncodableMap& args, Result resu
   if (FAILED(hr)) finish(false, "WebView2 runtime not available");
 }
 
-void BrowserWebPlugin::CreateTab(int id, const std::wstring& url, bool in_private, Result result) {
+void BrowserWebPlugin::CreateTab(int id, const std::wstring& url, bool in_private, bool with_extensions,
+                                 Result result) {
   if (!environment_) {
     result->Error("NOT_READY", "Browser not initialized");
     return;
@@ -989,6 +1025,8 @@ void BrowserWebPlugin::CreateTab(int id, const std::wstring& url, bool in_privat
   auto tab = std::make_unique<BrowserTab>();
   tab->id = id;
   tab->in_private = in_private;
+  const bool own_profile = in_private && with_extensions;
+  tab->own_profile = own_profile;
   const HWND view = registrar_->GetView()->GetNativeWindow();
   tab->host = ::CreateWindowExW(
       WS_EX_NOPARENTNOTIFY, L"STATIC", L"", kHostStyle, 0, 0, 16, 16, view, nullptr, ::GetModuleHandle(nullptr), nullptr);
@@ -1003,7 +1041,8 @@ void BrowserWebPlugin::CreateTab(int id, const std::wstring& url, bool in_privat
   auto shared = std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>>(std::move(result));
   const int generation = generation_;
   auto handler = Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-      [this, id, generation, url, shared](HRESULT controller_result, ICoreWebView2Controller* controller) -> HRESULT {
+      [this, id, generation, url, own_profile, shared](HRESULT controller_result,
+                                                       ICoreWebView2Controller* controller) -> HRESULT {
         BrowserTab* tab = Find(id);
         if (generation != generation_ || !tab) {
           if (controller) controller->Close();
@@ -1045,23 +1084,32 @@ void BrowserWebPlugin::CreateTab(int id, const std::wstring& url, bool in_privat
         // Fork: the first page waits for the dark mode script; navigated
         // right away it often loaded before the script was in place (white
         // page until dark mode was switched off and on).
-        InstallDarkScript(*tab, [this, id, url]() {
+        const auto load = [this, id, url]() {
           BrowserTab* t = Find(id);
           if (t && t->webview && !url.empty() && !t->navigated) t->webview->Navigate(url.c_str());
+        };
+        InstallDarkScript(*tab, [this, id, own_profile, load]() {
+          BrowserTab* t = Find(id);
+          if (own_profile && t && t->webview) {
+            PreparePrivate(t->webview.Get(), load);
+          } else {
+            load();
+          }
         });
         shared->Success(flutter::EncodableValue(true));
         return S_OK;
       });
 
   // Private tabs share one InPrivate profile: nothing of them is kept after
-  // the last private tab closes.
+  // the last private tab closes. With extensions it is an ordinary profile
+  // that Plezy clears itself.
   HRESULT hr = E_FAIL;
   ComPtr<ICoreWebView2Environment10> environment10;
   ComPtr<ICoreWebView2ControllerOptions> options;
   if (in_private && SUCCEEDED(environment_.As(&environment10)) &&
       SUCCEEDED(environment10->CreateCoreWebView2ControllerOptions(&options)) && options) {
-    options->put_IsInPrivateModeEnabled(TRUE);
-    options->put_ProfileName(L"Private");
+    options->put_IsInPrivateModeEnabled(own_profile ? FALSE : TRUE);
+    options->put_ProfileName(own_profile ? kPrivateProfile : L"Private");
     hr = environment10->CreateCoreWebView2ControllerWithOptions(raw->host, options.Get(), handler.Get());
   } else if (!in_private) {
     hr = environment_->CreateCoreWebView2Controller(raw->host, handler.Get());
@@ -1271,7 +1319,7 @@ void BrowserWebPlugin::MarkOfTheWeb(ICoreWebView2DownloadOperation* operation) {
 
 // Loads the popup out of sight and tiny, so its content tells how much room
 // it needs (kPopupSizeScript); PlaceExtensionPopup then shows it.
-void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, Result result) {
+void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, bool in_private, Result result) {
   CloseExtensionPopup();
   if (!environment_) {
     result->Error("NOT_READY", "Browser not initialized");
@@ -1293,89 +1341,114 @@ void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, Result result
   }
   const int generation = ++popup_generation_;
   auto shared = std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>>(std::move(result));
-  const HRESULT hr = environment_->CreateCoreWebView2Controller(
-      popup_host_,
-      Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-          [this, generation, url, shared](HRESULT created, ICoreWebView2Controller* controller) -> HRESULT {
-            if (generation != popup_generation_ || FAILED(created) || !controller) {
-              if (controller) controller->Close();
-              shared->Error("CREATE_FAILED", "The extension window could not start");
-              return S_OK;
+  const auto ready = Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+      [this, generation, url, in_private, shared](HRESULT created, ICoreWebView2Controller* controller) -> HRESULT {
+        if (generation != popup_generation_ || FAILED(created) || !controller) {
+          if (controller) controller->Close();
+          shared->Error("CREATE_FAILED", "The extension window could not start");
+          return S_OK;
+        }
+        popup_controller_ = controller;
+        // Dark while the extension loads, not white.
+        ComPtr<ICoreWebView2Controller2> controller2;
+        if (SUCCEEDED(popup_controller_.As(&controller2))) {
+          controller2->put_DefaultBackgroundColor(COREWEBVIEW2_COLOR{255, 0x22, 0x1A, 0x55});
+        }
+        RECT room{};
+        ::GetClientRect(popup_host_, &room);
+        popup_controller_->put_Bounds(room);
+        popup_controller_->put_IsVisible(TRUE);
+        ComPtr<ICoreWebView2> webview;
+        popup_controller_->get_CoreWebView2(&webview);
+        if (webview) {
+          ComPtr<ICoreWebView2Settings> settings;
+          if (SUCCEEDED(webview->get_Settings(&settings))) settings->put_AreDevToolsEnabled(FALSE);
+          // The extension closes its window itself (window.close()).
+          EventRegistrationToken token{};
+          webview->add_WindowCloseRequested(
+              Callback<ICoreWebView2WindowCloseRequestedEventHandler>(
+                  [this, generation](ICoreWebView2*, IUnknown*) -> HRESULT {
+                    if (generation != popup_generation_) return S_OK;
+                    // Closed by the app in reply (not inside this event).
+                    Send(0, "extensionPopupClosed");
+                    return S_OK;
+                  })
+                  .Get(),
+              &token);
+          // Links the extension opens go to a tab.
+          webview->add_NewWindowRequested(
+              Callback<ICoreWebView2NewWindowRequestedEventHandler>(
+                  [this, in_private](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
+                    LPWSTR raw = nullptr;
+                    args->get_Uri(&raw);
+                    const std::string uri = TakeString(raw);
+                    args->put_Handled(TRUE);
+                    Send(0, "extensionOpenTab",
+                         {{flutter::EncodableValue("url"), flutter::EncodableValue(uri)},
+                          {flutter::EncodableValue("private"), flutter::EncodableValue(in_private)}});
+                    return S_OK;
+                  })
+                  .Get(),
+              &token);
+          webview->add_WebMessageReceived(
+              Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+                  [this, generation](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
+                    if (generation != popup_generation_) return S_OK;
+                    LPWSTR raw = nullptr;
+                    if (FAILED(args->TryGetWebMessageAsString(&raw)) || !raw) return S_OK;
+                    const std::wstring message = raw;
+                    ::CoTaskMemFree(raw);
+                    const std::wstring prefix = kPopupSizePrefix;
+                    if (message.size() > 100 || !StartsWith(message, prefix)) return S_OK;
+                    Send(0, "extensionPopupSize",
+                         {{flutter::EncodableValue("size"),
+                           flutter::EncodableValue(ToUtf8(message.substr(prefix.size()).c_str()))}});
+                    return S_OK;
+                  })
+                  .Get(),
+              &token);
+          // The page loads once the script is in place, and in a private tab
+          // once the extension is.
+          const auto load = [this, generation, url, in_private]() {
+            if (generation != popup_generation_ || !popup_controller_) return;
+            ComPtr<ICoreWebView2> page;
+            popup_controller_->get_CoreWebView2(&page);
+            if (!page) return;
+            if (!in_private) {
+              page->Navigate(url.c_str());
+              return;
             }
-            popup_controller_ = controller;
-            // Dark while the extension loads, not white.
-            ComPtr<ICoreWebView2Controller2> controller2;
-            if (SUCCEEDED(popup_controller_.As(&controller2))) {
-              controller2->put_DefaultBackgroundColor(COREWEBVIEW2_COLOR{255, 0x22, 0x1A, 0x55});
-            }
-            RECT room{};
-            ::GetClientRect(popup_host_, &room);
-            popup_controller_->put_Bounds(room);
-            popup_controller_->put_IsVisible(TRUE);
-            ComPtr<ICoreWebView2> webview;
-            popup_controller_->get_CoreWebView2(&webview);
-            if (webview) {
-              ComPtr<ICoreWebView2Settings> settings;
-              if (SUCCEEDED(webview->get_Settings(&settings))) settings->put_AreDevToolsEnabled(FALSE);
-              // The extension closes its window itself (window.close()).
-              EventRegistrationToken token{};
-              webview->add_WindowCloseRequested(
-                  Callback<ICoreWebView2WindowCloseRequestedEventHandler>(
-                      [this, generation](ICoreWebView2*, IUnknown*) -> HRESULT {
-                        if (generation != popup_generation_) return S_OK;
-                        // Closed by the app in reply (not inside this event).
-                        Send(0, "extensionPopupClosed");
-                        return S_OK;
-                      })
-                      .Get(),
-                  &token);
-              // Links the extension opens go to a tab.
-              webview->add_NewWindowRequested(
-                  Callback<ICoreWebView2NewWindowRequestedEventHandler>(
-                      [this](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
-                        LPWSTR raw = nullptr;
-                        args->get_Uri(&raw);
-                        const std::string uri = TakeString(raw);
-                        args->put_Handled(TRUE);
-                        Send(0, "extensionOpenTab", {{flutter::EncodableValue("url"), flutter::EncodableValue(uri)}});
-                        return S_OK;
-                      })
-                      .Get(),
-                  &token);
-              webview->add_WebMessageReceived(
-                  Callback<ICoreWebView2WebMessageReceivedEventHandler>(
-                      [this, generation](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
-                        if (generation != popup_generation_) return S_OK;
-                        LPWSTR raw = nullptr;
-                        if (FAILED(args->TryGetWebMessageAsString(&raw)) || !raw) return S_OK;
-                        const std::wstring message = raw;
-                        ::CoTaskMemFree(raw);
-                        const std::wstring prefix = kPopupSizePrefix;
-                        if (message.size() > 100 || !StartsWith(message, prefix)) return S_OK;
-                        Send(0, "extensionPopupSize",
-                             {{flutter::EncodableValue("size"),
-                               flutter::EncodableValue(ToUtf8(message.substr(prefix.size()).c_str()))}});
-                        return S_OK;
-                      })
-                      .Get(),
-                  &token);
-              // The page loads once the script is in place.
-              const HRESULT added = webview->AddScriptToExecuteOnDocumentCreated(
-                  kPopupSizeScript, Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
-                                        [this, generation, url](HRESULT, LPCWSTR) -> HRESULT {
-                                          if (generation != popup_generation_ || !popup_controller_) return S_OK;
-                                          ComPtr<ICoreWebView2> page;
-                                          popup_controller_->get_CoreWebView2(&page);
-                                          if (page) page->Navigate(url.c_str());
-                                          return S_OK;
-                                        })
-                                        .Get());
-              if (FAILED(added)) webview->Navigate(url.c_str());
-            }
-            shared->Success();
-            return S_OK;
-          })
-          .Get());
+            PreparePrivate(page.Get(), [this, generation, url]() {
+              if (generation != popup_generation_ || !popup_controller_) return;
+              ComPtr<ICoreWebView2> target;
+              popup_controller_->get_CoreWebView2(&target);
+              if (target) target->Navigate(url.c_str());
+            });
+          };
+          const HRESULT added = webview->AddScriptToExecuteOnDocumentCreated(
+              kPopupSizeScript, Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
+                                    [load](HRESULT, LPCWSTR) -> HRESULT {
+                                      load();
+                                      return S_OK;
+                                    })
+                                    .Get());
+          if (FAILED(added)) load();
+        }
+        shared->Success();
+        return S_OK;
+      });
+  // In a private tab it is the extension running there, with its own sign-in.
+  HRESULT hr = E_FAIL;
+  ComPtr<ICoreWebView2Environment10> environment10;
+  ComPtr<ICoreWebView2ControllerOptions> options;
+  if (!in_private) {
+    hr = environment_->CreateCoreWebView2Controller(popup_host_, ready.Get());
+  } else if (SUCCEEDED(environment_.As(&environment10)) &&
+             SUCCEEDED(environment10->CreateCoreWebView2ControllerOptions(&options)) && options) {
+    options->put_IsInPrivateModeEnabled(FALSE);
+    options->put_ProfileName(kPrivateProfile);
+    hr = environment10->CreateCoreWebView2ControllerWithOptions(popup_host_, options.Get(), ready.Get());
+  }
   if (FAILED(hr)) {
     CloseExtensionPopup();
     shared->Error("CREATE_FAILED", "The extension window could not start");
@@ -1473,6 +1546,249 @@ void BrowserWebPlugin::WithProfile(ProfileAction action, std::function<void(cons
     auto waiters = std::move(profile_waiters_);
     profile_waiters_.clear();
     for (auto& w : waiters) w.second("Could not start the browser for extensions");
+  }
+}
+
+// Runs [then] once the private profile is empty and has its extensions. The
+// first view of it gets it ready, the others wait along.
+void BrowserWebPlugin::PreparePrivate(ICoreWebView2* webview, std::function<void()> then) {
+  if (private_ready_) {
+    then();
+    return;
+  }
+  private_waiters_.emplace_back(webview, std::move(then));
+  PreparePrivateNow();
+}
+
+void BrowserWebPlugin::PreparePrivateNow() {
+  if (private_busy_ || private_ready_ || private_waiters_.empty()) return;
+  ComPtr<ICoreWebView2Profile2> profile2;
+  ComPtr<ICoreWebView2Profile7> profile7;
+  for (const auto& [webview, then] : private_waiters_) {
+    // A view closed meanwhile no longer answers.
+    ComPtr<ICoreWebView2_13> webview13;
+    ComPtr<ICoreWebView2Profile> profile;
+    if (webview && SUCCEEDED(webview.As(&webview13)) && SUCCEEDED(webview13->get_Profile(&profile)) && profile &&
+        SUCCEEDED(profile.As(&profile2)) && SUCCEEDED(profile.As(&profile7))) {
+      break;
+    }
+    profile2.Reset();
+    profile7.Reset();
+  }
+  private_busy_ = true;
+  const int run = ++private_run_;
+  if (!profile2 || !profile7) {
+    PrivateReady(false, run);
+    return;
+  }
+  // Whatever an app that ended early left behind.
+  const HRESULT hr = profile2->ClearBrowsingDataAll(
+      Callback<ICoreWebView2ClearBrowsingDataCompletedHandler>([this, run, profile7](HRESULT) -> HRESULT {
+        InstallPrivateExtensions(profile7, run);
+        return S_OK;
+      }).Get());
+  if (FAILED(hr)) InstallPrivateExtensions(profile7, run);
+}
+
+// Takes extensions no longer allowed in private tabs out of their profile,
+// with their data; those only switched off are switched off there too.
+void BrowserWebPlugin::RemoveDisallowed(ComPtr<ICoreWebView2Profile7> profile, std::function<void()> then) {
+  const HRESULT hr = profile->GetBrowserExtensions(
+      Callback<ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler>(
+          [this, then](HRESULT, ICoreWebView2BrowserExtensionList* list) -> HRESULT {
+            // One for this loop, so that it can't end before all are asked.
+            auto left = std::make_shared<int>(1);
+            const auto done = [left, then]() {
+              if (--*left == 0) then();
+            };
+            for (auto& known : private_extensions_) known.present = false;
+            UINT count = 0;
+            if (list) list->get_Count(&count);
+            for (UINT i = 0; i < count; ++i) {
+              ComPtr<ICoreWebView2BrowserExtension> extension;
+              if (FAILED(list->GetValueAtIndex(i, &extension)) || !extension) continue;
+              LPWSTR text = nullptr;
+              extension->get_Id(&text);
+              const std::string id = TakeString(text);
+              BOOL running = FALSE;
+              extension->get_IsEnabled(&running);
+              for (auto& known : private_extensions_) {
+                if (known.id != id) continue;
+                known.present = running == TRUE;
+                HRESULT asked = E_FAIL;
+                ++*left;
+                if (known.folder.empty()) {
+                  asked = extension->Remove(
+                      Callback<ICoreWebView2BrowserExtensionRemoveCompletedHandler>([done](HRESULT) -> HRESULT {
+                        done();
+                        return S_OK;
+                      }).Get());
+                } else if (!known.enabled) {
+                  asked = extension->Enable(
+                      FALSE, Callback<ICoreWebView2BrowserExtensionEnableCompletedHandler>([done](HRESULT) -> HRESULT {
+                               done();
+                               return S_OK;
+                             }).Get());
+                }
+                if (FAILED(asked)) done();
+              }
+            }
+            done();
+            return S_OK;
+          })
+          .Get());
+  if (FAILED(hr)) then();
+}
+
+void BrowserWebPlugin::InstallPrivateExtensions(ComPtr<ICoreWebView2Profile7> profile, int run) {
+  if (run != private_run_) return;
+  RemoveDisallowed(profile, [this, profile, run]() {
+    if (run != private_run_) return;
+    // New ones, and those updated since (they keep their data).
+    std::vector<std::wstring> folders;
+    for (const auto& known : private_extensions_) {
+      if (!known.folder.empty() && known.enabled && !(known.current && known.present)) folders.push_back(known.folder);
+    }
+    if (folders.empty()) {
+      PrivateReady(true, run);
+      return;
+    }
+    auto left = std::make_shared<size_t>(folders.size());
+    auto ok = std::make_shared<bool>(true);
+    const auto done = [this, run, left, ok](HRESULT added) {
+      if (FAILED(added)) *ok = false;
+      if (--*left == 0) PrivateReady(*ok, run);
+    };
+    for (const auto& folder : folders) {
+      const HRESULT started = profile->AddBrowserExtension(
+          folder.c_str(), Callback<ICoreWebView2ProfileAddBrowserExtensionCompletedHandler>(
+                              [done](HRESULT added, ICoreWebView2BrowserExtension*) -> HRESULT {
+                                done(added);
+                                return S_OK;
+                              })
+                              .Get());
+      if (FAILED(started)) done(started);
+    }
+  });
+}
+
+void BrowserWebPlugin::PrivateReady(bool ok, int run) {
+  if (run != private_run_) return;
+  private_busy_ = false;
+  private_ready_ = true;
+  // The pages load either way; the app tells when an extension is missing.
+  Send(0, ok ? "privateExtensionsReady" : "privateExtensionsFailed");
+  auto waiters = std::move(private_waiters_);
+  private_waiters_.clear();
+  for (auto& [webview, then] : waiters) then();
+}
+
+// Clears the private profile through its last tab. The page goes first, so
+// it can't store anything afterwards.
+void BrowserWebPlugin::WipePrivate(HWND host, ComPtr<ICoreWebView2Controller> controller) {
+  EndWipe();
+  private_ready_ = false;
+  private_busy_ = true;
+  const int run = ++private_run_;
+  wiping_host_ = host;
+  wiping_controller_ = controller;
+  ::ShowWindow(host, SW_HIDE);
+  controller->put_IsVisible(FALSE);
+  ComPtr<ICoreWebView2> webview;
+  controller->get_CoreWebView2(&webview);
+  if (!webview) {
+    WipeDone(run, false);
+    return;
+  }
+  EventRegistrationToken token{};
+  webview->add_NavigationCompleted(
+      Callback<ICoreWebView2NavigationCompletedEventHandler>(
+          [this, run](ICoreWebView2* sender, ICoreWebView2NavigationCompletedEventArgs*) -> HRESULT {
+            // The page before may still report its own (cancelled) end.
+            LPWSTR raw = nullptr;
+            sender->get_Source(&raw);
+            if (TakeString(raw) == "about:blank") WipeNow(run);
+            return S_OK;
+          })
+          .Get(),
+      &token);
+  if (FAILED(webview->Navigate(L"about:blank"))) WipeNow(run);
+}
+
+void BrowserWebPlugin::WipeNow(int run) {
+  if (run != private_run_ || !wiping_controller_) return;
+  ComPtr<ICoreWebView2> webview;
+  ComPtr<ICoreWebView2_13> webview13;
+  ComPtr<ICoreWebView2Profile> profile;
+  ComPtr<ICoreWebView2Profile2> profile2;
+  ComPtr<ICoreWebView2Profile7> profile7;
+  wiping_controller_->get_CoreWebView2(&webview);
+  if (!webview || FAILED(webview.As(&webview13)) || FAILED(webview13->get_Profile(&profile)) || !profile ||
+      FAILED(profile.As(&profile2)) || FAILED(profile.As(&profile7)) ||
+      FAILED(profile2->ClearBrowsingDataAll(
+          Callback<ICoreWebView2ClearBrowsingDataCompletedHandler>([this, run, profile7](HRESULT cleared) -> HRESULT {
+            const bool ok = SUCCEEDED(cleared);
+            RemoveDisallowed(profile7, [this, run, ok]() { WipeDone(run, ok); });
+            return S_OK;
+          }).Get()))) {
+    WipeDone(run, false);
+  }
+}
+
+// Clears what private tabs left when the app ended before they closed.
+void BrowserWebPlugin::ClearPrivate() {
+  const bool in_use = std::any_of(tabs_.begin(), tabs_.end(), [](const auto& tab) { return tab.second->own_profile; });
+  ComPtr<ICoreWebView2Environment10> environment10;
+  ComPtr<ICoreWebView2ControllerOptions> options;
+  if (in_use || private_busy_ || !environment_ || FAILED(environment_.As(&environment10)) ||
+      FAILED(environment10->CreateCoreWebView2ControllerOptions(&options)) || !options) {
+    return;
+  }
+  options->put_IsInPrivateModeEnabled(FALSE);
+  options->put_ProfileName(kPrivateProfile);
+  private_busy_ = true;
+  private_ready_ = false;
+  const int run = ++private_run_;
+  const HWND view = registrar_->GetView()->GetNativeWindow();
+  const HWND host = ::CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"STATIC", L"", kHostStyle, 0, 0, 1, 1, view, nullptr,
+                                      ::GetModuleHandle(nullptr), nullptr);
+  const HRESULT hr = environment10->CreateCoreWebView2ControllerWithOptions(
+      host, options.Get(),
+      Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+          [this, run, host](HRESULT created, ICoreWebView2Controller* controller) -> HRESULT {
+            if (run != private_run_ || FAILED(created) || !controller) {
+              if (controller) controller->Close();
+              ::DestroyWindow(host);
+              WipeDone(run, false);
+              return S_OK;
+            }
+            WipePrivate(host, controller);
+            return S_OK;
+          })
+          .Get());
+  if (FAILED(hr)) {
+    ::DestroyWindow(host);
+    WipeDone(run, false);
+  }
+}
+
+void BrowserWebPlugin::WipeDone(int run, bool ok) {
+  if (run != private_run_) return;
+  EndWipe();
+  private_busy_ = false;
+  if (ok) Send(0, "privateCleared");
+  // Private tabs opened meanwhile.
+  PreparePrivateNow();
+}
+
+void BrowserWebPlugin::EndWipe() {
+  if (wiping_controller_) {
+    wiping_controller_->Close();
+    wiping_controller_.Reset();
+  }
+  if (wiping_host_) {
+    ::DestroyWindow(wiping_host_);
+    wiping_host_ = nullptr;
   }
 }
 
@@ -2183,7 +2499,19 @@ void BrowserWebPlugin::CloseTab(int id) {
   if (tab.controller) {
     tab.controller->remove_AcceleratorKeyPressed(tab.accelerator_token);
     tab.controller->remove_GotFocus(tab.focus_token);
-    tab.controller->Close();
+    // Fork: the last private tab with extensions clears its profile.
+    const bool last_private = tab.own_profile && std::none_of(tabs_.begin(), tabs_.end(), [id](const auto& other) {
+      return other.first != id && other.second->own_profile;
+    });
+    if (last_private && environment_ && !disposing_) {
+      WipePrivate(tab.host, tab.controller);
+      tab.host = nullptr;
+    } else {
+      tab.controller->Close();
+    }
+  } else if (tab.own_profile && !private_busy_) {
+    // Closed before it had a view: the next one starts with a clean profile.
+    private_ready_ = false;
   }
   tab.webview.Reset();
   tab.controller.Reset();
@@ -2206,6 +2534,13 @@ void BrowserWebPlugin::DisposeAll() {
   download_args_.clear();
   request_tabs_.clear();
   CloseExtensionPopup();
+  // Fork: private tabs with extensions; what they leave is cleared when the
+  // browser starts again.
+  ++private_run_;
+  EndWipe();
+  private_waiters_.clear();
+  private_ready_ = false;
+  private_busy_ = false;
   // Fork: the extensions' helper view.
   for (auto& w : profile_waiters_) w.second("The browser was disposed");
   profile_waiters_.clear();
@@ -2224,7 +2559,9 @@ void BrowserWebPlugin::DisposeAll() {
   deferrals_.clear();
   std::vector<int> ids;
   for (const auto& [id, tab] : tabs_) ids.push_back(id);
+  disposing_ = true;
   for (int id : ids) CloseTab(id);
+  disposing_ = false;
   environment_.Reset();
 }
 

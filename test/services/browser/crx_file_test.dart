@@ -23,6 +23,10 @@ void main() {
     final file = CrxFile.parse([...ascii.encode('Cr24'), ...u32(3), ...u32(header.length), ...header, ...zip]);
     expect(file?.zip, zip);
     expect(file?.publicKey, base64.encode(own));
+    final hash = sha256.convert(own).bytes;
+    expect(file?.id?.length, 32);
+    expect(file?.id?.codeUnitAt(0), 0x61 + (hash[0] >> 4));
+    expect(file?.id?.codeUnitAt(31), 0x61 + (hash[15] & 15));
   });
 
   test('CRX2 and plain zip', () {

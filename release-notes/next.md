@@ -3,3 +3,6 @@
 - Browser (Windows): windows that extensions open inside a page now also work while dark mode is on.
 - Browser: in dark mode, pages no longer flash white while they load, and content embedded in a page turns dark too.
 - Browser (Windows): an extension's window is as large as its content needs.
+- Browser (Windows): extensions can be allowed in private tabs, each with a switch in the browser settings.
+- Browser (Windows): extensions from the Chrome Web Store are kept up to date. A version that asks for more access waits for your OK.
+- Browser: dark mode and the ad blocker also start when the extensions menu is opened before the first website.

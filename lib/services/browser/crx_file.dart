@@ -14,6 +14,18 @@ class CrxFile {
   /// (Base64). Null for a plain zip.
   final String? publicKey;
 
+  /// The extension id that belongs to [publicKey].
+  String? get id {
+    final key = publicKey;
+    if (key == null) return null;
+    return [
+      for (final byte in sha256.convert(base64.decode(key)).bytes.take(16)) ...[
+        String.fromCharCode(0x61 + (byte >> 4)),
+        String.fromCharCode(0x61 + (byte & 15)),
+      ],
+    ].join();
+  }
+
   /// Reads a .crx (version 2 or 3) or a plain .zip; null for anything else.
   static CrxFile? parse(List<int> data) {
     final bytes = data is Uint8List ? data : Uint8List.fromList(data);

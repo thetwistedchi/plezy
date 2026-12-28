@@ -456,6 +456,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
             },
           ),
         );
+      case PrivateExtensionsNotice():
+        _setNotice(_Notice(RetroStrings.privateExtensionsFailed, warning: true));
       case BlockedSchemeNotice():
         _setNotice(_Notice(RetroStrings.schemeBlocked, warning: true));
       case UnresponsiveNotice(:final tab):
@@ -1624,12 +1626,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Future<void> _showExtensions(Rect anchor) async {
     final extensions = BrowserExtensions.instance;
     if (BrowserExtensions.supported) unawaited(extensions.refresh());
+    // In a private tab: the extensions running there.
+    final private = _controller.active?.isPrivate ?? false;
     final picked = await _popup<String>(
       anchor,
       (context) => ListenableBuilder(
         listenable: Listenable.merge([_settings, extensions]),
         builder: (context, _) {
           final t = tokens(context);
+          final shown = !private
+              ? extensions.shown
+              : _controller.privateWithExtensions
+              ? extensions.shown.where((e) => e.inPrivate).toList()
+              : const <BrowserExtension>[];
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1651,10 +1660,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 onReorderItem: (from, to) => unawaited(extensions.move(from, to)),
                 proxyDecorator: (child, _, _) => Material(color: Colors.transparent, child: child),
                 children: [
-                  for (final (i, e) in extensions.shown.indexed)
+                  for (final (i, e) in shown.indexed)
                     ReorderableDragStartListener(
                       key: ValueKey(e.id),
                       index: i,
+                      enabled: !private,
                       child: ListTile(
                         dense: true,
                         leading: _extensionIcon(e),
@@ -1673,10 +1683,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     ),
                 ],
               ),
-              if (BrowserExtensions.supported && extensions.shown.isEmpty)
+              if (BrowserExtensions.supported && shown.isEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(RetroStrings.noExtensions, style: TextStyle(color: t.textMuted, fontSize: 12)),
+                  child: Text(
+                    extensions.shown.isEmpty ? RetroStrings.noExtensions : RetroStrings.noExtensionsInPrivate,
+                    style: TextStyle(color: t.textMuted, fontSize: 12),
+                  ),
                 ),
               _popupLink(context, RetroStrings.browserSettings, BrowserController.settingsPage),
             ],
@@ -1688,9 +1701,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (picked == 'dark') {
       await _showDark(anchor);
     } else if (picked.startsWith('popup:')) {
-      await _showExtensionPopup(anchor, picked.substring(6));
+      await _showExtensionPopup(anchor, picked.substring(6), private: private);
     } else if (picked.startsWith('open:')) {
-      await _controller.newTab(url: picked.substring(5));
+      await _controller.newTab(url: picked.substring(5), private: private);
     }
   }
 
@@ -1711,7 +1724,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   /// Fork: the extension's window (as Chrome shows it from the toolbar),
   /// under the extensions button. A click outside or the extension itself
   /// closes it.
-  Future<void> _showExtensionPopup(Rect anchor, String url) async {
+  Future<void> _showExtensionPopup(Rect anchor, String url, {bool private = false}) async {
     final sub = _controller.extensionPopupClosed.listen((_) {
       final popup = _popupContext;
       if (popup != null && popup.mounted) Navigator.pop(popup);
@@ -1726,7 +1739,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
         transitionDuration: Duration.zero,
         pageBuilder: (context, _, _) {
           _popupContext = context;
-          return _ExtensionPopup(url: url, anchor: anchor);
+          return _ExtensionPopup(url: url, anchor: anchor, private: private);
         },
       );
     } finally {
@@ -2706,9 +2719,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
 /// native window inside. It is as large as the extension's content needs and
 /// follows when that changes. Shown once the size is known.
 class _ExtensionPopup extends StatefulWidget {
-  const _ExtensionPopup({required this.url, required this.anchor});
+  const _ExtensionPopup({required this.url, required this.anchor, required this.private});
 
   final String url;
+
+  /// The extension as it runs in private tabs.
+  final bool private;
 
   /// The extensions button.
   final Rect anchor;
@@ -2746,14 +2762,15 @@ class _ExtensionPopupState extends State<_ExtensionPopup> {
   Future<void> _open() async {
     if (!mounted) return;
     try {
-      await BrowserNative.instance.extensionPopupOpen(widget.url);
+      await BrowserNative.instance.extensionPopupOpen(widget.url, private: widget.private);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
       return;
     }
     if (!mounted || _size != null) return;
-    // A page that doesn't tell its size is shown all the same.
-    _patience = Timer(const Duration(milliseconds: 700), () {
+    // A page that doesn't tell its size is shown all the same. In private
+    // tabs the extension may first have to be installed.
+    _patience = Timer(Duration(milliseconds: widget.private ? 4000 : 700), () {
       if (mounted) setState(() => _size ??= _reported ?? const ExtensionPopupSize(620, 600));
     });
   }
@@ -3255,6 +3272,22 @@ class _NewTabPage extends StatelessWidget {
     if (picked == 'unpin') await BrowserBookmarks.instance.unpin(site.url);
   }
 
+  /// What is kept of private tabs, which extensions run there, and whether
+  /// the VPN covers them.
+  static String _privateHint() {
+    final extensions = BrowserExtensions.instance.items.where((e) => e.enabled).toList();
+    final running = BrowserController.instance.privateWithExtensions
+        ? extensions.where((e) => e.inPrivate).toList()
+        : const <BrowserExtension>[];
+    bool isVpn(BrowserExtension e) => e.id == BrowserExtensions.protonVpnId;
+    return [
+      running.isEmpty
+          ? RetroStrings.privateTabHint
+          : RetroStrings.privateTabExtensions(running.map((e) => e.name).join(', ')),
+      if (extensions.any(isVpn) && !running.any(isVpn)) RetroStrings.privateTabNoVpn,
+    ].join('\n\n');
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = tokens(context);
@@ -3270,10 +3303,13 @@ class _NewTabPage extends StatelessWidget {
               const SizedBox(height: 20),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
-                child: Text(
-                  RetroStrings.privateTabHint,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: t.textMuted),
+                child: ListenableBuilder(
+                  listenable: BrowserExtensions.instance,
+                  builder: (context, _) => Text(
+                    _privateHint(),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: t.textMuted),
+                  ),
                 ),
               ),
             ],

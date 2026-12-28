@@ -11,6 +11,7 @@ import '../fullscreen_state_manager.dart';
 import 'adblock_lists.dart';
 import 'browser_bookmarks.dart';
 import 'browser_history.dart';
+import 'browser_extensions.dart';
 import 'browser_native.dart';
 import 'extension_popup_size.dart';
 import 'video_download/video_downloader.dart';
@@ -186,6 +187,11 @@ class DownloadPrompt extends BrowserPrompt {
   final String url;
   final String path;
   final int size;
+}
+
+/// Fork: an extension allowed in private tabs did not start there.
+class PrivateExtensionsNotice extends BrowserPrompt {
+  const PrivateExtensionsNotice() : super(0);
 }
 
 class PopupBlockedNotice extends BrowserPrompt {
@@ -477,35 +483,23 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     try {
-      final started = DateTime.now();
-      final fresh = _native.activeCacheLimitMb == null;
-      await _native.ensureReady(
-        httpsUpgrade: _settings.httpsUpgrade,
-        cacheLimitMb: _settings.cacheLimitMb,
-        tracking: _settings.trackingLevel,
-      );
-      if (fresh) {
-        appLogger.i(
-          'Browser: engine started in ${DateTime.now().difference(started).inMilliseconds} ms '
-          '(cache limit ${_settings.cacheLimitMb} MB'
-          '${Platform.isWindows && !_settings.hardwareVideo ? ', hardware video decoding off' : ''})',
-        );
-      }
+      await _startEngine();
       await _native.setPopupSites(_settings.popupSites);
       if (Platform.isAndroid) {
         _sentPointer = null;
         _syncPointer();
       }
-      if (fresh) {
-        await _syncDark();
-        unawaited(AdblockManager.instance.start());
-      }
       if (!tab.live) {
+        // Open private tabs share one profile: the first one decides.
+        if (tab.isPrivate) {
+          _privateExtensions = privateWithExtensions;
+          if (_privateExtensions) await BrowserExtensions.instance.privateOpened();
+        }
         tab.live = true;
         tab.loading = true;
         notifyListeners();
         final created = DateTime.now();
-        await _native.createTab(tab.id, url, private: tab.isPrivate);
+        await _native.createTab(tab.id, url, private: tab.isPrivate, extensions: tab.isPrivate && _privateExtensions);
         if (tab.muted) await _native.setMuted(tab.id, true);
         appLogger.d('Browser tab ${tab.id}: created in ${DateTime.now().difference(created).inMilliseconds} ms');
       } else if (tab.suspended) {
@@ -542,12 +536,49 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
   /// Fork: starts the browser engine without showing a page (extensions).
   Future<void> ensureEngine() async {
     await load();
+    await _startEngine();
+  }
+
+  Future<void>? _engine;
+
+  /// Starts the engine with all that pages need from the first one on (dark
+  /// mode, ad blocking, extensions), whoever asks for it first.
+  Future<void> _startEngine() {
+    // Ended meanwhile (closed, or its process died).
+    if (!_native.isReady) _engine = null;
+    return _engine ??= _setUpEngine().catchError((Object e) {
+      _engine = null;
+      throw e;
+    });
+  }
+
+  Future<void> _setUpEngine() async {
+    final started = DateTime.now();
     await _native.ensureReady(
       httpsUpgrade: _settings.httpsUpgrade,
       cacheLimitMb: _settings.cacheLimitMb,
       tracking: _settings.trackingLevel,
     );
+    appLogger.i(
+      'Browser: engine started in ${DateTime.now().difference(started).inMilliseconds} ms '
+      '(cache limit ${_settings.cacheLimitMb} MB'
+      '${Platform.isWindows && !_settings.hardwareVideo ? ', hardware video decoding off' : ''})',
+    );
+    await _syncDark();
+    unawaited(AdblockManager.instance.start());
+    try {
+      await BrowserExtensions.instance.engineStarted().timeout(const Duration(seconds: 10));
+    } catch (e) {
+      appLogger.w('Browser extensions: start', error: e);
+    }
   }
+
+  bool _privateExtensions = false;
+
+  /// Whether private tabs run the extensions allowed there: as the open ones
+  /// do, else as the next one will.
+  bool get privateWithExtensions =>
+      tabs.any((t) => t.isPrivate && t.live) ? _privateExtensions : BrowserExtensions.instance.anyInPrivate;
 
   /// Fork: drags a tab to another place in the strip.
   void moveTab(int from, int to) {
@@ -585,6 +616,8 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
       _scheduleSave();
       return;
     }
+    // The private new tab page tells which extensions run in private tabs.
+    if (private && url == null) unawaited(BrowserExtensions.instance.refresh());
     await select(tab.id);
   }
 
@@ -980,8 +1013,27 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
       final url = e.str('url');
       if (url != null && url.isNotEmpty) {
         _extensionPopupClosed.add(null);
-        unawaited(newTab(url: url));
+        // An extension sends the user to the browser's page of extensions:
+        // here that is a part of the browser settings.
+        if (url.startsWith('chrome://extensions') || url.startsWith('edge://extensions')) {
+          unawaited(openInternal(settingsPage));
+        } else {
+          unawaited(newTab(url: url, private: e.flag('private')));
+        }
       }
+      return;
+    }
+    if (e.type == 'privateCleared') {
+      unawaited(BrowserExtensions.instance.privateCleared());
+      return;
+    }
+    if (e.type == 'privateExtensionsReady') {
+      unawaited(BrowserExtensions.instance.privateReady());
+      return;
+    }
+    if (e.type == 'privateExtensionsFailed') {
+      appLogger.w('Browser: an extension did not start in private tabs');
+      _prompts.add(const PrivateExtensionsNotice());
       return;
     }
     if (e.type == 'leavePage') {

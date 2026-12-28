@@ -179,4 +179,5 @@ final List<SettingsSearchEntry> _generatedEntries = [
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.siteData, () => RetroStrings.siteDataDescription),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.clearOnExit, () => RetroStrings.clearOnExitDescription),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.extensions, () => RetroStrings.extensionsHint),
+  SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.extensionInPrivate, () => RetroStrings.extensionInPrivateHint),
 ];

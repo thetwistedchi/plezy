@@ -119,8 +119,11 @@ class BrowserNative {
 
   /// Creates the WebView for tab [id] and loads [url]. Throws when WebView2
   /// could not start.
-  Future<void> createTab(int id, String url, {bool private = false}) =>
-      _channel.invokeMethod<bool>('createTab', {'id': id, 'url': url, 'private': private});
+  ///
+  /// [extensions]: a private tab that runs the allowed extensions, in a
+  /// profile Plezy clears itself (InPrivate can't run any).
+  Future<void> createTab(int id, String url, {bool private = false, bool extensions = false}) =>
+      _channel.invokeMethod<bool>('createTab', {'id': id, 'url': url, 'private': private, 'extensions': extensions});
   Future<void> setMuted(int id, bool value) => _call('setMuted', {'id': id, 'value': value});
   Future<void> pauseMedia(int id) => _call('pauseMedia', {'id': id});
   Future<void> setCutouts(List<int> rects) => _call('setCutouts', {'rects': rects});
@@ -147,7 +150,9 @@ class BrowserNative {
 
   /// Fork: loads an extension's popup window out of sight; it reports the size
   /// it needs (`extensionPopupSize`) and is shown by [extensionPopupPlace].
-  Future<void> extensionPopupOpen(String url) => _channel.invokeMethod<void>('extensionPopupOpen', {'url': url});
+  /// [private]: the extension as it runs in private tabs.
+  Future<void> extensionPopupOpen(String url, {bool private = false}) =>
+      _channel.invokeMethod<void>('extensionPopupOpen', {'url': url, 'private': private});
 
   /// Shows or moves it to [rect] (physical pixels of the app window).
   Future<void> extensionPopupPlace(Rect rect) => _channel.invokeMethod<void>('extensionPopupPlace', {
@@ -159,6 +164,18 @@ class BrowserNative {
   Future<void> extensionPopupClose() => _call('extensionPopupClose', const {});
   Future<String?> extensionAdd(String folder) => _channel.invokeMethod<String>('extensionAdd', {'path': folder});
   Future<void> extensionRemove(String id) => _channel.invokeMethod<void>('extensionRemove', {'id': id});
+
+  /// The extensions private tabs run: id, folder (empty: no longer) and
+  /// enabled. Applies to the next private tab opened while there is none.
+  Future<void> extensionsInPrivate(List<Map<String, Object>> extensions) =>
+      _call('extensionsInPrivate', {'extensions': extensions});
+
+  /// Clears what private tabs left when the app ended before they closed.
+  Future<void> privateClear() => _call('privateClear', const {});
+
+  /// The browser engine's version, or "".
+  Future<String> engineVersion() async =>
+      await _channel.invokeMethod<String>('engineVersion').catchError((_) => '') ?? '';
   Future<void> extensionSetEnabled(String id, bool enabled) =>
       _channel.invokeMethod<void>('extensionSetEnabled', {'id': id, 'enabled': enabled});
   Future<void> navigate(int id, String url, {bool allowHttp = false}) =>
