@@ -20,6 +20,9 @@ abstract final class RetroGlyphs {
   static const _search = '<circle cx="10.5" cy="10.5" r="6.5"/>|<path d="M15.6 15.6 20.5 20.5"/>';
   static const _youtube = '<rect x="3" y="5" width="18" height="13.5" rx="3.5"/>|<path d="M10.3 9v5.4l4.5-2.7Z"/>';
   static const _downloads = '<path d="M12 3.5v10.5M7.5 9.5 12 14l4.5-4.5"/>|<path d="M4.5 19.5h15"/>';
+  // Fork: a video screen with an arrow: download the page's video.
+  static const _videoDownload =
+      '<path d="M12.3 18H4.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2v3.2"/><path d="M8.6 7.9v6.4l5.4-3.2Z"/>|<path d="M18 12.8v8M14.6 17.5 18 20.9l3.4-3.4"/>';
   static const _settings =
       '<path d="M12.62 5.73L14.41 4.06L15.91 4.68L16.00 7.13L16.87 8.00L19.32 8.09L19.94 9.59L18.27 11.38L18.27 12.62L19.94 14.41L19.32 15.91L16.87 16.00L16.00 16.87L15.91 19.32L14.41 19.94L12.62 18.27L11.38 18.27L9.59 19.94L8.09 19.32L8.00 16.87L7.13 16.00L4.68 15.91L4.06 14.41L5.73 12.62L5.73 11.38L4.06 9.59L4.68 8.09L7.13 8.00L8.00 7.13L8.09 4.68L9.59 4.06L11.38 5.73Z"/>|<circle cx="12" cy="12" r="2.6"/>';
   static const _movie = '<rect x="3.5" y="9.5" width="17" height="10.5" rx="1.8"/>|<path d="M3.8 9.3 19.6 5"/>';
@@ -610,6 +613,7 @@ abstract final class RetroGlyphs {
     Symbols.smart_display_rounded: _youtube,
     Symbols.download_rounded: _downloads,
     Symbols.download_for_offline_rounded: _downloads,
+    Symbols.video_frame_save_rounded: _videoDownload,
     Symbols.settings_rounded: _settings,
     Symbols.movie_rounded: _movie,
     Symbols.tv_rounded: _tv,

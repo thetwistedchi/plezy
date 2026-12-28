@@ -31,6 +31,7 @@ import '../../utils/platform_detector.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/remote_shortcuts_dialog.dart';
 import '../../widgets/mini_player/video_mini_player.dart' show MinimizableRoute;
+import 'address_completion.dart';
 import 'browser_icon.dart';
 import 'adblock_lists_screen.dart';
 import 'browser_history_page.dart';
@@ -131,6 +132,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   final _suggestPortal = OverlayPortalController();
   List<_Suggestion> _suggestions = const [];
   int _highlighted = -1;
+  late final _completion = AddressCompletion(_address);
   bool? _routeCurrent;
 
   @override
@@ -263,6 +265,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
   // ---- Suggestions ----
 
   void _onAddressText() {
+    // A suggestion shown in the field: nothing was typed.
+    if (_completion.isShown) return;
     if (!_addressFocus.hasFocus) return _setSuggestions(const []);
     final query = _address.text.trim().toLowerCase();
     if (query.length < 3 || query == (_controller.active?.url ?? '').toLowerCase()) {
@@ -294,6 +298,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   void _setSuggestions(List<_Suggestion> list) {
+    _completion.forget();
     if (list.isEmpty && _suggestions.isEmpty) return;
     final wasShown = _suggestions.isNotEmpty;
     _suggestions = list;
@@ -304,6 +309,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _suggestPortal.hide();
     }
     if (mounted) setState(() {});
+  }
+
+  /// Shows suggestion [index] in the address bar: the one under the mouse, or
+  /// picked with the arrow keys.
+  void _showSuggestion(int index, {required bool byMouse}) {
+    if (index < 0 || index >= _suggestions.length) return;
+    if (index == _highlighted && _completion.isShown) return;
+    if (_completion.show(_suggestions[index].url, byMouse: byMouse)) setState(() => _highlighted = index);
+  }
+
+  /// The mouse left the suggestions, or typing goes on.
+  void _hideSuggestion() {
+    if (!_completion.isShown) return;
+    setState(() => _highlighted = -1);
+    _completion.restore();
   }
 
   KeyEventResult _onAddressKey(FocusNode node, KeyEvent event) {
@@ -320,19 +340,40 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (_suggestions.isEmpty) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.arrowUp) {
       final n = _suggestions.length;
-      setState(() {
-        _highlighted = key == LogicalKeyboardKey.arrowDown
-            ? (_highlighted + 1) % n
-            : (_highlighted <= 0 ? n - 1 : _highlighted - 1);
-      });
+      final next = key == LogicalKeyboardKey.arrowDown
+          ? (_highlighted + 1) % n
+          : (_highlighted <= 0 ? n - 1 : _highlighted - 1);
+      if (PlatformDetector.isTV()) {
+        setState(() => _highlighted = next);
+      } else {
+        _showSuggestion(next, byMouse: false);
+      }
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape) {
+      _hideSuggestion();
       _setSuggestions(const []);
       return KeyEventResult.handled;
     }
+    // Typing goes on although the mouse rests on a suggestion: with the typed
+    // text, not in the middle of the shown address.
+    if (_completion.isMouse && !_keysBesideTyping.contains(key)) _hideSuggestion();
     return KeyEventResult.ignored;
   }
+
+  /// Enter opens the shown address; the others type nothing by themselves.
+  static final _keysBesideTyping = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.shiftLeft,
+    LogicalKeyboardKey.shiftRight,
+    LogicalKeyboardKey.controlLeft,
+    LogicalKeyboardKey.controlRight,
+    LogicalKeyboardKey.altLeft,
+    LogicalKeyboardKey.altRight,
+    LogicalKeyboardKey.metaLeft,
+    LogicalKeyboardKey.metaRight,
+  };
 
   Widget _buildSuggestions(BuildContext context) {
     final t = tokens(context);
@@ -350,51 +391,61 @@ class _BrowserScreenState extends State<BrowserScreen> {
             child: SizedBox(
               width: box?.width ?? 600,
               child: _NeonPanel(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < _suggestions.length; i++)
-                      InkWell(
-                        onTap: () {
-                          final url = _suggestions[i].url;
-                          _setSuggestions(const []);
-                          unawaited(_submit(url));
-                        },
-                        child: Container(
-                          color: i == _highlighted ? t.accent.withValues(alpha: 0.16) : null,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                          child: Row(
-                            children: [
-                              BrowserIcon(
-                                _suggestions[i].bookmark ? Symbols.bookmark_rounded : Symbols.history_rounded,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      if (_suggestions[i].title.isNotEmpty)
-                                        TextSpan(
-                                          text: '${_suggestions[i].title}  ',
-                                          style: TextStyle(color: t.text),
-                                        ),
-                                      TextSpan(
-                                        text: _suggestions[i].url,
-                                        style: TextStyle(color: t.textMuted, fontSize: 12),
-                                      ),
-                                    ],
+                child: MouseRegion(
+                  onExit: (_) {
+                    if (_completion.isMouse) _hideSuggestion();
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < _suggestions.length; i++)
+                        // Only when the mouse moves: a list opening under a
+                        // resting mouse changes nothing.
+                        MouseRegion(
+                          onHover: (_) => _showSuggestion(i, byMouse: true),
+                          child: InkWell(
+                            onTap: () {
+                              final url = _suggestions[i].url;
+                              _setSuggestions(const []);
+                              unawaited(_submit(url));
+                            },
+                            child: Container(
+                              color: i == _highlighted ? t.accent.withValues(alpha: 0.16) : null,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                              child: Row(
+                                children: [
+                                  BrowserIcon(
+                                    _suggestions[i].bookmark ? Symbols.bookmark_rounded : Symbols.history_rounded,
+                                    size: 16,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text.rich(
+                                      TextSpan(
+                                        children: [
+                                          if (_suggestions[i].title.isNotEmpty)
+                                            TextSpan(
+                                              text: '${_suggestions[i].title}  ',
+                                              style: TextStyle(color: t.text),
+                                            ),
+                                          TextSpan(
+                                            text: _suggestions[i].url,
+                                            style: TextStyle(color: t.textMuted, fontSize: 12),
+                                          ),
+                                        ],
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1217,7 +1268,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _popupHeader(Symbols.download_for_offline_rounded, RetroStrings.downloadVideo),
+              _popupHeader(Symbols.video_frame_save_rounded, RetroStrings.downloadVideo),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                 child: Text(
@@ -1342,7 +1393,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       ),
       _menuItem(
         'videoDownload',
-        Symbols.download_for_offline_rounded,
+        Symbols.video_frame_save_rounded,
         RetroStrings.downloadVideo,
         enabled: url != null && !internal,
       ),
@@ -1433,15 +1484,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
       alignment: Alignment.center,
       children: [
         Builder(
-          builder: (anchor) => _iconButton(Symbols.download_for_offline_rounded, RetroStrings.downloadVideo, () {
+          builder: (anchor) => _iconButton(Symbols.video_frame_save_rounded, RetroStrings.downloadVideo, () {
             final rect = _rectOf(anchor);
             final url = tab.url;
             if (rect != null && url != null) unawaited(_downloadPageVideo(url, rect));
           }),
         ),
         Positioned(
-          right: 6,
-          top: 6,
+          right: 3,
+          top: 3,
           child: IgnorePointer(
             child: Container(
               width: 7,
