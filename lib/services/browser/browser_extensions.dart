@@ -84,6 +84,7 @@ class BrowserExtensions extends ChangeNotifier {
       await File('${root.path}${Platform.pathSeparator}order.json').writeAsString(jsonEncode(ids));
     } catch (_) {}
   }
+
   bool busy = false;
 
   /// Extension id → unpacked folder, to read its manifest (the popup page).

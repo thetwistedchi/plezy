@@ -105,8 +105,7 @@ class _YouTubeChannelsScreenState extends State<YouTubeChannelsScreen> {
           const YouTubeHomeButton(),
           IconButton(
             tooltip: YtStrings.guide,
-            onPressed: () =>
-                Navigator.of(context).push(ytRoute<void>('guide', (_) => const YouTubeGuideScreen())),
+            onPressed: () => Navigator.of(context).push(ytRoute<void>('guide', (_) => const YouTubeGuideScreen())),
             icon: const AppIcon.retro(Symbols.help_rounded),
           ),
         ],
@@ -147,7 +146,11 @@ class _YouTubeChannelsScreenState extends State<YouTubeChannelsScreen> {
                           FilledButton(
                             onPressed: _busy ? null : () => unawaited(_add()),
                             child: _busy
-                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
                                 : Text(YtStrings.add),
                           ),
                         ],
@@ -222,8 +225,9 @@ class _YouTubeChannelsScreenState extends State<YouTubeChannelsScreen> {
                                   title: Text(channel.title),
                                   subtitle: Text(channel.id, style: TextStyle(color: mono.textMuted, fontSize: 12)),
                                   onTap: () => Navigator.of(context).push(
-                                    ytRoute<void>('channel', (_) =>
-                                          YouTubeChannelScreen(channelId: channel.id, channelTitle: channel.title),
+                                    ytRoute<void>(
+                                      'channel',
+                                      (_) => YouTubeChannelScreen(channelId: channel.id, channelTitle: channel.title),
                                     ),
                                   ),
                                   trailing: IconButton(

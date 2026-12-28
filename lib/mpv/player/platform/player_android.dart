@@ -372,10 +372,7 @@ class PlayerAndroid extends PlayerBase {
   Future<void> setNightMode(bool enabled) async {
     if (disposed) return;
     _nightModeEnabled = enabled;
-    await _applyWhenInitialized(
-      () => invoke('setNightMode', {'enabled': enabled}),
-      () => _nightModeEnabled == enabled,
-    );
+    await _applyWhenInitialized(() => invoke('setNightMode', {'enabled': enabled}), () => _nightModeEnabled == enabled);
     await super.setNightMode(enabled);
   }
 

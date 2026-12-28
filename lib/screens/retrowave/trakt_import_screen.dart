@@ -65,7 +65,8 @@ class _TraktImportScreenState extends State<TraktImportScreen> {
         final movie = raw['movie'] as Map?;
         if (movie == null) continue;
         n++;
-        if (n % 10 == 0 && mounted) setState(() => _status = RetroStrings.traktProgress(n, movies.length + shows.length));
+        if (n % 10 == 0 && mounted)
+          setState(() => _status = RetroStrings.traktProgress(n, movies.length + shows.length));
         final found = await _find(servers, _ids(movie['ids'] as Map?), MediaKind.movie, movie);
         if (found.isEmpty) _missing++;
         for (final (server, item) in found) {
@@ -161,7 +162,8 @@ class _TraktImportScreenState extends State<TraktImportScreen> {
                 if (_running) ...[const LinearProgressIndicator(), const SizedBox(height: 8)],
                 if (_status.isNotEmpty && !_done) Text(_status, style: TextStyle(color: mono.textMuted)),
                 if (_done && _failed) Text(RetroStrings.traktFailed, style: theme.textTheme.titleMedium),
-                if (_done) Text(RetroStrings.traktImportDone(_movies, _episodes, _missing), style: theme.textTheme.titleMedium),
+                if (_done)
+                  Text(RetroStrings.traktImportDone(_movies, _episodes, _missing), style: theme.textTheme.titleMedium),
               ],
             ),
           ),

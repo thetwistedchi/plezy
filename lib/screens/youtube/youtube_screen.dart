@@ -112,11 +112,13 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     unawaited(_history.load());
     // Fork: markers compare against the previous visit; this visit is
     // stamped right away, as the feed screen may never be disposed.
-    unawaited(_settings.load().then((_) {
-      _feedSeenAtOnOpen = _settings.feedSeenAt;
-      unawaited(_settings.markFeedSeen());
-      if (mounted) setState(() {});
-    }));
+    unawaited(
+      _settings.load().then((_) {
+        _feedSeenAtOnOpen = _settings.feedSeenAt;
+        unawaited(_settings.markFeedSeen());
+        if (mounted) setState(() {});
+      }),
+    );
     unawaited(YouTubeNotificationHistory.instance.load());
     YouTubeNotifier.onOpen = (video) {
       if (mounted) unawaited(YouTubePlayerScreen.open(context, [video]));
@@ -143,6 +145,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   // (TV): the first video (Recommended first), else the first button of
   // the page, else the Subscriptions chip.
   final _bodyFocus = FocusNode(skipTraversal: true, canRequestFocus: false, debugLabel: 'yt-body');
+
   /// Fork: one focus node per view chip, so Back from a view returns the
   /// selection to the chip that opened it.
   final Map<_YtView, FocusNode> _viewFocus = {
@@ -205,6 +208,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
       target.requestFocus();
     });
   }
+
   static bool _tvImportTried = false;
 
   void _onGroupsChanged() {
@@ -227,8 +231,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     _channelCount = channels;
   }
 
-  ({YouTubeVideo video, ({double position, double duration}) progress})? _resumeVideo() =>
-      youTubeResumeCandidate();
+  ({YouTubeVideo video, ({double position, double duration}) progress})? _resumeVideo() => youTubeResumeCandidate();
 
   void _openChannels() {
     Navigator.of(context).push(ytRoute<void>('channels', (_) => const YouTubeChannelsScreen()));
@@ -518,62 +521,61 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
       body: Focus(
         focusNode: _bodyFocus,
         child: ListenableBuilder(
-        listenable: Listenable.merge([
-          _settings,
-          _service,
-          _watchlist,
-          _accountWatchLater,
-          _history,
-          YouTubeTvAccount.instance,
-          YouTubeChannels.instance,
-          DeArrow.instance,
-        ]),
-        builder: (context, _) {
-          if (!_settings.isLoaded || !YouTubeChannels.instance.isLoaded) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          // Fork: the code sign-in alone (Android) is enough to leave the prompt.
-          if (!YouTubeService.isAvailable && !YouTubeTvAccount.instance.isSignedIn) {
-            return _ConnectPrompt(
-              onAddChannels: _openChannels,
-              // Fork: straight to the sign-in with a code.
-              onSignIn: () => unawaited(showYouTubeTvSignIn(context)),
-              onGuide: _openGuide,
-            );
-          }
-          // Fork: Back (remote, Android, mouse) from Watchlist, Watch later or
-          // History returns to Subscriptions first.
-          if (_view != _YtView.subscriptions) {
-            return PopScope(
-              canPop: false,
-              onPopInvokedWithResult: (didPop, _) {
-                if (!didPop) _backToSubscriptions();
-              },
-              // The TV remote's Back arrives as a key, before the main screen
-              // moves focus to the sidebar.
-              child: Focus(
-                canRequestFocus: false,
-                skipTraversal: true,
-                onKeyEvent: (_, event) =>
-                    handleBackKeyAction(event, _backToSubscriptions),
-                child: switch (_view) {
-                  _YtView.watchlist => _buildWatchlist(context),
-                  _YtView.accountWatchLater => _buildAccountWatchLater(context),
-                  _ => _buildHistory(context),
+          listenable: Listenable.merge([
+            _settings,
+            _service,
+            _watchlist,
+            _accountWatchLater,
+            _history,
+            YouTubeTvAccount.instance,
+            YouTubeChannels.instance,
+            DeArrow.instance,
+          ]),
+          builder: (context, _) {
+            if (!_settings.isLoaded || !YouTubeChannels.instance.isLoaded) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            // Fork: the code sign-in alone (Android) is enough to leave the prompt.
+            if (!YouTubeService.isAvailable && !YouTubeTvAccount.instance.isSignedIn) {
+              return _ConnectPrompt(
+                onAddChannels: _openChannels,
+                // Fork: straight to the sign-in with a code.
+                onSignIn: () => unawaited(showYouTubeTvSignIn(context)),
+                onGuide: _openGuide,
+              );
+            }
+            // Fork: Back (remote, Android, mouse) from Watchlist, Watch later or
+            // History returns to Subscriptions first.
+            if (_view != _YtView.subscriptions) {
+              return PopScope(
+                canPop: false,
+                onPopInvokedWithResult: (didPop, _) {
+                  if (!didPop) _backToSubscriptions();
                 },
-              ),
+                // The TV remote's Back arrives as a key, before the main screen
+                // moves focus to the sidebar.
+                child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: (_, event) => handleBackKeyAction(event, _backToSubscriptions),
+                  child: switch (_view) {
+                    _YtView.watchlist => _buildWatchlist(context),
+                    _YtView.accountWatchLater => _buildAccountWatchLater(context),
+                    _ => _buildHistory(context),
+                  },
+                ),
+              );
+            }
+            // Fork: system back (Android, mouse back button) leaves the search.
+            return PopScope(
+              canPop: _query == null,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop && _query != null) _clearSearch();
+              },
+              child: _buildFeed(context),
             );
-          }
-          // Fork: system back (Android, mouse back button) leaves the search.
-          return PopScope(
-            canPop: _query == null,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop && _query != null) _clearSearch();
-            },
-            child: _buildFeed(context),
-          );
-        },
-      ),
+          },
+        ),
       ),
     );
   }
@@ -585,7 +587,12 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
         ? null
         : YouTubeChannelGroups.instance.byName(_group);
     final all = _service.visibleVideos(sort: YouTubeSort.newest);
-    return group == null ? all : [for (final v in all) if (group.channelIds.contains(v.channelId)) v];
+    return group == null
+        ? all
+        : [
+            for (final v in all)
+              if (group.channelIds.contains(v.channelId)) v,
+          ];
   }
 
   Widget _buildFeed(BuildContext context) {
@@ -643,8 +650,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child:
-                  Column(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -688,46 +694,48 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 4,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    // Fork: on Android search opens a dialog from here.
-                    if (_smallPills)
-                      IconButton(
-                        tooltip: YtStrings.search,
-                        onPressed: () => unawaited(_openSearchDialog()),
-                        icon: const AppIcon.retro(Symbols.search_rounded),
-                      ),
-                    if (!searching) ...[
-                      // Fork: minimum length, also in the settings.
-                      if (!_smallPills)
-                      PopupMenuButton<int>(
-                        tooltip: _settings.minMinutes == 0
-                            ? YtStrings.minLength
-                            : '${YtStrings.minLength}: ${YtStrings.minLengthLabel(_settings.minMinutes)}',
-                        initialValue: _settings.minMinutes,
-                        onSelected: (m) => unawaited(_settings.setMinMinutes(m)),
-                        itemBuilder: (_) => [
-                          for (final m in YouTubeSettings.minMinutesChoices)
-                            CheckedPopupMenuItem(
-                              value: m,
-                              checked: m == _settings.minMinutes,
-                              child: Text(YtStrings.minLengthLabel(m)),
-                            ),
-                        ],
-                        icon: AppIcon.retro(
-                          Symbols.timer_rounded,
-                          retroOpacity: _settings.minMinutes == 0 ? 0.6 : null,
+                    alignment: WrapAlignment.end,
+                    spacing: 4,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      // Fork: on Android search opens a dialog from here.
+                      if (_smallPills)
+                        IconButton(
+                          tooltip: YtStrings.search,
+                          onPressed: () => unawaited(_openSearchDialog()),
+                          icon: const AppIcon.retro(Symbols.search_rounded),
                         ),
-                      ),
-                      // Fork: play the selected group (or the whole feed).
-                      YouTubePlayAllButton(videos: _playAllSource),
+                      if (!searching) ...[
+                        // Fork: minimum length, also in the settings.
+                        if (!_smallPills)
+                          PopupMenuButton<int>(
+                            tooltip: _settings.minMinutes == 0
+                                ? YtStrings.minLength
+                                : '${YtStrings.minLength}: ${YtStrings.minLengthLabel(_settings.minMinutes)}',
+                            initialValue: _settings.minMinutes,
+                            onSelected: (m) => unawaited(_settings.setMinMinutes(m)),
+                            itemBuilder: (_) => [
+                              for (final m in YouTubeSettings.minMinutesChoices)
+                                CheckedPopupMenuItem(
+                                  value: m,
+                                  checked: m == _settings.minMinutes,
+                                  child: Text(YtStrings.minLengthLabel(m)),
+                                ),
+                            ],
+                            icon: AppIcon.retro(
+                              Symbols.timer_rounded,
+                              retroOpacity: _settings.minMinutes == 0 ? 0.6 : null,
+                            ),
+                          ),
+                        // Fork: play the selected group (or the whole feed).
+                        YouTubePlayAllButton(videos: _playAllSource),
                       ],
                       IconButton(
                         tooltip: YtStrings.refresh,
-                        onPressed: _service.isLoading ? null : () => unawaited(_service.refresh(reloadSubscriptions: true)),
+                        onPressed: _service.isLoading
+                            ? null
+                            : () => unawaited(_service.refresh(reloadSubscriptions: true)),
                         icon: _service.isLoading
                             ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                             : const AppIcon.retro(Symbols.refresh_rounded),
@@ -742,21 +750,21 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                       // Fork: history of new videos from favourite channels.
                       const YouTubeNotificationsButton(),
                       if (!_smallPills) ...[
-                      IconButton(
-                        tooltip: YtStrings.myPlaylists,
-                        onPressed: () => unawaited(_showMyPlaylists()),
-                        icon: const AppIcon.retro(Symbols.playlist_play_rounded),
-                      ),
-                      IconButton(
-                        tooltip: YtStrings.addChannels,
-                        onPressed: _openChannels,
-                        icon: const AppIcon.retro(Symbols.add_to_queue_rounded),
-                      ),
-                      IconButton(
-                        tooltip: YtStrings.guide,
-                        onPressed: _openGuide,
-                        icon: const AppIcon.retro(Symbols.help_rounded),
-                      ),
+                        IconButton(
+                          tooltip: YtStrings.myPlaylists,
+                          onPressed: () => unawaited(_showMyPlaylists()),
+                          icon: const AppIcon.retro(Symbols.playlist_play_rounded),
+                        ),
+                        IconButton(
+                          tooltip: YtStrings.addChannels,
+                          onPressed: _openChannels,
+                          icon: const AppIcon.retro(Symbols.add_to_queue_rounded),
+                        ),
+                        IconButton(
+                          tooltip: YtStrings.guide,
+                          onPressed: _openGuide,
+                          icon: const AppIcon.retro(Symbols.help_rounded),
+                        ),
                       ],
                       IconButton(
                         tooltip: YtStrings.settings,
@@ -765,8 +773,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                       ),
                       // Fork: Android keeps one row of icons; the rest is here.
                       if (_smallPills) _moreMenu(),
-                  ],
-                ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -796,55 +804,55 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                spacing: 8,
-                children: [
-                  for (final view in _views)
-                    ChoiceChip(
-                      focusNode: _viewFocus[view],
-                      label: Text(_viewLabel(view)),
-                      selected: _view == view,
-                      onSelected: (_) => _selectView(view),
-                    ),
-                  const SizedBox(height: 24, child: VerticalDivider(width: 16)),
-                  if (searching)
-                    InputChip(
-                      avatar: const AppIcon(Symbols.search_rounded, size: 18),
-                      label: Text(_query ?? ''),
-                      onPressed: () => unawaited(_openSearchDialog()),
-                      onDeleted: _clearSearch,
-                    )
-                  else ...[
-                    YouTubeChannelGroupsBar(
-                      compact: true,
-                      selected: latestPerChannel ? YouTubeChannelGroupsBar.latestPerChannel : group?.name,
-                      channels: feedChannels,
-                      channelCategories: YouTubeCategories.ofChannels([
-                        for (final v in _service.videos) (channelId: v.channelId, categoryId: v.categoryId),
-                      ]),
-                      onSelected: (name) => setState(() => _group = name),
-                    ),
-                    if (!latestPerChannel)
-                      _choiceChip<YouTubeSort>(
-                        icon: Symbols.sort_rounded,
-                        value: _sort,
-                        options: {YouTubeSort.newest: YtStrings.newest, YouTubeSort.relevant: YtStrings.mostRelevant},
-                        onSelected: (v) => setState(() => _sort = v),
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    for (final view in _views)
+                      ChoiceChip(
+                        focusNode: _viewFocus[view],
+                        label: Text(_viewLabel(view)),
+                        selected: _view == view,
+                        onSelected: (_) => _selectView(view),
                       ),
-                    _choiceChip<YouTubeFilter>(
-                      icon: Symbols.filter_list_rounded,
-                      value: _filter,
-                      options: {
-                        YouTubeFilter.all: YtStrings.all,
-                        YouTubeFilter.unwatched: YtStrings.unwatched,
-                        YouTubeFilter.continueWatching: YtStrings.continueWatching,
-                      },
-                      onSelected: (v) => setState(() => _filter = v),
-                    ),
+                    const SizedBox(height: 24, child: VerticalDivider(width: 16)),
+                    if (searching)
+                      InputChip(
+                        avatar: const AppIcon(Symbols.search_rounded, size: 18),
+                        label: Text(_query ?? ''),
+                        onPressed: () => unawaited(_openSearchDialog()),
+                        onDeleted: _clearSearch,
+                      )
+                    else ...[
+                      YouTubeChannelGroupsBar(
+                        compact: true,
+                        selected: latestPerChannel ? YouTubeChannelGroupsBar.latestPerChannel : group?.name,
+                        channels: feedChannels,
+                        channelCategories: YouTubeCategories.ofChannels([
+                          for (final v in _service.videos) (channelId: v.channelId, categoryId: v.categoryId),
+                        ]),
+                        onSelected: (name) => setState(() => _group = name),
+                      ),
+                      if (!latestPerChannel)
+                        _choiceChip<YouTubeSort>(
+                          icon: Symbols.sort_rounded,
+                          value: _sort,
+                          options: {YouTubeSort.newest: YtStrings.newest, YouTubeSort.relevant: YtStrings.mostRelevant},
+                          onSelected: (v) => setState(() => _sort = v),
+                        ),
+                      _choiceChip<YouTubeFilter>(
+                        icon: Symbols.filter_list_rounded,
+                        value: _filter,
+                        options: {
+                          YouTubeFilter.all: YtStrings.all,
+                          YouTubeFilter.unwatched: YtStrings.unwatched,
+                          YouTubeFilter.continueWatching: YtStrings.continueWatching,
+                        },
+                        onSelected: (v) => setState(() => _filter = v),
+                      ),
+                    ],
                   ],
-                ],
-              ),
+                ),
               ),
             )
           else if (compact) ...[
@@ -855,8 +863,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                 children: [
                   _viewSwitch(context),
                   _searchField(context),
-                      if (!searching) ...[
-                      if (!latestPerChannel)
+                  if (!searching) ...[
+                    if (!latestPerChannel)
                       SegmentedButton<YouTubeSort>(
                         style: _segmentStyle(context),
                         showSelectedIcon: false,
@@ -867,67 +875,70 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                         selected: {_sort},
                         onSelectionChanged: (s) => setState(() => _sort = s.first),
                       ),
-                      SegmentedButton<YouTubeFilter>(
-                        style: _segmentStyle(context),
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(value: YouTubeFilter.all, label: Text(YtStrings.all)),
-                          ButtonSegment(value: YouTubeFilter.unwatched, label: Text(YtStrings.unwatched)),
-                          ButtonSegment(value: YouTubeFilter.continueWatching, label: Text(YtStrings.continueWatching)),
-                        ],
-                        selected: {_filter},
-                        onSelectionChanged: (s) => setState(() => _filter = s.first),
-                      ),
-                    ],
+                    SegmentedButton<YouTubeFilter>(
+                      style: _segmentStyle(context),
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(value: YouTubeFilter.all, label: Text(YtStrings.all)),
+                        ButtonSegment(value: YouTubeFilter.unwatched, label: Text(YtStrings.unwatched)),
+                        ButtonSegment(value: YouTubeFilter.continueWatching, label: Text(YtStrings.continueWatching)),
+                      ],
+                      selected: {_filter},
+                      onSelectionChanged: (s) => setState(() => _filter = s.first),
+                    ),
+                  ],
                 ],
               ),
             ),
           ] else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _searchField(context),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 12,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                      _viewSwitch(context),
-                      if (!searching) ...[
-                      if (!latestPerChannel)
-                      SegmentedButton<YouTubeSort>(
-                        style: _segmentStyle(context),
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(value: YouTubeSort.newest, label: Text(YtStrings.newest)),
-                          ButtonSegment(value: YouTubeSort.relevant, label: Text(YtStrings.mostRelevant)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _searchField(context),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 12,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _viewSwitch(context),
+                        if (!searching) ...[
+                          if (!latestPerChannel)
+                            SegmentedButton<YouTubeSort>(
+                              style: _segmentStyle(context),
+                              showSelectedIcon: false,
+                              segments: [
+                                ButtonSegment(value: YouTubeSort.newest, label: Text(YtStrings.newest)),
+                                ButtonSegment(value: YouTubeSort.relevant, label: Text(YtStrings.mostRelevant)),
+                              ],
+                              selected: {_sort},
+                              onSelectionChanged: (s) => setState(() => _sort = s.first),
+                            ),
+                          SegmentedButton<YouTubeFilter>(
+                            style: _segmentStyle(context),
+                            showSelectedIcon: false,
+                            segments: [
+                              ButtonSegment(value: YouTubeFilter.all, label: Text(YtStrings.all)),
+                              ButtonSegment(value: YouTubeFilter.unwatched, label: Text(YtStrings.unwatched)),
+                              ButtonSegment(
+                                value: YouTubeFilter.continueWatching,
+                                label: Text(YtStrings.continueWatching),
+                              ),
+                            ],
+                            selected: {_filter},
+                            onSelectionChanged: (s) => setState(() => _filter = s.first),
+                          ),
                         ],
-                        selected: {_sort},
-                        onSelectionChanged: (s) => setState(() => _sort = s.first),
-                      ),
-                      SegmentedButton<YouTubeFilter>(
-                        style: _segmentStyle(context),
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(value: YouTubeFilter.all, label: Text(YtStrings.all)),
-                          ButtonSegment(value: YouTubeFilter.unwatched, label: Text(YtStrings.unwatched)),
-                          ButtonSegment(value: YouTubeFilter.continueWatching, label: Text(YtStrings.continueWatching)),
-                        ],
-                        selected: {_filter},
-                        onSelectionChanged: (s) => setState(() => _filter = s.first),
-                      ),
-                    ],
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
-                ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );
@@ -943,24 +954,26 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
           if (!pinHeader) SliverToBoxAdapter(child: _ScrollTopOnFocus(child: header)),
           // Fork: on Android the group is a chip in the header row.
           if (!searching && !_smallPills)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
-            sliver: SliverToBoxAdapter(
-              child: YouTubeChannelGroupsBar(
-                selected: latestPerChannel ? YouTubeChannelGroupsBar.latestPerChannel : group?.name,
-                channels: feedChannels,
-                channelCategories: YouTubeCategories.ofChannels([
-                  for (final v in _service.videos) (channelId: v.channelId, categoryId: v.categoryId),
-                ]),
-                onSelected: (name) => setState(() => _group = name),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
+              sliver: SliverToBoxAdapter(
+                child: YouTubeChannelGroupsBar(
+                  selected: latestPerChannel ? YouTubeChannelGroupsBar.latestPerChannel : group?.name,
+                  channels: feedChannels,
+                  channelCategories: YouTubeCategories.ofChannels([
+                    for (final v in _service.videos) (channelId: v.channelId, categoryId: v.categoryId),
+                  ]),
+                  onSelected: (name) => setState(() => _group = name),
+                ),
               ),
             ),
-          ),
           if (_resumeVideo() case final resume? when !searching)
             SliverPadding(
               padding: EdgeInsets.fromLTRB(32, _smallPills ? 8 : 16, 32, 0),
               sliver: SliverToBoxAdapter(
-                child: _ScrollTopOnFocus(child: _ResumeCard(video: resume.video, progress: resume.progress)),
+                child: _ScrollTopOnFocus(
+                  child: _ResumeCard(video: resume.video, progress: resume.progress),
+                ),
               ),
             ),
           if (_service.isLoading && !searching)
@@ -995,7 +1008,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                       const SizedBox(width: 10),
                       Flexible(child: Text(banner)),
                       const SizedBox(width: 8),
-                      TextButton(onPressed: () => _openSettings(YouTubeSettingsPage.feed), child: Text(YtStrings.changeInSettings)),
+                      TextButton(
+                        onPressed: () => _openSettings(YouTubeSettingsPage.feed),
+                        child: Text(YtStrings.changeInSettings),
+                      ),
                       const Spacer(),
                       IconButton(
                         tooltip: YtStrings.dismiss,
@@ -1038,7 +1054,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      FilledButton(onPressed: () => _openSettings(YouTubeSettingsPage.advanced), child: Text(YtStrings.signInAgain)),
+                      FilledButton(
+                        onPressed: () => _openSettings(YouTubeSettingsPage.advanced),
+                        child: Text(YtStrings.signInAgain),
+                      ),
                     ],
                   ),
                 ),
@@ -1107,27 +1126,27 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                   final cardWidth = layout.width;
                   final textScale = MediaQuery.textScalerOf(context).scale(1);
                   return SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: spacing,
-                  mainAxisExtent: cardWidth * 9 / 16 + (sort == YouTubeSort.relevant ? 104 : 86) * textScale,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, i) => _VideoCard(
-                    video: videos[i],
-                    watched: _settings.isWatched(videos[i].id),
-                    progress: _settings.progressFraction(videos[i].id),
-                    reason: sort == YouTubeSort.relevant ? _service.relevanceReason(videos[i]) : null,
-                    trendFactor: _service.trendFactor(videos[i]),
-                    onTap: () => unawaited(_open(videos[i])),
-                    inWatchlist: _watchlist.contains(videos[i].id),
-                    onToggleWatchlist: () => unawaited(_watchlist.toggle(videos[i])),
-                    onMenu: (position) => unawaited(_showVideoMenu(videos[i], position)),
-                    onChannel: () => unawaited(_openChannel(videos[i])),
-                  ),
-                  childCount: videos.length,
-                ),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      mainAxisSpacing: 16,
+                      crossAxisSpacing: spacing,
+                      mainAxisExtent: cardWidth * 9 / 16 + (sort == YouTubeSort.relevant ? 104 : 86) * textScale,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, i) => _VideoCard(
+                        video: videos[i],
+                        watched: _settings.isWatched(videos[i].id),
+                        progress: _settings.progressFraction(videos[i].id),
+                        reason: sort == YouTubeSort.relevant ? _service.relevanceReason(videos[i]) : null,
+                        trendFactor: _service.trendFactor(videos[i]),
+                        onTap: () => unawaited(_open(videos[i])),
+                        inWatchlist: _watchlist.contains(videos[i].id),
+                        onToggleWatchlist: () => unawaited(_watchlist.toggle(videos[i])),
+                        onMenu: (position) => unawaited(_showVideoMenu(videos[i], position)),
+                        onChannel: () => unawaited(_openChannel(videos[i])),
+                      ),
+                      childCount: videos.length,
+                    ),
                   );
                 },
               ),
@@ -1140,7 +1159,11 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       // A gap below the pinned header, so the feed doesn't scroll right
       // against the switches.
-      children: [header, const SizedBox(height: 12), Expanded(child: scroll)],
+      children: [
+        header,
+        const SizedBox(height: 12),
+        Expanded(child: scroll),
+      ],
     );
   }
 
@@ -1201,9 +1224,9 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
         return;
       }
     }
-    await Navigator.of(context).push(
-      ytRoute<void>('channel', (_) => YouTubeChannelScreen(channelId: channelId, channelTitle: channelTitle)),
-    );
+    await Navigator.of(
+      context,
+    ).push(ytRoute<void>('channel', (_) => YouTubeChannelScreen(channelId: channelId, channelTitle: channelTitle)));
   }
 
   Future<void> _showVideoMenu(YouTubeVideo video, Offset position) async {
@@ -1258,16 +1281,18 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
         await addToYouTubeWatchLater(context, video);
       case 'playNext' || 'playLater':
         if (YouTubePlayerScreen.enqueue(video, next: action == 'playNext')) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text(action == 'playNext' ? YtStrings.queuedNext : YtStrings.queuedLater)),
-          );
+          ScaffoldMessenger.maybeOf(
+            context,
+          )?.showSnackBar(SnackBar(content: Text(action == 'playNext' ? YtStrings.queuedNext : YtStrings.queuedLater)));
         }
       case 'channel':
         await _openChannel(video);
       case 'download':
         await downloadYouTubeVideo(context, video);
       case 'share' || 'shareAt':
-        final url = Uri.https('youtu.be', '/${video.id}', {if (action == 'shareAt' && resumeAt != null) 't': '$resumeAt'});
+        final url = Uri.https('youtu.be', '/${video.id}', {
+          if (action == 'shareAt' && resumeAt != null) 't': '$resumeAt',
+        });
         await Clipboard.setData(ClipboardData(text: url.toString()));
         if (mounted) {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(YtStrings.linkCopied)));
@@ -1347,18 +1372,21 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                       icon: const AppIcon(Symbols.arrow_back_rounded),
                     ),
                     const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      YtStrings.watchlist,
-                      style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          YtStrings.watchlist,
+                          style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          YtStrings.watchlistSubtitle,
+                          style: theme.textTheme.bodyMedium?.copyWith(color: mono.textMuted),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(YtStrings.watchlistSubtitle, style: theme.textTheme.bodyMedium?.copyWith(color: mono.textMuted)),
-                  ],
-                ),
                   ],
                 ),
                 Wrap(
@@ -1396,7 +1424,11 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                     thumbnail: p['thumb'] as String?,
                     count: (p['count'] as num?)?.toInt() ?? 0,
                     onTap: () => unawaited(
-                      YouTubePlaylistScreen.open(context, playlistId: p['id'] as String, title: p['title'] as String? ?? ''),
+                      YouTubePlaylistScreen.open(
+                        context,
+                        playlistId: p['id'] as String,
+                        title: p['title'] as String? ?? '',
+                      ),
                     ),
                     onRemove: () => unawaited(_watchlist.removePlaylist(p['id'] as String)),
                   ),
@@ -1411,10 +1443,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
           SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
-              child: Text(
-                YtStrings.watchlistEmpty,
-                style: theme.textTheme.bodyLarge?.copyWith(color: mono.textMuted),
-              ),
+              child: Text(YtStrings.watchlistEmpty, style: theme.textTheme.bodyLarge?.copyWith(color: mono.textMuted)),
             ),
           )
         else if (items.isNotEmpty)
@@ -1440,7 +1469,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   /// (all of them when every one was watched).
   Future<void> _playAccountWatchLater() {
     final items = _accountWatchLater.items;
-    final unwatched = [for (final v in items) if (!_settings.isWatched(v.id) && !v.isUpcoming) v];
+    final unwatched = [
+      for (final v in items)
+        if (!_settings.isWatched(v.id) && !v.isUpcoming) v,
+    ];
     return YouTubePlayerScreen.open(context, unwatched.isEmpty ? items : unwatched);
   }
 
@@ -1718,12 +1750,17 @@ class _HistoryRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Tooltip(message: video.title.isEmpty ? video.id : video.title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
-                        video.title.isEmpty ? video.id : video.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                      )),
+                      Tooltip(
+                        message: video.title.isEmpty ? video.id : video.title,
+                        triggerMode: TooltipTriggerMode.manual,
+                        waitDuration: const Duration(milliseconds: 400),
+                        child: Text(
+                          video.title.isEmpty ? video.id : video.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
                       if (video.channelTitle.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         InkWell(
@@ -1792,7 +1829,10 @@ class _RecommendedRowState extends State<_RecommendedRow> {
   void _page(int direction) {
     if (!_scroll.hasClients) return;
     final position = _scroll.position;
-    final target = (position.pixels + direction * position.viewportDimension * 0.9).clamp(0.0, position.maxScrollExtent);
+    final target = (position.pixels + direction * position.viewportDimension * 0.9).clamp(
+      0.0,
+      position.maxScrollExtent,
+    );
     unawaited(_scroll.animateTo(target, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic));
   }
 
@@ -1819,9 +1859,7 @@ class _RecommendedRowState extends State<_RecommendedRow> {
                 IconButton(
                   tooltip: YtStrings.refresh,
                   visualDensity: VisualDensity.compact,
-                  onPressed: recommended.loading
-                      ? null
-                      : () => unawaited(recommended.refreshIfStale(force: true)),
+                  onPressed: recommended.loading ? null : () => unawaited(recommended.refreshIfStale(force: true)),
                   icon: const AppIcon(Symbols.refresh_rounded, size: 20),
                 ),
                 IconButton(
@@ -1847,36 +1885,38 @@ class _RecommendedRowState extends State<_RecommendedRow> {
               )
             else
               // Fork: the same card size as the feed below.
-              LayoutBuilder(builder: (context, constraints) {
-                final layout = _cardLayout(constraints.maxWidth);
-                return SizedBox(
-                height: layout.width * 9 / 16 + 86 * textScale,
-                child: ListView.separated(
-                  controller: _scroll,
-                  scrollDirection: Axis.horizontal,
-                  itemCount: videos.length,
-                  separatorBuilder: (context, index) => SizedBox(width: layout.spacing),
-                  itemBuilder: (context, i) {
-                    final v = videos[i];
-                    return SizedBox(
-                      width: layout.width,
-                      child: _VideoCard(
-                        video: v,
-                        watched: widget.isWatched(v.id),
-                        progress: widget.progressOf(v.id),
-                        reason: null,
-                        trendFactor: 0,
-                        onTap: () => widget.onOpen(v),
-                        inWatchlist: widget.inWatchlist(v.id),
-                        onToggleWatchlist: () => widget.onToggleWatchlist(v),
-                        onMenu: (position) => widget.onMenu(v, position),
-                        onChannel: () => widget.onChannel(v),
-                      ),
-                    );
-                  },
-                ),
-              );
-              }),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final layout = _cardLayout(constraints.maxWidth);
+                  return SizedBox(
+                    height: layout.width * 9 / 16 + 86 * textScale,
+                    child: ListView.separated(
+                      controller: _scroll,
+                      scrollDirection: Axis.horizontal,
+                      itemCount: videos.length,
+                      separatorBuilder: (context, index) => SizedBox(width: layout.spacing),
+                      itemBuilder: (context, i) {
+                        final v = videos[i];
+                        return SizedBox(
+                          width: layout.width,
+                          child: _VideoCard(
+                            video: v,
+                            watched: widget.isWatched(v.id),
+                            progress: widget.progressOf(v.id),
+                            reason: null,
+                            trendFactor: 0,
+                            onTap: () => widget.onOpen(v),
+                            inWatchlist: widget.inWatchlist(v.id),
+                            onToggleWatchlist: () => widget.onToggleWatchlist(v),
+                            onMenu: (position) => widget.onMenu(v, position),
+                            onChannel: () => widget.onChannel(v),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
             SizedBox(height: Platform.isAndroid ? 4 : 12),
             Divider(height: 1, thickness: 1, color: frostedBarEdge(context)),
           ],
@@ -2036,159 +2076,175 @@ class _VideoCardState extends State<_VideoCard> {
           skipTraversal: true,
           onKeyEvent: _tv ? _onKey : null,
           child: InkWell(
-        onTap: widget.onTap,
-        onHover: (h) => setState(() => _highlighted = h),
-        onFocusChange: (f) => setState(() => _highlighted = f),
-        borderRadius: BorderRadius.circular(mono.radiusMd),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: AnimatedContainer(
-                  duration: mono.fast,
-                  decoration: BoxDecoration(
-                    color: RetroColors.isActive(context) ? RetroColors.dusk : tokens(context).surface,
-                    borderRadius: BorderRadius.circular(mono.radiusMd),
-                    border: Border.all(color: _highlighted ? accent : mono.outline, width: _highlighted ? 2 : 1),
-                    boxShadow: _highlighted ? [BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 16)] : null,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (DeArrow.instance.thumbnailFor(video) case final thumb?)
-                        CachedNetworkImage(
-                          imageUrl: thumb,
-                          fit: BoxFit.cover,
-                          memCacheWidth: 480,
-                          errorBuilder: (_, _, _) => video.thumbnailUrl == null || video.thumbnailUrl == thumb
-                              ? const SizedBox.shrink()
-                              : CachedNetworkImage(imageUrl: video.thumbnailUrl!, memCacheWidth: 480, fit: BoxFit.cover),
-                        ),
-                      if (widget.watched)
-                        Positioned(left: 8, bottom: 10, child: _Chip(text: YtStrings.watched))
-                      // Fork: published since the feed was last looked at.
-                      else if (_isNewSinceLastVisit(video))
-                        Positioned(left: 8, bottom: 10, child: _Chip(text: YtStrings.newBadge)),
-                      if (badge != null) Positioned(right: 8, bottom: 8, child: _Chip(text: badge)),
-                      if (!_tv || widget.inWatchlist)
-                      Positioned(
-                        left: 6,
-                        top: 6,
-                        // On a TV only a mark that the video is on the watchlist.
-                        child: IgnorePointer(
-                          ignoring: _tv,
-                          child: ExcludeFocus(
-                            excluding: _tv,
-                            child: _WatchlistButton(active: widget.inWatchlist, onPressed: widget.onToggleWatchlist),
-                          ),
-                        ),
+            onTap: widget.onTap,
+            onHover: (h) => setState(() => _highlighted = h),
+            onFocusChange: (f) => setState(() => _highlighted = f),
+            borderRadius: BorderRadius.circular(mono.radiusMd),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: AnimatedContainer(
+                      duration: mono.fast,
+                      decoration: BoxDecoration(
+                        color: RetroColors.isActive(context) ? RetroColors.dusk : tokens(context).surface,
+                        borderRadius: BorderRadius.circular(mono.radiusMd),
+                        border: Border.all(color: _highlighted ? accent : mono.outline, width: _highlighted ? 2 : 1),
+                        boxShadow: _highlighted
+                            ? [BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 16)]
+                            : null,
                       ),
-                      if (!_tv)
-                      Positioned(
-                        right: 6,
-                        top: 6,
-                        child: Builder(
-                          builder: (buttonContext) => Tooltip(
-                            message: YtStrings.moreOptions,
-                            child: Material(
-                              color: Colors.black.withValues(alpha: 0.7),
-                              shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.35))),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () {
-                                  final box = buttonContext.findRenderObject() as RenderBox;
-                                  widget.onMenu(box.localToGlobal(box.size.bottomLeft(Offset.zero)));
-                                },
-                                child: const SizedBox(
-                                  width: 34,
-                                  height: 34,
-                                  child: Center(child: AppIcon(Symbols.more_vert_rounded, size: 20, color: Colors.white)),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (DeArrow.instance.thumbnailFor(video) case final thumb?)
+                            CachedNetworkImage(
+                              imageUrl: thumb,
+                              fit: BoxFit.cover,
+                              memCacheWidth: 480,
+                              errorBuilder: (_, _, _) => video.thumbnailUrl == null || video.thumbnailUrl == thumb
+                                  ? const SizedBox.shrink()
+                                  : CachedNetworkImage(
+                                      imageUrl: video.thumbnailUrl!,
+                                      memCacheWidth: 480,
+                                      fit: BoxFit.cover,
+                                    ),
+                            ),
+                          if (widget.watched)
+                            Positioned(left: 8, bottom: 10, child: _Chip(text: YtStrings.watched))
+                          // Fork: published since the feed was last looked at.
+                          else if (_isNewSinceLastVisit(video))
+                            Positioned(left: 8, bottom: 10, child: _Chip(text: YtStrings.newBadge)),
+                          if (badge != null) Positioned(right: 8, bottom: 8, child: _Chip(text: badge)),
+                          if (!_tv || widget.inWatchlist)
+                            Positioned(
+                              left: 6,
+                              top: 6,
+                              // On a TV only a mark that the video is on the watchlist.
+                              child: IgnorePointer(
+                                ignoring: _tv,
+                                child: ExcludeFocus(
+                                  excluding: _tv,
+                                  child: _WatchlistButton(
+                                    active: widget.inWatchlist,
+                                    onPressed: widget.onToggleWatchlist,
+                                  ),
                                 ),
+                              ),
+                            ),
+                          if (!_tv)
+                            Positioned(
+                              right: 6,
+                              top: 6,
+                              child: Builder(
+                                builder: (buttonContext) => Tooltip(
+                                  message: YtStrings.moreOptions,
+                                  child: Material(
+                                    color: Colors.black.withValues(alpha: 0.7),
+                                    shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.35))),
+                                    child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: () {
+                                        final box = buttonContext.findRenderObject() as RenderBox;
+                                        widget.onMenu(box.localToGlobal(box.size.bottomLeft(Offset.zero)));
+                                      },
+                                      child: const SizedBox(
+                                        width: 34,
+                                        height: 34,
+                                        child: Center(
+                                          child: AppIcon(Symbols.more_vert_rounded, size: 20, color: Colors.white),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (widget.watched || (widget.progress ?? 0) > 0)
+                            Positioned(
+                              left: 0,
+                              bottom: 0,
+                              height: 4,
+                              right: 0,
+                              child: FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: (widget.progress ?? 1.0).clamp(0.02, 1.0),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: gradient != null && gradient.length >= 2
+                                        ? LinearGradient(colors: gradient)
+                                        : null,
+                                    color: gradient == null || gradient.length < 2 ? accent : null,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  // Fork: the full title on hover.
+                  Tooltip(
+                    message: DeArrow.instance.titleFor(video),
+                    triggerMode: TooltipTriggerMode.manual,
+                    waitDuration: const Duration(milliseconds: 400),
+                    child: Text(
+                      DeArrow.instance.titleFor(video),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            onTap: widget.onChannel,
+                            child: Text(
+                              '${YouTubeSettings.instance.isFavorite(video.channelId) ? '★ ' : ''}${video.channelTitle}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: mono.textMuted,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ),
                       ),
-                      if (widget.watched || (widget.progress ?? 0) > 0)
-                        Positioned(
-                          left: 0,
-                          bottom: 0,
-                          height: 4,
-                          right: 0,
-                          child: FractionallySizedBox(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: (widget.progress ?? 1.0).clamp(0.02, 1.0),
-                            child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: gradient != null && gradient.length >= 2 ? LinearGradient(colors: gradient) : null,
-                              color: gradient == null || gradient.length < 2 ? accent : null,
-                            ),
-                          ),
-                          ),
-                        ),
+                      Text(
+                        [
+                          '',
+                          YtStrings.age(video.publishedAt),
+                          if (video.viewCount > 0) YtStrings.views(video.viewCount),
+                        ].join(' · '),
+                        maxLines: 1,
+                        style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
+                      ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              // Fork: the full title on hover.
-              Tooltip(
-                message: DeArrow.instance.titleFor(video),
-                triggerMode: TooltipTriggerMode.manual,
-                waitDuration: const Duration(milliseconds: 400),
-                child: Text(
-                  DeArrow.instance.titleFor(video),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Flexible(
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        onTap: widget.onChannel,
-                        child: Text(
-                          '${YouTubeSettings.instance.isFavorite(video.channelId) ? '★ ' : ''}${video.channelTitle}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted, fontWeight: FontWeight.w600),
-                        ),
-                      ),
+                  if (reasonText != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      reasonText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(color: reasonColor, fontWeight: FontWeight.w600),
                     ),
-                  ),
-                  Text(
-                    [
-                      '',
-                      YtStrings.age(video.publishedAt),
-                      if (video.viewCount > 0) YtStrings.views(video.viewCount),
-                    ].join(' · '),
-                    maxLines: 1,
-                    style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
-                  ),
+                  ],
                 ],
               ),
-              if (reasonText != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  reasonText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(color: reasonColor, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
-      ),
-      ),
       ),
     );
   }
@@ -2361,82 +2417,96 @@ class _SavedPlaylistRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final mono = tokens(context);
-    return _RemoveOnRight(child: Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: mono.surface,
-        borderRadius: BorderRadius.circular(mono.radiusMd),
-        child: InkWell(
-          onTap: onTap,
+    return _RemoveOnRight(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: mono.surface,
           borderRadius: BorderRadius.circular(mono.radiusMd),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(mono.radiusSm),
-                  child: SizedBox(
-                    width: 160,
-                    height: 90,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ColoredBox(color: RetroColors.isActive(context) ? RetroColors.dusk : mono.surface),
-                        if (thumbnail != null)
-                          CachedNetworkImage(
-                            imageUrl: thumbnail!,
-                            fit: BoxFit.cover,
-                            memCacheWidth: 480,
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                          ),
-                        // The playlist mark: a dark band with the count.
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          bottom: 0,
-                          width: 64,
-                          child: ColoredBox(
-                            color: Colors.black.withValues(alpha: 0.7),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const AppIcon(Symbols.playlist_play_rounded, color: Colors.white, size: 22),
-                                if (count > 0)
-                                  Text('$count', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-                              ],
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(mono.radiusMd),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(mono.radiusSm),
+                    child: SizedBox(
+                      width: 160,
+                      height: 90,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ColoredBox(color: RetroColors.isActive(context) ? RetroColors.dusk : mono.surface),
+                          if (thumbnail != null)
+                            CachedNetworkImage(
+                              imageUrl: thumbnail!,
+                              fit: BoxFit.cover,
+                              memCacheWidth: 480,
+                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            ),
+                          // The playlist mark: a dark band with the count.
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            bottom: 0,
+                            width: 64,
+                            child: ColoredBox(
+                              color: Colors.black.withValues(alpha: 0.7),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const AppIcon(Symbols.playlist_play_rounded, color: Colors.white, size: 22),
+                                  if (count > 0)
+                                    Text(
+                                      '$count',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Tooltip(
+                          message: title,
+                          triggerMode: TooltipTriggerMode.manual,
+                          waitDuration: const Duration(milliseconds: 400),
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          [YtStrings.playlist, if (count > 0) YtStrings.videoCount(count)].join(' · '),
+                          style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Tooltip(message: title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                      )),
-                      const SizedBox(height: 4),
-                      Text(
-                        [YtStrings.playlist, if (count > 0) YtStrings.videoCount(count)].join(' · '),
-                        style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                _RemoveButton(tooltip: YtStrings.removeFromWatchlist, onPressed: onRemove),
-              ],
+                  _RemoveButton(tooltip: YtStrings.removeFromWatchlist, onPressed: onRemove),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -2458,89 +2528,96 @@ class _WatchlistRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final mono = tokens(context);
-    return _RemoveOnRight(child: Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: mono.surface,
-        borderRadius: BorderRadius.circular(mono.radiusMd),
-        child: InkWell(
-          onTap: onTap,
+    return _RemoveOnRight(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: mono.surface,
           borderRadius: BorderRadius.circular(mono.radiusMd),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                ReorderableDragStartListener(
-                  index: index,
-                  child: Tooltip(
-                    message: YtStrings.dragToReorder,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: AppIcon(Symbols.drag_indicator_rounded, color: mono.textMuted),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(mono.radiusMd),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: Tooltip(
+                      message: YtStrings.dragToReorder,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: AppIcon(Symbols.drag_indicator_rounded, color: mono.textMuted),
+                      ),
                     ),
                   ),
-                ),
-                SizedBox(
-                  width: 28,
-                  child: Text(
-                    '${index + 1}',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleSmall?.copyWith(color: mono.textMuted),
+                  SizedBox(
+                    width: 28,
+                    child: Text(
+                      '${index + 1}',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleSmall?.copyWith(color: mono.textMuted),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(mono.radiusSm),
-                  child: SizedBox(
-                    width: 160,
-                    height: 90,
-                    child: Stack(
-                      fit: StackFit.expand,
+                  const SizedBox(width: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(mono.radiusSm),
+                    child: SizedBox(
+                      width: 160,
+                      height: 90,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ColoredBox(color: RetroColors.isActive(context) ? RetroColors.dusk : tokens(context).surface),
+                          if (video.thumbnailUrl != null)
+                            CachedNetworkImage(
+                              imageUrl: video.thumbnailUrl!,
+                              fit: BoxFit.cover,
+                              memCacheWidth: 480,
+                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            ),
+                          if (video.duration > Duration.zero)
+                            Positioned(right: 6, bottom: 6, child: _Chip(text: YtStrings.duration(video.duration))),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ColoredBox(color: RetroColors.isActive(context) ? RetroColors.dusk : tokens(context).surface),
-                        if (video.thumbnailUrl != null)
-                          CachedNetworkImage(
-                            imageUrl: video.thumbnailUrl!,
-                            fit: BoxFit.cover,
-                          memCacheWidth: 480,
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        Tooltip(
+                          message: video.title,
+                          triggerMode: TooltipTriggerMode.manual,
+                          waitDuration: const Duration(milliseconds: 400),
+                          child: Text(
+                            video.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                           ),
-                        if (video.duration > Duration.zero)
-                          Positioned(right: 6, bottom: 6, child: _Chip(text: YtStrings.duration(video.duration))),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          [
+                            video.channelTitle,
+                            YtStrings.age(video.publishedAt),
+                            if (video.viewCount > 0) YtStrings.views(video.viewCount),
+                          ].join(' · '),
+                          style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
+                        ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Tooltip(message: video.title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
-                        video.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                      )),
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          video.channelTitle,
-                          YtStrings.age(video.publishedAt),
-                          if (video.viewCount > 0) YtStrings.views(video.viewCount),
-                        ].join(' · '),
-                        style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                _RemoveButton(tooltip: YtStrings.removeFromWatchlist, onPressed: onRemove),
-              ],
+                  _RemoveButton(tooltip: YtStrings.removeFromWatchlist, onPressed: onRemove),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -2601,105 +2678,112 @@ class _ResumeCardState extends State<_ResumeCard> {
     void resume() => unawaited(YouTubePlayerScreen.open(context, [video], resume: true));
 
     final accent = playerActiveColor(context);
-    return _RemoveOnRight(child: AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(mono.radiusMd),
-        boxShadow: _focused ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 16)] : null,
-      ),
-      child: Material(
-      color: _focused ? Color.lerp(mono.surface, accent, 0.12) : mono.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(mono.radiusMd),
-        side: _focused
-            ? BorderSide(color: accent, width: 3)
-            : BorderSide(color: accent.withValues(alpha: 0.6)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        focusNode: _focus,
-        onTap: resume,
-        focusColor: Colors.transparent,
-        child: Padding(
-          // Fork: compact, one line of text less.
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: SizedBox(
-                  width: 96,
-                  height: 54,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (video.thumbnailUrl != null)
-                        CachedNetworkImage(imageUrl: video.thumbnailUrl!, memCacheWidth: 480, fit: BoxFit.cover)
-                      else
-                        ColoredBox(color: mono.outline),
-                      Align(
-                        alignment: Alignment.bottomLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: fraction,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: style.progressGradient ?? [playerActiveColor(context), playerActiveColor(context)],
+    return _RemoveOnRight(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(mono.radiusMd),
+          boxShadow: _focused ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 16)] : null,
+        ),
+        child: Material(
+          color: _focused ? Color.lerp(mono.surface, accent, 0.12) : mono.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(mono.radiusMd),
+            side: _focused ? BorderSide(color: accent, width: 3) : BorderSide(color: accent.withValues(alpha: 0.6)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            focusNode: _focus,
+            onTap: resume,
+            focusColor: Colors.transparent,
+            child: Padding(
+              // Fork: compact, one line of text less.
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: SizedBox(
+                      width: 96,
+                      height: 54,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (video.thumbnailUrl != null)
+                            CachedNetworkImage(imageUrl: video.thumbnailUrl!, memCacheWidth: 480, fit: BoxFit.cover)
+                          else
+                            ColoredBox(color: mono.outline),
+                          Align(
+                            alignment: Alignment.bottomLeft,
+                            child: FractionallySizedBox(
+                              widthFactor: fraction,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors:
+                                        style.progressGradient ??
+                                        [playerActiveColor(context), playerActiveColor(context)],
+                                  ),
+                                ),
+                                child: const SizedBox(height: 4, width: double.infinity),
                               ),
                             ),
-                            child: const SizedBox(height: 4, width: double.infinity),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Tooltip(
+                          message: title,
+                          triggerMode: TooltipTriggerMode.manual,
+                          waitDuration: const Duration(milliseconds: 400),
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Tooltip(message: title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                    )),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${YtStrings.resumeWatching} · ${video.channelTitle} · ${_clock(progress.position)} / ${_clock(progress.duration)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${YtStrings.resumeWatching} · ${video.channelTitle} · ${_clock(progress.position)} / ${_clock(progress.duration)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  ExcludeFocus(
+                    child: FilledButton.icon(
+                      onPressed: resume,
+                      style: _focused
+                          ? FilledButton.styleFrom(side: const BorderSide(color: Colors.white, width: 2))
+                          : null,
+                      icon: const AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 20),
+                      label: Text(YtStrings.resumeAt(_clock(progress.position))),
+                    ),
+                  ),
+                  _RemoveButton(
+                    tooltip: YtStrings.dismiss,
+                    onPressed: () => unawaited(YouTubeSettings.instance.dismissAllResumes()),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              ExcludeFocus(
-                child: FilledButton.icon(
-                  onPressed: resume,
-                  style: _focused
-                      ? FilledButton.styleFrom(side: const BorderSide(color: Colors.white, width: 2))
-                      : null,
-                  icon: const AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 20),
-                  label: Text(YtStrings.resumeAt(_clock(progress.position))),
-                ),
-              ),
-              _RemoveButton(
-                tooltip: YtStrings.dismiss,
-                onPressed: () => unawaited(YouTubeSettings.instance.dismissAllResumes()),
-              ),
-            ],
+            ),
           ),
         ),
       ),
-    )));
+    );
   }
 }
-
 
 /// Fork: Right from an entry (or its last control) goes to its remove
 /// button; Up and Down never land on it, so a remote can't select it by

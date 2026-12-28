@@ -44,7 +44,8 @@ class YouTubeContinueCard extends StatelessWidget {
         final theme = Theme.of(context);
         final mono = tokens(context);
         final retro = RetroColors.isActive(context);
-        final gradient = PlayerStyle.of(context).progressGradient ?? [theme.colorScheme.primary, theme.colorScheme.primary];
+        final gradient =
+            PlayerStyle.of(context).progressGradient ?? [theme.colorScheme.primary, theme.colorScheme.primary];
         final title = YouTubeSettings.instance.deArrowTitles ? DeArrow.instance.titleFor(video) : video.title;
         void open() => unawaited(YouTubePlayerScreen.open(context, [video], resume: true));
 
@@ -81,7 +82,8 @@ class YouTubeContinueCard extends StatelessWidget {
                               errorBuilder: (_, _, _) => video.thumbnailUrl == null
                                   ? const SizedBox.shrink()
                                   : CachedNetworkImage(
-                                      imageUrl: video.thumbnailUrl!, memCacheWidth: 480,
+                                      imageUrl: video.thumbnailUrl!,
+                                      memCacheWidth: 480,
                                       fit: BoxFit.cover,
                                       alignment: Alignment.centerLeft,
                                     ),
@@ -109,7 +111,12 @@ class YouTubeContinueCard extends StatelessWidget {
                                             const SizedBox(width: 3),
                                             Text(
                                               'YouTube',
-                                              style: TextStyle(color: mono.bg, fontSize: 10.5, fontWeight: FontWeight.w700, height: 1),
+                                              style: TextStyle(
+                                                color: mono.bg,
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                height: 1,
+                                              ),
                                             ),
                                           ],
                                         ),

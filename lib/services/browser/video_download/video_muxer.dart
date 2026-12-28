@@ -69,8 +69,9 @@ class FfmpegTool {
 
   static String? _found;
 
-  static Future<File> _ownCopy() async =>
-      File('${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}tools${Platform.pathSeparator}ffmpeg.exe');
+  static Future<File> _ownCopy() async => File(
+    '${(await getApplicationSupportDirectory()).path}${Platform.pathSeparator}tools${Platform.pathSeparator}ffmpeg.exe',
+  );
 
   /// The ffmpeg to use, or null when there is none yet.
   static Future<String?> find() async {
@@ -81,7 +82,11 @@ class FfmpegTool {
     if (await own.exists()) return _found = own.path;
     try {
       final result = await Process.run('where', ['ffmpeg']);
-      final first = '${result.stdout}'.split(RegExp(r'\r?\n')).map((l) => l.trim()).where((l) => l.isNotEmpty).firstOrNull;
+      final first = '${result.stdout}'
+          .split(RegExp(r'\r?\n'))
+          .map((l) => l.trim())
+          .where((l) => l.isNotEmpty)
+          .firstOrNull;
       if (result.exitCode == 0 && first != null && await File(first).exists()) return _found = first;
     } catch (_) {}
     return null;
@@ -131,7 +136,9 @@ class FfmpegTool {
       final input = InputFileStream(zip.path);
       try {
         final archive = ZipDecoder().decodeStream(input);
-        final exe = archive.files.where((f) => f.isFile && f.name.toLowerCase().endsWith('/bin/ffmpeg.exe')).firstOrNull;
+        final exe = archive.files
+            .where((f) => f.isFile && f.name.toLowerCase().endsWith('/bin/ffmpeg.exe'))
+            .firstOrNull;
         if (exe == null) throw const FormatException('ffmpeg.exe not in the download');
         final temp = '${target.path}.part';
         final out = OutputFileStream(temp);

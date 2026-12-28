@@ -50,13 +50,15 @@ class YouTubePlayerHost {
             appLogger.d('YouTube player warmed up');
             // Fork: ready, then asleep until a video opens; gone after
             // [idleDispose] without one.
-            unawaited(_serial(() async {
-              if (!_warm || _suspended || _ready == null) return;
-              try {
-                await _channel.invokeMethod<void>('suspend');
-                _suspended = true;
-              } catch (_) {}
-            }));
+            unawaited(
+              _serial(() async {
+                if (!_warm || _suspended || _ready == null) return;
+                try {
+                  await _channel.invokeMethod<void>('suspend');
+                  _suspended = true;
+                } catch (_) {}
+              }),
+            );
             _idleTimer?.cancel();
             _idleTimer = Timer(idleDispose, () {
               _idleTimer = null;
@@ -225,7 +227,9 @@ class YouTubePlayerHost {
     // Fork: Android pauses and keeps the warm page for the next video.
     if (_warm) {
       try {
-        await _channel.invokeMethod<void>('postWebMessage', {'json': jsonEncode({'cmd': 'pause'})});
+        await _channel.invokeMethod<void>('postWebMessage', {
+          'json': jsonEncode({'cmd': 'pause'}),
+        });
         await _channel.invokeMethod<void>('setVisible', {'visible': false});
         // Animations and the like stop while no video is open.
         await _channel.invokeMethod<void>('suspend');

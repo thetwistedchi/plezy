@@ -920,7 +920,10 @@ class _ExternalRateRow extends StatelessWidget {
                       mainAxisSize: .min,
                       crossAxisAlignment: .start,
                       children: [
-                        Text(ratingSourceLabel(source) ?? url.host, style: theme.textTheme.titleSmall?.copyWith(fontWeight: .w700)),
+                        Text(
+                          ratingSourceLabel(source) ?? url.host,
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: .w700),
+                        ),
                         Text(
                           t.rateSheet.rateOnSite(site: url.host),
                           style: theme.textTheme.bodySmall?.copyWith(color: muted),

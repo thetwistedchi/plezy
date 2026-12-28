@@ -4872,9 +4872,14 @@ class PlexClient
     final request = _fetchExternalIdsOnce(itemId);
     _externalIdsMemo.remove(itemId);
     _externalIdsMemo[itemId] = (at: DateTime.now(), ids: request);
-    unawaited(request.then<void>((_) {}, onError: (Object _) {
-      if (identical(_externalIdsMemo[itemId]?.ids, request)) _externalIdsMemo.remove(itemId);
-    }));
+    unawaited(
+      request.then<void>(
+        (_) {},
+        onError: (Object _) {
+          if (identical(_externalIdsMemo[itemId]?.ids, request)) _externalIdsMemo.remove(itemId);
+        },
+      ),
+    );
     while (_externalIdsMemo.length > 200) {
       _externalIdsMemo.remove(_externalIdsMemo.keys.first);
     }

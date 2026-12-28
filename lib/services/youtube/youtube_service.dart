@@ -254,9 +254,7 @@ class YouTubeService extends ChangeNotifier {
       await YouTubeTvAccount.instance.syncSubscriptions(force: reloadSubscriptions);
       await YouTubeChannels.instance.load();
       if (signedIn) {
-        final subsAge = _subscriptionsFetchedAt == null
-            ? null
-            : DateTime.now().difference(_subscriptionsFetchedAt!);
+        final subsAge = _subscriptionsFetchedAt == null ? null : DateTime.now().difference(_subscriptionsFetchedAt!);
         if (reloadSubscriptions || _channelIds.isEmpty || subsAge == null || subsAge > _subscriptionsMaxAge) {
           _channelIds = await _subscriptions();
           _subscriptionsFetchedAt = DateTime.now();
@@ -456,10 +454,10 @@ class YouTubeService extends ChangeNotifier {
       final id = entry.getElement('yt:videoId')?.innerText;
       final published = DateTime.tryParse(entry.getElement('published')?.innerText ?? '');
       if (id == null || id.isEmpty || published == null) continue;
-      final link = entry.findElements('link').map((l) => l.getAttribute('href') ?? '').firstWhere(
-        (href) => href.isNotEmpty,
-        orElse: () => '',
-      );
+      final link = entry
+          .findElements('link')
+          .map((l) => l.getAttribute('href') ?? '')
+          .firstWhere((href) => href.isNotEmpty, orElse: () => '');
       final group = entry.getElement('media:group');
       final views = group?.getElement('media:community')?.getElement('media:statistics')?.getAttribute('views');
       videos.add(
@@ -709,7 +707,6 @@ class YouTubeService extends ChangeNotifier {
     return null;
   }
 
-
   // ---- InnerTube (youtube.com's own interface; no quota, no account) ----
   // Fork: channel pages, playlists and video lengths without the Data API.
   // Each caller falls back to the API (when signed in) if a reply can't be
@@ -785,7 +782,11 @@ class YouTubeService extends ChangeNotifier {
     if (suffix == null) return int.tryParse(raw.replaceAll(RegExp(r'[.,]'), ''));
     final value = double.tryParse(raw.replaceAll(',', '.'));
     if (value == null) return null;
-    final factor = switch (suffix) { 'K' => 1e3, 'M' => 1e6, _ => 1e9 };
+    final factor = switch (suffix) {
+      'K' => 1e3,
+      'M' => 1e6,
+      _ => 1e9,
+    };
     return (value * factor).round();
   }
 
@@ -800,7 +801,11 @@ class YouTubeService extends ChangeNotifier {
   }
 
   /// A video of the newer page layout ("lockup").
-  static YouTubeVideo? _videoFromLockup(Map<String, dynamic> lockup, {String channelId = '', String channelTitle = ''}) {
+  static YouTubeVideo? _videoFromLockup(
+    Map<String, dynamic> lockup, {
+    String channelId = '',
+    String channelTitle = '',
+  }) {
     if (lockup['contentType'] != 'LOCKUP_CONTENT_TYPE_VIDEO') return null;
     final id = lockup['contentId'];
     if (id is! String) return null;
@@ -1072,13 +1077,14 @@ class YouTubeService extends ChangeNotifier {
   Future<void> _fetchDetailsInnerTube() async {
     final cutoff = DateTime.now().subtract(const Duration(days: 14));
     final now = DateTime.now();
-    final channels = <String>{
-      for (final v in _videos)
-        if (!v.hasDetails && !v.isShort && v.publishedAt.isAfter(cutoff)) v.channelId,
-    }..removeWhere((id) {
-        final tried = _itDetailsTried[id];
-        return tried != null && now.difference(tried) < const Duration(hours: 3);
-      });
+    final channels =
+        <String>{
+          for (final v in _videos)
+            if (!v.hasDetails && !v.isShort && v.publishedAt.isAfter(cutoff)) v.channelId,
+        }..removeWhere((id) {
+          final tried = _itDetailsTried[id];
+          return tried != null && now.difference(tried) < const Duration(hours: 3);
+        });
     final queue = channels.toList();
     var changed = 0;
     Future<void> worker() async {
@@ -1353,14 +1359,15 @@ class YouTubeService extends ChangeNotifier {
     ];
     if (ids.isEmpty) return (items: const <YouTubeVideo>[], nextPageToken: null);
     final byId = await _detailsOf(ids, channelId: channelId, fromPlaylist: playlistId != null);
-    return (
-      items: [for (final id in ids) ?byId[id]],
-      nextPageToken: page['nextPageToken'] as String?,
-    );
+    return (items: [for (final id in ids) ?byId[id]], nextPageToken: page['nextPageToken'] as String?);
   }
 
   /// Details of up to 50 videos by id (1 unit).
-  Future<Map<String, YouTubeVideo>> _detailsOf(List<String> ids, {String channelId = '', bool fromPlaylist = true}) async {
+  Future<Map<String, YouTubeVideo>> _detailsOf(
+    List<String> ids, {
+    String channelId = '',
+    bool fromPlaylist = true,
+  }) async {
     final json = await _get('videos', {
       'part': 'snippet,contentDetails,statistics,liveStreamingDetails',
       'id': ids.join(','),
@@ -1475,7 +1482,8 @@ class YouTubeService extends ChangeNotifier {
     return (items.first as Map)['rating'] as String? ?? 'none';
   }
 
-  Future<void> rate(String videoId, String rating) => _request('POST', 'videos/rate', {'id': videoId, 'rating': rating});
+  Future<void> rate(String videoId, String rating) =>
+      _request('POST', 'videos/rate', {'id': videoId, 'rating': rating});
 
   Future<({List<YtComment> items, String? nextPageToken})> commentThreads(
     String videoId, {

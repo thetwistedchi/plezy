@@ -83,42 +83,45 @@ class _MedianCard extends StatelessWidget {
             builder: (_) => _MedianBreakdownDialog(score: score, links: links),
           ),
           child: Container(
-        constraints: const BoxConstraints(minWidth: 132),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        // Fork: retrowave gives the median a glowing magenta rim (no glow on TV).
-        decoration: RetroColors.isActive(context)
-            ? BoxDecoration(
-                color: RetroColors.night80,
-                borderRadius: BorderRadius.circular(mono.radiusMd),
-                border: Border.all(color: _neonPink),
-                boxShadow: PlatformDetector.isTV()
-                    ? null
-                    : const [BoxShadow(color: Color(0x59FF2BD0), blurRadius: 12)],
-              )
-            : BoxDecoration(
-                color: mono.surface,
-                borderRadius: BorderRadius.circular(mono.radiusMd),
-                border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.7)),
-              ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: theme.textTheme.labelMedium?.copyWith(color: mono.textMuted)),
-            const SizedBox(height: 6),
-            Row(
+            constraints: const BoxConstraints(minWidth: 132),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            // Fork: retrowave gives the median a glowing magenta rim (no glow on TV).
+            decoration: RetroColors.isActive(context)
+                ? BoxDecoration(
+                    color: RetroColors.night80,
+                    borderRadius: BorderRadius.circular(mono.radiusMd),
+                    border: Border.all(color: _neonPink),
+                    boxShadow: PlatformDetector.isTV()
+                        ? null
+                        : const [BoxShadow(color: Color(0x59FF2BD0), blurRadius: 12)],
+                  )
+                : BoxDecoration(
+                    color: mono.surface,
+                    borderRadius: BorderRadius.circular(mono.radiusMd),
+                    border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.7)),
+                  ),
+            child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('$score', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: mono.text)),
-                const SizedBox(width: 6),
-                Text(sourcesLabel, style: theme.textTheme.labelSmall?.copyWith(color: mono.textMuted)),
+                Text(label, style: theme.textTheme.labelMedium?.copyWith(color: mono.textMuted)),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      '$score',
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: mono.text),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(sourcesLabel, style: theme.textTheme.labelSmall?.copyWith(color: mono.textMuted)),
+                  ],
+                ),
               ],
             ),
-          ],
-        ),
-      ),
+          ),
         ),
       ),
     );
@@ -160,8 +163,13 @@ class _MedianBreakdownDialog extends StatelessWidget {
             counted: ratingCountsTowardMedian(rating.source),
           ),
     ]..sort((a, b) => b.normalized.compareTo(a.normalized));
-    final counted = [for (final r in rows) if (r.counted) r.normalized];
-    final spread = counted.isEmpty ? null : (counted.reduce((a, b) => a < b ? a : b), counted.reduce((a, b) => a > b ? a : b));
+    final counted = [
+      for (final r in rows)
+        if (r.counted) r.normalized,
+    ];
+    final spread = counted.isEmpty
+        ? null
+        : (counted.reduce((a, b) => a < b ? a : b), counted.reduce((a, b) => a > b ? a : b));
     final accent = theme.colorScheme.primary;
 
     return AlertDialog(
@@ -189,7 +197,12 @@ class _MedianBreakdownDialog extends StatelessWidget {
                       children: [
                         SizedBox(
                           width: 128,
-                          child: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium),
+                          child: Text(
+                            r.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium,
+                          ),
                         ),
                         SizedBox(
                           width: 64,
@@ -244,7 +257,9 @@ class _MedianBreakdownDialog extends StatelessWidget {
               const SizedBox(height: 14),
               Text(
                 [
-                  de ? 'Median $score aus ${counted.length} ${counted.length == 1 ? 'Quelle' : 'Quellen'}' : 'Median $score from ${counted.length} ${counted.length == 1 ? 'source' : 'sources'}',
+                  de
+                      ? 'Median $score aus ${counted.length} ${counted.length == 1 ? 'Quelle' : 'Quellen'}'
+                      : 'Median $score from ${counted.length} ${counted.length == 1 ? 'source' : 'sources'}',
                   if (spread != null) de ? 'Spanne ${spread.$1}–${spread.$2}' : 'range ${spread.$1}–${spread.$2}',
                 ].join(' · '),
                 style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -333,9 +348,7 @@ class _RatingLinkCardState extends State<_RatingLinkCard> {
               constraints: const BoxConstraints(minWidth: 132),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                boxShadow: _highlighted
-                    ? [BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 16)]
-                    : const [],
+                boxShadow: _highlighted ? [BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 16)] : const [],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -369,10 +382,7 @@ class _RatingLinkCardState extends State<_RatingLinkCard> {
                       ),
                       if (votes != null) ...[
                         const SizedBox(width: 6),
-                        Text(
-                          compactCount(votes),
-                          style: theme.textTheme.labelSmall?.copyWith(color: mono.textMuted),
-                        ),
+                        Text(compactCount(votes), style: theme.textTheme.labelSmall?.copyWith(color: mono.textMuted)),
                       ],
                     ],
                   ),

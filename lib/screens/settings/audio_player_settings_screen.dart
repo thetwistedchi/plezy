@@ -52,7 +52,11 @@ class AudioPlayerSettingsScreen extends StatelessWidget {
               subtitleBuilder: RetroStrings.audioSeconds,
               options: [
                 for (final n in const [0, 2, 4, 6, 8, 10, 12])
-                  DialogOption(value: n, title: RetroStrings.audioSeconds(n), subtitle: n == 0 ? null : RetroStrings.audioFadeHint),
+                  DialogOption(
+                    value: n,
+                    title: RetroStrings.audioSeconds(n),
+                    subtitle: n == 0 ? null : RetroStrings.audioFadeHint,
+                  ),
               ],
             ),
             SettingSelectionTile<AudioEqPreset>(
@@ -82,7 +86,8 @@ class AudioPlayerSettingsScreen extends StatelessWidget {
           ],
         ),
         SettingsGroup(
-          title: '${RetroStrings.audioMode(AudioMode.audiobook)}, ${RetroStrings.audioMode(AudioMode.audioDrama)}, '
+          title:
+              '${RetroStrings.audioMode(AudioMode.audiobook)}, ${RetroStrings.audioMode(AudioMode.audioDrama)}, '
               '${RetroStrings.audioMode(AudioMode.podcast)}',
           children: [
             SettingSelectionTile<AudioEqPreset>(
@@ -107,21 +112,22 @@ class AudioPlayerSettingsScreen extends StatelessWidget {
               icon: Symbols.replay_10_rounded,
               title: RetroStrings.audioSkipBackSetting,
               subtitleBuilder: (n) => '$n s',
-              options: [for (final n in const [5, 10, 30]) DialogOption(value: n, title: '$n s')],
+              options: [
+                for (final n in const [5, 10, 30]) DialogOption(value: n, title: '$n s'),
+              ],
             ),
             SettingSelectionTile<int>(
               pref: AudioSettings.skipForward,
               icon: Symbols.forward_30_rounded,
               title: RetroStrings.audioSkipForwardSetting,
               subtitleBuilder: (n) => '$n s',
-              options: [for (final n in const [5, 10, 30]) DialogOption(value: n, title: '$n s')],
+              options: [
+                for (final n in const [5, 10, 30]) DialogOption(value: n, title: '$n s'),
+              ],
             ),
           ],
         ),
-        SettingsGroup(
-          title: RetroStrings.audioScrobbling,
-          children: const [_ListenBrainzTile(), _LastFmTile()],
-        ),
+        SettingsGroup(title: RetroStrings.audioScrobbling, children: const [_ListenBrainzTile(), _LastFmTile()]),
       ],
     );
   }
@@ -195,10 +201,7 @@ class _ListenBrainzTile extends StatelessWidget {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(''),
-            child: Text(RetroStrings.scrobbleSignOut),
-          ),
+          TextButton(onPressed: () => Navigator.of(context).pop(''), child: Text(RetroStrings.scrobbleSignOut)),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(controller.text.trim()),
             child: Text(MaterialLocalizations.of(context).saveButtonLabel),
@@ -224,7 +227,9 @@ class _ListenBrainzTile extends StatelessWidget {
     builder: (context, token, _) => ListTile(
       leading: const AppIcon(Symbols.podcasts_rounded, fill: 1),
       title: Text(RetroStrings.listenBrainz),
-      subtitle: Text(token.isEmpty ? RetroStrings.scrobbleNotSet : '••••${token.substring(token.length > 4 ? token.length - 4 : 0)}'),
+      subtitle: Text(
+        token.isEmpty ? RetroStrings.scrobbleNotSet : '••••${token.substring(token.length > 4 ? token.length - 4 : 0)}',
+      ),
       trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
       onTap: () => unawaited(_edit(context)),
     ),
@@ -256,9 +261,18 @@ class _LastFmTile extends StatelessWidget {
             children: [
               Text(RetroStrings.lastFmHint),
               const SizedBox(height: 12),
-              TextField(controller: key, decoration: InputDecoration(labelText: RetroStrings.scrobbleApiKey)),
-              TextField(controller: secret, decoration: InputDecoration(labelText: RetroStrings.scrobbleSecret)),
-              TextField(controller: user, decoration: InputDecoration(labelText: RetroStrings.scrobbleUser)),
+              TextField(
+                controller: key,
+                decoration: InputDecoration(labelText: RetroStrings.scrobbleApiKey),
+              ),
+              TextField(
+                controller: secret,
+                decoration: InputDecoration(labelText: RetroStrings.scrobbleSecret),
+              ),
+              TextField(
+                controller: user,
+                decoration: InputDecoration(labelText: RetroStrings.scrobbleUser),
+              ),
               TextField(
                 controller: password,
                 obscureText: true,

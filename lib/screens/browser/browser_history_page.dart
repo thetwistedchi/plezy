@@ -67,7 +67,10 @@ class _BrowserHistoryPageState extends State<BrowserHistoryPage> {
             children.add(
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-                child: Text(group, style: TextStyle(color: t.textMuted, fontWeight: FontWeight.w600)),
+                child: Text(
+                  group,
+                  style: TextStyle(color: t.textMuted, fontWeight: FontWeight.w600),
+                ),
               ),
             );
           }
@@ -102,9 +105,7 @@ class _BrowserHistoryPageState extends State<BrowserHistoryPage> {
                       padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
                       child: Row(
                         children: [
-                          Expanded(
-                            child: Text(RetroStrings.history, style: Theme.of(context).textTheme.headlineSmall),
-                          ),
+                          Expanded(child: Text(RetroStrings.history, style: Theme.of(context).textTheme.headlineSmall)),
                           TextButton(
                             onPressed: items.isEmpty && query.isEmpty ? null : () => unawaited(_history.clear()),
                             child: Text(RetroStrings.clearHistory),

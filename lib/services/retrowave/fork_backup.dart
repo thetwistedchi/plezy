@@ -85,7 +85,9 @@ abstract final class ForkBackup {
         final type = (entry.value as Map)['type'];
         final value = (entry.value as Map)['value'];
         try {
-          final ok = store == 'cache' ? await _writeCache(cache, key, type, value) : await _writeLegacy(legacy, key, type, value);
+          final ok = store == 'cache'
+              ? await _writeCache(cache, key, type, value)
+              : await _writeLegacy(legacy, key, type, value);
           if (ok) count++;
         } catch (e) {
           appLogger.d('Fork backup: $key not restored', error: e);

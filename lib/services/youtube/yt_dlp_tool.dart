@@ -30,7 +30,11 @@ abstract final class YtDlpTool {
     if (await own.exists() && DateTime.now().difference(await own.lastModified()) < _maxAge) return own.path;
     try {
       final result = await Process.run('where', ['yt-dlp']);
-      final first = '${result.stdout}'.split(RegExp(r'\r?\n')).map((l) => l.trim()).where((l) => l.isNotEmpty).firstOrNull;
+      final first = '${result.stdout}'
+          .split(RegExp(r'\r?\n'))
+          .map((l) => l.trim())
+          .where((l) => l.isNotEmpty)
+          .firstOrNull;
       if (result.exitCode == 0 && first != null && await File(first).exists()) return first;
     } catch (_) {}
     return null;

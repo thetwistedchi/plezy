@@ -14,13 +14,15 @@ class RetroStrings {
 
   static bool get isGerman => _de;
   static String get remoteShortcuts => _t('Remote shortcuts', 'Tasten der Fernbedienung');
-  static String get remoteShortcutsSubtitle => _t('What the TV remote\'s buttons do', 'Was die Tasten der TV-Fernbedienung tun');
+  static String get remoteShortcutsSubtitle =>
+      _t('What the TV remote\'s buttons do', 'Was die Tasten der TV-Fernbedienung tun');
 
   static String get germanVoicesLoading => _t('Looking up German voices…', 'Deutsche Stimmen werden gesucht…');
   static String get germanVoicesNone => _t('No German voices found', 'Keine deutschen Stimmen gefunden');
   static String germanVoicesFrom(String source) => _t('German voices: $source', 'Deutsche Stimmen: $source');
   static String get audioTrack => _t('Audio track', 'Tonspur');
   static String get subtitleTrack => _t('Subtitles', 'Untertitel');
+
   /// Skip button label for the extra Jellyfin segment kinds, else null.
   static String? skipSegment(String type) => switch (type) {
     'recap' => _t('Skip recap', 'Rückblick überspringen'),
@@ -31,10 +33,8 @@ class RetroStrings {
   static String get libraryLanguages => _t('Languages for this library', 'Sprachen für diese Mediathek');
   static String libraryLanguagesTitle(String library) => _t('Languages: $library', 'Sprachen: $library');
   static String get profileLanguage => _t('None (profile language)', 'Keine (Sprache des Profils)');
-  static String libraryLanguagesActive(String audio, String subtitle) => _t(
-    'Languages: audio $audio · subtitles $subtitle',
-    'Sprachen: Audio $audio · Untertitel $subtitle',
-  );
+  static String libraryLanguagesActive(String audio, String subtitle) =>
+      _t('Languages: audio $audio · subtitles $subtitle', 'Sprachen: Audio $audio · Untertitel $subtitle');
   static String get languageDefault => _t('default', 'Standard');
   static String get audioLanguageCode => _t('Audio language', 'Audiosprache');
   static String get subtitleLanguageCode => _t('Subtitle language', 'Untertitelsprache');
@@ -45,10 +45,8 @@ class RetroStrings {
   static String get smallerText => _t('Smaller text', 'Kleinere Schrift');
   static String get largerText => _t('Larger text', 'Größere Schrift');
   static String get playInAppPlayer => _t("Play video in the app's player", 'Video im App-Player abspielen');
-  static String get noVideoFound => _t(
-    'No playable video found on this page.',
-    'Auf dieser Seite wurde kein abspielbares Video gefunden.',
-  );
+  static String get noVideoFound =>
+      _t('No playable video found on this page.', 'Auf dieser Seite wurde kein abspielbares Video gefunden.');
   // Fork: page video downloads (lib/services/browser/video_download).
   static String get downloadVideo => _t('Download video', 'Video herunterladen');
   static String get checkingVideo => _t('Checking the video…', 'Video wird geprüft …');
@@ -56,10 +54,8 @@ class RetroStrings {
       _t('Download started. It shows under Downloads.', 'Download gestartet. Er erscheint unter Downloads.');
   static String get videoQuality => _t('Quality', 'Qualität');
   static String get videoOriginal => _t('Original', 'Original');
-  static String get videoYouTubeNoDownload => _t(
-    "YouTube videos can't be downloaded here.",
-    'YouTube-Videos können hier nicht heruntergeladen werden.',
-  );
+  static String get videoYouTubeNoDownload =>
+      _t("YouTube videos can't be downloaded here.", 'YouTube-Videos können hier nicht heruntergeladen werden.');
   static String get videoProtected => _t(
     'This video is copy protected and can only be played by licensed players.',
     'Dieses Video ist kopiergeschützt und kann nur in lizenzierten Playern abgespielt werden.',
@@ -76,8 +72,10 @@ class RetroStrings {
   static String get statsImageSaved => _t('Image saved', 'Bild gespeichert');
   static String get statsImageFailed => _t("The image couldn't be saved", 'Das Bild konnte nicht gespeichert werden');
   static String get filmSeriesWatchlistMissing => _t('Missing parts to watchlist', 'Fehlende Teile auf die Merkliste');
-  static String filmSeriesWatchlistAdded(int n) =>
-      _t('$n ${n == 1 ? 'part' : 'parts'} added to the watchlist', '$n ${n == 1 ? 'Teil' : 'Teile'} auf die Merkliste gesetzt');
+  static String filmSeriesWatchlistAdded(int n) => _t(
+    '$n ${n == 1 ? 'part' : 'parts'} added to the watchlist',
+    '$n ${n == 1 ? 'Teil' : 'Teile'} auf die Merkliste gesetzt',
+  );
 
   /// Fork: under the Ratings & links row.
   static String ratingsUpdated(DateTime at) {
@@ -192,7 +190,10 @@ class RetroStrings {
   static String get upcomingOpen => _t('Open', 'Öffnen');
   static String upcomingKeepAired(int days) => days == 0
       ? _t('Aired: hide', 'Gelaufene: ausblenden')
-      : _t('Aired: keep $days ${days == 1 ? 'day' : 'days'}', 'Gelaufene: $days ${days == 1 ? 'Tag' : 'Tage'} behalten');
+      : _t(
+          'Aired: keep $days ${days == 1 ? 'day' : 'days'}',
+          'Gelaufene: $days ${days == 1 ? 'Tag' : 'Tage'} behalten',
+        );
   static List<int> get upcomingKeepChoices => const [0, 1, 3, 7, 14];
   static String rowCardStyle(String style) => _t('Row design: switch to $style', 'Reihendesign: wechseln zu $style');
   static String get rowStyleStandard => _t('Standard', 'Standard');
@@ -209,8 +210,10 @@ class RetroStrings {
   static String get moviesStreaming => _t('Streaming', 'Streaming');
   static String get moviesDisc => _t('Blu-ray & DVD', 'Blu-ray & DVD');
   static String get moviesNotableOnly => _t('Well-known only', 'Nur bekanntere');
-  static String get moviesNotableOnlyHint =>
-      _t('Hides releases without a poster, ratings or trailer', 'Blendet Veröffentlichungen ohne Poster, Bewertungen oder Trailer aus');
+  static String get moviesNotableOnlyHint => _t(
+    'Hides releases without a poster, ratings or trailer',
+    'Blendet Veröffentlichungen ohne Poster, Bewertungen oder Trailer aus',
+  );
   static String get moviesFailed => _t(
     'Trakt could not be reached. Showing the last saved list, if any; refresh to try again.',
     'Trakt war nicht erreichbar. Gezeigt wird die zuletzt gespeicherte Liste, falls vorhanden; Aktualisieren versucht es erneut.',
@@ -220,7 +223,8 @@ class RetroStrings {
   static String get moviesHide => _t('Hide this movie', 'Diesen Film ausblenden');
   static String moviesHidden(int n) => _t('Hidden movies ($n)', 'Ausgeblendete Filme ($n)');
   static String moviesOutToday(String title) => _t('Out today: $title', 'Heute erschienen: $title');
-  static String get moviesNone => _t('Nothing found for the next three months', 'Nichts gefunden für die nächsten drei Monate');
+  static String get moviesNone =>
+      _t('Nothing found for the next three months', 'Nichts gefunden für die nächsten drei Monate');
   static String get moviesSourceNote => _t(
     'Next three months, from Trakt. Dates are mostly the US release.',
     'Nächste drei Monate, von Trakt. Die Daten sind meist die US-Veröffentlichung.',
@@ -263,8 +267,7 @@ class RetroStrings {
   static String get audioSleepEndOfChapter => _t('End of chapter', 'Ende des Kapitels');
   static String audioSleepAfterTracks(int n) => _t('After $n tracks', 'Nach $n Titeln');
   static String get audioSleepEndOfFolder => _t('End of folder', 'Ende des Ordners');
-  static String get audioSingleTrack =>
-      _t('Only this track (pause afterwards)', 'Nur dieser Titel (danach pausieren)');
+  static String get audioSingleTrack => _t('Only this track (pause afterwards)', 'Nur dieser Titel (danach pausieren)');
   static String get audioOnlineLyrics => _t('Lyrics from LRCLIB', 'Songtexte von LRCLIB');
   static String get audioOnlineLyricsHint => _t(
     'When the server has no lyrics for a track, look them up on lrclib.net (sends artist, title, album and length)',
@@ -324,6 +327,7 @@ class RetroStrings {
     AudioEqPreset.speech => _t('Speech', 'Sprache'),
     AudioEqPreset.vocal => _t('Vocals', 'Gesang'),
   };
+
   /// The word for "music" in the server's row titles of a spoken library.
   static String audioRowTerm(AudioMode m) => switch (m) {
     AudioMode.music => _t('Music', 'Musik'),
@@ -345,8 +349,10 @@ class RetroStrings {
     'Hörbücher, Hörspiele und Podcasts bekommen Sprungtasten, Geschwindigkeit und Kapitel; Bücher machen dort weiter, wo sie aufgehört haben.',
   );
   static String get audioSettings => _t('Audio player', 'Audio-Player');
-  static String get audioSettingsDescription =>
-      _t('Levelling, fading, equalizer, skip buttons, scrobbling', 'Lautstärkeausgleich, Überblenden, Equalizer, Sprungtasten, Scrobbling');
+  static String get audioSettingsDescription => _t(
+    'Levelling, fading, equalizer, skip buttons, scrobbling',
+    'Lautstärkeausgleich, Überblenden, Equalizer, Sprungtasten, Scrobbling',
+  );
   static String get audioLevelling => _t('Volume levelling', 'Lautstärkeausgleich');
   static String audioLevellingOption(AudioLevelling l) => switch (l) {
     AudioLevelling.off => _t('Off', 'Aus'),
@@ -365,8 +371,10 @@ class RetroStrings {
   );
   static String audioSeconds(int n) => n == 0 ? _t('Off', 'Aus') : '$n s';
   static String get audioNightMode => _t('Night mode', 'Nachtmodus');
-  static String get audioNightModeHint =>
-      _t('Evens out loud and quiet parts for listening at low volume', 'Gleicht laute und leise Stellen für leises Hören an');
+  static String get audioNightModeHint => _t(
+    'Evens out loud and quiet parts for listening at low volume',
+    'Gleicht laute und leise Stellen für leises Hören an',
+  );
   static String get audioEqMusic => _t('Equalizer for music', 'Equalizer für Musik');
   static String get audioEqSpoken =>
       _t('Equalizer for audiobooks, audio dramas and podcasts', 'Equalizer für Hörbücher, Hörspiele und Podcasts');
@@ -427,30 +435,55 @@ class RetroStrings {
   static String get statsCountedOnce => _t('counted once', 'einmal gezählt');
   static String get statsRestore => _t('Restore', 'Wiederherstellen');
   static String get statsRestoreAll => _t('Restore all', 'Alle wiederherstellen');
-  static String get statsPeopleHint => _t('From films, as far as the server lists them', 'Aus Filmen, soweit der Server sie nennt');
+  static String get statsPeopleHint =>
+      _t('From films, as far as the server lists them', 'Aus Filmen, soweit der Server sie nennt');
   static String get statsTopShows => _t('Most watched shows', 'Meistgesehene Serien');
   static String get statsRewatched => _t('Watched more than once', 'Mehrfach gesehen');
   static String get statsShowProgress => _t('Shows', 'Serien');
-  static String get statsShowProgressHint => _t(
-    'Put aside: nothing watched for half a year',
-    'Pausiert: seit einem halben Jahr nichts gesehen',
-  );
+  static String get statsShowProgressHint =>
+      _t('Put aside: nothing watched for half a year', 'Pausiert: seit einem halben Jahr nichts gesehen');
   static String get statsFinished => _t('Finished', 'Abgeschlossen');
   static String get statsInProgress => _t('In progress', 'Am Laufen');
   static String get statsAbandoned => _t('Put aside', 'Pausiert');
   static String get statsWeekdays => _t('Weekdays', 'Wochentage');
-  static String get statsDatesHint => _t('By the last viewing of each title', 'Nach der letzten Wiedergabe jedes Titels');
+  static String get statsDatesHint =>
+      _t('By the last viewing of each title', 'Nach der letzten Wiedergabe jedes Titels');
   static String get statsHoursOfDay => _t('Time of day', 'Tageszeit');
   static String statsYearInReview(int year) => _t('Your $year', 'Dein $year');
   static String get statsTopGenre => _t('Top genre', 'Top-Genre');
   static String get statsTopShow => _t('Top show', 'Top-Serie');
   static String get statsBusiestMonth => _t('Busiest month', 'Stärkster Monat');
-  static List<String> get weekdaysShort => _de
-      ? const ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
-      : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static List<String> get weekdaysShort =>
+      _de ? const ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   static String monthName(int month) => (_de
-      ? const ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
-      : const ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'])[(month - 1).clamp(0, 11)];
+      ? const [
+          'Januar',
+          'Februar',
+          'März',
+          'April',
+          'Mai',
+          'Juni',
+          'Juli',
+          'August',
+          'September',
+          'Oktober',
+          'November',
+          'Dezember',
+        ]
+      : const [
+          'January',
+          'February',
+          'March',
+          'April',
+          'May',
+          'June',
+          'July',
+          'August',
+          'September',
+          'October',
+          'November',
+          'December',
+        ])[(month - 1).clamp(0, 11)];
   static String get traktImport => _t('Import watch history from Trakt', 'Verlauf von Trakt importieren');
   static String get traktImportDescription =>
       _t('Mark everything watched on Trakt as watched', 'Alles auf Trakt Gesehene als gesehen markieren');
@@ -463,7 +496,8 @@ class RetroStrings {
   static String get traktImportStart => _t('Start import', 'Import starten');
   static String get traktReading => _t('Reading your Trakt history…', 'Trakt-Verlauf wird gelesen…');
   static String traktProgress(int n, int total) => _t('Title $n of $total', 'Titel $n von $total');
-  static String get traktFailed => _t('The import stopped with an error.', 'Der Import wurde mit einem Fehler beendet.');
+  static String get traktFailed =>
+      _t('The import stopped with an error.', 'Der Import wurde mit einem Fehler beendet.');
   static String traktImportDone(int movies, int episodes, int missing) => _t(
     'Done: $movies films and $episodes episodes marked as watched. $missing titles are not in your libraries.',
     'Fertig: $movies Filme und $episodes Folgen als gesehen markiert. $missing Titel sind nicht in deinen Mediatheken.',
@@ -494,19 +528,18 @@ class RetroStrings {
     'Aus einem HTML-Export von Chrome, Firefox, Edge, Brave oder Safari',
   );
   static String get importAction => _t('Import', 'Importieren');
-  static String bookmarksImported(int n) =>
-      _t('$n bookmark${n == 1 ? '' : 's'} imported', '$n Lesezeichen importiert');
-  static String get bookmarksImportFailed =>
-      _t('That file could not be read', 'Die Datei konnte nicht gelesen werden');
+  static String bookmarksImported(int n) => _t('$n bookmark${n == 1 ? '' : 's'} imported', '$n Lesezeichen importiert');
+  static String get bookmarksImportFailed => _t('That file could not be read', 'Die Datei konnte nicht gelesen werden');
   static String get saveLogs => _t('Save logs to a file', 'Logs in Datei speichern');
   static String get logsSaved => _t('Logs saved', 'Logs gespeichert');
   static String get logsSaveFailed => _t('Could not save the logs', 'Logs konnten nicht gespeichert werden');
-  static String get previousLogSave =>
-      _t('Save the previous session\'s log', 'Log der vorherigen Sitzung speichern');
+  static String get previousLogSave => _t('Save the previous session\'s log', 'Log der vorherigen Sitzung speichern');
   static String get previousLogNone =>
       _t('There is no log from a previous session', 'Es gibt kein Log einer vorherigen Sitzung');
-  static String get previousCrashed =>
-      _t('Plezy closed unexpectedly last time. Its log was kept.', 'Plezy wurde zuletzt unerwartet beendet. Das Log wurde behalten.');
+  static String get previousCrashed => _t(
+    'Plezy closed unexpectedly last time. Its log was kept.',
+    'Plezy wurde zuletzt unerwartet beendet. Das Log wurde behalten.',
+  );
   static String get previousLogShow => _t('Logs', 'Logs');
   static String get actionMessageTime =>
       _t('Messages with a button disappear after', 'Meldungen mit Schaltfläche verschwinden nach');
@@ -584,7 +617,8 @@ class RetroStrings {
   static String get freeOnPlexWatchlist => _t('Free on your watchlist', 'Kostenlos auf deiner Merkliste');
   static String get freeOnPlexSearch => _t('Search Plex\'s free titles', 'Kostenlose Titel von Plex suchen');
   static String freeOnPlexResults(String query) => _t('Free results for "$query"', 'Kostenlose Treffer für „$query"');
-  static String freeOnPlexSearching(String query) => _t('Searching Plex\'s free titles for "$query"…', 'Suche in den kostenlosen Titeln von Plex nach „$query“…');
+  static String freeOnPlexSearching(String query) =>
+      _t('Searching Plex\'s free titles for "$query"…', 'Suche in den kostenlosen Titeln von Plex nach „$query“…');
   static String get freeOnPlexNoResults => _t('No free titles found.', 'Keine kostenlosen Titel gefunden.');
   static String get freeOnPlexPlay => _t('Watch free on Plex', 'Kostenlos auf Plex ansehen');
   static String get freeOnPlexWatch => _t('Plex (free, with ads)', 'Plex (kostenlos, mit Werbung)');
@@ -597,9 +631,12 @@ class RetroStrings {
           'Plex\'s free, ad-supported movies and shows. Open a title and press "Watch free on Plex": it plays in Plex Web.',
           'Die kostenlosen, werbefinanzierten Filme und Serien von Plex. Titel öffnen und „Kostenlos auf Plex ansehen" drücken: Er läuft in Plex Web.',
         );
-  static String get freeOnPlexNoAccount =>
-      _t('Sign in with a Plex account to see Plex\'s free titles.', 'Melde dich mit einem Plex-Konto an, um die kostenlosen Titel von Plex zu sehen.');
-  static String get freeOnPlexEmpty => _t('Plex offers no free titles here right now.', 'Plex bietet hier gerade keine kostenlosen Titel an.');
+  static String get freeOnPlexNoAccount => _t(
+    'Sign in with a Plex account to see Plex\'s free titles.',
+    'Melde dich mit einem Plex-Konto an, um die kostenlosen Titel von Plex zu sehen.',
+  );
+  static String get freeOnPlexEmpty =>
+      _t('Plex offers no free titles here right now.', 'Plex bietet hier gerade keine kostenlosen Titel an.');
   static String get freeOnPlexFailed =>
       _t('Plex\'s free catalog could not be loaded.', 'Der kostenlose Katalog von Plex konnte nicht geladen werden.');
   static String get showWatched => _t('Show watched', 'Gesehenes anzeigen');
@@ -638,7 +675,8 @@ class RetroStrings {
 
   // Shortcuts overlay
   static String get shortcuts => _t('Keyboard shortcuts', 'Tastenkürzel');
-  static String get shortcutsHint => _t('Press ? anywhere to show this list', 'Drücke überall ?, um diese Liste zu zeigen');
+  static String get shortcutsHint =>
+      _t('Press ? anywhere to show this list', 'Drücke überall ?, um diese Liste zu zeigen');
   static String get general => _t('General', 'Allgemein');
   static String get player => _t('Player', 'Player');
   static String get close => _t('Close', 'Schließen');
@@ -651,6 +689,7 @@ class RetroStrings {
 
   /// The browser's menu entry; still a beta on Android.
   static String get browserNav => Platform.isAndroid ? _t('Browser (Beta)', 'Browser (Beta)') : browser;
+
   /// Same label as the sidebar's Home entry.
   static String get home => t.common.home;
   static String get newTab => _t('New tab', 'Neuer Tab');
@@ -667,8 +706,10 @@ class RetroStrings {
   static String get addBookmark => _t('Add bookmark', 'Lesezeichen hinzufügen');
   static String get removeBookmark => _t('Remove bookmark', 'Lesezeichen entfernen');
   static String get bookmarks => _t('Bookmarks', 'Lesezeichen');
-  static String get noBookmarks =>
-      _t('No bookmarks yet. Use the star in the address bar to add one.', 'Noch keine Lesezeichen. Mit dem Stern in der Adressleiste fügst du eins hinzu.');
+  static String get noBookmarks => _t(
+    'No bookmarks yet. Use the star in the address bar to add one.',
+    'Noch keine Lesezeichen. Mit dem Stern in der Adressleiste fügst du eins hinzu.',
+  );
   static String get renameBookmark => _t('Rename', 'Umbenennen');
   static String get delete => _t('Delete', 'Löschen');
   static String get cancel => _t('Cancel', 'Abbrechen');
@@ -677,12 +718,13 @@ class RetroStrings {
   static String get block => _t('Block', 'Blockieren');
   static String get popupBlocked => _t('Pop-up blocked', 'Pop-up blockiert');
   static String popupBlockedFrom(String site) => _t('Pop-up from $site blocked', 'Pop-up von $site blockiert');
-  static String redirectBlocked(String site) =>
-      _t('$site tried to leave for another site after opening a pop-up', '$site wollte nach einem Pop-up zu einer anderen Seite wechseln');
+  static String redirectBlocked(String site) => _t(
+    '$site tried to leave for another site after opening a pop-up',
+    '$site wollte nach einem Pop-up zu einer anderen Seite wechseln',
+  );
   static String get alwaysAllow => _t('Always allow', 'Immer erlauben');
   static String get popupNeverHere => _t('Never show for this site', 'Für diese Seite nie anzeigen');
-  static String get popupQuietSites =>
-      _t('Pop-ups blocked without a notice on', 'Pop-ups ohne Hinweis blockiert auf');
+  static String get popupQuietSites => _t('Pop-ups blocked without a notice on', 'Pop-ups ohne Hinweis blockiert auf');
   static String get popupSites => _t('Pop-ups allowed on', 'Pop-ups erlaubt auf');
   static String get popupSitesEmpty => _t(
     'Pop-ups only open after a click on a link or within the same site. Sites you allow from the pop-up notice are listed here.',
@@ -692,8 +734,10 @@ class RetroStrings {
   static String get httpsFailed =>
       _t('This site could not be loaded securely.', 'Diese Seite konnte nicht sicher geladen werden.');
   static String get loadOverHttp => _t('Load without encryption', 'Unverschlüsselt laden');
-  static String get schemeBlocked =>
-      _t('Local files and scripts in the address bar are blocked.', 'Lokale Dateien und Skripte in der Adressleiste sind blockiert.');
+  static String get schemeBlocked => _t(
+    'Local files and scripts in the address bar are blocked.',
+    'Lokale Dateien und Skripte in der Adressleiste sind blockiert.',
+  );
   static String get tabUnresponsive => _t('This page is not responding.', 'Diese Seite reagiert nicht.');
   static String get wait => _t('Wait', 'Warten');
   static String get tabCrashed => _t('This tab stopped working.', 'Dieser Tab funktioniert nicht mehr.');
@@ -746,18 +790,19 @@ class RetroStrings {
     'Scanne den Code mit einem Handy im selben Netzwerk. Die Seite, die sich öffnet, bewegt den Zeiger, klickt, scrollt und tippt in den Browser. Nur das erste Handy, das sie öffnet, wird angenommen.',
   );
   static String get phoneRemoteConnected => _t('Phone connected', 'Handy verbunden');
-  static String get phoneRemoteNoNetwork => _t(
-    'No local network found for the phone remote.',
-    'Kein lokales Netzwerk für die Handy-Fernbedienung gefunden.',
-  );
+  static String get phoneRemoteNoNetwork =>
+      _t('No local network found for the phone remote.', 'Kein lokales Netzwerk für die Handy-Fernbedienung gefunden.');
   static String get stopRemote => _t('Stop', 'Beenden');
 
   static String get change => _t('Change', 'Ändern');
   static String get reset => _t('Reset', 'Zurücksetzen');
-  static String get askWhereToSave => _t('Ask where to save each file', 'Bei jeder Datei fragen, wo sie gespeichert wird');
+  static String get askWhereToSave =>
+      _t('Ask where to save each file', 'Bei jeder Datei fragen, wo sie gespeichert wird');
 
-  static String get tabSleeping =>
-      _t('Sleeping: paused to save resources, continues when opened', 'Schläft: pausiert, um Ressourcen zu sparen, läuft beim Öffnen weiter');
+  static String get tabSleeping => _t(
+    'Sleeping: paused to save resources, continues when opened',
+    'Schläft: pausiert, um Ressourcen zu sparen, läuft beim Öffnen weiter',
+  );
   static String get newPrivateTab => _t('New private tab', 'Neuer privater Tab');
   static String get privateTab => _t('Private tab', 'Privater Tab');
   static String get privateTabHint => _t(
@@ -788,7 +833,8 @@ class RetroStrings {
     n == 1 ? '1 Anfrage auf dieser Seite blockiert' : '$n Anfragen auf dieser Seite blockiert',
   );
   static String adblockOnSite(String site) => _t('Blocking on $site', 'Blockieren auf $site');
-  static String get adblockOffEverywhere => _t('The ad blocker is switched off.', 'Der Werbeblocker ist ausgeschaltet.');
+  static String get adblockOffEverywhere =>
+      _t('The ad blocker is switched off.', 'Der Werbeblocker ist ausgeschaltet.');
   static String get filterLists => _t('Filter lists', 'Filterlisten');
   static String get adblockDescription => _t(
     'Blocks ads, trackers and known malware sites with the filter lists below. Uses Brave\'s open-source adblock engine and uBlock Origin\'s filter syntax.',
@@ -881,8 +927,10 @@ class RetroStrings {
   static String get closeTabsToRight => _t('Close tabs to the right', 'Tabs rechts schließen');
   static String get copyPageAddress => _t('Copy page address', 'Seitenadresse kopieren');
   static String get extensionSettings => _t('Extension settings', 'Einstellungen der Erweiterung');
-  static String get noExtensions =>
-      _t('No extensions yet. Add them in the browser settings.', 'Noch keine Erweiterungen. Hinzufügen in den Browser-Einstellungen.');
+  static String get noExtensions => _t(
+    'No extensions yet. Add them in the browser settings.',
+    'Noch keine Erweiterungen. Hinzufügen in den Browser-Einstellungen.',
+  );
   static String get on => _t('On', 'An');
   static String get off => _t('Off', 'Aus');
   static String get addProtonPass => _t('Add Proton Pass', 'Proton Pass hinzufügen');
@@ -921,7 +969,10 @@ class RetroStrings {
   static String get suspendTabs => _t('Pause tabs in the background', 'Tabs im Hintergrund pausieren');
   static String suspendAfter(int minutes) => minutes <= 0
       ? _t('Never', 'Nie')
-      : _t('After $minutes ${minutes == 1 ? 'minute' : 'minutes'}', 'Nach $minutes ${minutes == 1 ? 'Minute' : 'Minuten'}');
+      : _t(
+          'After $minutes ${minutes == 1 ? 'minute' : 'minutes'}',
+          'Nach $minutes ${minutes == 1 ? 'Minute' : 'Minuten'}',
+        );
   static String get suspendDescription => _t(
     'Only the tab on screen keeps running. Others pause after this time and continue when you open them. When memory runs low, they pause right away.',
     'Nur der sichtbare Tab läuft weiter. Andere pausieren nach dieser Zeit und laufen weiter, sobald du sie öffnest. Bei knappem Arbeitsspeicher pausieren sie sofort.',
@@ -947,8 +998,10 @@ class RetroStrings {
     'Gilt nach dem Leeren des Caches oder einem Neustart der App',
   );
   static String get browserCache => _t('Browser cache', 'Browser-Cache');
-  static String browserCacheUsed(String size) =>
-      _t('$size used · clearing keeps you signed in on websites', '$size belegt · Leeren hält dich auf Webseiten angemeldet');
+  static String browserCacheUsed(String size) => _t(
+    '$size used · clearing keeps you signed in on websites',
+    '$size belegt · Leeren hält dich auf Webseiten angemeldet',
+  );
   static String get clearBrowserCache => _t('Clear cache', 'Cache leeren');
   static String get browserCacheCleared => _t('Browser cache cleared.', 'Browser-Cache geleert.');
   static String fileSize(int bytes) {
@@ -1007,7 +1060,8 @@ class RetroStrings {
   static String get blocked => _t('Blocked', 'Blockiert');
 
   static String get browserProtection => _t('Built-in protection', 'Eingebauter Schutz');
-  static String get browserProtectionDescription => Platform.isAndroid ? _browserProtectionAndroid : _browserProtectionWindows;
+  static String get browserProtectionDescription =>
+      Platform.isAndroid ? _browserProtectionAndroid : _browserProtectionWindows;
   static String get _browserProtectionAndroid => _t(
     'Pop-ups only open from a clicked link or within the same site, pages can\'t jump to another site right after opening one, websites get no access to the camera, microphone or location, and Google Safe Browsing warns about known dangerous sites.',
     'Pop-ups öffnen sich nur über einen angeklickten Link oder innerhalb derselben Seite, Seiten können nach einem Pop-up nicht sofort zu einer anderen Seite springen, Websites erhalten keinen Zugriff auf Kamera, Mikrofon oder Standort und Google Safe Browsing warnt vor bekannten gefährlichen Seiten.',
@@ -1035,5 +1089,6 @@ class RetroStrings {
   );
   static String get englishTitle => _t('English title', 'Englischer Titel');
   static String bookPlayed(int percent) => _t('$percent % of the book played', '$percent % des Buchs gehört');
-  static String get seriesNoLanguages => _t('No languages found in the files', 'Keine Sprachen in den Dateien gefunden');
+  static String get seriesNoLanguages =>
+      _t('No languages found in the files', 'Keine Sprachen in den Dateien gefunden');
 }

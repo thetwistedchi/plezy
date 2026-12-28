@@ -25,16 +25,13 @@ class BrowserEvent {
 /// shown. The browser uses its own profile, separate from YouTube's.
 class BrowserNative {
   BrowserNative._() {
-    _events.receiveBroadcastStream().listen(
-      (event) {
-        if (event is! Map) return;
-        final type = event['type'];
-        final tab = event['tab'];
-        if (type is! String || tab is! int) return;
-        _stream.add(BrowserEvent(type, tab, event));
-      },
-      onError: (Object e) => appLogger.d('Browser event: $e'),
-    );
+    _events.receiveBroadcastStream().listen((event) {
+      if (event is! Map) return;
+      final type = event['type'];
+      final tab = event['tab'];
+      if (type is! String || tab is! int) return;
+      _stream.add(BrowserEvent(type, tab, event));
+    }, onError: (Object e) => appLogger.d('Browser event: $e'));
     if (Platform.isAndroid) {
       privateTabs = false;
       pauseDownloads = false;
@@ -139,7 +136,10 @@ class BrowserNative {
 
   // Fork: browser extensions (Windows).
   Future<List<Map<Object?, Object?>>> extensionList() async =>
-      ((await _channel.invokeMethod<List<Object?>>('extensionList')) ?? const []).whereType<Map<Object?, Object?>>().toList();
+      ((await _channel.invokeMethod<List<Object?>>('extensionList')) ?? const [])
+          .whereType<Map<Object?, Object?>>()
+          .toList();
+
   /// Fork: an extension's popup window at [rect] (physical pixels of the app window).
   Future<void> extensionPopupOpen(String url, Rect rect) => _channel.invokeMethod<void>('extensionPopupOpen', {
     'url': url,
@@ -169,6 +169,7 @@ class BrowserNative {
   Future<void> setPointer(bool value) => _call('setPointer', {'value': value});
   Future<void> setPopupSites(List<String> sites) => _call('setPopupSites', {'sites': sites});
   Future<void> setHttpsUpgrade(bool value) => _call('setHttpsUpgrade', {'value': value});
+
   /// Fork: the picked engine command of a right-click menu, -1 for none.
   Future<void> answerContextMenu(int request, int command) =>
       _call('answerContextMenu', {'request': request, 'command': command});
@@ -197,9 +198,8 @@ class BrowserNative {
     activeCacheLimitMb = null;
   }
 
-  static Iterable<File> _cacheFiles(List<FileSystemEntity> entities) => entities.whereType<File>().where(
-    (f) => f.path.split(Platform.pathSeparator).any(_cacheFolders.contains),
-  );
+  static Iterable<File> _cacheFiles(List<FileSystemEntity> entities) =>
+      entities.whereType<File>().where((f) => f.path.split(Platform.pathSeparator).any(_cacheFolders.contains));
 
   /// Android: opens a finished download with the app for its type.
   Future<bool> openDownload(String path) async =>
@@ -276,8 +276,17 @@ class BrowserNative {
 
   /// Cookies and what sites store on the PC (logins, site settings).
   static const _siteDataFolders = {
-    'Network', 'Cookies', 'Local Storage', 'Session Storage', 'IndexedDB', 'Service Worker', 'File System',
-    'WebStorage', 'databases', 'Shared Dictionary', 'blob_storage',
+    'Network',
+    'Cookies',
+    'Local Storage',
+    'Session Storage',
+    'IndexedDB',
+    'Service Worker',
+    'File System',
+    'WebStorage',
+    'databases',
+    'Shared Dictionary',
+    'blob_storage',
   };
 
   /// Deletes the cache folders. Only while no browser process uses them.

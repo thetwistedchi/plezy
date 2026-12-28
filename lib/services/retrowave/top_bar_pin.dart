@@ -14,8 +14,7 @@ abstract final class TopBarPin {
     return null;
   }
 
-  static bool forLibrary(String? libraryKey) =>
-      (libraryKey == null ? null : overrideFor(libraryKey)) ?? appDefault;
+  static bool forLibrary(String? libraryKey) => (libraryKey == null ? null : overrideFor(libraryKey)) ?? appDefault;
 
   static Future<void> setOverride(String libraryKey, bool? pinned) async {
     final entries = [

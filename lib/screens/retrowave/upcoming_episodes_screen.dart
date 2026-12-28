@@ -69,20 +69,20 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
         runSpacing: 8,
         children: [
           if (servers.length > 1)
-          for (final e in servers.entries)
-            FilterChip(
-              label: Text(e.value),
-              selected: !off.contains(e.key),
-              onSelected: (on) async {
-                final next = {...off};
-                on ? next.remove(e.key) : next.add(e.key);
-                await svc.write(SettingsService.upcomingServersOff, next.toList());
-                if (mounted) {
-                  setState(() {});
-                  _scan(force: true);
-                }
-              },
-            ),
+            for (final e in servers.entries)
+              FilterChip(
+                label: Text(e.value),
+                selected: !off.contains(e.key),
+                onSelected: (on) async {
+                  final next = {...off};
+                  on ? next.remove(e.key) : next.add(e.key);
+                  await svc.write(SettingsService.upcomingServersOff, next.toList());
+                  if (mounted) {
+                    setState(() {});
+                    _scan(force: true);
+                  }
+                },
+              ),
           // Fork: how long aired episodes stay listed.
           PopupMenuButton<int>(
             tooltip: RetroStrings.aired,
@@ -108,10 +108,16 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
           if (MediaQuery.sizeOf(context).width >= 720)
             ActionChip(
               avatar: AppIcon.retro(
-                svc.read(SettingsService.upcomingCalendar) ? Symbols.view_list_rounded : Symbols.calendar_view_week_rounded,
+                svc.read(SettingsService.upcomingCalendar)
+                    ? Symbols.view_list_rounded
+                    : Symbols.calendar_view_week_rounded,
                 size: 18,
               ),
-              label: Text(svc.read(SettingsService.upcomingCalendar) ? RetroStrings.upcomingAsList : RetroStrings.upcomingAsCalendar),
+              label: Text(
+                svc.read(SettingsService.upcomingCalendar)
+                    ? RetroStrings.upcomingAsList
+                    : RetroStrings.upcomingAsCalendar,
+              ),
               onPressed: () async {
                 await svc.write(SettingsService.upcomingCalendar, !svc.read(SettingsService.upcomingCalendar));
                 if (mounted) setState(() {});
@@ -160,9 +166,7 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
                 ],
               ),
             ),
-            actions: [
-              TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(RetroStrings.close)),
-            ],
+            actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(RetroStrings.close))],
           );
         },
       ),
@@ -236,7 +240,12 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(e.show.title ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                        Text(
+                                          e.show.title ?? '',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                        ),
                                         Text(e.code, style: TextStyle(fontSize: 11, color: mono.textMuted)),
                                       ],
                                     ),
@@ -255,7 +264,10 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
       );
       weekStart = weekStart.add(const Duration(days: 7));
     }
-    return Padding(padding: const EdgeInsets.fromLTRB(21, 8, 21, 0), child: Column(children: weeks));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(21, 8, 21, 0),
+      child: Column(children: weeks),
+    );
   }
 
   @override
@@ -272,8 +284,8 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
     final theme = Theme.of(context);
     final items = _service.all.value;
     final view = CustomScrollView(
-        slivers: [
-          if (!widget.embedded)
+      slivers: [
+        if (!widget.embedded)
           CustomAppBar(
             title: Text(RetroStrings.upcomingEpisodes),
             actions: [
@@ -285,98 +297,102 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
               ),
             ],
           ),
-          SliverToBoxAdapter(child: _serverFilter()),
-          if (_service.allProgress.value case final progress?)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
-                child: Text(
-                  RetroStrings.upcomingChecking(progress.done, progress.total),
-                  style: TextStyle(color: mono.textMuted),
-                ),
+        SliverToBoxAdapter(child: _serverFilter()),
+        if (_service.allProgress.value case final progress?)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
+              child: Text(
+                RetroStrings.upcomingChecking(progress.done, progress.total),
+                style: TextStyle(color: mono.textMuted),
               ),
             ),
-          if (items == null)
-            const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
-          else if (items.isEmpty)
-            SliverFillRemaining(
-              child: Center(
-                child: Text(
-                  RetroStrings.upcomingNone,
-                  style: TextStyle(color: mono.textMuted),
-                ),
-              ),
-            )
-          else if (SettingsService.instance.read(SettingsService.upcomingCalendar) && MediaQuery.sizeOf(context).width >= 720)
-            SliverToBoxAdapter(child: _calendar(context, items))
-          else
-            SliverList.builder(
-              itemCount: items.length,
-              itemBuilder: (context, i) {
-                final e = items[i];
-                final newDay = i == 0 || UpcomingEpisodes.dayLabel(items[i - 1].airs) != UpcomingEpisodes.dayLabel(e.airs);
-                final code = e.code;
-                final offset = UpcomingEpisodes.dayOffset(e.airs);
-                final reminds = _service.reminds(e.show);
-                // Fork: today in pink, tomorrow in cyan, aired days muted.
-                final dayColor = switch (offset) {
-                  0 => const Color(0xFFFF2BD0),
-                  1 => const Color(0xFF00E5FF),
-                  < 0 => mono.textMuted,
-                  _ => null,
-                };
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (newDay)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 6),
-                        child: Text(
-                          offset < 0 ? '${RetroStrings.aired} · ${UpcomingEpisodes.dayLabel(e.airs)}' : UpcomingEpisodes.dayLabel(e.airs),
-                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: dayColor),
-                        ),
-                      ),
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                      title: Text(e.show.title ?? ''),
-                      onTap: () => unawaited(navigateToMediaItem(context, e.show)),
-                      // A show in no library, from the Trakt calendar.
-                      subtitle: Text(
-                        [code, ?e.name, ?e.network, if (e.show.isCatalogItem) 'Trakt']
-                            .where((s) => s.isNotEmpty)
-                            .join(' · '),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            e.hasAired
-                                ? RetroStrings.aired
-                                : '${e.airs.hour.toString().padLeft(2, '0')}:${e.airs.minute.toString().padLeft(2, '0')}',
-                            style: TextStyle(color: mono.textMuted),
-                          ),
-                          const SizedBox(width: 8),
-                          // Fork: be reminded when new episodes of the show air.
-                          IconButton(
-                            tooltip: reminds ? RetroStrings.upcomingRemindOff : RetroStrings.upcomingRemind,
-                            isSelected: reminds,
-                            icon: AppIcon.retro(
-                              reminds ? Symbols.notifications_active_rounded : Symbols.notifications_rounded,
-                              size: 20,
-                              fill: reminds ? 1.0 : 0.0,
-                            ),
-                            onPressed: () => unawaited(_service.setReminder(e.show, !reminds)),
-                          ),
-                        ],
+          ),
+        if (items == null)
+          const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+        else if (items.isEmpty)
+          SliverFillRemaining(
+            child: Center(
+              child: Text(RetroStrings.upcomingNone, style: TextStyle(color: mono.textMuted)),
+            ),
+          )
+        else if (SettingsService.instance.read(SettingsService.upcomingCalendar) &&
+            MediaQuery.sizeOf(context).width >= 720)
+          SliverToBoxAdapter(child: _calendar(context, items))
+        else
+          SliverList.builder(
+            itemCount: items.length,
+            itemBuilder: (context, i) {
+              final e = items[i];
+              final newDay =
+                  i == 0 || UpcomingEpisodes.dayLabel(items[i - 1].airs) != UpcomingEpisodes.dayLabel(e.airs);
+              final code = e.code;
+              final offset = UpcomingEpisodes.dayOffset(e.airs);
+              final reminds = _service.reminds(e.show);
+              // Fork: today in pink, tomorrow in cyan, aired days muted.
+              final dayColor = switch (offset) {
+                0 => const Color(0xFFFF2BD0),
+                1 => const Color(0xFF00E5FF),
+                < 0 => mono.textMuted,
+                _ => null,
+              };
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (newDay)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 6),
+                      child: Text(
+                        offset < 0
+                            ? '${RetroStrings.aired} · ${UpcomingEpisodes.dayLabel(e.airs)}'
+                            : UpcomingEpisodes.dayLabel(e.airs),
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: dayColor),
                       ),
                     ),
-                  ],
-                );
-              },
-            ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-        ],
-      );
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                    title: Text(e.show.title ?? ''),
+                    onTap: () => unawaited(navigateToMediaItem(context, e.show)),
+                    // A show in no library, from the Trakt calendar.
+                    subtitle: Text(
+                      [
+                        code,
+                        ?e.name,
+                        ?e.network,
+                        if (e.show.isCatalogItem) 'Trakt',
+                      ].where((s) => s.isNotEmpty).join(' · '),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          e.hasAired
+                              ? RetroStrings.aired
+                              : '${e.airs.hour.toString().padLeft(2, '0')}:${e.airs.minute.toString().padLeft(2, '0')}',
+                          style: TextStyle(color: mono.textMuted),
+                        ),
+                        const SizedBox(width: 8),
+                        // Fork: be reminded when new episodes of the show air.
+                        IconButton(
+                          tooltip: reminds ? RetroStrings.upcomingRemindOff : RetroStrings.upcomingRemind,
+                          isSelected: reminds,
+                          icon: AppIcon.retro(
+                            reminds ? Symbols.notifications_active_rounded : Symbols.notifications_rounded,
+                            size: 20,
+                            fill: reminds ? 1.0 : 0.0,
+                          ),
+                          onPressed: () => unawaited(_service.setReminder(e.show, !reminds)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ],
+    );
     return widget.embedded ? view : Scaffold(body: view);
   }
 }

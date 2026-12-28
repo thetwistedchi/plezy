@@ -205,11 +205,7 @@ class _RemoteControlContentState extends State<_RemoteControlContent> {
                       ],
                     ),
                   ),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: RetroColors.onlineDot(context),
-                  ),
+                  Container(width: 8, height: 8, decoration: RetroColors.onlineDot(context)),
                 ],
               ),
             );

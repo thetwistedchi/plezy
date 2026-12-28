@@ -155,7 +155,9 @@ class BrowserSettings extends ChangeNotifier {
       sites[host] = value;
     }
     pointerSites = sites;
-    await _prefs!.setStringList('${_prefix}pointerSites', [for (final e in sites.entries) '${e.key}|${e.value ? 1 : 0}']);
+    await _prefs!.setStringList('${_prefix}pointerSites', [
+      for (final e in sites.entries) '${e.key}|${e.value ? 1 : 0}',
+    ]);
     notifyListeners();
   }
 
@@ -216,9 +218,7 @@ class BrowserSettings extends ChangeNotifier {
       map['$site|$kind'] = allowed;
     }
     permissions = map;
-    await _prefs!.setStringList('${_prefix}permissions', [
-      for (final e in map.entries) '${e.key}|${e.value ? 1 : 0}',
-    ]);
+    await _prefs!.setStringList('${_prefix}permissions', [for (final e in map.entries) '${e.key}|${e.value ? 1 : 0}']);
     notifyListeners();
   }
 
@@ -231,7 +231,8 @@ class BrowserSettings extends ChangeNotifier {
     return template.replaceAll('%s', Uri.encodeQueryComponent(query));
   }
 
-  String get searchLabel => searchEngine == BrowserSearchEngine.custom ? (Uri.tryParse(customSearch)?.host ?? '') : searchEngine.label;
+  String get searchLabel =>
+      searchEngine == BrowserSearchEngine.custom ? (Uri.tryParse(customSearch)?.host ?? '') : searchEngine.label;
 
   Future<void> update({
     BrowserSearchEngine? searchEngine,

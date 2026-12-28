@@ -48,7 +48,10 @@ class YouTubeAccountHistory extends ChangeNotifier {
     try {
       final raw = _prefs!.getString(_kKey);
       final list = raw == null ? const [] : jsonDecode(raw) as List;
-      _apply([for (final e in list) if (e is Map<String, dynamic>) e]);
+      _apply([
+        for (final e in list)
+          if (e is Map<String, dynamic>) e,
+      ]);
       final at = _prefs!.getInt(_kAtKey);
       updatedAt = at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
     } catch (_) {

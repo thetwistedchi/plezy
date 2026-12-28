@@ -73,10 +73,7 @@ class BrowserHistory extends ChangeNotifier {
       _items[0] = VisitedPage(url: url, title: title, at: _items[0].at ?? DateTime.now());
     } else {
       final old = i > 0 ? _items.removeAt(i) : null;
-      _items.insert(
-        0,
-        VisitedPage(url: url, title: title.isNotEmpty ? title : (old?.title ?? ''), at: DateTime.now()),
-      );
+      _items.insert(0, VisitedPage(url: url, title: title.isNotEmpty ? title : (old?.title ?? ''), at: DateTime.now()));
       if (_items.length > maxEntries) _items.removeRange(maxEntries, _items.length);
     }
     notifyListeners();

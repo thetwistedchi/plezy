@@ -92,7 +92,6 @@ class _StartupFailureViewState extends State<StartupFailureView> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);

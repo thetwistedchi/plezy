@@ -278,7 +278,10 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
                 delegate: SliverChildListDelegate([
                   const SizedBox(height: 8),
                   _buildSearchField(),
-                  if (_searchQuery.isNotEmpty) _buildSearchResults() else ..._buildGroups(sheetContext, hasLibraries: hasLibraries),
+                  if (_searchQuery.isNotEmpty)
+                    _buildSearchResults()
+                  else
+                    ..._buildGroups(sheetContext, hasLibraries: hasLibraries),
                 ]),
               ),
               const SliverSystemBottomInset(),
@@ -291,83 +294,81 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
 
   List<Widget> _buildGroups(BuildContext sheetContext, {required bool hasLibraries}) {
     return [
-                  SettingsGroup(
-                    children: [
-                      if (supporterBuildMode == SupporterMode.iap)
-                        SupporterSettingsTile(focusNode: _focusTracker.get(_kSupporter))
-                      else if (DonationService.isEnabled)
-                        _buildDonateTile(),
-                      _buildGeneralTile(),
-                      _buildAppearanceTile(),
-                      _buildPlaybackTile(),
-                      // Fork: music, audiobook and podcast player.
-                      SettingNavigationTile(
-                        icon: Symbols.headphones_rounded,
-                        title: RetroStrings.audioSettings,
-                        subtitle: RetroStrings.audioSettingsDescription,
-                        destinationBuilder: (context) => const AudioPlayerSettingsScreen(),
-                      ),
-                      if (hasLibraries) _buildManageLibrariesTile(sheetContext),
-                      _buildServicesTile(),
-                    ],
-                  ),
+      SettingsGroup(
+        children: [
+          if (supporterBuildMode == SupporterMode.iap)
+            SupporterSettingsTile(focusNode: _focusTracker.get(_kSupporter))
+          else if (DonationService.isEnabled)
+            _buildDonateTile(),
+          _buildGeneralTile(),
+          _buildAppearanceTile(),
+          _buildPlaybackTile(),
+          // Fork: music, audiobook and podcast player.
+          SettingNavigationTile(
+            icon: Symbols.headphones_rounded,
+            title: RetroStrings.audioSettings,
+            subtitle: RetroStrings.audioSettingsDescription,
+            destinationBuilder: (context) => const AudioPlayerSettingsScreen(),
+          ),
+          if (hasLibraries) _buildManageLibrariesTile(sheetContext),
+          _buildServicesTile(),
+        ],
+      ),
 
-                  _buildConnectionsSection(sheetContext),
+      _buildConnectionsSection(sheetContext),
 
-                  if (!PlatformDetector.isAppleTV()) _buildDownloadsSection(),
+      if (!PlatformDetector.isAppleTV()) _buildDownloadsSection(),
 
-                  if (_keyboardShortcutsSupported ||
-                      PlatformDetector.shouldActAsRemoteHost(sheetContext) ||
-                      _cecHoldSupported)
-                    _buildControlsSection(sheetContext),
+      if (_keyboardShortcutsSupported || PlatformDetector.shouldActAsRemoteHost(sheetContext) || _cecHoldSupported)
+        _buildControlsSection(sheetContext),
 
-                  _buildAdvancedSection(),
+      _buildAdvancedSection(),
 
-                  if (RetrowaveUpdater.isSupported) _buildRetrowaveUpdateSection(),
+      if (RetrowaveUpdater.isSupported) _buildRetrowaveUpdateSection(),
 
-                  // Hidden on Android TV / tvOS (no document picker); desktop in
-                  // force-TV mode keeps it — FilePickerService works there.
-                  if (!PlatformDetector.isTV() || PlatformDetector.isDesktopOS()) _buildBackupSection(),
+      // Hidden on Android TV / tvOS (no document picker); desktop in
+      // force-TV mode keeps it — FilePickerService works there.
+      if (!PlatformDetector.isTV() || PlatformDetector.isDesktopOS()) _buildBackupSection(),
 
-                  // Fork: viewing insights.
-                  const SizedBox(height: 24),
-                  SettingsGroup(
-                    title: RetroStrings.yourViewing,
-                    children: [
-                      SettingNavigationTile(
-                        icon: Symbols.calendar_month_rounded,
-                        title: RetroStrings.upcomingEpisodes,
-                        subtitle: RetroStrings.upcomingEpisodesDescription,
-                        destinationBuilder: (context) => const UpcomingEpisodesScreen(),
-                      ),
-                      SettingNavigationTile(
-                        icon: Symbols.monitoring_rounded,
-                        title: RetroStrings.watchStats,
-                        subtitle: RetroStrings.watchStatsDescription,
-                        destinationBuilder: (context) => const WatchStatsScreen(),
-                      ),
-                      SettingNavigationTile(
-                        icon: Symbols.history_rounded,
-                        title: RetroStrings.traktImport,
-                        subtitle: RetroStrings.traktImportDescription,
-                        destinationBuilder: (context) => const TraktImportScreen(),
-                      ),
-                    ],
-                  ),
+      // Fork: viewing insights.
+      const SizedBox(height: 24),
+      SettingsGroup(
+        title: RetroStrings.yourViewing,
+        children: [
+          SettingNavigationTile(
+            icon: Symbols.calendar_month_rounded,
+            title: RetroStrings.upcomingEpisodes,
+            subtitle: RetroStrings.upcomingEpisodesDescription,
+            destinationBuilder: (context) => const UpcomingEpisodesScreen(),
+          ),
+          SettingNavigationTile(
+            icon: Symbols.monitoring_rounded,
+            title: RetroStrings.watchStats,
+            subtitle: RetroStrings.watchStatsDescription,
+            destinationBuilder: (context) => const WatchStatsScreen(),
+          ),
+          SettingNavigationTile(
+            icon: Symbols.history_rounded,
+            title: RetroStrings.traktImport,
+            subtitle: RetroStrings.traktImportDescription,
+            destinationBuilder: (context) => const TraktImportScreen(),
+          ),
+        ],
+      ),
 
-                  const SizedBox(height: 24),
-                  SettingsGroup(
-                    children: [
-                      SettingNavigationTile(
-                        focusNode: _focusTracker.get(_kAbout),
-                        icon: Symbols.info_rounded,
-                        title: t.settings.about,
-                        subtitle: t.settings.aboutDescription,
-                        destinationBuilder: (context) => const AboutScreen(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
+      const SizedBox(height: 24),
+      SettingsGroup(
+        children: [
+          SettingNavigationTile(
+            focusNode: _focusTracker.get(_kAbout),
+            icon: Symbols.info_rounded,
+            title: t.settings.about,
+            subtitle: t.settings.aboutDescription,
+            destinationBuilder: (context) => const AboutScreen(),
+          ),
+        ],
+      ),
+      const SizedBox(height: 24),
     ];
   }
 

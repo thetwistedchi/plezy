@@ -234,7 +234,10 @@ class PlexDiscoverClient {
     if (data == null) return const [];
     return [
       for (final hub in flexibleMapList(_mediaContainer(data)['Hub']))
-        if ((_nonEmptyString(hub['key'] ?? hub['hubKey']), _nonEmptyString(hub['title'])) case (final String key, final String title))
+        if ((_nonEmptyString(hub['key'] ?? hub['hubKey']), _nonEmptyString(hub['title'])) case (
+          final String key,
+          final String title,
+        ))
           (id: _nonEmptyString(hub['hubIdentifier']) ?? key, key: key, title: title),
     ];
   }

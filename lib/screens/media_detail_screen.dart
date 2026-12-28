@@ -1160,24 +1160,24 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                   ),
                 )
               else
-              ActionChip(
-                avatar: AppIcon.retro(
-                  entry.owned != null ? Symbols.check_rounded : Symbols.remove_rounded,
-                  size: 16,
-                  color: entry.owned != null ? theme.colorScheme.primary : mono.textMuted,
-                  retroOpacity: entry.owned != null ? null : 0.45,
+                ActionChip(
+                  avatar: AppIcon.retro(
+                    entry.owned != null ? Symbols.check_rounded : Symbols.remove_rounded,
+                    size: 16,
+                    color: entry.owned != null ? theme.colorScheme.primary : mono.textMuted,
+                    retroOpacity: entry.owned != null ? null : 0.45,
+                  ),
+                  label: Text(
+                    '${index + 1}. ${entry.part.year != null ? '${entry.part.title} (${entry.part.year})' : entry.part.title}',
+                    style: TextStyle(color: entry.owned != null ? null : mono.textMuted),
+                  ),
+                  tooltip: entry.owned != null ? null : RetroStrings.notInLibrary,
+                  onPressed: entry.owned == null
+                      ? null
+                      : () => Navigator.of(
+                          context,
+                        ).push(MaterialPageRoute<void>(builder: (_) => MediaDetailScreen(metadata: entry.owned!))),
                 ),
-                label: Text(
-                  '${index + 1}. ${entry.part.year != null ? '${entry.part.title} (${entry.part.year})' : entry.part.title}',
-                  style: TextStyle(color: entry.owned != null ? null : mono.textMuted),
-                ),
-                tooltip: entry.owned != null ? null : RetroStrings.notInLibrary,
-                onPressed: entry.owned == null
-                    ? null
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => MediaDetailScreen(metadata: entry.owned!)),
-                      ),
-              ),
             // Fork: the missing parts onto the watchlist in one go.
             if (_missingSeriesParts(series).isNotEmpty &&
                 Provider.of<CatalogSourcesProvider?>(context, listen: false)?.watchlistCapableSource != null)
@@ -1366,8 +1366,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         if (metadata.studio != null) entry(t.discover.studio, metadata.studio!),
         if (producers.isNotEmpty)
           people(producers.length > 1 ? t.discover.producers : t.discover.producer, producers.take(3).toList()),
-        if (directors.isNotEmpty)
-          people(directors.length > 1 ? t.discover.directors : t.discover.director, directors),
+        if (directors.isNotEmpty) people(directors.length > 1 ? t.discover.directors : t.discover.director, directors),
         // Fork: budget and worldwide box office.
         if (_boxOffice?.budget case final budget?) entry(t.explore.detail.budget, _usd(budget)),
         if (_boxOffice?.revenue case final revenue?) entry(t.explore.detail.revenue, _usd(revenue)),
@@ -2031,42 +2030,44 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
             }
             return KeyEventResult.ignored;
           },
-          child: ClickableCursor(child: GestureDetector(
-            onTap: activate,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              curve: Curves.easeOutCubic,
-              padding: _HeroChips.padding,
-              decoration: BoxDecoration(color: bgColor, borderRadius: _HeroChips.radius),
-              foregroundDecoration: retro
-                  ? BoxDecoration(
-                      borderRadius: _HeroChips.radius,
-                      border: Border.all(color: _ChipTone.rate.rim, width: showFocus ? 2.5 : 1.5),
-                    )
-                  : null,
-              child: _HeroChips.content(
-                Row(
-                  mainAxisSize: .min,
-                  children: [
-                    AppIcon(
-                      iconData,
-                      fill: active ? 1 : 0,
-                      color: showFocus ? fgColor : (active ? activeIconColor : fgColor),
-                      size: 16,
-                      // Fork: unrated shows the neon star; rated stays a filled pink one.
-                      retro: retro && !active,
-                      retroGlow: false,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      label,
-                      style: TextStyle(color: fgColor, fontSize: 13, fontWeight: .w500),
-                    ),
-                  ],
+          child: ClickableCursor(
+            child: GestureDetector(
+              onTap: activate,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOutCubic,
+                padding: _HeroChips.padding,
+                decoration: BoxDecoration(color: bgColor, borderRadius: _HeroChips.radius),
+                foregroundDecoration: retro
+                    ? BoxDecoration(
+                        borderRadius: _HeroChips.radius,
+                        border: Border.all(color: _ChipTone.rate.rim, width: showFocus ? 2.5 : 1.5),
+                      )
+                    : null,
+                child: _HeroChips.content(
+                  Row(
+                    mainAxisSize: .min,
+                    children: [
+                      AppIcon(
+                        iconData,
+                        fill: active ? 1 : 0,
+                        color: showFocus ? fgColor : (active ? activeIconColor : fgColor),
+                        size: 16,
+                        // Fork: unrated shows the neon star; rated stays a filled pink one.
+                        retro: retro && !active,
+                        retroGlow: false,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        label,
+                        style: TextStyle(color: fgColor, fontSize: 13, fontWeight: .w500),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          )),
+          ),
         );
       },
     );
@@ -4218,7 +4219,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                                 _buildCreditsLine(metadata),
                                 const SizedBox(height: 20),
                               ],
-                              if (_filmSeries != null && SettingsService.instance.read(SettingsService.showFilmSeries)) ...[
+                              if (_filmSeries != null &&
+                                  SettingsService.instance.read(SettingsService.showFilmSeries)) ...[
                                 _buildFilmSeries(),
                                 const SizedBox(height: 20),
                               ],
@@ -4698,60 +4700,62 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                               autoScroll: false,
                               borderRadius: 8,
                               descendantsAreFocusable: false,
-                              child: ClickableCursor(child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: openDetails,
-                                child: Column(
-                                  mainAxisSize: .min,
-                                  crossAxisAlignment: .start,
-                                  children: [
-                                    if (hasEpisodeTitle) ...[
-                                      SizedBox(
-                                        height: episodeTitleLineHeight,
-                                        child: Align(
-                                          alignment: .centerLeft,
-                                          child: Text(
-                                            episodeTitle,
-                                            key: const ValueKey('tv_detail_episode_title'),
-                                            maxLines: 1,
-                                            overflow: .ellipsis,
-                                            style: TextStyle(
-                                              color: foregroundColor,
-                                              fontSize: 24 * scale,
-                                              fontWeight: .w700,
-                                              height: 1.2,
+                              child: ClickableCursor(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: openDetails,
+                                  child: Column(
+                                    mainAxisSize: .min,
+                                    crossAxisAlignment: .start,
+                                    children: [
+                                      if (hasEpisodeTitle) ...[
+                                        SizedBox(
+                                          height: episodeTitleLineHeight,
+                                          child: Align(
+                                            alignment: .centerLeft,
+                                            child: Text(
+                                              episodeTitle,
+                                              key: const ValueKey('tv_detail_episode_title'),
+                                              maxLines: 1,
+                                              overflow: .ellipsis,
+                                              style: TextStyle(
+                                                color: foregroundColor,
+                                                fontSize: 24 * scale,
+                                                fontWeight: .w700,
+                                                height: 1.2,
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                      SizedBox(height: episodeTitleGap),
-                                    ],
-                                    SizedBox(
-                                      height: metadataLineHeight,
-                                      child: Align(
-                                        alignment: .centerLeft,
-                                        child: _buildTvDetailMetadataLine(context, metadata, scale),
-                                      ),
-                                    ),
-                                    if (hasDescription && summaryMaxLines > 0) ...[
-                                      SizedBox(height: summaryGap),
+                                        SizedBox(height: episodeTitleGap),
+                                      ],
                                       SizedBox(
-                                        height: summaryLineHeight * summaryMaxLines,
-                                        child: Text(
-                                          description,
-                                          maxLines: summaryMaxLines,
-                                          overflow: .ellipsis,
-                                          style: theme.textTheme.bodyLarge?.copyWith(
-                                            color: mutedForegroundColor,
-                                            fontSize: summaryFontSize,
-                                            height: 1.35,
-                                          ),
+                                        height: metadataLineHeight,
+                                        child: Align(
+                                          alignment: .centerLeft,
+                                          child: _buildTvDetailMetadataLine(context, metadata, scale),
                                         ),
                                       ),
+                                      if (hasDescription && summaryMaxLines > 0) ...[
+                                        SizedBox(height: summaryGap),
+                                        SizedBox(
+                                          height: summaryLineHeight * summaryMaxLines,
+                                          child: Text(
+                                            description,
+                                            maxLines: summaryMaxLines,
+                                            overflow: .ellipsis,
+                                            style: theme.textTheme.bodyLarge?.copyWith(
+                                              color: mutedForegroundColor,
+                                              fontSize: summaryFontSize,
+                                              height: 1.35,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ],
-                                  ],
+                                  ),
                                 ),
-                              )),
+                              ),
                             ),
                           ],
                         ),
@@ -4891,10 +4895,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     // The hero scrim washes the backdrop toward the scaffold background, so a
     // light theme needs light-toned clear logos recolored to stay visible.
     final theme = Theme.of(context);
-    final logoToneTarget = logoToneTargetFor(
-      surface: theme.pageColor,
-      foreground: theme.colorScheme.onSurface,
-    );
+    final logoToneTarget = logoToneTargetFor(surface: theme.pageColor, foreground: theme.colorScheme.onSurface);
 
     if (metadata.clearLogoPath == null) {
       return SizedBox(width: fallbackWidth, height: height, child: titleFallback(context));
@@ -5007,8 +5008,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     final hubRailHeight = _estimateTvBrowseRailHeight(size, hubs);
     // Fork: poster rows may still arrive (related hubs load after the page
     // shows); reserve their height so the page doesn't jump when they do.
-    final relatedPending =
-        !_hasLoadedRelatedHubs && !widget.isOffline && (_metadata.isMovie || _metadata.isShow);
+    final relatedPending = !_hasLoadedRelatedHubs && !widget.isOffline && (_metadata.isMovie || _metadata.isShow);
     if (hubRailHeight > 0 && !relatedPending) return hubRailHeight;
     return math.max(hubRailHeight, _estimateTvDetailEmptyRailReserveHeight(size));
   }
@@ -5118,10 +5118,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
             owned.copyWith(
               title: '${i + 1}. ${e.part.title}',
               year: e.part.year ?? owned.year,
-              raw: {
-                ...?owned.raw,
-                if (owned.id == metadata.id) TvBrowseRailLayout.textCurrentKey: true,
-              },
+              raw: {...?owned.raw, if (owned.id == metadata.id) TvBrowseRailLayout.textCurrentKey: true},
             )
           else
             MediaItem(
@@ -5209,7 +5206,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   /// searching, where the voices come from, or that none were found.
   Widget _buildDubCastStatus(BuildContext context) {
     if (!_wantsGermanVoices) return const SizedBox.shrink();
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final style = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     final cast = _dubCast;
     final String text;
     if (_dubCastLoading || (!_dubCastRequested && _externalIds != null)) {
@@ -5222,7 +5221,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       final source = cast.page.host.contains('wikipedia') ? 'Wikipedia' : 'Deutsche Synchronkartei';
       return InkWell(
         onTap: () => unawaited(launchUrl(cast.page, mode: LaunchMode.externalApplication)),
-        child: Text(RetroStrings.germanVoicesFrom(source), style: style?.copyWith(decoration: TextDecoration.underline)),
+        child: Text(
+          RetroStrings.germanVoicesFrom(source),
+          style: style?.copyWith(decoration: TextDecoration.underline),
+        ),
       );
     }
     return Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
@@ -5325,7 +5327,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     }
     // Fork: film series boxes: missing parts and this film do nothing.
     if (hub.id == _tvDetailFilmSeriesHubId &&
-        (item.raw?[TvBrowseRailLayout.textMissingKey] == true || item.raw?[TvBrowseRailLayout.textCurrentKey] == true)) {
+        (item.raw?[TvBrowseRailLayout.textMissingKey] == true ||
+            item.raw?[TvBrowseRailLayout.textCurrentKey] == true)) {
       return true;
     }
     if (_isTvDetailEpisodeHub(hub) && item.isEpisode) {
@@ -5566,70 +5569,70 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
               stops: [0.0, 0.8, 1.0],
             ).createShader(rect),
             child: RepaintBoundary(
-            child: Stack(
-              fit: .expand,
-              children: [
-                Builder(
-                  builder: (context) {
-                    final containerAspect = size.width / artHeight;
-                    final heroArtPaths = metadata.heroArtCandidates(containerAspectRatio: containerAspect);
-                    if (heroArtPaths.isEmpty) return const PlaceholderContainer();
+              child: Stack(
+                fit: .expand,
+                children: [
+                  Builder(
+                    builder: (context) {
+                      final containerAspect = size.width / artHeight;
+                      final heroArtPaths = metadata.heroArtCandidates(containerAspectRatio: containerAspect);
+                      if (heroArtPaths.isEmpty) return const PlaceholderContainer();
 
-                    return blurArtwork(
-                      CyclingMediaBackdrop(
-                        mediaKey: metadata.globalKey,
-                        imagePaths: metadata.heroRotationPaths(containerAspectRatio: containerAspect),
-                        fallbackImagePaths: heroArtPaths,
-                        client: _getArtworkMediaClient(context),
-                        localArtworkPathResolver: widget.isOffline
-                            ? (path) => _offlineArtworkCandidatePath(context, path)
-                            : null,
-                        allowNetwork: !widget.isOffline,
-                        width: size.width,
-                        height: artHeight,
-                        fallbackColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      ),
-                    );
-                  },
-                ),
+                      return blurArtwork(
+                        CyclingMediaBackdrop(
+                          mediaKey: metadata.globalKey,
+                          imagePaths: metadata.heroRotationPaths(containerAspectRatio: containerAspect),
+                          fallbackImagePaths: heroArtPaths,
+                          client: _getArtworkMediaClient(context),
+                          localArtworkPathResolver: widget.isOffline
+                              ? (path) => _offlineArtworkCandidatePath(context, path)
+                              : null,
+                          allowNetwork: !widget.isOffline,
+                          width: size.width,
+                          height: artHeight,
+                          fallbackColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        ),
+                      );
+                    },
+                  ),
 
-                // Gradient overlay
-                Builder(
-                  builder: (context) {
-                    final bgColor = Theme.of(context).pageColor;
-                    // Full-height eased scrim. The light global dim (alpha 0.2 at
-                    // the very top) lowers the contrast the ramp has to bridge on
-                    // bright artwork — without it, any fade to solid compresses
-                    // into a visible band above the content stack. The body samples
-                    // easeInOut (continuous curvature — hand-picked stops kink at
-                    // every boundary); the tail instead decays the remaining
-                    // transparency geometrically (~1/8 per sample) because an eased
-                    // zero-slope landing leaves a faint artwork glow that pure-black
-                    // (OLED) backgrounds expose. Solid bg from 94% so nothing ghosts
-                    // where the artwork ends, on any theme.
-                    //
-                    // The ramp spans the art box, not the hero, so on wide windows
-                    // it keeps fading past the hero edge and the bottom of the frame
-                    // dissolves behind the overview instead of being cut off.
-                    const scrimAlphas = [0.20, 0.234, 0.325, 0.453, 0.60, 0.747, 0.875, 0.985, 0.998, 1.0];
-                    const scrimXs = [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 0.9375, 1.0];
-                    const solidStop = 0.94;
-                    return RasterizedGradient(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          for (final a in scrimAlphas) bgColor.withValues(alpha: a),
-                          bgColor,
-                        ],
-                        stops: [for (final x in scrimXs) solidStop * x, 1.0],
-                      ),
-                    );
-                  },
-                ),
-              ],
+                  // Gradient overlay
+                  Builder(
+                    builder: (context) {
+                      final bgColor = Theme.of(context).pageColor;
+                      // Full-height eased scrim. The light global dim (alpha 0.2 at
+                      // the very top) lowers the contrast the ramp has to bridge on
+                      // bright artwork — without it, any fade to solid compresses
+                      // into a visible band above the content stack. The body samples
+                      // easeInOut (continuous curvature — hand-picked stops kink at
+                      // every boundary); the tail instead decays the remaining
+                      // transparency geometrically (~1/8 per sample) because an eased
+                      // zero-slope landing leaves a faint artwork glow that pure-black
+                      // (OLED) backgrounds expose. Solid bg from 94% so nothing ghosts
+                      // where the artwork ends, on any theme.
+                      //
+                      // The ramp spans the art box, not the hero, so on wide windows
+                      // it keeps fading past the hero edge and the bottom of the frame
+                      // dissolves behind the overview instead of being cut off.
+                      const scrimAlphas = [0.20, 0.234, 0.325, 0.453, 0.60, 0.747, 0.875, 0.985, 0.998, 1.0];
+                      const scrimXs = [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 0.9375, 1.0];
+                      const solidStop = 0.94;
+                      return RasterizedGradient(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            for (final a in scrimAlphas) bgColor.withValues(alpha: a),
+                            bgColor,
+                          ],
+                          stops: [for (final x in scrimXs) solidStop * x, 1.0],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
           ),
         ),
       ),
@@ -5713,7 +5716,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
             _buildFittedHeroChips(context, metadata, constraints.maxWidth, ratings: ratings, scoresOnly: true),
         ];
         // Genres render on their own line below the metadata chips.
-        final genreChips = [for (final genre in metadata.genres ?? const <String>[]) _buildMetadataChip(genre, tone: _ChipTone.genre)];
+        final genreChips = [
+          for (final genre in metadata.genres ?? const <String>[]) _buildMetadataChip(genre, tone: _ChipTone.genre),
+        ];
 
         final showChips = chipsFit && chipRows.isNotEmpty;
         final chipBlockHeight = showChips ? chipRows.length * (chipHeight + rowGap) - rowGap : 0.0;
@@ -5834,7 +5839,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     return CastMemberStrip(
       key: _castStripKey,
       members: [for (final actor in roles) (name: actor.tag, secondary: actor.role, imagePath: actor.thumbPath)],
-      voices: _dubCast == null || !_wantsGermanVoices ? null : [for (final actor in roles) _dubCast!.voiceFor(actor.tag)],
+      voices: _dubCast == null || !_wantsGermanVoices
+          ? null
+          : [for (final actor in roles) _dubCast!.voiceFor(actor.tag)],
       imageClient: getServerBoundMediaClient(context),
       titleImdb: _externalIds?.imdb,
       onNavigateUp: _focusSectionDirectlyAboveCast,

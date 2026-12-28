@@ -210,7 +210,10 @@ abstract final class AudioSorting {
       case AudioFolderSort.standard:
         break;
       case AudioFolderSort.title:
-        list.sort((a, b) => (a.titleSort ?? a.title ?? '').toLowerCase().compareTo((b.titleSort ?? b.title ?? '').toLowerCase()));
+        list.sort(
+          (a, b) =>
+              (a.titleSort ?? a.title ?? '').toLowerCase().compareTo((b.titleSort ?? b.title ?? '').toLowerCase()),
+        );
       case AudioFolderSort.newest:
         _sortByKey(list, _date, descending: true);
       case AudioFolderSort.oldest:

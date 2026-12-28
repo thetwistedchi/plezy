@@ -200,7 +200,9 @@ class NeonCheckPainter extends CustomPainter {
     }
 
     if (glow) {
-      tubes(stroke(halo.withValues(alpha: 0.75), tubeWidth * 1.6, blur: MaskFilter.blur(BlurStyle.normal, outer * 0.35)));
+      tubes(
+        stroke(halo.withValues(alpha: 0.75), tubeWidth * 1.6, blur: MaskFilter.blur(BlurStyle.normal, outer * 0.35)),
+      );
     }
     canvas.drawCircle(center, r - tubeWidth / 2, Paint()..color = disc);
     if (glow) {

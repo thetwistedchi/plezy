@@ -73,9 +73,7 @@ class _WebVideoPlayerScreenState extends State<WebVideoPlayerScreen> {
     await player.setProperty('msg-level', 'all=error,ffmpeg=fatal');
     final uri = Uri.tryParse(widget.url);
     appLogger.d('Browser video: ${uri?.host} ${uri?.pathSegments.lastOrNull ?? ''}');
-    await player.open(
-      Media(widget.url, headers: {'Referer': ?referer, 'Origin': ?origin}),
-    );
+    await player.open(Media(widget.url, headers: {'Referer': ?referer, 'Origin': ?origin}));
   }
 
   /// The address was no playable stream (protected or not a video).
@@ -172,7 +170,10 @@ class _WebVideoPlayerScreenState extends State<WebVideoPlayerScreen> {
                 if (_player case final player?)
                   Video(player: player)
                 else
-                  const ColoredBox(color: Colors.black, child: Center(child: CircularProgressIndicator())),
+                  const ColoredBox(
+                    color: Colors.black,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
                 AnimatedOpacity(
                   opacity: _controls ? 1 : 0,
                   duration: const Duration(milliseconds: 200),
@@ -187,7 +188,11 @@ class _WebVideoPlayerScreenState extends State<WebVideoPlayerScreen> {
                             child: Row(
                               children: [
                                 IconButton(
-                                  icon: const AppIcon.retro(Symbols.arrow_back_rounded, color: Colors.white, retroSoft: true),
+                                  icon: const AppIcon.retro(
+                                    Symbols.arrow_back_rounded,
+                                    color: Colors.white,
+                                    retroSoft: true,
+                                  ),
                                   onPressed: () => Navigator.of(context).maybePop(),
                                 ),
                                 Expanded(
@@ -210,7 +215,11 @@ class _WebVideoPlayerScreenState extends State<WebVideoPlayerScreen> {
                             children: [
                               IconButton(
                                 tooltip: RetroStrings.back10,
-                                icon: const AppIcon.retro(Symbols.replay_10_rounded, color: Colors.white, retroSoft: true),
+                                icon: const AppIcon.retro(
+                                  Symbols.replay_10_rounded,
+                                  color: Colors.white,
+                                  retroSoft: true,
+                                ),
                                 onPressed: () => _seekBy(-10),
                               ),
                               IconButton(
@@ -223,7 +232,11 @@ class _WebVideoPlayerScreenState extends State<WebVideoPlayerScreen> {
                               ),
                               IconButton(
                                 tooltip: RetroStrings.forward10,
-                                icon: const AppIcon.retro(Symbols.forward_10_rounded, color: Colors.white, retroSoft: true),
+                                icon: const AppIcon.retro(
+                                  Symbols.forward_10_rounded,
+                                  color: Colors.white,
+                                  retroSoft: true,
+                                ),
                                 onPressed: () => _seekBy(10),
                               ),
                               Text(_fmt(_position), style: const TextStyle(color: Colors.white)),

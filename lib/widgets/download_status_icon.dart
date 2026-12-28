@@ -61,12 +61,22 @@ class DownloadStatusIcon extends StatelessWidget {
 
     switch (s) {
       case DownloadStatus.queued:
-        return AppIcon(Symbols.schedule_rounded, fill: 1, size: size, color: _tint(RetroColors.pick(context, retro: RetroColors.violet, other: Colors.orange)));
+        return AppIcon(
+          Symbols.schedule_rounded,
+          fill: 1,
+          size: size,
+          color: _tint(RetroColors.pick(context, retro: RetroColors.violet, other: Colors.orange)),
+        );
       case DownloadStatus.downloading:
         // No progress value — render a static "downloading" icon (callers
         // without per-item progress, e.g. the download tree view).
         if (progress == null) {
-          return AppIcon(Symbols.downloading_rounded, fill: 1, size: size, color: _tint(overrideColor ?? RetroColors.pick(context, retro: RetroColors.cyan, other: Colors.blue)));
+          return AppIcon(
+            Symbols.downloading_rounded,
+            fill: 1,
+            size: size,
+            color: _tint(overrideColor ?? RetroColors.pick(context, retro: RetroColors.cyan, other: Colors.blue)),
+          );
         }
         final primary = overrideColor ?? Theme.of(context).colorScheme.primary;
         final tinted = _tint(primary);

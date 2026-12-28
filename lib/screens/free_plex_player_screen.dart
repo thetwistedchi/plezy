@@ -41,8 +41,12 @@ class FreePlexPlayerScreen extends StatefulWidget {
     if (!context.mounted) return;
     // Windows: see-through, the native page shows beneath the Flutter view.
     final route = Platform.isWindows
-        ? NoPageBackdropRoute<void>(builder: (_) => _FreePlexWindowsPage(url: url, plexToken: token))
-        : MaterialPageRoute<void>(builder: (_) => FreePlexPlayerScreen(url: url, plexToken: token));
+        ? NoPageBackdropRoute<void>(
+            builder: (_) => _FreePlexWindowsPage(url: url, plexToken: token),
+          )
+        : MaterialPageRoute<void>(
+            builder: (_) => FreePlexPlayerScreen(url: url, plexToken: token),
+          );
     await Navigator.of(context).push(route);
   }
 
@@ -234,9 +238,7 @@ class _FreePlexWindowsState extends State<_FreePlexWindowsPage> {
     final sent = _sentRect;
     if (sent != null && sent[0] == rect[0] && sent[1] == rect[1] && sent[2] == rect[2] && sent[3] == rect[3]) return;
     _sentRect = rect;
-    unawaited(
-      BrowserController.instance.setPageRect(left: rect[0], top: rect[1], right: rect[2], bottom: rect[3]),
-    );
+    unawaited(BrowserController.instance.setPageRect(left: rect[0], top: rect[1], right: rect[2], bottom: rect[3]));
   }
 
   Future<void> _close() async {

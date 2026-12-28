@@ -265,12 +265,20 @@ class _SettingsToggleItemState extends State<_SettingsToggleItem> {
         final displayedValue = _pendingValue ?? value;
         final isPending = _pendingValue != null;
         return FocusableListTile(
-          leading: AppIcon(widget.icon, fill: 1, color: displayedValue ? playerActiveColor(context) : tokens(context).textMuted),
+          leading: AppIcon(
+            widget.icon,
+            fill: 1,
+            color: displayedValue ? playerActiveColor(context) : tokens(context).textMuted,
+          ),
           title: Text(widget.title),
           subtitle: widget.subtitle == null
               ? null
               : Text(widget.subtitle!, style: TextStyle(color: tokens(context).textMuted, fontSize: 12)),
-          trailing: Switch(value: displayedValue, onChanged: isPending ? null : _write, activeThumbColor: playerActiveColor(context)),
+          trailing: Switch(
+            value: displayedValue,
+            onChanged: isPending ? null : _write,
+            activeThumbColor: playerActiveColor(context),
+          ),
           onTap: isPending ? null : () => _write(!displayedValue),
         );
       },
@@ -1727,7 +1735,9 @@ bool showPlayerFileInfo(BuildContext context, TrackControlsState state) {
   state.onCancelAutoHide?.call();
   unawaited(
     OverlaySheetController.of(context)
-        .show<void>(builder: (_) => _FileInfoPage(client: client, item: item))
+        .show<void>(
+          builder: (_) => _FileInfoPage(client: client, item: item),
+        )
         .whenComplete(() => state.onStartAutoHide?.call()),
   );
   return true;

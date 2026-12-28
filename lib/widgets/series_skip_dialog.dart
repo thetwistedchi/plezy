@@ -23,7 +23,9 @@ Future<void> showSeriesSkipDialog(
 
   Widget group(StateSetter setDialog, {required bool credits}) {
     final own = SeriesSkip.storedMode(seriesKey, credits: credits);
-    final app = SettingsService.instance.read(credits ? SettingsService.skipCreditsMode : SettingsService.skipIntroMode);
+    final app = SettingsService.instance.read(
+      credits ? SettingsService.skipCreditsMode : SettingsService.skipIntroMode,
+    );
     Future<void> pick(SkipMarkerMode? mode) async {
       await SeriesSkip.setMode(seriesKey, title, credits: credits, mode: mode);
       setDialog(() {});
@@ -93,7 +95,9 @@ Future<void> showSeriesSkipDialog(
           FutureBuilder<({List<String> audio, List<String> subtitles})>(
             future: languages,
             builder: (context, snapshot) {
-              final found = snapshot.data == null ? const <String>[] : (subtitle ? snapshot.data!.subtitles : snapshot.data!.audio);
+              final found = snapshot.data == null
+                  ? const <String>[]
+                  : (subtitle ? snapshot.data!.subtitles : snapshot.data!.audio);
               final codes = [...found, if (own != null && !found.contains(own)) own];
               final waiting = languages != null && snapshot.connectionState != ConnectionState.done;
               return Wrap(
@@ -138,21 +142,19 @@ Future<void> showSeriesSkipDialog(
           width: 500,
           child: SingleChildScrollView(
             child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(RetroStrings.seriesSkipHint),
-              group(setDialog, credits: false),
-              group(setDialog, credits: true),
-              languageGroup(setDialog, subtitle: false),
-              languageGroup(setDialog, subtitle: true),
-            ],
-          ),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(RetroStrings.seriesSkipHint),
+                group(setDialog, credits: false),
+                group(setDialog, credits: true),
+                languageGroup(setDialog, subtitle: false),
+                languageGroup(setDialog, subtitle: true),
+              ],
+            ),
           ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(RetroStrings.close)),
-        ],
+        actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(RetroStrings.close))],
       ),
     ),
   );

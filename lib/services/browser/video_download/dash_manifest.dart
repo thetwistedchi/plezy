@@ -9,7 +9,12 @@ import 'hls_playlist.dart';
 /// them. Pieces are listed the same way as HLS pieces ([HlsSegment]), so one
 /// download loop handles both.
 class DashManifest {
-  DashManifest._({required this.representations, required this.isLive, required this.isProtected, required this.duration});
+  DashManifest._({
+    required this.representations,
+    required this.isLive,
+    required this.isProtected,
+    required this.duration,
+  });
 
   final List<DashRepresentation> representations;
 
@@ -124,8 +129,8 @@ class DashRepresentation {
     required XmlElement period,
     required this.base,
     required double periodDuration,
-  // Named parameters can't be private: public names for the private fields.
-  // ignore: prefer_initializing_formals
+    // Named parameters can't be private: public names for the private fields.
+    // ignore: prefer_initializing_formals
   }) : _element = element,
        // ignore: prefer_initializing_formals
        _set = set,
@@ -335,8 +340,9 @@ Uri _baseUrl(XmlElement e, Uri parent) {
 /// Seconds of an ISO 8601 duration ("PT1H2M3.5S", "P1DT2H").
 double? parseIsoDuration(String? value) {
   if (value == null) return null;
-  final m = RegExp(r'^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$')
-      .firstMatch(value.trim());
+  final m = RegExp(
+    r'^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$',
+  ).firstMatch(value.trim());
   if (m == null) return null;
   double part(int i) => double.tryParse(m.group(i) ?? '') ?? 0;
   return part(1) * 86400 + part(2) * 3600 + part(3) * 60 + part(4);

@@ -493,7 +493,9 @@ class _MiniPlayerProgress extends StatelessWidget {
                     child: SizedBox(
                       height: 2,
                       width: double.infinity,
-                      child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: gradient))),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(gradient: LinearGradient(colors: gradient)),
+                      ),
                     ),
                   ),
                 ],

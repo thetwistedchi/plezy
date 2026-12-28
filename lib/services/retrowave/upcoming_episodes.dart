@@ -115,7 +115,10 @@ class UpcomingEpisodes {
     final list = all.value;
     if (list == null) return;
     final since = DateTime.now().subtract(_keepAired);
-    final kept = [for (final e in list) if (e.airs.isAfter(since)) e];
+    final kept = [
+      for (final e in list)
+        if (e.airs.isAfter(since)) e,
+    ];
     if (kept.length == list.length) return;
     _relabel(kept);
     all.value = kept;
@@ -206,13 +209,13 @@ class UpcomingEpisodes {
   }
 
   /// Title of a hidden show, as it was when hidden.
-  Future<String> hiddenTitle(String key) async =>
-      ((await _load())['titles'] as Map?)?[key] as String? ?? key;
+  Future<String> hiddenTitle(String key) async => ((await _load())['titles'] as Map?)?[key] as String? ?? key;
 
   /// Shows again what [hide] left out; it turns up with the next scan.
   Future<void> unhide(String key) async {
     await SettingsService.instance.write(SettingsService.upcomingHiddenShows, [
-      for (final k in hidden) if (k != key) k,
+      for (final k in hidden)
+        if (k != key) k,
     ]);
   }
 
@@ -354,7 +357,10 @@ class UpcomingEpisodes {
       ];
       // Aired episodes stay for the chosen days (see _keepAired).
       final since = DateTime.now().subtract(_keepAired);
-      final current = [for (final e in list) if (e.airs.isAfter(since)) e];
+      final current = [
+        for (final e in list)
+          if (e.airs.isAfter(since)) e,
+      ];
       if (all.value == null) {
         _relabel(current);
         all.value = current;
@@ -406,9 +412,7 @@ class UpcomingEpisodes {
         .toList();
     // Clients are looked up now: the caller's context may be gone (Home
     // rebuilt, screen closed) long before the scan ends.
-    final clients = <String, MediaServerClient?>{
-      for (final l in showLibraries) l.serverId!: clientFor(l.serverId!),
-    };
+    final clients = <String, MediaServerClient?>{for (final l in showLibraries) l.serverId!: clientFor(l.serverId!)};
     if (showLibraries.isEmpty) {
       // Every server switched off: nothing to show.
       if (libraries.any((l) => l.kind == MediaKind.show)) {
@@ -679,7 +683,6 @@ class UpcomingEpisodes {
       }
     });
   }
-
 }
 
 /// Fork: Windows notifications for reminded shows (see
@@ -718,9 +721,8 @@ class UpcomingLabelScope extends InheritedWidget {
       context.getInheritedWidgetOfExactType<UpcomingLabelScope>()?.movies ?? false;
 
   /// The caption for [item] when [context] is under a scope.
-  static String? labelIn(BuildContext context, MediaItem item) => active(context)
-      ? UpcomingEpisodes.instance.labelFor(item) ?? UpcomingMovies.instance.labelFor(item)
-      : null;
+  static String? labelIn(BuildContext context, MediaItem item) =>
+      active(context) ? UpcomingEpisodes.instance.labelFor(item) ?? UpcomingMovies.instance.labelFor(item) : null;
 
   /// The release / air day for the card's Today / Tomorrow mark.
   static DateTime? dayOf(MediaItem item) =>

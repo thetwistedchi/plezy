@@ -53,9 +53,11 @@ abstract final class JsonStore {
     });
     _writes[key] = next;
     // Forget finished chains (the map stays small).
-    unawaited(next.catchError((Object _) {}).whenComplete(() {
-      if (identical(_writes[key], next)) _writes.remove(key);
-    }));
+    unawaited(
+      next.catchError((Object _) {}).whenComplete(() {
+        if (identical(_writes[key], next)) _writes.remove(key);
+      }),
+    );
     return next;
   }
 }

@@ -81,7 +81,19 @@ abstract final class SettingsSearch {
   /// Lower case, umlauts and accents folded ("Ü" finds "u", "ue" too).
   static String _fold(String text) {
     var s = text.toLowerCase();
-    const map = {'ä': 'a', 'ö': 'o', 'ü': 'u', 'ß': 'ss', 'é': 'e', 'è': 'e', 'á': 'a', 'à': 'a', 'ó': 'o', 'í': 'i', 'ñ': 'n'};
+    const map = {
+      'ä': 'a',
+      'ö': 'o',
+      'ü': 'u',
+      'ß': 'ss',
+      'é': 'e',
+      'è': 'e',
+      'á': 'a',
+      'à': 'a',
+      'ó': 'o',
+      'í': 'i',
+      'ñ': 'n',
+    };
     map.forEach((from, to) => s = s.replaceAll(from, to));
     return s.replaceAll('ae', 'a').replaceAll('oe', 'o').replaceAll('ue', 'u');
   }

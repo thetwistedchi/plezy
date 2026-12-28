@@ -133,8 +133,7 @@ class PersonPictures {
 
     final misses = await _loadMisses(dir);
     final missedAt = (misses[hash] as num?)?.toInt();
-    if (missedAt != null &&
-        DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(missedAt)) < _missMaxAge) {
+    if (missedAt != null && DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(missedAt)) < _missMaxAge) {
       return null;
     }
 
@@ -216,9 +215,7 @@ class PersonPictures {
   Future<File?> _download(String image, File target) async {
     final uri = Uri.parse(image.replaceFirst('http://', 'https://'));
     final sized = uri.replace(queryParameters: {...uri.queryParameters, 'width': '$_width'});
-    final picture = await _client
-        .get(sized, headers: {'User-Agent': _userAgent})
-        .timeout(const Duration(seconds: 15));
+    final picture = await _client.get(sized, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 15));
     final type = picture.headers['content-type'] ?? '';
     if (picture.statusCode != 200 || !type.startsWith('image/') || picture.bodyBytes.isEmpty) return null;
     await target.writeAsBytes(picture.bodyBytes, flush: true);

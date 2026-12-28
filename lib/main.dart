@@ -2094,20 +2094,20 @@ Widget rootShell(Widget? child) {
   // Fork: edge swipes for the system bars don't scroll the page.
   return EdgeSwipeGuard(
     child: AppSystemUiStyle(
-    child: IphoneDuoScope(
-      child: FormFactorScale(
-        child: ScaffoldMessenger(
-          key: rootScaffoldMessengerKey,
-          // Fork: on retrowave every light, neutral icon with a neon glyph
-          // shows the glyph, on every page, dialog and menu. Coloured status
-          // icons keep their colour; other themes are unaffected.
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            body: RetroIconScope(soft: false, child: child ?? const SizedBox.shrink()),
+      child: IphoneDuoScope(
+        child: FormFactorScale(
+          child: ScaffoldMessenger(
+            key: rootScaffoldMessengerKey,
+            // Fork: on retrowave every light, neutral icon with a neon glyph
+            // shows the glyph, on every page, dialog and menu. Coloured status
+            // icons keep their colour; other themes are unaffected.
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              body: RetroIconScope(soft: false, child: child ?? const SizedBox.shrink()),
+            ),
           ),
         ),
       ),
-    ),
     ),
   );
 }

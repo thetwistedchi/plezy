@@ -66,11 +66,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ],
       ),
       body: _error != null
-          ? Center(child: Text(RetroStrings.readerFailed, style: TextStyle(color: mono.textMuted)))
+          ? Center(
+              child: Text(RetroStrings.readerFailed, style: TextStyle(color: mono.textMuted)),
+            )
           : article == null
           ? const Center(child: CircularProgressIndicator())
           : article.blocks.isEmpty
-          ? Center(child: Text(RetroStrings.readerEmpty, style: TextStyle(color: mono.textMuted)))
+          ? Center(
+              child: Text(RetroStrings.readerEmpty, style: TextStyle(color: mono.textMuted)),
+            )
           : Scrollbar(
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -94,11 +98,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
                             const SizedBox(height: 24),
                             for (final b in article.blocks)
                               Padding(
-                                padding: EdgeInsets.only(bottom: b.kind.startsWith('h') ? 10 : 16, top: b.kind.startsWith('h') ? 12 : 0),
+                                padding: EdgeInsets.only(
+                                  bottom: b.kind.startsWith('h') ? 10 : 16,
+                                  top: b.kind.startsWith('h') ? 12 : 0,
+                                ),
                                 child: switch (b.kind) {
                                   'h2' || 'h3' => Text(
                                     b.text,
-                                    style: body.copyWith(fontWeight: FontWeight.w700, fontSize: (b.kind == 'h2' ? 24 : 21) * _scale),
+                                    style: body.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: (b.kind == 'h2' ? 24 : 21) * _scale,
+                                    ),
                                   ),
                                   'li' => Text('•  ${b.text}', style: body),
                                   'blockquote' => Container(
@@ -108,7 +118,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                                     ),
                                     child: Text(b.text, style: body.copyWith(fontStyle: FontStyle.italic)),
                                   ),
-                                  'pre' => Text(b.text, style: body.copyWith(fontFamily: 'monospace', fontSize: 15 * _scale)),
+                                  'pre' => Text(
+                                    b.text,
+                                    style: body.copyWith(fontFamily: 'monospace', fontSize: 15 * _scale),
+                                  ),
                                   _ => Text(b.text, style: body),
                                 },
                               ),

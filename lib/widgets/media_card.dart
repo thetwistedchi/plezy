@@ -726,7 +726,10 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
       if (item is MediaItem && _showsWatchedIndicator(item)) WatchedIndicator(item: item),
       if (badgeLabels.isNotEmpty) _CatalogBadges(labels: badgeLabels),
       // Fork: a show from the Trakt calendar (in no library) in Upcoming.
-      if (item is MediaItem && item.isCatalogItem && UpcomingLabelScope.active(context) && !UpcomingLabelScope.moviesIn(context))
+      if (item is MediaItem &&
+          item.isCatalogItem &&
+          UpcomingLabelScope.active(context) &&
+          !UpcomingLabelScope.moviesIn(context))
         const _TraktUpcomingBadge(),
       // Fork: Today / Tomorrow / Aired on Upcoming cards.
       if (item is MediaItem && badgeLabels.isEmpty && UpcomingLabelScope.active(context))
@@ -1664,24 +1667,24 @@ class _RatingMedianOverlay extends StatelessWidget {
       top: inset,
       left: inset,
       child: ListenableBuilder(
-      // Only this title's updates rebuild it, not every poster's.
-      listenable: cache.listenableForItem(item),
-      builder: (context, _) {
-        // A season's or episode's own scores are not the series' median.
-        final listing = item.isEpisode || item.isSeason ? null : ratingMedian(item.ratings ?? const []);
-        final cached = cache.medianFor(item);
-        if (cached == null && !isOffline) {
-          final client = context.tryGetMediaClientForServer(serverIdOrNull(item.serverId));
-          if (client != null) {
-            cache.request(item, client, listingSources: listing?.sources ?? 0);
-          } else {
-            cache.noteNoClient(item);
+        // Only this title's updates rebuild it, not every poster's.
+        listenable: cache.listenableForItem(item),
+        builder: (context, _) {
+          // A season's or episode's own scores are not the series' median.
+          final listing = item.isEpisode || item.isSeason ? null : ratingMedian(item.ratings ?? const []);
+          final cached = cache.medianFor(item);
+          if (cached == null && !isOffline) {
+            final client = context.tryGetMediaClientForServer(serverIdOrNull(item.serverId));
+            if (client != null) {
+              cache.request(item, client, listingSources: listing?.sources ?? 0);
+            } else {
+              cache.noteNoClient(item);
+            }
           }
-        }
-        final median = cached ?? listing;
-        if (median == null) return const SizedBox.shrink();
-        return _RatingMedianBadge(score: median.score);
-      },
+          final median = cached ?? listing;
+          if (median == null) return const SizedBox.shrink();
+          return _RatingMedianBadge(score: median.score);
+        },
       ),
     );
   }

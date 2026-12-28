@@ -52,7 +52,10 @@ class BrowserScreen extends StatefulWidget {
     if (url != null) await controller.newTab(url: url);
     if (!context.mounted) return;
     await Navigator.of(context).push(
-      NoPageBackdropRoute<void>(settings: const RouteSettings(name: 'browser'), builder: (_) => const BrowserScreen()),
+      NoPageBackdropRoute<void>(
+        settings: const RouteSettings(name: 'browser'),
+        builder: (_) => const BrowserScreen(),
+      ),
     );
   }
 
@@ -82,8 +85,33 @@ class _Notice {
 }
 
 const _riskyExtensions = {
-  'exe', 'msi', 'msix', 'appx', 'bat', 'cmd', 'com', 'ps1', 'psm1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'scr', 'pif',
-  'hta', 'cpl', 'reg', 'lnk', 'jar', 'apk', 'dll', 'iso', 'img', 'vhd', 'vhdx',
+  'exe',
+  'msi',
+  'msix',
+  'appx',
+  'bat',
+  'cmd',
+  'com',
+  'ps1',
+  'psm1',
+  'vbs',
+  'vbe',
+  'js',
+  'jse',
+  'wsf',
+  'scr',
+  'pif',
+  'hta',
+  'cpl',
+  'reg',
+  'lnk',
+  'jar',
+  'apk',
+  'dll',
+  'iso',
+  'img',
+  'vhd',
+  'vhdx',
 };
 
 class _BrowserScreenState extends State<BrowserScreen> {
@@ -318,53 +346,56 @@ class _BrowserScreenState extends State<BrowserScreen> {
           child: _Cutout(
             radius: t.radiusMd,
             child: SizedBox(
-            width: box?.width ?? 600,
-            child: _NeonPanel(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < _suggestions.length; i++)
-                    InkWell(
-                      onTap: () {
-                        final url = _suggestions[i].url;
-                        _setSuggestions(const []);
-                        unawaited(_submit(url));
-                      },
-                      child: Container(
-                        color: i == _highlighted ? t.accent.withValues(alpha: 0.16) : null,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                        child: Row(
-                          children: [
-                            BrowserIcon(
-                              _suggestions[i].bookmark ? Symbols.bookmark_rounded : Symbols.history_rounded,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    if (_suggestions[i].title.isNotEmpty)
-                                      TextSpan(text: '${_suggestions[i].title}  ', style: TextStyle(color: t.text)),
-                                    TextSpan(
-                                      text: _suggestions[i].url,
-                                      style: TextStyle(color: t.textMuted, fontSize: 12),
-                                    ),
-                                  ],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 13),
+              width: box?.width ?? 600,
+              child: _NeonPanel(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < _suggestions.length; i++)
+                      InkWell(
+                        onTap: () {
+                          final url = _suggestions[i].url;
+                          _setSuggestions(const []);
+                          unawaited(_submit(url));
+                        },
+                        child: Container(
+                          color: i == _highlighted ? t.accent.withValues(alpha: 0.16) : null,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                          child: Row(
+                            children: [
+                              BrowserIcon(
+                                _suggestions[i].bookmark ? Symbols.bookmark_rounded : Symbols.history_rounded,
+                                size: 16,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      if (_suggestions[i].title.isNotEmpty)
+                                        TextSpan(
+                                          text: '${_suggestions[i].title}  ',
+                                          style: TextStyle(color: t.text),
+                                        ),
+                                      TextSpan(
+                                        text: _suggestions[i].url,
+                                        style: TextStyle(color: t.textMuted, fontSize: 12),
+                                      ),
+                                    ],
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
           ),
         ),
       ),
@@ -389,14 +420,20 @@ class _BrowserScreenState extends State<BrowserScreen> {
         await _pageContextMenu(prompt);
       case DownloadPrompt(:final request, :final url, :final path, :final size):
         final target = await _overlay(() => _askDownload(url, path, size));
-        await _controller.answerDownload(request, target != null, path: target == null || target.isEmpty ? null : target);
+        await _controller.answerDownload(
+          request,
+          target != null,
+          path: target == null || target.isEmpty ? null : target,
+        );
       case PopupBlockedNotice(:final url, :final site, :final redirect):
         final target = Uri.tryParse(url)?.host ?? url;
         _setNotice(
           _Notice(
             redirect
                 ? '${RetroStrings.redirectBlocked(site)}: $target'
-                : (site.isEmpty ? '${RetroStrings.popupBlocked}: $target' : '${RetroStrings.popupBlockedFrom(site)}: $target'),
+                : (site.isEmpty
+                      ? '${RetroStrings.popupBlocked}: $target'
+                      : '${RetroStrings.popupBlockedFrom(site)}: $target'),
             action: RetroStrings.openAnyway,
             onAction: () => unawaited(_controller.newTab(url: url)),
             action2: site.isEmpty ? null : RetroStrings.alwaysAllow,
@@ -542,16 +579,16 @@ class _BrowserScreenState extends State<BrowserScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: Text(RetroStrings.cancel)),
           if (!Platform.isAndroid)
-          TextButton(
-            onPressed: () async {
-              final picked = await FilePickerService.instance.saveFile(
-                dialogTitle: RetroStrings.saveAs,
-                fileName: name.isEmpty ? null : name,
-              );
-              if (picked != null && context.mounted) Navigator.pop(context, picked);
-            },
-            child: Text(RetroStrings.saveAs),
-          ),
+            TextButton(
+              onPressed: () async {
+                final picked = await FilePickerService.instance.saveFile(
+                  dialogTitle: RetroStrings.saveAs,
+                  fileName: name.isEmpty ? null : name,
+                );
+                if (picked != null && context.mounted) Navigator.pop(context, picked);
+              },
+              child: Text(RetroStrings.saveAs),
+            ),
           if (!_settings.askWhereToSave || Platform.isAndroid)
             FilledButton(
               onPressed: () => Navigator.pop(
@@ -886,7 +923,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
         _bookmarks.isPinned(tab.url) ? RetroStrings.unpinFromNewTab : RetroStrings.pinToNewTab,
         enabled: tab.url != null && !tab.isInternal,
       ),
-      _menuItem('copy', Symbols.link_rounded, RetroStrings.copyPageAddress, enabled: tab.url != null && !tab.isInternal),
+      _menuItem(
+        'copy',
+        Symbols.link_rounded,
+        RetroStrings.copyPageAddress,
+        enabled: tab.url != null && !tab.isInternal,
+      ),
       _MenuEntry.divider,
       _menuItem('reopen', Symbols.history_rounded, RetroStrings.recentlyClosed, enabled: _controller.canReopen),
       _menuItem(
@@ -916,7 +958,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
           if (_bookmarks.contains(url)) {
             await _bookmarks.remove(url);
           } else {
-            await _bookmarks.add(Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url, icon: tab.favicon));
+            await _bookmarks.add(
+              Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url, icon: tab.favicon),
+            );
           }
         }
       case 'pin':
@@ -925,7 +969,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
           if (_bookmarks.isPinned(url)) {
             await _bookmarks.unpin(url);
           } else {
-            await _bookmarks.pin(Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url, icon: tab.favicon));
+            await _bookmarks.pin(
+              Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url, icon: tab.favicon),
+            );
           }
         }
       case 'copy':
@@ -993,7 +1039,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
     say(RetroStrings.checkingVideo);
     try {
       final candidates = <({String url, String referer})>[
-        for (final m in tab?.pageMedia ?? const <({String url, String? referer})>[]) (url: m.url, referer: m.referer ?? url),
+        for (final m in tab?.pageMedia ?? const <({String url, String? referer})>[])
+          (url: m.url, referer: m.referer ?? url),
       ];
       if (candidates.isEmpty && PageExtract.isMediaUrl(url)) candidates.add((url: url, referer: url));
       if (candidates.isEmpty) {
@@ -1169,7 +1216,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
               _popupHeader(Symbols.download_for_offline_rounded, RetroStrings.downloadVideo),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                child: Text(video.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.textMuted)),
+                child: Text(
+                  video.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.textMuted),
+                ),
               ),
               if (video.choices.length > 1) ...[
                 section(RetroStrings.videoQuality),
@@ -1222,7 +1274,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     : Text(size(choice.estimatedBytes), style: TextStyle(color: t.textMuted, fontSize: 12)),
                 onTap: () => Navigator.pop(
                   context,
-                  VideoSelection(choice, audio: audio, subtitles: [for (final s in video.subtitles) if (subtitles.contains(s)) s]),
+                  VideoSelection(
+                    choice,
+                    audio: audio,
+                    subtitles: [
+                      for (final s in video.subtitles)
+                        if (subtitles.contains(s)) s,
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1265,9 +1324,24 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _menuItem('reopen', Symbols.history_rounded, RetroStrings.recentlyClosed, enabled: _controller.canReopen),
       _MenuEntry.divider,
       // Fork: reader view and the page's video in the app's player.
-      _menuItem('reader', Symbols.chrome_reader_mode_rounded, RetroStrings.readerView, enabled: url != null && !internal),
-      _menuItem('video', Symbols.smart_display_rounded, RetroStrings.playInAppPlayer, enabled: url != null && !internal),
-      _menuItem('videoDownload', Symbols.download_for_offline_rounded, RetroStrings.downloadVideo, enabled: url != null && !internal),
+      _menuItem(
+        'reader',
+        Symbols.chrome_reader_mode_rounded,
+        RetroStrings.readerView,
+        enabled: url != null && !internal,
+      ),
+      _menuItem(
+        'video',
+        Symbols.smart_display_rounded,
+        RetroStrings.playInAppPlayer,
+        enabled: url != null && !internal,
+      ),
+      _menuItem(
+        'videoDownload',
+        Symbols.download_for_offline_rounded,
+        RetroStrings.downloadVideo,
+        enabled: url != null && !internal,
+      ),
       // Fork: the page as a tile on the new tab page.
       _menuItem(
         'pin',
@@ -1288,12 +1362,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
         _menuItem('shortcuts', Symbols.settings_remote_rounded, RetroStrings.remoteShortcuts),
       ],
       if (!Platform.isAndroid)
-      _menuItem(
-        'external',
-        Symbols.open_in_new_rounded,
-        RetroStrings.openInDefaultBrowser,
-        enabled: url != null && !internal,
-      ),
+        _menuItem(
+          'external',
+          Symbols.open_in_new_rounded,
+          RetroStrings.openInDefaultBrowser,
+          enabled: url != null && !internal,
+        ),
       _MenuEntry.divider,
       _menuItem('settings', Symbols.settings_rounded, RetroStrings.browserSettings),
     ]);
@@ -1316,7 +1390,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
           if (_bookmarks.isPinned(url)) {
             await _bookmarks.unpin(url);
           } else {
-            await _bookmarks.pin(Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url, icon: tab.favicon));
+            await _bookmarks.pin(
+              Bookmark(title: tab.title.isEmpty ? tab.host : tab.title, url: url, icon: tab.favicon),
+            );
           }
         }
       case 'history':
@@ -1442,23 +1518,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
         final up = screen.height - anchor.bottom < 320 && anchor.top > screen.height - anchor.bottom;
         return _PopupFocus(
           child: Stack(
-          children: [
-            Positioned(
-              left: left,
-              top: up ? null : anchor.bottom + 4,
-              bottom: up ? screen.height - anchor.top + 4 : null,
-              width: width,
-              child: _Cutout(
-                radius: t.radiusMd,
-                child: _NeonPanel(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: up ? anchor.top - 24 : screen.height - anchor.bottom - 24),
-                    child: SingleChildScrollView(child: builder(context)),
+            children: [
+              Positioned(
+                left: left,
+                top: up ? null : anchor.bottom + 4,
+                bottom: up ? screen.height - anchor.top + 4 : null,
+                width: width,
+                child: _Cutout(
+                  radius: t.radiusMd,
+                  child: _NeonPanel(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: up ? anchor.top - 24 : screen.height - anchor.bottom - 24),
+                      child: SingleChildScrollView(child: builder(context)),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
           ),
         );
       },
@@ -1475,7 +1551,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       children: [
         BrowserIcon(icon, size: 20),
         const SizedBox(width: 10),
-        Expanded(child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+        Expanded(
+          child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        ),
       ],
     ),
   );
@@ -1512,7 +1590,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Text(
-                  adblock.enabled ? RetroStrings.adblockCount(tab?.blockedCount ?? 0) : RetroStrings.adblockOffEverywhere,
+                  adblock.enabled
+                      ? RetroStrings.adblockCount(tab?.blockedCount ?? 0)
+                      : RetroStrings.adblockOffEverywhere,
                   style: TextStyle(color: t.textMuted),
                 ),
               ),
@@ -1781,7 +1861,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   alignment: Alignment.centerRight,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                    child: TextButton(onPressed: _controller.clearFinishedDownloads, child: Text(RetroStrings.clearList)),
+                    child: TextButton(
+                      onPressed: _controller.clearFinishedDownloads,
+                      child: Text(RetroStrings.clearList),
+                    ),
                   ),
                 ),
             ],
@@ -1847,77 +1930,83 @@ class _BrowserScreenState extends State<BrowserScreen> {
         if (context.mounted) Navigator.of(context).pop();
       },
       child: Listener(
-      // Fork: the mouse's forward button goes forward in the tab.
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (event) {
-        if ((event.buttons & kForwardMouseButton) != 0) unawaited(_controller.forward());
-      },
-      child: Theme(
-      data: browserTheme,
-      child: Scaffold(
-      // Transparent: the native page shows through the page area.
-      backgroundColor: Colors.transparent,
-      body: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyT, control: true): _newTab,
-          const SingleActivator(LogicalKeyboardKey.keyT, control: true, shift: true): () =>
-              unawaited(_controller.reopenClosed()),
-          const SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true): () => _newTab(private: true),
-          const SingleActivator(LogicalKeyboardKey.keyW, control: true): _closeActive,
-          const SingleActivator(LogicalKeyboardKey.keyL, control: true): _addressFocus.requestFocus,
-          const SingleActivator(LogicalKeyboardKey.tab, control: true): () => unawaited(_controller.selectRelative(1)),
-          const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () =>
-              unawaited(_controller.selectRelative(-1)),
-          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () => unawaited(_controller.back()),
-          const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): () => unawaited(_controller.forward()),
-          const SingleActivator(LogicalKeyboardKey.f5): () => unawaited(_controller.reload()),
+        // Fork: the mouse's forward button goes forward in the tab.
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (event) {
+          if ((event.buttons & kForwardMouseButton) != 0) unawaited(_controller.forward());
         },
-        child: Focus(
-          focusNode: _keys,
-          autofocus: true,
-          // Remote or keyboard arrows while nothing in the browser has the
-          // focus (e.g. after the page let go of it): start at the toolbar.
-          onKeyEvent: (node, event) {
-            if (event is! KeyDownEvent || !_keys.hasPrimaryFocus) return KeyEventResult.ignored;
-            final key = event.logicalKey;
-            if (key != LogicalKeyboardKey.arrowUp &&
-                key != LogicalKeyboardKey.arrowDown &&
-                key != LogicalKeyboardKey.arrowLeft &&
-                key != LogicalKeyboardKey.arrowRight) {
-              return KeyEventResult.ignored;
-            }
-            final first = _toolbarFocus.traversalDescendants.where((n) => n.canRequestFocus).firstOrNull;
-            if (first == null) return KeyEventResult.ignored;
-            first.requestFocus();
-            return KeyEventResult.handled;
-          },
-          child: Column(
-            children: [
-              if (!fullscreen)
-                DecoratedBox(
-                  decoration: chrome,
-                  child: Column(
-                    children: [
-                      _buildTabStrip(context, t),
-                      _buildToolbar(context, t, tab),
-                      if (_settings.bookmarksBar && _bookmarks.items.isNotEmpty) _buildBookmarksBar(context, t),
-                      SizedBox(
-                        height: 2,
-                        child: (tab?.loading ?? false)
-                            ? LinearProgressIndicator(minHeight: 2, backgroundColor: Colors.transparent, color: t.accent)
-                            : null,
+        child: Theme(
+          data: browserTheme,
+          child: Scaffold(
+            // Transparent: the native page shows through the page area.
+            backgroundColor: Colors.transparent,
+            body: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.keyT, control: true): _newTab,
+                const SingleActivator(LogicalKeyboardKey.keyT, control: true, shift: true): () =>
+                    unawaited(_controller.reopenClosed()),
+                const SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true): () =>
+                    _newTab(private: true),
+                const SingleActivator(LogicalKeyboardKey.keyW, control: true): _closeActive,
+                const SingleActivator(LogicalKeyboardKey.keyL, control: true): _addressFocus.requestFocus,
+                const SingleActivator(LogicalKeyboardKey.tab, control: true): () =>
+                    unawaited(_controller.selectRelative(1)),
+                const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () =>
+                    unawaited(_controller.selectRelative(-1)),
+                const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () => unawaited(_controller.back()),
+                const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): () => unawaited(_controller.forward()),
+                const SingleActivator(LogicalKeyboardKey.f5): () => unawaited(_controller.reload()),
+              },
+              child: Focus(
+                focusNode: _keys,
+                autofocus: true,
+                // Remote or keyboard arrows while nothing in the browser has the
+                // focus (e.g. after the page let go of it): start at the toolbar.
+                onKeyEvent: (node, event) {
+                  if (event is! KeyDownEvent || !_keys.hasPrimaryFocus) return KeyEventResult.ignored;
+                  final key = event.logicalKey;
+                  if (key != LogicalKeyboardKey.arrowUp &&
+                      key != LogicalKeyboardKey.arrowDown &&
+                      key != LogicalKeyboardKey.arrowLeft &&
+                      key != LogicalKeyboardKey.arrowRight) {
+                    return KeyEventResult.ignored;
+                  }
+                  final first = _toolbarFocus.traversalDescendants.where((n) => n.canRequestFocus).firstOrNull;
+                  if (first == null) return KeyEventResult.ignored;
+                  first.requestFocus();
+                  return KeyEventResult.handled;
+                },
+                child: Column(
+                  children: [
+                    if (!fullscreen)
+                      DecoratedBox(
+                        decoration: chrome,
+                        child: Column(
+                          children: [
+                            _buildTabStrip(context, t),
+                            _buildToolbar(context, t, tab),
+                            if (_settings.bookmarksBar && _bookmarks.items.isNotEmpty) _buildBookmarksBar(context, t),
+                            SizedBox(
+                              height: 2,
+                              child: (tab?.loading ?? false)
+                                  ? LinearProgressIndicator(
+                                      minHeight: 2,
+                                      backgroundColor: Colors.transparent,
+                                      color: t.accent,
+                                    )
+                                  : null,
+                            ),
+                            if (_notice case final notice?) _buildNotice(context, t, notice),
+                          ],
+                        ),
                       ),
-                      if (_notice case final notice?) _buildNotice(context, t, notice),
-                    ],
-                  ),
+                    Expanded(child: _buildPage(context, tab)),
+                  ],
                 ),
-              Expanded(child: _buildPage(context, tab)),
-            ],
+              ),
+            ),
           ),
         ),
-      ),
-      ),
-      ),
       ),
     );
   }
@@ -2147,127 +2236,133 @@ class _BrowserScreenState extends State<BrowserScreen> {
           return _focusBelowToolbar() ? KeyEventResult.handled : KeyEventResult.ignored;
         },
         child: Row(
-        children: [
-          _iconButton(
-            Symbols.arrow_back_rounded,
-            RetroStrings.goBack,
-            (tab?.canGoBack ?? false) ? () => unawaited(_controller.back()) : null,
-          ),
-          _iconButton(
-            Symbols.arrow_forward_rounded,
-            RetroStrings.forward,
-            (tab?.canGoForward ?? false) ? () => unawaited(_controller.forward()) : null,
-          ),
-          loading
-              ? _iconButton(Symbols.close_rounded, RetroStrings.stopLoading, () => unawaited(_controller.stop()))
-              : _iconButton(
-                  Symbols.refresh_rounded,
-                  RetroStrings.reload,
-                  hasPage ? () => unawaited(_controller.reload()) : null,
-                ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: CompositedTransformTarget(
-              link: _addressLink,
-              child: OverlayPortal(
-                controller: _suggestPortal,
-                overlayChildBuilder: _buildSuggestions,
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onKeyEvent: _onAddressKey,
-                  child: SizedBox(
-              height: 36,
-              child: PlatformDetector.isTV()
-                  // TV: the remote's arrows leave the field, OK opens the keyboard.
-                  ? FocusableTextField(
-                      controller: _address,
-                      focusNode: _addressFocus,
-                      keyboardType: TextInputType.url,
-                      textInputAction: TextInputAction.go,
-                      autocorrect: false,
-                      style: const TextStyle(fontSize: 14),
-                      decoration: addressDecoration,
-                      onSubmitted: (v) => unawaited(_submit(v)),
-                      onNavigateUp: () => _addressFocus.focusInDirection(TraversalDirection.up),
-                      onNavigateDown: () {
-                        if (!_focusBelowToolbar()) _addressFocus.focusInDirection(TraversalDirection.down);
-                      },
-                      onNavigateLeft: () => _addressFocus.focusInDirection(TraversalDirection.left),
-                      onNavigateRight: () => _addressFocus.focusInDirection(TraversalDirection.right),
-                    )
-                  : TextField(
-                controller: _address,
-                focusNode: _addressFocus,
-                onSubmitted: (v) => unawaited(_submit(_highlighted >= 0 && _highlighted < _suggestions.length ? _suggestions[_highlighted].url : v)),
-                onTap: _onAddressTap,
-                // The menu's own buttons sit in a cutout, so it lies over the
-                // live page and takes the clicks.
-                contextMenuBuilder: (context, editable) => DesktopTextSelectionToolbar(
-                  anchor: editable.contextMenuAnchors.primaryAnchor,
-                  children: [
-                    _Cutout(
-                      // The toolbar's own frame: 8 above and below, rounded.
-                      margin: const EdgeInsets.symmetric(vertical: 8),
-                      radius: 7,
-                      child: IntrinsicWidth(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: AdaptiveTextSelectionToolbar.getAdaptiveButtons(
-                            context,
-                            editable.contextMenuButtonItems,
-                          ).toList(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                onTapOutside: (_) => _addressFocus.unfocus(),
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.go,
-                autocorrect: false,
-                style: const TextStyle(fontSize: 14),
-                decoration: addressDecoration,
-              ),
+          children: [
+            _iconButton(
+              Symbols.arrow_back_rounded,
+              RetroStrings.goBack,
+              (tab?.canGoBack ?? false) ? () => unawaited(_controller.back()) : null,
             ),
+            _iconButton(
+              Symbols.arrow_forward_rounded,
+              RetroStrings.forward,
+              (tab?.canGoForward ?? false) ? () => unawaited(_controller.forward()) : null,
+            ),
+            loading
+                ? _iconButton(Symbols.close_rounded, RetroStrings.stopLoading, () => unawaited(_controller.stop()))
+                : _iconButton(
+                    Symbols.refresh_rounded,
+                    RetroStrings.reload,
+                    hasPage ? () => unawaited(_controller.reload()) : null,
+                  ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: CompositedTransformTarget(
+                link: _addressLink,
+                child: OverlayPortal(
+                  controller: _suggestPortal,
+                  overlayChildBuilder: _buildSuggestions,
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: _onAddressKey,
+                    child: SizedBox(
+                      height: 36,
+                      child: PlatformDetector.isTV()
+                          // TV: the remote's arrows leave the field, OK opens the keyboard.
+                          ? FocusableTextField(
+                              controller: _address,
+                              focusNode: _addressFocus,
+                              keyboardType: TextInputType.url,
+                              textInputAction: TextInputAction.go,
+                              autocorrect: false,
+                              style: const TextStyle(fontSize: 14),
+                              decoration: addressDecoration,
+                              onSubmitted: (v) => unawaited(_submit(v)),
+                              onNavigateUp: () => _addressFocus.focusInDirection(TraversalDirection.up),
+                              onNavigateDown: () {
+                                if (!_focusBelowToolbar()) _addressFocus.focusInDirection(TraversalDirection.down);
+                              },
+                              onNavigateLeft: () => _addressFocus.focusInDirection(TraversalDirection.left),
+                              onNavigateRight: () => _addressFocus.focusInDirection(TraversalDirection.right),
+                            )
+                          : TextField(
+                              controller: _address,
+                              focusNode: _addressFocus,
+                              onSubmitted: (v) => unawaited(
+                                _submit(
+                                  _highlighted >= 0 && _highlighted < _suggestions.length
+                                      ? _suggestions[_highlighted].url
+                                      : v,
+                                ),
+                              ),
+                              onTap: _onAddressTap,
+                              // The menu's own buttons sit in a cutout, so it lies over the
+                              // live page and takes the clicks.
+                              contextMenuBuilder: (context, editable) => DesktopTextSelectionToolbar(
+                                anchor: editable.contextMenuAnchors.primaryAnchor,
+                                children: [
+                                  _Cutout(
+                                    // The toolbar's own frame: 8 above and below, rounded.
+                                    margin: const EdgeInsets.symmetric(vertical: 8),
+                                    radius: 7,
+                                    child: IntrinsicWidth(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: AdaptiveTextSelectionToolbar.getAdaptiveButtons(
+                                          context,
+                                          editable.contextMenuButtonItems,
+                                        ).toList(),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              onTapOutside: (_) => _addressFocus.unfocus(),
+                              keyboardType: TextInputType.url,
+                              textInputAction: TextInputAction.go,
+                              autocorrect: false,
+                              style: const TextStyle(fontSize: 14),
+                              decoration: addressDecoration,
+                            ),
+                    ),
                   ),
                 ),
               ),
             ),
-          const SizedBox(width: 4),
-          if (Platform.isAndroid && PlatformDetector.isTV())
-            _iconButton(Symbols.phone_android_rounded, RetroStrings.phoneRemote, () => unawaited(_showPhoneRemote())),
-          // Fork: appears as soon as the page has loaded a video.
-          if (tab != null &&
-              tab.pageMedia.isNotEmpty &&
-              !tab.isInternal &&
-              PageExtract.youTubeVideoId(tab.url ?? '') == null)
-            _buildPageVideoButton(t, tab),
-          _buildDownloadsButton(t),
-          _buildShieldButton(t, tab),
-          // Fork: extensions (with Dark Reader among them) in place of the
-          // dark mode button.
-          Builder(
-            builder: (anchor) => _iconButton(Symbols.extension_rounded, RetroStrings.extensions, () {
-              final rect = _rectOf(anchor);
-              if (rect != null) unawaited(_showExtensions(rect));
-            }),
-          ),
-          Builder(
-            builder: (anchor) => _iconButton(Symbols.bookmarks_rounded, RetroStrings.bookmarks, () {
-              final rect = _rectOf(anchor);
-              if (rect != null) unawaited(_showBookmarks(rect));
-            }),
-          ),
-          Builder(
-            builder: (anchor) => _iconButton(Symbols.more_vert_rounded, RetroStrings.moreActions, () {
-              final rect = _rectOf(anchor);
-              if (rect != null) unawaited(_moreMenu(rect));
-            }),
-          ),
-        ],
-      ),
+            const SizedBox(width: 4),
+            if (Platform.isAndroid && PlatformDetector.isTV())
+              _iconButton(Symbols.phone_android_rounded, RetroStrings.phoneRemote, () => unawaited(_showPhoneRemote())),
+            // Fork: appears as soon as the page has loaded a video.
+            if (tab != null &&
+                tab.pageMedia.isNotEmpty &&
+                !tab.isInternal &&
+                PageExtract.youTubeVideoId(tab.url ?? '') == null)
+              _buildPageVideoButton(t, tab),
+            _buildDownloadsButton(t),
+            _buildShieldButton(t, tab),
+            // Fork: extensions (with Dark Reader among them) in place of the
+            // dark mode button.
+            Builder(
+              builder: (anchor) => _iconButton(Symbols.extension_rounded, RetroStrings.extensions, () {
+                final rect = _rectOf(anchor);
+                if (rect != null) unawaited(_showExtensions(rect));
+              }),
+            ),
+            Builder(
+              builder: (anchor) => _iconButton(Symbols.bookmarks_rounded, RetroStrings.bookmarks, () {
+                final rect = _rectOf(anchor);
+                if (rect != null) unawaited(_showBookmarks(rect));
+              }),
+            ),
+            Builder(
+              builder: (anchor) => _iconButton(Symbols.more_vert_rounded, RetroStrings.moreActions, () {
+                final rect = _rectOf(anchor);
+                if (rect != null) unawaited(_moreMenu(rect));
+              }),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2292,45 +2387,46 @@ class _BrowserScreenState extends State<BrowserScreen> {
             key: ValueKey(b.url),
             index: i,
             child: Listener(
-            onPointerDown: (e) {
-              if (e.buttons == kMiddleMouseButton) unawaited(_controller.newTab(url: b.url, background: true));
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-              child: Tooltip(
-                message: b.url,
-                waitDuration: const Duration(milliseconds: 600),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(t.radiusSm),
-                  onTap: () => unawaited(_submit(b.url)),
-                  onSecondaryTapDown: (d) => unawaited(_bookmarkBarMenu(b, d.globalPosition)),
-                  onLongPress: () {
-                    final box = context.findRenderObject() as RenderBox?;
-                    if (box != null) unawaited(_bookmarkBarMenu(b, box.localToGlobal(box.size.bottomLeft(Offset.zero))));
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _bookmarkIcon(b, 14),
-                        const SizedBox(width: 6),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 180),
-                          child: Text(
-                            b.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12.5, color: t.text),
+              onPointerDown: (e) {
+                if (e.buttons == kMiddleMouseButton) unawaited(_controller.newTab(url: b.url, background: true));
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+                child: Tooltip(
+                  message: b.url,
+                  waitDuration: const Duration(milliseconds: 600),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(t.radiusSm),
+                    onTap: () => unawaited(_submit(b.url)),
+                    onSecondaryTapDown: (d) => unawaited(_bookmarkBarMenu(b, d.globalPosition)),
+                    onLongPress: () {
+                      final box = context.findRenderObject() as RenderBox?;
+                      if (box != null)
+                        unawaited(_bookmarkBarMenu(b, box.localToGlobal(box.size.bottomLeft(Offset.zero))));
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _bookmarkIcon(b, 14),
+                          const SizedBox(width: 6),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 180),
+                            child: Text(
+                              b.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12.5, color: t.text),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
           );
         },
       ),
@@ -2346,61 +2442,76 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final has = p.commands.containsKey;
     final selection = p.selection.trim();
     final short = selection.length > 30 ? '${selection.substring(0, 30)}…' : selection;
-    final selectionUrl = selection.isNotEmpty && !selection.contains(' ')
-        ? _controller.resolveInput(selection)
-        : null;
+    final selectionUrl = selection.isNotEmpty && !selection.contains(' ') ? _controller.resolveInput(selection) : null;
     final isAddress = selectionUrl != null && selectionUrl != _settings.searchUrl(selection);
     final tab = _controller.active;
     final pageUrl = p.page.isNotEmpty ? p.page : tab?.url;
     final groups = <List<_MenuEntry>>[
-      if (p.link.isNotEmpty) [
-        _menuItem('linkNew', Symbols.open_in_new_rounded, RetroStrings.openLinkInNewTab),
-        _menuItem('linkBackground', Symbols.tab_rounded, RetroStrings.openLinkInBackground),
-        if (_controller.privateTabsSupported)
-          _menuItem('linkPrivate', Symbols.visibility_off_rounded, RetroStrings.openLinkInPrivateTab),
-      ],
-      if (p.link.isNotEmpty) [
-        _menuItem('linkCopy', Symbols.link_rounded, RetroStrings.copyLinkAddress),
-        if (p.linkText.trim().isNotEmpty && p.kind != 1)
-          _menuItem('linkCopyText', Symbols.content_copy_rounded, RetroStrings.copyLinkText),
-        _menuItem('linkBookmark', Symbols.bookmark_add_rounded, RetroStrings.bookmarkLink),
-        if (has('saveLinkAs')) _menuItem('cmd:saveLinkAs', Symbols.download_rounded, RetroStrings.saveLinkAs),
-      ],
-      if (p.kind == 1 && p.source.isNotEmpty) [
-        _menuItem('imageNew', Symbols.image_rounded, RetroStrings.openImageInNewTab),
-        if (has('saveImageAs')) _menuItem('cmd:saveImageAs', Symbols.download_rounded, RetroStrings.saveImageAs),
-        if (has('copyImage')) _menuItem('cmd:copyImage', Symbols.content_copy_rounded, RetroStrings.copyImage),
-        _menuItem('sourceCopy', Symbols.link_rounded, RetroStrings.copyImageAddress),
-      ],
-      if ((p.kind == 3 || p.kind == 4) && p.source.isNotEmpty) [
-        _menuItem('sourceNew', Symbols.open_in_new_rounded, RetroStrings.openVideoInNewTab),
-        if (has('saveMediaAs')) _menuItem('cmd:saveMediaAs', Symbols.download_rounded, RetroStrings.saveVideoAs),
-        _menuItem('sourceCopy', Symbols.link_rounded, RetroStrings.copyVideoAddress),
-        if (pageUrl != null) _menuItem('video', Symbols.smart_display_rounded, RetroStrings.playInAppPlayer),
-      ],
-      if (p.editable) [
-        if (has('undo')) _menuItem('cmd:undo', Symbols.undo_rounded, RetroStrings.undoText),
-        if (has('redo')) _menuItem('cmd:redo', Symbols.redo_rounded, RetroStrings.redoText),
-      ],
-      if (p.editable) [
-        if (has('cut')) _menuItem('cmd:cut', Symbols.content_cut_rounded, RetroStrings.cutText),
-        if (has('copy')) _menuItem('cmd:copy', Symbols.content_copy_rounded, RetroStrings.copyText),
-        if (has('paste')) _menuItem('cmd:paste', Symbols.content_paste_rounded, RetroStrings.pasteText),
-        if (has('pasteAndMatchStyle'))
-          _menuItem('cmd:pasteAndMatchStyle', Symbols.content_paste_rounded, RetroStrings.pastePlain),
-        if (has('selectAll')) _menuItem('cmd:selectAll', Symbols.select_all_rounded, RetroStrings.selectAllText),
-        if (has('emoji')) _menuItem('cmd:emoji', Symbols.mood_rounded, RetroStrings.emojiText),
-      ] else if (selection.isNotEmpty) [
-        if (has('copy')) _menuItem('cmd:copy', Symbols.content_copy_rounded, RetroStrings.copyText),
-        if (isAddress)
-          _menuItem('selectionGo', Symbols.open_in_new_rounded, RetroStrings.openAsAddress)
-        else
-          _menuItem('selectionSearch', Symbols.search_rounded, RetroStrings.searchForText(_settings.searchLabel, short)),
-      ],
+      if (p.link.isNotEmpty)
+        [
+          _menuItem('linkNew', Symbols.open_in_new_rounded, RetroStrings.openLinkInNewTab),
+          _menuItem('linkBackground', Symbols.tab_rounded, RetroStrings.openLinkInBackground),
+          if (_controller.privateTabsSupported)
+            _menuItem('linkPrivate', Symbols.visibility_off_rounded, RetroStrings.openLinkInPrivateTab),
+        ],
+      if (p.link.isNotEmpty)
+        [
+          _menuItem('linkCopy', Symbols.link_rounded, RetroStrings.copyLinkAddress),
+          if (p.linkText.trim().isNotEmpty && p.kind != 1)
+            _menuItem('linkCopyText', Symbols.content_copy_rounded, RetroStrings.copyLinkText),
+          _menuItem('linkBookmark', Symbols.bookmark_add_rounded, RetroStrings.bookmarkLink),
+          if (has('saveLinkAs')) _menuItem('cmd:saveLinkAs', Symbols.download_rounded, RetroStrings.saveLinkAs),
+        ],
+      if (p.kind == 1 && p.source.isNotEmpty)
+        [
+          _menuItem('imageNew', Symbols.image_rounded, RetroStrings.openImageInNewTab),
+          if (has('saveImageAs')) _menuItem('cmd:saveImageAs', Symbols.download_rounded, RetroStrings.saveImageAs),
+          if (has('copyImage')) _menuItem('cmd:copyImage', Symbols.content_copy_rounded, RetroStrings.copyImage),
+          _menuItem('sourceCopy', Symbols.link_rounded, RetroStrings.copyImageAddress),
+        ],
+      if ((p.kind == 3 || p.kind == 4) && p.source.isNotEmpty)
+        [
+          _menuItem('sourceNew', Symbols.open_in_new_rounded, RetroStrings.openVideoInNewTab),
+          if (has('saveMediaAs')) _menuItem('cmd:saveMediaAs', Symbols.download_rounded, RetroStrings.saveVideoAs),
+          _menuItem('sourceCopy', Symbols.link_rounded, RetroStrings.copyVideoAddress),
+          if (pageUrl != null) _menuItem('video', Symbols.smart_display_rounded, RetroStrings.playInAppPlayer),
+        ],
+      if (p.editable)
+        [
+          if (has('undo')) _menuItem('cmd:undo', Symbols.undo_rounded, RetroStrings.undoText),
+          if (has('redo')) _menuItem('cmd:redo', Symbols.redo_rounded, RetroStrings.redoText),
+        ],
+      if (p.editable)
+        [
+          if (has('cut')) _menuItem('cmd:cut', Symbols.content_cut_rounded, RetroStrings.cutText),
+          if (has('copy')) _menuItem('cmd:copy', Symbols.content_copy_rounded, RetroStrings.copyText),
+          if (has('paste')) _menuItem('cmd:paste', Symbols.content_paste_rounded, RetroStrings.pasteText),
+          if (has('pasteAndMatchStyle'))
+            _menuItem('cmd:pasteAndMatchStyle', Symbols.content_paste_rounded, RetroStrings.pastePlain),
+          if (has('selectAll')) _menuItem('cmd:selectAll', Symbols.select_all_rounded, RetroStrings.selectAllText),
+          if (has('emoji')) _menuItem('cmd:emoji', Symbols.mood_rounded, RetroStrings.emojiText),
+        ]
+      else if (selection.isNotEmpty)
+        [
+          if (has('copy')) _menuItem('cmd:copy', Symbols.content_copy_rounded, RetroStrings.copyText),
+          if (isAddress)
+            _menuItem('selectionGo', Symbols.open_in_new_rounded, RetroStrings.openAsAddress)
+          else
+            _menuItem(
+              'selectionSearch',
+              Symbols.search_rounded,
+              RetroStrings.searchForText(_settings.searchLabel, short),
+            ),
+        ],
       if (p.link.isEmpty && selection.isEmpty && !p.editable && p.kind == 0) ...[
         [
           _menuItem('back', Symbols.arrow_back_rounded, RetroStrings.goBack, enabled: tab?.canGoBack ?? false),
-          _menuItem('forward', Symbols.arrow_forward_rounded, RetroStrings.forward, enabled: tab?.canGoForward ?? false),
+          _menuItem(
+            'forward',
+            Symbols.arrow_forward_rounded,
+            RetroStrings.forward,
+            enabled: tab?.canGoForward ?? false,
+          ),
           _menuItem('reload', Symbols.refresh_rounded, RetroStrings.reload),
         ],
         [
@@ -2454,7 +2565,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
         await Clipboard.setData(ClipboardData(text: p.linkText.trim()));
       case 'linkBookmark':
         final title = p.linkText.trim();
-        await _bookmarks.add(Bookmark(title: title.isEmpty ? (Uri.tryParse(p.link)?.host ?? p.link) : title, url: p.link));
+        await _bookmarks.add(
+          Bookmark(title: title.isEmpty ? (Uri.tryParse(p.link)?.host ?? p.link) : title, url: p.link),
+        );
       case 'imageNew' || 'sourceNew':
         await _controller.newTab(url: p.source);
       case 'sourceCopy':
@@ -2479,7 +2592,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
             await _bookmarks.unpin(pageUrl);
           } else {
             await _bookmarks.pin(
-              Bookmark(title: tab?.title.isNotEmpty == true ? tab!.title : (tab?.host ?? pageUrl), url: pageUrl, icon: tab?.favicon),
+              Bookmark(
+                title: tab?.title.isNotEmpty == true ? tab!.title : (tab?.host ?? pageUrl),
+                url: pageUrl,
+                icon: tab?.favicon,
+              ),
             );
           }
         }
@@ -2508,21 +2625,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
   Future<void> _renameBookmark(Bookmark b) async {
     final controller = TextEditingController(text: b.title);
     try {
-      final name = await _overlay(() => showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(RetroStrings.renameBookmark),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            onSubmitted: (v) => Navigator.pop(context, v),
+      final name = await _overlay(
+        () => showDialog<String>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(RetroStrings.renameBookmark),
+            content: TextField(controller: controller, autofocus: true, onSubmitted: (v) => Navigator.pop(context, v)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: Text(RetroStrings.cancel)),
+              FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(RetroStrings.save)),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: Text(RetroStrings.cancel)),
-            FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(RetroStrings.save)),
-          ],
         ),
-      ));
+      );
       if (name != null) await _bookmarks.rename(b.url, name);
     } finally {
       controller.dispose();
@@ -2666,7 +2781,12 @@ class _ExtensionPopupViewState extends State<_ExtensionPopupView> {
       height: widget.height,
       child: _error == null
           ? null
-          : Center(child: Padding(padding: const EdgeInsets.all(16), child: Text(_error!, textAlign: TextAlign.center))),
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(_error!, textAlign: TextAlign.center),
+              ),
+            ),
     );
   }
 }
@@ -2894,66 +3014,66 @@ class _TabChipState extends State<_TabChip> {
               skipTraversal: true,
               onKeyEvent: _onKey,
               child: InkWell(
-              focusNode: _chipFocus,
-              focusColor: t.accent.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(t.radiusSm),
-              onTap: onTap,
-              onSecondaryTapDown: (d) => onMenu(d.globalPosition),
-              onLongPress: () {
-                final box = context.findRenderObject() as RenderBox?;
-                onMenu(box == null ? Offset.zero : box.localToGlobal(box.size.bottomLeft(Offset.zero)));
-              },
-              child: SizedBox(
-                width: width,
-                child: Row(
-                  children: [
-                    const SizedBox(width: 10),
-                    // A sleeping tab (paused in the background) looks faded,
-                    // like Edge's sleeping tabs.
-                    Opacity(opacity: tab.suspended ? 0.45 : 1, child: icon),
-                    if (tab.isPrivate) ...[
-                      const SizedBox(width: 4),
-                      BrowserIcon(Symbols.visibility_off_rounded, size: 13, opacity: active ? 1 : 0.6),
-                    ],
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: (active ? t.text : t.textMuted).withValues(alpha: tab.suspended ? 0.5 : 1),
+                focusNode: _chipFocus,
+                focusColor: t.accent.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(t.radiusSm),
+                onTap: onTap,
+                onSecondaryTapDown: (d) => onMenu(d.globalPosition),
+                onLongPress: () {
+                  final box = context.findRenderObject() as RenderBox?;
+                  onMenu(box == null ? Offset.zero : box.localToGlobal(box.size.bottomLeft(Offset.zero)));
+                },
+                child: SizedBox(
+                  width: width,
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 10),
+                      // A sleeping tab (paused in the background) looks faded,
+                      // like Edge's sleeping tabs.
+                      Opacity(opacity: tab.suspended ? 0.45 : 1, child: icon),
+                      if (tab.isPrivate) ...[
+                        const SizedBox(width: 4),
+                        BrowserIcon(Symbols.visibility_off_rounded, size: 13, opacity: active ? 1 : 0.6),
+                      ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: (active ? t.text : t.textMuted).withValues(alpha: tab.suspended ? 0.5 : 1),
+                          ),
                         ),
                       ),
-                    ),
-                    if (tab.audio || tab.muted)
-                      IconButton(
-                        icon: BrowserIcon(
-                          tab.muted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
-                          size: 14,
-                          opacity: active ? 1 : 0.6,
+                      if (tab.audio || tab.muted)
+                        IconButton(
+                          icon: BrowserIcon(
+                            tab.muted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
+                            size: 14,
+                            opacity: active ? 1 : 0.6,
+                          ),
+                          tooltip: tab.muted ? RetroStrings.unmuteTab : RetroStrings.muteTab,
+                          onPressed: onMute,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 24, minHeight: 28),
                         ),
-                        tooltip: tab.muted ? RetroStrings.unmuteTab : RetroStrings.muteTab,
-                        onPressed: onMute,
+                      IconButton(
+                        focusNode: _closeFocus,
+                        icon: BrowserIcon(Symbols.close_rounded, size: 14, opacity: active ? 1 : 0.6),
+                        tooltip: RetroStrings.closeTab,
+                        onPressed: onClose,
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 24, minHeight: 28),
+                        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                       ),
-                    IconButton(
-                      focusNode: _closeFocus,
-                      icon: BrowserIcon(Symbols.close_rounded, size: 14, opacity: active ? 1 : 0.6),
-                      tooltip: RetroStrings.closeTab,
-                      onPressed: onClose,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                    ),
-                    const SizedBox(width: 2),
-                  ],
+                      const SizedBox(width: 2),
+                    ],
+                  ),
                 ),
               ),
-            ),
             ),
           ),
         ),
@@ -2985,8 +3105,7 @@ class _DownloadRow extends StatelessWidget {
       // Fork: joining picture and sound, or fetching the tool for it.
       BrowserDownloadState.running when d.note != null => '${d.note} · ${(d.progress ?? 0) * 100 ~/ 1} %',
       // Fork: HLS videos count pieces; their size is only an estimate.
-      BrowserDownloadState.running when d.fraction != null =>
-        '${_size(d.received)} · ${(d.fraction! * 100).floor()} %',
+      BrowserDownloadState.running when d.fraction != null => '${_size(d.received)} · ${(d.fraction! * 100).floor()} %',
       BrowserDownloadState.running => d.total > 0 ? '${_size(d.received)} / ${_size(d.total)}' : _size(d.received),
     };
     final done = d.state == BrowserDownloadState.completed;
@@ -3106,7 +3225,11 @@ class _NewTabPage extends StatelessWidget {
               const SizedBox(height: 20),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
-                child: Text(RetroStrings.privateTabHint, textAlign: TextAlign.center, style: TextStyle(color: t.textMuted)),
+                child: Text(
+                  RetroStrings.privateTabHint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: t.textMuted),
+                ),
               ),
             ],
           ),
@@ -3127,7 +3250,11 @@ class _NewTabPage extends StatelessWidget {
             const SizedBox(height: 24),
             // Fork: pinned sites above the recent pages.
             if (pinned.isNotEmpty) ...[
-              Text(RetroStrings.pinnedSites, textAlign: TextAlign.center, style: TextStyle(color: t.textMuted)),
+              Text(
+                RetroStrings.pinnedSites,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: t.textMuted),
+              ),
               const SizedBox(height: 12),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -3174,7 +3301,11 @@ class _NewTabPage extends StatelessWidget {
               const SizedBox(height: 28),
             ],
             if (pages.isEmpty)
-              Text(RetroStrings.recentEmpty, textAlign: TextAlign.center, style: TextStyle(color: t.textMuted))
+              Text(
+                RetroStrings.recentEmpty,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: t.textMuted),
+              )
             else
               Wrap(
                 alignment: WrapAlignment.center,
@@ -3199,7 +3330,13 @@ class _NewTabPage extends StatelessWidget {
 }
 
 class _PageTile extends StatelessWidget {
-  const _PageTile({this.focusNode, required this.title, required this.host, required this.onOpen, required this.onMenu});
+  const _PageTile({
+    this.focusNode,
+    required this.title,
+    required this.host,
+    required this.onOpen,
+    required this.onMenu,
+  });
 
   final FocusNode? focusNode;
 
@@ -3234,11 +3371,19 @@ class _PageTile extends StatelessWidget {
                 CircleAvatar(
                   radius: 20,
                   backgroundColor: t.accent.withValues(alpha: 0.18),
-                  child: Text(letter, style: TextStyle(color: t.text, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    letter,
+                    style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-                Text(host, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: t.textMuted)),
+                Text(
+                  host,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: t.textMuted),
+                ),
               ],
             ),
           ),
@@ -3350,9 +3495,7 @@ class _PageSlotState extends State<_PageSlot> {
     final sent = _sent;
     if (sent != null && sent[0] == rect[0] && sent[1] == rect[1] && sent[2] == rect[2] && sent[3] == rect[3]) return;
     _sent = rect;
-    unawaited(
-      BrowserController.instance.setPageRect(left: rect[0], top: rect[1], right: rect[2], bottom: rect[3]),
-    );
+    unawaited(BrowserController.instance.setPageRect(left: rect[0], top: rect[1], right: rect[2], bottom: rect[3]));
   }
 
   @override

@@ -464,7 +464,10 @@ class _LibraryManagementSheetState extends State<_LibraryManagementSheet>
   void _onLibrariesChanged() {
     if (!mounted || movingIndex != null) return;
     setState(() {
-      _tempLibraries = reconcileLibraryOrder(_tempLibraries, VirtualLibraries.merge(widget.librariesProvider.libraries));
+      _tempLibraries = reconcileLibraryOrder(
+        _tempLibraries,
+        VirtualLibraries.merge(widget.librariesProvider.libraries),
+      );
       if (focusedIndex >= _tempLibraries.length) {
         focusedIndex = _tempLibraries.isEmpty ? 0 : _tempLibraries.length - 1;
         focusedColumn = 0;
@@ -631,7 +634,10 @@ class _LibraryManagementSheetState extends State<_LibraryManagementSheet>
       tileColor = colorScheme.primary.withValues(alpha: rowFocused ? 0.22 : 0.10);
       tileShape = RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colorScheme.primary.withValues(alpha: rowFocused ? 1 : 0.5), width: rowFocused ? 2 : 1),
+        side: BorderSide(
+          color: colorScheme.primary.withValues(alpha: rowFocused ? 1 : 0.5),
+          width: rowFocused ? 2 : 1,
+        ),
       );
     }
 
@@ -746,7 +752,6 @@ class _LibraryManagementSheetState extends State<_LibraryManagementSheet>
   }
 }
 
-
 /// Fork: what a music library holds (music, audiobooks, audio dramas,
 /// podcasts).
 Future<void> _editAudioMode(BuildContext context, MediaLibrary library) async {
@@ -846,7 +851,25 @@ class _LibraryLanguagesDialogState extends State<_LibraryLanguagesDialog> {
   /// Common languages first, then every language by name. Empty = the
   /// profile's language.
   static final List<({String code, String name})> _choices = () {
-    const common = ['de', 'en', 'ja', 'fr', 'es', 'it', 'ko', 'zh', 'pt', 'ru', 'nl', 'sv', 'da', 'no', 'fi', 'pl', 'tr'];
+    const common = [
+      'de',
+      'en',
+      'ja',
+      'fr',
+      'es',
+      'it',
+      'ko',
+      'zh',
+      'pt',
+      'ru',
+      'nl',
+      'sv',
+      'da',
+      'no',
+      'fi',
+      'pl',
+      'tr',
+    ];
     final all = LanguageCodes.getAllLanguages();
     final byCode = {for (final l in all) l.code: l};
     return [

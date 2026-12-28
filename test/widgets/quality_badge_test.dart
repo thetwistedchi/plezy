@@ -14,10 +14,10 @@ void main() {
   });
 
   test('dynamic range labels', () {
-    expect(
-      QualityBadge.labelsFor(const MediaDisplayCriteria(width: 3840, height: 2160, transfer: 'smpte2084')),
-      ['4K', 'HDR10'],
-    );
+    expect(QualityBadge.labelsFor(const MediaDisplayCriteria(width: 3840, height: 2160, transfer: 'smpte2084')), [
+      '4K',
+      'HDR10',
+    ]);
     expect(
       QualityBadge.labelsFor(
         const MediaDisplayCriteria(width: 3840, height: 2160, doviProfile: 8, doviCompatibilityId: 1),

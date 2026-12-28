@@ -296,6 +296,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (found != null) return (video: found.next, label: YtStrings.nextInNamedPlaylist(found.title));
     return null;
   }
+
   late int _index = widget.startIndex.clamp(0, widget.queue.length - 1);
   YouTubeVideo get _video => _queue[_index];
 
@@ -351,11 +352,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _watchTimeout?.cancel();
     try {
       await _host.open(
-        YouTubeWebView.playerUrl(
-          _video.id,
-          start: _takeStart(),
-          language: LocaleSettings.currentLocale.languageCode,
-        ),
+        YouTubeWebView.playerUrl(_video.id, start: _takeStart(), language: LocaleSettings.currentLocale.languageCode),
         reload: true,
       );
       _lastMessage = DateTime.now();
@@ -509,6 +506,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     ].join(', ');
     appLogger.i('YouTube resources: ${native ?? 'n/a'} | $flutter | $player');
   }
+
   _YouTubeMiniSession? _mini;
 
   @override
@@ -657,11 +655,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       unawaited(YouTubeRecommended.instance.setUpNext(_nextInPlaylist, currentId: videoId));
     } else {
       unawaited(
-        service.nextInChannelPlaylist(channelId, videoId).then((found) {
-          unawaited(YouTubeRecommended.instance.setUpNext(found?.next, currentId: videoId));
-          if (found == null || !mounted || generation != _metaGeneration) return;
-          if (_settings.showChannelStrip) setState(() => _channelPlaylistNext = (title: found.title, next: found.next));
-        }).catchError((_) {}),
+        service
+            .nextInChannelPlaylist(channelId, videoId)
+            .then((found) {
+              unawaited(YouTubeRecommended.instance.setUpNext(found?.next, currentId: videoId));
+              if (found == null || !mounted || generation != _metaGeneration) return;
+              if (_settings.showChannelStrip)
+                setState(() => _channelPlaylistNext = (title: found.title, next: found.next));
+            })
+            .catchError((_) {}),
       );
     }
     _votes = null;
@@ -848,11 +850,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       await _host.open(
         _onWatchPage
             ? YouTubeWebView.watchUrl(_video.id, start: position)
-            : YouTubeWebView.playerUrl(
-                _video.id,
-                start: position,
-                language: LocaleSettings.currentLocale.languageCode,
-              ),
+            : YouTubeWebView.playerUrl(_video.id, start: position, language: LocaleSettings.currentLocale.languageCode),
         reload: true,
       );
       _lastMessage = DateTime.now();
@@ -941,7 +939,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         if (state == 0) {
           _onEnded();
         } else if (state == 1) {
-          if (_rate != 1) _send({'cmd': 'frame', 'msg': {'plezy': 'rate', 'r': _rate}});
+          if (_rate != 1)
+            _send({
+              'cmd': 'frame',
+              'msg': {'plezy': 'rate', 'r': _rate},
+            });
           _scheduleHide();
         } else {
           _showControls(autoHide: false);
@@ -1001,7 +1003,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       case 'boostState':
         _onBoostState(message['state'] as String?);
       case 'processFailed':
-        if (!_recovering) unawaited(_recover(fresh: true, reason: 'the browser process ended (${message['kind'] ?? 'unknown'})'));
+        if (!_recovering)
+          unawaited(_recover(fresh: true, reason: 'the browser process ended (${message['kind'] ?? 'unknown'})'));
       case 'key':
         _handleKey(message['k'] as String? ?? '', shift: message['shift'] as bool? ?? false);
     }
@@ -1276,7 +1279,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       final frames = b.$3 - a.$3;
       if (frames > 0) {
         final lost = b.$2 - a.$2;
-        recent = YtStrings.nerdDroppedLast(lost, frames, (lost * 100 / frames).toStringAsFixed(1), b.$1.difference(a.$1).inSeconds);
+        recent = YtStrings.nerdDroppedLast(
+          lost,
+          frames,
+          (lost * 100 / frames).toStringAsFixed(1),
+          b.$1.difference(a.$1).inSeconds,
+        );
       }
     }
     final auto = _wantedQuality != 'auto'
@@ -1317,19 +1325,17 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       for (final e in nerd.entries)
         // YouTube's layout values ("..._style: display:none") and the clock
         // say nothing about playback.
-        if (!known.contains(e.key) &&
-            '${e.value}'.isNotEmpty &&
-            !'${e.key}'.endsWith('_style') &&
-            e.key != 'date')
+        if (!known.contains(e.key) && '${e.value}'.isNotEmpty && !'${e.key}'.endsWith('_style') && e.key != 'date')
           ('${e.key}', '${e.value}'),
       if (Platform.isWindows) (YtStrings.nerdPriority, _wantsBoost ? YtStrings.nerdRaised : YtStrings.nerdNormal),
       (
         YtStrings.nerdWindow,
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed ? YtStrings.nerdActive : YtStrings.nerdBackground,
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed
+            ? YtStrings.nerdActive
+            : YtStrings.nerdBackground,
       ),
     ];
   }
-
 
   String _statsText(Map<dynamic, dynamic>? s) {
     if (s == null) return 'no stats yet';
@@ -1344,7 +1350,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     return parts.join(', ');
   }
 
-  static final _logNerdKey = RegExp('bandwidth|buffer|codec|resolution|frames|connection|network|bitrate|drop', caseSensitive: false);
+  static final _logNerdKey = RegExp(
+    'bandwidth|buffer|codec|resolution|frames|connection|network|bitrate|drop',
+    caseSensitive: false,
+  );
 
   void _logStateForStalls(int state) {
     final now = DateTime.now();
@@ -1460,7 +1469,14 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   /// Fork: rough data rate a level needs (Mbit/s at 60 fps, AV1/VP9).
-  static const _levelMbps = {'hd720': 4.0, 'hd1080': 7.0, 'hd1440': 13.0, 'hd2160': 26.0, 'hd2880': 40.0, 'highres': 60.0};
+  static const _levelMbps = {
+    'hd720': 4.0,
+    'hd1080': 7.0,
+    'hd1440': 13.0,
+    'hd2160': 26.0,
+    'hd2880': 40.0,
+    'highres': 60.0,
+  };
 
   DateTime _autoRaisedAt = DateTime(0);
 
@@ -1540,8 +1556,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     }
     // Fork: no raise while another window (a game) is in front: a change
     // empties the buffer, and the PC is busy with the other app.
-    if (_settings.raiseQualityOnlyWhenActive &&
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+    if (_settings.raiseQualityOnlyWhenActive && WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
     final target = _autoTarget();
@@ -1575,7 +1590,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     // Fork: below 1080p the picture is poor enough that a raise is worth
     // the short pause at once; from 1080p up it waits.
     final urgent = now < 1080;
-    if (!urgent && _autoPending == null) appLogger.d('YouTube auto quality: $raise possible, waits for a pause or seek');
+    if (!urgent && _autoPending == null)
+      appLogger.d('YouTube auto quality: $raise possible, waits for a pause or seek');
     _autoPending = () {
       _autoHeld = raise;
       _autoFrom = from;
@@ -1709,7 +1725,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       if (frameTracks.isNotEmpty) _ccTracks = frameTracks;
       if (frameTracks.isNotEmpty) {
         _ccCurrent = current is Map
-            ? (code: current['code'] as String? ?? '', kind: current['kind'] as String? ?? '', tr: current['tr'] as String?)
+            ? (
+                code: current['code'] as String? ?? '',
+                kind: current['kind'] as String? ?? '',
+                tr: current['tr'] as String?,
+              )
             : null;
       }
       if (frameTranslations.isNotEmpty) _ccTranslations = frameTranslations;
@@ -1800,9 +1820,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (choice == -1) {
       _sendCaptions();
       setState(() => _ccCurrent = null);
-      unawaited(
-        perChannel ? _settings.setChannelCaptions(channelId, 'off') : _settings.setCaptions(enabled: false),
-      );
+      unawaited(perChannel ? _settings.setChannelCaptions(channelId, 'off') : _settings.setCaptions(enabled: false));
     } else if (choice == -2) {
       unawaited(_pickTranslation());
     } else if (choice >= 0 && choice < _ccTracks.length) {
@@ -1871,7 +1889,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   String _captionLabel(({String code, String name, String kind}) track) {
-    if (track.kind == 'asr' && !track.name.toLowerCase().contains('auto')) return '${track.name} (${YtStrings.autoGenerated})';
+    if (track.kind == 'asr' && !track.name.toLowerCase().contains('auto'))
+      return '${track.name} (${YtStrings.autoGenerated})';
     return track.name;
   }
 
@@ -1975,7 +1994,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
 
   /// Plays [video] right after the current one in the queue.
   /// Fork: plays [queue] from [startIndex] in the open player.
-  void _replaceQueue(List<YouTubeVideo> queue, int startIndex, {required bool fromWatchlist, bool fromPlaylist = false}) {
+  void _replaceQueue(
+    List<YouTubeVideo> queue,
+    int startIndex, {
+    required bool fromWatchlist,
+    bool fromPlaylist = false,
+  }) {
     _syncHistory();
     _saveProgress(flush: true);
     // No rebuild between the two: the screen never sees the new queue with
@@ -2052,7 +2076,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       unawaited(_host.setVisible(false));
     }
     final picked = await Navigator.of(context).push<YouTubeVideo>(
-      ytRoute('channel', (_) => YouTubeChannelScreen(
+      ytRoute(
+        'channel',
+        (_) => YouTubeChannelScreen(
           channelId: channelId ?? _video.channelId,
           channelTitle: channelTitle ?? _video.channelTitle,
           returnPickedVideo: true,
@@ -2644,7 +2670,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     final handled = _handleKey(
       character != null && character.length == 1 && character.trim().isNotEmpty
           ? character
-          : (event.logicalKey.keyLabel.length == 1 ? event.logicalKey.keyLabel.toLowerCase() : _keyName(event.logicalKey)),
+          : (event.logicalKey.keyLabel.length == 1
+                ? event.logicalKey.keyLabel.toLowerCase()
+                : _keyName(event.logicalKey)),
       shift: HardwareKeyboard.instance.isShiftPressed,
     );
     return handled ? KeyEventResult.handled : KeyEventResult.ignored;
@@ -2783,20 +2811,20 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       onVideo: _openLinkedVideo,
       onChannel: (link) => unawaited(_openLinkedChannel(link)),
       child: PopScope(
-      // Fork: an open side panel closes first (system back on phones).
-      canPop: !_backMinimizes && _panel == _SidePanel.none && !_nerdStats,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (_nerdStats) {
-          setState(() => _nerdStats = false);
-        } else if (_panel != _SidePanel.none) {
-          _closePanelToControls();
-        } else {
-          _minimize();
-        }
-      },
-      child: _buildScaffold(context),
-    ),
+        // Fork: an open side panel closes first (system back on phones).
+        canPop: !_backMinimizes && _panel == _SidePanel.none && !_nerdStats,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (_nerdStats) {
+            setState(() => _nerdStats = false);
+          } else if (_panel != _SidePanel.none) {
+            _closePanelToControls();
+          } else {
+            _minimize();
+          }
+        },
+        child: _buildScaffold(context),
+      ),
     );
   }
 
@@ -2895,7 +2923,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 onOpenInApp: BrowserNative.isSupported ? _openInAppBrowser : null,
               )
             else if (!_webReady)
-              ColoredBox(color: Colors.black, child: Center(child: CircularProgressIndicator(color: accent)))
+              ColoredBox(
+                color: Colors.black,
+                child: Center(child: CircularProgressIndicator(color: accent)),
+              )
             else ...[
               // Takes clicks and hovers away from the embed, so YouTube's own
               // hover UI never shows: click plays/pauses (touch: once the
@@ -2912,7 +2943,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             // Fork: audio only: the picture is covered (and played at the
             // lowest quality).
             if (_audioOnly && _webReady && _initError == null && _errorCode == null)
-              IgnorePointer(child: _AudioOnlyCover(videoId: _video.id, title: _video.title, channel: _video.channelTitle)),
+              IgnorePointer(
+                child: _AudioOnlyCover(videoId: _video.id, title: _video.title, channel: _video.channelTitle),
+              ),
             if (_poster && _initError == null && _errorCode == null)
               IgnorePointer(
                 child: Stack(
@@ -2936,9 +2969,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               ),
             if (_errorCode != null)
               _CenterMessage(
-                text: _embedBlocked(_errorCode)
-                    ? YtStrings.embedBlocked
-                    : YtStrings.videoUnavailable,
+                text: _embedBlocked(_errorCode) ? YtStrings.embedBlocked : YtStrings.videoUnavailable,
                 onOpen: _openOnYouTube,
                 onOpenInApp: BrowserNative.isSupported ? _openInAppBrowser : null,
               ),
@@ -3016,12 +3047,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   selected: _tv && (!_controlsVisible || _focusNode.hasPrimaryFocus),
                 ),
               ),
-            _fade(
-              Align(alignment: Alignment.topCenter, child: _buildTopBar(context)),
-            ),
-            _fade(
-              Align(alignment: Alignment.bottomCenter, child: _buildBottomBar(context)),
-            ),
+            _fade(Align(alignment: Alignment.topCenter, child: _buildTopBar(context))),
+            _fade(Align(alignment: Alignment.bottomCenter, child: _buildBottomBar(context))),
           ],
         ),
       ),
@@ -3042,7 +3069,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         style: (theme.iconButtonTheme.style ?? const ButtonStyle()).copyWith(side: ring(null), overlayColor: overlay),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: (theme.outlinedButtonTheme.style ?? const ButtonStyle()).copyWith(side: ring(null), overlayColor: overlay),
+        style: (theme.outlinedButtonTheme.style ?? const ButtonStyle()).copyWith(
+          side: ring(null),
+          overlayColor: overlay,
+        ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: (theme.textButtonTheme.style ?? const ButtonStyle()).copyWith(side: ring(null), overlayColor: overlay),
@@ -3055,17 +3085,17 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     return ExcludeFocus(
       excluding: !_controlsVisible,
       child: IgnorePointer(
-      ignoring: !_controlsVisible,
-      child: AnimatedOpacity(
-        opacity: _controlsVisible ? 1 : 0,
-        duration: const Duration(milliseconds: 200),
-        child: MouseRegion(
-          opaque: false,
-          onEnter: (_) => _pointerOnControls = true,
-          onExit: (_) => _pointerOnControls = false,
-          child: Theme(data: _controlsFocusTheme(Theme.of(context), playerActiveColor(context)), child: child),
+        ignoring: !_controlsVisible,
+        child: AnimatedOpacity(
+          opacity: _controlsVisible ? 1 : 0,
+          duration: const Duration(milliseconds: 200),
+          child: MouseRegion(
+            opaque: false,
+            onEnter: (_) => _pointerOnControls = true,
+            onExit: (_) => _pointerOnControls = false,
+            child: Theme(data: _controlsFocusTheme(Theme.of(context), playerActiveColor(context)), child: child),
+          ),
         ),
-      ),
       ),
     );
   }
@@ -3078,10 +3108,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _focusNode.requestFocus();
   }
 
-  Uri get _youTubeUrl => Uri.https('www.youtube.com', '/watch', {
-    'v': _video.id,
-    if (_position > 1) 't': '${_position.floor()}s',
-  });
+  Uri get _youTubeUrl =>
+      Uri.https('www.youtube.com', '/watch', {'v': _video.id, if (_position > 1) 't': '${_position.floor()}s'});
 
   Future<void> _openOnYouTube() async {
     _send({'cmd': 'pause'});
@@ -3107,143 +3135,151 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       canRequestFocus: false,
       skipTraversal: true,
       child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Row(
-        children: [
-          _PlayerButton(
-            icon: Symbols.arrow_back_rounded,
-            tooltip: YtStrings.back,
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-          if (ModalRoute.of(context) is MinimizableRoute)
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+        child: Row(
+          children: [
             _PlayerButton(
-              icon: Symbols.call_to_action_rounded,
-              tooltip: YtStrings.miniPlayer,
-              onPressed: _minimize,
+              icon: Symbols.arrow_back_rounded,
+              tooltip: YtStrings.back,
+              onPressed: () => Navigator.of(context).maybePop(),
             ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Tooltip(message: _settings.deArrowTitles ? DeArrow.instance.titleFor(_video) : (_info?.title ?? _video.title), triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
-                  _settings.deArrowTitles ? DeArrow.instance.titleFor(_video) : (_info?.title ?? _video.title),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
-                )),
-                // Fork: the channel name opens the channel page.
-                Row(
-                  children: [
-                    Flexible(
-                      child: MouseRegion(
-                        cursor: _video.channelId.isEmpty ? MouseCursor.defer : SystemMouseCursors.click,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _video.channelId.isEmpty ? null : () => unawaited(_openChannel()),
-                          child: Text(
-                            _video.channelTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+            if (ModalRoute.of(context) is MinimizableRoute)
+              _PlayerButton(icon: Symbols.call_to_action_rounded, tooltip: YtStrings.miniPlayer, onPressed: _minimize),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Tooltip(
+                    message: _settings.deArrowTitles
+                        ? DeArrow.instance.titleFor(_video)
+                        : (_info?.title ?? _video.title),
+                    triggerMode: TooltipTriggerMode.manual,
+                    waitDuration: const Duration(milliseconds: 400),
+                    child: Text(
+                      _settings.deArrowTitles ? DeArrow.instance.titleFor(_video) : (_info?.title ?? _video.title),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  // Fork: the channel name opens the channel page.
+                  Row(
+                    children: [
+                      Flexible(
+                        child: MouseRegion(
+                          cursor: _video.channelId.isEmpty ? MouseCursor.defer : SystemMouseCursors.click,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _video.channelId.isEmpty ? null : () => unawaited(_openChannel()),
+                            child: Text(
+                              _video.channelTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    Flexible(
-                      child: Text(
-                        [
-                          '',
-                          if (_published != null) YtStrings.age(_published!),
-                          if (_views != null) YtStrings.views(_views!),
-                          if (_queue.length > 1) YtStrings.queuePosition(_index + 1, _queue.length),
-                        ].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+                      Flexible(
+                        child: Text(
+                          [
+                            '',
+                            if (_published != null) YtStrings.age(_published!),
+                            if (_views != null) YtStrings.views(_views!),
+                            if (_queue.length > 1) YtStrings.queuePosition(_index + 1, _queue.length),
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          if (_show('watchlist'))
-            _PlayerButton(
-            icon: Symbols.playlist_play_rounded,
-            tooltip: YtStrings.watchlist,
-            active: _panel == _SidePanel.queue,
-            onPressed: () => _togglePanel(_SidePanel.queue),
-          ),
-          // Fork: Watch later of the YouTube account.
-          if (YouTubeTvAccount.instance.isSignedIn && _show('accountWatchLater'))
-            ListenableBuilder(
-              listenable: YouTubeAccountWatchLater.instance,
-              builder: (context, _) {
-                final inList = YouTubeAccountWatchLater.instance.contains(_video.id);
-                return _PlayerButton(
-                  icon: Symbols.schedule_rounded,
-                  tooltip: inList ? YtStrings.inAccountWatchLater : YtStrings.addToAccountWatchLater,
-                  active: inList,
-                  onPressed: inList ? () {} : () => unawaited(addToYouTubeWatchLater(context, _video)),
-                );
-              },
-            ),
-          if (_settings.isSignedIn && _show('comments'))
-            _PlayerButton(
-              icon: Symbols.comment_rounded,
-              tooltip: YtStrings.comments,
-              active: _panel == _SidePanel.comments,
-              onPressed: () => _togglePanel(_SidePanel.comments),
-            ),
-          if (_show('channelVideos'))
-            _PlayerButton(
-            icon: Symbols.video_library_rounded,
-            tooltip: YtStrings.moreFromChannel,
-            active: _panel == _SidePanel.channel,
-            onPressed: () => _togglePanel(_SidePanel.channel),
-          ),
-          if (_show('openChannel'))
-            _PlayerButton(
-            icon: Symbols.account_box_rounded,
-            tooltip: YtStrings.openChannel,
-            onPressed: () => unawaited(_openChannel()),
-          ),
-          if (_show('share'))
-            _FocusRing(child: PopupMenuButton<bool>(
-            tooltip: YtStrings.share,
-            onSelected: (withTime) => unawaited(_copyLink(withTime: withTime)),
-            itemBuilder: (_) => [
-              PopupMenuItem(value: false, child: Text(YtStrings.copyLink)),
-              if (_position >= 1)
-                PopupMenuItem(value: true, child: Text(YtStrings.copyLinkAt(_formatTime(_position)))),
-            ],
-            child: const SizedBox(
-              width: 48,
-              height: 48,
-              child: Center(
-                child: AppIcon(
-                  Symbols.share_rounded,
-                  fill: 1,
-                  color: Colors.white,
-                  retro: true,
-                  retroSoft: true,
-                  retroGlow: false,
-                ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          )),
-          if (_show('openOnYouTube'))
-            _PlayerButton(
-            icon: Symbols.open_in_new_rounded,
-            tooltip: YtStrings.openOnYouTube,
-            onPressed: () => unawaited(_openOnYouTube()),
-          ),
-        ],
+            const SizedBox(width: 12),
+            if (_show('watchlist'))
+              _PlayerButton(
+                icon: Symbols.playlist_play_rounded,
+                tooltip: YtStrings.watchlist,
+                active: _panel == _SidePanel.queue,
+                onPressed: () => _togglePanel(_SidePanel.queue),
+              ),
+            // Fork: Watch later of the YouTube account.
+            if (YouTubeTvAccount.instance.isSignedIn && _show('accountWatchLater'))
+              ListenableBuilder(
+                listenable: YouTubeAccountWatchLater.instance,
+                builder: (context, _) {
+                  final inList = YouTubeAccountWatchLater.instance.contains(_video.id);
+                  return _PlayerButton(
+                    icon: Symbols.schedule_rounded,
+                    tooltip: inList ? YtStrings.inAccountWatchLater : YtStrings.addToAccountWatchLater,
+                    active: inList,
+                    onPressed: inList ? () {} : () => unawaited(addToYouTubeWatchLater(context, _video)),
+                  );
+                },
+              ),
+            if (_settings.isSignedIn && _show('comments'))
+              _PlayerButton(
+                icon: Symbols.comment_rounded,
+                tooltip: YtStrings.comments,
+                active: _panel == _SidePanel.comments,
+                onPressed: () => _togglePanel(_SidePanel.comments),
+              ),
+            if (_show('channelVideos'))
+              _PlayerButton(
+                icon: Symbols.video_library_rounded,
+                tooltip: YtStrings.moreFromChannel,
+                active: _panel == _SidePanel.channel,
+                onPressed: () => _togglePanel(_SidePanel.channel),
+              ),
+            if (_show('openChannel'))
+              _PlayerButton(
+                icon: Symbols.account_box_rounded,
+                tooltip: YtStrings.openChannel,
+                onPressed: () => unawaited(_openChannel()),
+              ),
+            if (_show('share'))
+              _FocusRing(
+                child: PopupMenuButton<bool>(
+                  tooltip: YtStrings.share,
+                  onSelected: (withTime) => unawaited(_copyLink(withTime: withTime)),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: false, child: Text(YtStrings.copyLink)),
+                    if (_position >= 1)
+                      PopupMenuItem(value: true, child: Text(YtStrings.copyLinkAt(_formatTime(_position)))),
+                  ],
+                  child: const SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: AppIcon(
+                        Symbols.share_rounded,
+                        fill: 1,
+                        color: Colors.white,
+                        retro: true,
+                        retroSoft: true,
+                        retroGlow: false,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (_show('openOnYouTube'))
+              _PlayerButton(
+                icon: Symbols.open_in_new_rounded,
+                tooltip: YtStrings.openOnYouTube,
+                onPressed: () => unawaited(_openOnYouTube()),
+              ),
+          ],
+        ),
       ),
-    ),
     );
   }
 
@@ -3281,22 +3317,22 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         children: [
           if (_show('rating'))
             Align(
-            alignment: Alignment.centerRight,
-            child: Focus(
-              focusNode: _ratingZone,
-              canRequestFocus: false,
-              skipTraversal: true,
-              child: _RatingPill(
-              likes: _likeCount,
-              dislikes: _votes?.dislikes,
-              enabled: _canRate,
-              rating: _rating,
-              accent: accent,
-              onLike: () => unawaited(_rateVideo('like')),
-              onDislike: () => unawaited(_rateVideo('dislike')),
+              alignment: Alignment.centerRight,
+              child: Focus(
+                focusNode: _ratingZone,
+                canRequestFocus: false,
+                skipTraversal: true,
+                child: _RatingPill(
+                  likes: _likeCount,
+                  dislikes: _votes?.dislikes,
+                  enabled: _canRate,
+                  rating: _rating,
+                  accent: accent,
+                  onLike: () => unawaited(_rateVideo('like')),
+                  onDislike: () => unawaited(_rateVideo('dislike')),
+                ),
+              ),
             ),
-            ),
-          ),
           // Fork: selectable with the remote on a TV (Left/Right seek).
           if (_tv) _FocusRing(child: timeline) else timeline,
           const SizedBox(height: 6),
@@ -3308,344 +3344,376 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             skipTraversal: true,
             onKeyEvent: _onBarKey,
             child: Row(
-            children: [
-              if (_show('back10'))
-                _PlayerButton(icon: Symbols.replay_10_rounded, tooltip: YtStrings.back10, onPressed: () => _seekBy(-10)),
-              const SizedBox(width: 4),
-              _PlayButton(
-                playing: _playing,
-                fill: style.playButtonFill ?? accent,
-                iconColor: style.playButtonIcon ?? Colors.black,
-                tooltip: _playing ? YtStrings.pause : YtStrings.play,
-                onPressed: _togglePlay,
-                focusNode: _playFocus,
-              ),
-              const SizedBox(width: 4),
-              if (_show('forward10'))
-                _PlayerButton(
-                icon: Symbols.forward_10_rounded,
-                tooltip: YtStrings.forward10,
-                onPressed: () => _seekBy(10),
-              ),
-              if (_queue.length > 1 && _show('previousNext')) ...[
-                _PlayerButton(
-                  icon: Symbols.skip_previous_rounded,
-                  tooltip: YtStrings.previous,
-                  onPressed: hasPrevious ? () => _playIndex(_index - 1) : null,
-                ),
-                _PlayerButton(
-                  icon: Symbols.skip_next_rounded,
-                  tooltip: hasNext ? YtStrings.upNext(_queue[_index + 1].title) : YtStrings.next,
-                  onPressed: hasNext ? () => _playIndex(_index + 1) : null,
-                ),
-              ],
-              if (highlight != null && _settings.showSegmentsOnTimeline && _show('highlight'))
-                _PlayerButton(
-                  icon: Symbols.star_rounded,
-                  tooltip: YtStrings.jumpToHighlight,
-                  onPressed: () => _seek(highlight.start),
-                ),
-              const SizedBox(width: 10),
-              Text(
-                '${_formatTime(_position)} / ${_formatTime(_duration)}',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
-              ),
-              if (chapter != null) ...[
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    '· ${chapter.title}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+              children: [
+                if (_show('back10'))
+                  _PlayerButton(
+                    icon: Symbols.replay_10_rounded,
+                    tooltip: YtStrings.back10,
+                    onPressed: () => _seekBy(-10),
                   ),
+                const SizedBox(width: 4),
+                _PlayButton(
+                  playing: _playing,
+                  fill: style.playButtonFill ?? accent,
+                  iconColor: style.playButtonIcon ?? Colors.black,
+                  tooltip: _playing ? YtStrings.pause : YtStrings.play,
+                  onPressed: _togglePlay,
+                  focusNode: _playFocus,
                 ),
-              ] else
-                const Spacer(),
-              if (chapter != null) const SizedBox(width: 12),
-              if (_show('volume'))
-                _PlayerButton(
-                icon: _muted || _volume == 0 ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
-                tooltip: _muted ? YtStrings.unmute : YtStrings.mute,
-                onPressed: _toggleMute,
-              ),
-              // Fork: no slider on a TV; the remote sets the volume.
-              if (_show('volume') && !_tv)
-                SizedBox(
-                width: 110,
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    trackShape: GappedTrackShape(activeGradient: style.progressGradient),
-                    activeTrackColor: style.progressGradient?.last ?? accent,
-                    inactiveTrackColor: Colors.white24,
-                    thumbColor: Colors.white,
-                    overlayShape: SliderComponentShape.noOverlay,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                const SizedBox(width: 4),
+                if (_show('forward10'))
+                  _PlayerButton(
+                    icon: Symbols.forward_10_rounded,
+                    tooltip: YtStrings.forward10,
+                    onPressed: () => _seekBy(10),
                   ),
-                  child: Slider(
-                    value: (_muted ? 0 : _volume).clamp(0, _maxVolume).toDouble(),
-                    max: _boostUnavailable ? 100 : _maxVolume.toDouble(),
-                    onChanged: (v) => _setVolume(v.round()),
+                if (_queue.length > 1 && _show('previousNext')) ...[
+                  _PlayerButton(
+                    icon: Symbols.skip_previous_rounded,
+                    tooltip: YtStrings.previous,
+                    onPressed: hasPrevious ? () => _playIndex(_index - 1) : null,
                   ),
-                ),
-              ),
-              if (_qualities.isNotEmpty && _show('quality'))
-                _FocusRing(child: PopupMenuButton<String>(
-                  tooltip: YtStrings.quality,
-                  onOpened: () => _hideTimer?.cancel(),
-                  onCanceled: _scheduleHide,
-                  onSelected: _selectQuality,
-                  itemBuilder: (_) => [
-                    for (final q in ['auto', ..._qualities])
-                      CheckedPopupMenuItem(
-                        value: q,
-                        checked: q == _wantedQuality,
-                        child: Text(q == 'auto' ? YtStrings.qualityAuto : _qualityNames[q] ?? YtStrings.qualityLabel(q)),
-                      ),
-                  ],
-                  child: SizedBox(
-                    height: 48,
-                    child: Center(
-                      child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Container(
-                      height: 22,
-                      padding: const EdgeInsets.symmetric(horizontal: 7),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(color: style.badge ?? accent, width: 1.5),
-                      ),
-                      child: Text(
-                        _badgeLabel(),
-                        style: TextStyle(color: style.badge ?? accent, fontWeight: FontWeight.w700, fontSize: 12),
-                      ),
-                    ),
-                  ),
-                    ),
-                  ),
-                )),
-              if (_show('speed'))
-                _FocusRing(child: PopupMenuButton<double>(
-                tooltip: YtStrings.speed,
-                initialValue: _rate,
-                onSelected: _setRate,
-                itemBuilder: (_) => [
-                  for (final s in _speeds)
-                    PopupMenuItem(value: s, child: Text(s == 1 ? YtStrings.normalSpeed : '${_trim(s)}×')),
-                  const PopupMenuDivider(),
-                  CheckedPopupMenuItem(
-                    value: -1,
-                    checked: _settings.channelSpeed(_video.channelId) != null,
-                    enabled: _video.channelId.isNotEmpty,
-                    child: Text(YtStrings.speedForChannel),
+                  _PlayerButton(
+                    icon: Symbols.skip_next_rounded,
+                    tooltip: hasNext ? YtStrings.upNext(_queue[_index + 1].title) : YtStrings.next,
+                    onPressed: hasNext ? () => _playIndex(_index + 1) : null,
                   ),
                 ],
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
+                if (highlight != null && _settings.showSegmentsOnTimeline && _show('highlight'))
+                  _PlayerButton(
+                    icon: Symbols.star_rounded,
+                    tooltip: YtStrings.jumpToHighlight,
+                    onPressed: () => _seek(highlight.start),
+                  ),
+                const SizedBox(width: 10),
+                Text(
+                  '${_formatTime(_position)} / ${_formatTime(_duration)}',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                if (chapter != null) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
                     child: Text(
-                      '${_trim(_rate)}×',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                      '· ${chapter.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
+                  ),
+                ] else
+                  const Spacer(),
+                if (chapter != null) const SizedBox(width: 12),
+                if (_show('volume'))
+                  _PlayerButton(
+                    icon: _muted || _volume == 0 ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
+                    tooltip: _muted ? YtStrings.unmute : YtStrings.mute,
+                    onPressed: _toggleMute,
+                  ),
+                // Fork: no slider on a TV; the remote sets the volume.
+                if (_show('volume') && !_tv)
+                  SizedBox(
+                    width: 110,
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 3,
+                        trackShape: GappedTrackShape(activeGradient: style.progressGradient),
+                        activeTrackColor: style.progressGradient?.last ?? accent,
+                        inactiveTrackColor: Colors.white24,
+                        thumbColor: Colors.white,
+                        overlayShape: SliderComponentShape.noOverlay,
+                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                      ),
+                      child: Slider(
+                        value: (_muted ? 0 : _volume).clamp(0, _maxVolume).toDouble(),
+                        max: _boostUnavailable ? 100 : _maxVolume.toDouble(),
+                        onChanged: (v) => _setVolume(v.round()),
                       ),
                     ),
                   ),
-                ),
-              )),
-              if (_audioTracks.length > 1 && _show('audio'))
-                _FocusRing(child: PopupMenuButton<int>(
-                  tooltip: YtStrings.audioLanguage,
-                  onSelected: _selectAudio,
-                  itemBuilder: (_) => [
-                    for (var i = 0; i < _audioTracks.length; i++)
-                      CheckedPopupMenuItem(value: i, checked: i == _audioCurrent, child: Text(_audioTracks[i].name)),
-                  ],
-                  child: const SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: AppIcon(
-                        Symbols.record_voice_over_rounded,
-                        fill: 1,
-                        color: Colors.white,
-                        retro: true,
-                        retroSoft: true,
-                        retroGlow: false,
-                      ),
-                    ),
-                  ),
-                )),
-              if (_show('audioOnly'))
-                _FocusRing(child: PopupMenuButton<int>(
-                  tooltip: YtStrings.audioOnly,
-                  onSelected: _selectAudioOnly,
-                  itemBuilder: (_) => [
-                    CheckedPopupMenuItem(value: 0, checked: _audioOnly, child: Text(YtStrings.audioOnly)),
-                    const PopupMenuDivider(),
-                    CheckedPopupMenuItem(
-                      value: 1,
-                      checked: _settings.isAudioOnlyChannel(_video.channelId),
-                      enabled: _video.channelId.isNotEmpty,
-                      child: Text(YtStrings.speedForChannel),
-                    ),
-                  ],
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: AppIcon(
-                        Symbols.headphones_rounded,
-                        fill: 1,
-                        color: _audioOnly ? accent : Colors.white,
-                        retro: true,
-                        retroSoft: !_audioOnly,
-                        retroGlow: false,
-                      ),
-                    ),
-                  ),
-                )),
-              if (_show('captions'))
-                _FocusRing(child: PopupMenuButton<int>(
-                tooltip: YtStrings.captions,
-                enabled: _ccTracks.isNotEmpty,
-                onSelected: _selectCaptions,
-                itemBuilder: (_) => [
-                  CheckedPopupMenuItem(value: -1, checked: _ccCurrent == null, child: Text(YtStrings.captionsOff)),
-                  for (var i = 0; i < _ccTracks.length; i++)
-                    CheckedPopupMenuItem(
-                      value: i,
-                      checked:
-                          _ccCurrent != null &&
-                          _ccCurrent!.tr == null &&
-                          _ccCurrent!.code == _ccTracks[i].code &&
-                          (_ccCurrent!.kind == 'asr') == (_ccTracks[i].kind == 'asr'),
-                      child: Text(_captionLabel(_ccTracks[i])),
-                    ),
-                  if (_ccTranslations.isNotEmpty) const PopupMenuDivider(),
-                  if (_ccTranslations.isNotEmpty)
-                    CheckedPopupMenuItem(
-                      value: -2,
-                      checked: _ccCurrent?.tr != null,
-                      child: Text(
-                        _ccCurrent?.tr == null
-                            ? '${YtStrings.autoTranslate}…'
-                            : '${YtStrings.autoTranslate}: ${_ccTranslations.where((l) => l.code == _ccCurrent!.tr).firstOrNull?.name ?? _ccCurrent!.tr}',
-                      ),
-                    ),
-                  const PopupMenuDivider(),
-                  CheckedPopupMenuItem(
-                    value: -3,
-                    checked: _settings.channelCaptions(_video.channelId) != null,
-                    enabled: _video.channelId.isNotEmpty,
-                    child: Text(YtStrings.speedForChannel),
-                  ),
-                ],
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
-                    child: AppIcon(
-                      Symbols.closed_caption_rounded,
-                      fill: 1,
-                      color: _ccTracks.isEmpty ? Colors.white30 : (_ccCurrent != null ? accent : Colors.white),
-                      size: RetroColors.isActive(context) ? 29 : null,
-                      retro: true,
-                      retroSoft: _ccCurrent == null,
-                      retroGlow: false,
-                    ),
-                  ),
-                ),
-              )),
-              if (_show('sleep'))
-                _FocusRing(child: PopupMenuButton<int>(
-                tooltip: _sleepLabel ?? YtStrings.sleepTimer,
-                onSelected: _setSleep,
-                itemBuilder: (_) => [
-                  CheckedPopupMenuItem(
-                    value: 0,
-                    checked: _sleepAt == null && !_sleepAfterVideo,
-                    child: Text(YtStrings.sleepOff),
-                  ),
-                  for (final m in const [15, 30, 45, 60, 90])
-                    PopupMenuItem(value: m, child: Text(YtStrings.sleepMinutes(m))),
-                  CheckedPopupMenuItem(value: -1, checked: _sleepAfterVideo, child: Text(YtStrings.sleepEndOfVideo)),
-                ],
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
-                    child: AppIcon(
-                      Symbols.bedtime_rounded,
-                      fill: 1,
-                      color: _sleepAt != null || _sleepAfterVideo ? accent : Colors.white,
-                      size: RetroColors.isActive(context) ? 29 : null,
-                      retro: true,
-                      retroSoft: _sleepAt == null && !_sleepAfterVideo,
-                      retroGlow: false,
-                    ),
-                  ),
-                ),
-              )),
-              if (_chapters.isNotEmpty && _show('chapters'))
-                _FocusRing(child: PopupMenuButton<int>(
-                  tooltip: YtStrings.chapters,
-                  onSelected: (i) => _seek(_chapters[i].start),
-                  itemBuilder: (_) => [
-                    for (var i = 0; i < _chapters.length; i++)
-                      PopupMenuItem(
-                        value: i,
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 64,
+                if (_qualities.isNotEmpty && _show('quality'))
+                  _FocusRing(
+                    child: PopupMenuButton<String>(
+                      tooltip: YtStrings.quality,
+                      onOpened: () => _hideTimer?.cancel(),
+                      onCanceled: _scheduleHide,
+                      onSelected: _selectQuality,
+                      itemBuilder: (_) => [
+                        for (final q in ['auto', ..._qualities])
+                          CheckedPopupMenuItem(
+                            value: q,
+                            checked: q == _wantedQuality,
+                            child: Text(
+                              q == 'auto' ? YtStrings.qualityAuto : _qualityNames[q] ?? YtStrings.qualityLabel(q),
+                            ),
+                          ),
+                      ],
+                      child: SizedBox(
+                        height: 48,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Container(
+                              height: 22,
+                              padding: const EdgeInsets.symmetric(horizontal: 7),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(color: style.badge ?? accent, width: 1.5),
+                              ),
                               child: Text(
-                                _formatTime(_chapters[i].start),
-                                style: TextStyle(color: _chapters[i] == chapter ? accent : null),
+                                _badgeLabel(),
+                                style: TextStyle(
+                                  color: style.badge ?? accent,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
-                            Flexible(child: Text(_chapters[i].title, overflow: TextOverflow.ellipsis)),
-                          ],
+                          ),
                         ),
-                      ),
-                  ],
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: AppIcon(
-                        Symbols.list_rounded,
-                        size: RetroColors.isActive(context) ? 29 : null,
-                        color: Colors.white,
-                        retro: true,
-                        retroSoft: true,
-                        retroGlow: false,
                       ),
                     ),
                   ),
-                )),
-              if (_show('description'))
-                _PlayerButton(
-                  icon: Symbols.description_rounded,
-                  tooltip: YtStrings.description,
-                  active: _panel == _SidePanel.description,
-                  onPressed: () => _togglePanel(_SidePanel.description),
-                ),
-              if (_hasFullscreen && _show('fullscreen'))
-                _PlayerButton(
-                icon: _fullscreen ? Symbols.fullscreen_exit_rounded : Symbols.fullscreen_rounded,
-                tooltip: _fullscreen ? YtStrings.exitFullscreen : YtStrings.fullscreen,
-                onPressed: () => unawaited(_toggleFullscreen()),
-              ),
-              // Fork: every function switched off for the bar is here.
-              ?_moreMenu(chapter),
-            ],
-          ),
+                if (_show('speed'))
+                  _FocusRing(
+                    child: PopupMenuButton<double>(
+                      tooltip: YtStrings.speed,
+                      initialValue: _rate,
+                      onSelected: _setRate,
+                      itemBuilder: (_) => [
+                        for (final s in _speeds)
+                          PopupMenuItem(value: s, child: Text(s == 1 ? YtStrings.normalSpeed : '${_trim(s)}×')),
+                        const PopupMenuDivider(),
+                        CheckedPopupMenuItem(
+                          value: -1,
+                          checked: _settings.channelSpeed(_video.channelId) != null,
+                          enabled: _video.channelId.isNotEmpty,
+                          child: Text(YtStrings.speedForChannel),
+                        ),
+                      ],
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: Text(
+                            '${_trim(_rate)}×',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_audioTracks.length > 1 && _show('audio'))
+                  _FocusRing(
+                    child: PopupMenuButton<int>(
+                      tooltip: YtStrings.audioLanguage,
+                      onSelected: _selectAudio,
+                      itemBuilder: (_) => [
+                        for (var i = 0; i < _audioTracks.length; i++)
+                          CheckedPopupMenuItem(
+                            value: i,
+                            checked: i == _audioCurrent,
+                            child: Text(_audioTracks[i].name),
+                          ),
+                      ],
+                      child: const SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: AppIcon(
+                            Symbols.record_voice_over_rounded,
+                            fill: 1,
+                            color: Colors.white,
+                            retro: true,
+                            retroSoft: true,
+                            retroGlow: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_show('audioOnly'))
+                  _FocusRing(
+                    child: PopupMenuButton<int>(
+                      tooltip: YtStrings.audioOnly,
+                      onSelected: _selectAudioOnly,
+                      itemBuilder: (_) => [
+                        CheckedPopupMenuItem(value: 0, checked: _audioOnly, child: Text(YtStrings.audioOnly)),
+                        const PopupMenuDivider(),
+                        CheckedPopupMenuItem(
+                          value: 1,
+                          checked: _settings.isAudioOnlyChannel(_video.channelId),
+                          enabled: _video.channelId.isNotEmpty,
+                          child: Text(YtStrings.speedForChannel),
+                        ),
+                      ],
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: AppIcon(
+                            Symbols.headphones_rounded,
+                            fill: 1,
+                            color: _audioOnly ? accent : Colors.white,
+                            retro: true,
+                            retroSoft: !_audioOnly,
+                            retroGlow: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_show('captions'))
+                  _FocusRing(
+                    child: PopupMenuButton<int>(
+                      tooltip: YtStrings.captions,
+                      enabled: _ccTracks.isNotEmpty,
+                      onSelected: _selectCaptions,
+                      itemBuilder: (_) => [
+                        CheckedPopupMenuItem(
+                          value: -1,
+                          checked: _ccCurrent == null,
+                          child: Text(YtStrings.captionsOff),
+                        ),
+                        for (var i = 0; i < _ccTracks.length; i++)
+                          CheckedPopupMenuItem(
+                            value: i,
+                            checked:
+                                _ccCurrent != null &&
+                                _ccCurrent!.tr == null &&
+                                _ccCurrent!.code == _ccTracks[i].code &&
+                                (_ccCurrent!.kind == 'asr') == (_ccTracks[i].kind == 'asr'),
+                            child: Text(_captionLabel(_ccTracks[i])),
+                          ),
+                        if (_ccTranslations.isNotEmpty) const PopupMenuDivider(),
+                        if (_ccTranslations.isNotEmpty)
+                          CheckedPopupMenuItem(
+                            value: -2,
+                            checked: _ccCurrent?.tr != null,
+                            child: Text(
+                              _ccCurrent?.tr == null
+                                  ? '${YtStrings.autoTranslate}…'
+                                  : '${YtStrings.autoTranslate}: ${_ccTranslations.where((l) => l.code == _ccCurrent!.tr).firstOrNull?.name ?? _ccCurrent!.tr}',
+                            ),
+                          ),
+                        const PopupMenuDivider(),
+                        CheckedPopupMenuItem(
+                          value: -3,
+                          checked: _settings.channelCaptions(_video.channelId) != null,
+                          enabled: _video.channelId.isNotEmpty,
+                          child: Text(YtStrings.speedForChannel),
+                        ),
+                      ],
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: AppIcon(
+                            Symbols.closed_caption_rounded,
+                            fill: 1,
+                            color: _ccTracks.isEmpty ? Colors.white30 : (_ccCurrent != null ? accent : Colors.white),
+                            size: RetroColors.isActive(context) ? 29 : null,
+                            retro: true,
+                            retroSoft: _ccCurrent == null,
+                            retroGlow: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_show('sleep'))
+                  _FocusRing(
+                    child: PopupMenuButton<int>(
+                      tooltip: _sleepLabel ?? YtStrings.sleepTimer,
+                      onSelected: _setSleep,
+                      itemBuilder: (_) => [
+                        CheckedPopupMenuItem(
+                          value: 0,
+                          checked: _sleepAt == null && !_sleepAfterVideo,
+                          child: Text(YtStrings.sleepOff),
+                        ),
+                        for (final m in const [15, 30, 45, 60, 90])
+                          PopupMenuItem(value: m, child: Text(YtStrings.sleepMinutes(m))),
+                        CheckedPopupMenuItem(
+                          value: -1,
+                          checked: _sleepAfterVideo,
+                          child: Text(YtStrings.sleepEndOfVideo),
+                        ),
+                      ],
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: AppIcon(
+                            Symbols.bedtime_rounded,
+                            fill: 1,
+                            color: _sleepAt != null || _sleepAfterVideo ? accent : Colors.white,
+                            size: RetroColors.isActive(context) ? 29 : null,
+                            retro: true,
+                            retroSoft: _sleepAt == null && !_sleepAfterVideo,
+                            retroGlow: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_chapters.isNotEmpty && _show('chapters'))
+                  _FocusRing(
+                    child: PopupMenuButton<int>(
+                      tooltip: YtStrings.chapters,
+                      onSelected: (i) => _seek(_chapters[i].start),
+                      itemBuilder: (_) => [
+                        for (var i = 0; i < _chapters.length; i++)
+                          PopupMenuItem(
+                            value: i,
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 64,
+                                  child: Text(
+                                    _formatTime(_chapters[i].start),
+                                    style: TextStyle(color: _chapters[i] == chapter ? accent : null),
+                                  ),
+                                ),
+                                Flexible(child: Text(_chapters[i].title, overflow: TextOverflow.ellipsis)),
+                              ],
+                            ),
+                          ),
+                      ],
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: AppIcon(
+                            Symbols.list_rounded,
+                            size: RetroColors.isActive(context) ? 29 : null,
+                            color: Colors.white,
+                            retro: true,
+                            retroSoft: true,
+                            retroGlow: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_show('description'))
+                  _PlayerButton(
+                    icon: Symbols.description_rounded,
+                    tooltip: YtStrings.description,
+                    active: _panel == _SidePanel.description,
+                    onPressed: () => _togglePanel(_SidePanel.description),
+                  ),
+                if (_hasFullscreen && _show('fullscreen'))
+                  _PlayerButton(
+                    icon: _fullscreen ? Symbols.fullscreen_exit_rounded : Symbols.fullscreen_rounded,
+                    tooltip: _fullscreen ? YtStrings.exitFullscreen : YtStrings.fullscreen,
+                    onPressed: () => unawaited(_toggleFullscreen()),
+                  ),
+                // Fork: every function switched off for the bar is here.
+                ?_moreMenu(chapter),
+              ],
+            ),
           ),
         ],
       ),
@@ -3700,7 +3768,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       if (!_show('audioOnly')) ('audioOnly', YtStrings.audioOnly),
       if (!_show('sleep')) ('sleep', _sleepLabel ?? YtStrings.sleepTimer),
       if (!_show('volume')) ('volume', _muted ? YtStrings.unmute : YtStrings.mute),
-      if (_hasFullscreen && !_show('fullscreen')) ('fullscreen', _fullscreen ? YtStrings.exitFullscreen : YtStrings.fullscreen),
+      if (_hasFullscreen && !_show('fullscreen'))
+        ('fullscreen', _fullscreen ? YtStrings.exitFullscreen : YtStrings.fullscreen),
       if (!_show('share')) ('share', YtStrings.copyLink),
       // Fork: saved for watching offline (Windows).
       if (YtDlpTool.isSupported) ('download', YtStrings.downloadVideo),
@@ -3719,7 +3788,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
           width: 48,
           height: 48,
           child: Center(
-            child: AppIcon(Symbols.more_vert_rounded, color: Colors.white, retro: true, retroSoft: true, retroGlow: false),
+            child: AppIcon(
+              Symbols.more_vert_rounded,
+              color: Colors.white,
+              retro: true,
+              retroSoft: true,
+              retroGlow: false,
+            ),
           ),
         ),
       ),
@@ -3874,34 +3949,34 @@ class _PlayButton extends StatelessWidget {
     return _FocusRing(
       shape: BoxShape.circle,
       child: Tooltip(
-      message: tooltip,
-      child: RepaintBoundary(
-        child: Material(
-          color: retro ? const Color(0xE6140327) : fill,
-          shape: retro ? CircleBorder(side: BorderSide(color: fill, width: 1.5)) : const CircleBorder(),
-          elevation: 0,
-          child: InkWell(
-            focusNode: focusNode,
-            customBorder: const CircleBorder(),
-            onTap: onPressed,
-            child: SizedBox(
-              width: 38,
-              height: 38,
-              child: Center(
-                child: AppIcon(
-                  playing ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
-                  fill: 1,
-                  size: retro ? 24 : 20,
-                  color: retro ? Colors.white : iconColor,
-                  retro: true,
-                  retroSoft: true,
-                  retroGlow: false,
+        message: tooltip,
+        child: RepaintBoundary(
+          child: Material(
+            color: retro ? const Color(0xE6140327) : fill,
+            shape: retro ? CircleBorder(side: BorderSide(color: fill, width: 1.5)) : const CircleBorder(),
+            elevation: 0,
+            child: InkWell(
+              focusNode: focusNode,
+              customBorder: const CircleBorder(),
+              onTap: onPressed,
+              child: SizedBox(
+                width: 38,
+                height: 38,
+                child: Center(
+                  child: AppIcon(
+                    playing ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
+                    fill: 1,
+                    size: retro ? 24 : 20,
+                    color: retro ? Colors.white : iconColor,
+                    retro: true,
+                    retroSoft: true,
+                    retroGlow: false,
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -3969,76 +4044,76 @@ class _RatingPill extends StatelessWidget {
     final disliked = rating == 'dislike';
     return _FocusRing(
       child: Container(
-      height: 40,
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Tooltip(
-            message: YtStrings.like,
-            child: InkWell(
-              onTap: enabled ? onLike : null,
-              borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(
-                  children: [
-                    // Fork: a given rating fills the glyph instead of
-                    // turning it into a plain accent-coloured icon.
-                    AppIcon(
-                      Symbols.thumb_up_rounded,
-                      fill: liked ? 1 : 0,
-                      size: 20,
-                      color: liked && !RetroColors.isActive(context) ? accent : Colors.white,
-                      retroFilled: liked,
-                    ),
-                    if (likes != null) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        _compact(likes!),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+        height: 40,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Tooltip(
+              message: YtStrings.like,
+              child: InkWell(
+                onTap: enabled ? onLike : null,
+                borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    children: [
+                      // Fork: a given rating fills the glyph instead of
+                      // turning it into a plain accent-coloured icon.
+                      AppIcon(
+                        Symbols.thumb_up_rounded,
+                        fill: liked ? 1 : 0,
+                        size: 20,
+                        color: liked && !RetroColors.isActive(context) ? accent : Colors.white,
+                        retroFilled: liked,
                       ),
+                      if (likes != null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          _compact(likes!),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Container(width: 1, height: 22, color: Colors.white24),
-          Tooltip(
-            message: YtStrings.dislike,
-            child: InkWell(
-              onTap: enabled ? onDislike : null,
-              borderRadius: const BorderRadius.horizontal(right: Radius.circular(20)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(
-                  children: [
-                    AppIcon(
-                      Symbols.thumb_down_rounded,
-                      fill: disliked ? 1 : 0,
-                      size: 20,
-                      color: disliked && !RetroColors.isActive(context) ? accent : Colors.white,
-                      retroFilled: disliked,
-                    ),
-                    if (dislikes != null) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        _compact(dislikes!),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+            Container(width: 1, height: 22, color: Colors.white24),
+            Tooltip(
+              message: YtStrings.dislike,
+              child: InkWell(
+                onTap: enabled ? onDislike : null,
+                borderRadius: const BorderRadius.horizontal(right: Radius.circular(20)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    children: [
+                      AppIcon(
+                        Symbols.thumb_down_rounded,
+                        fill: disliked ? 1 : 0,
+                        size: 20,
+                        color: disliked && !RetroColors.isActive(context) ? accent : Colors.white,
+                        retroFilled: disliked,
                       ),
+                      if (dislikes != null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          _compact(dislikes!),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -4065,14 +4140,21 @@ class _NeonSkipButton extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        boxShadow: [BoxShadow(color: color.withValues(alpha: selected ? 0.85 : 0.5), blurRadius: selected ? 28 : 20)],
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: selected ? 0.85 : 0.5),
+            blurRadius: selected ? 28 : 20,
+          ),
+        ],
       ),
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 22),
-          backgroundColor: selected ? Color.lerp(PlayerChrome.of(context).scrim75, color, 0.35) : PlayerChrome.of(context).scrim75,
+          backgroundColor: selected
+              ? Color.lerp(PlayerChrome.of(context).scrim75, color, 0.35)
+              : PlayerChrome.of(context).scrim75,
           foregroundColor: Colors.white,
           side: BorderSide(color: selected ? Colors.white : color, width: selected ? 3 : 2),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -4113,7 +4195,10 @@ class _NerdStatsPanel extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(YtStrings.statsForNerds, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              Text(
+                YtStrings.statsForNerds,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(width: 24),
               ExcludeFocus(
                 child: IconButton(
@@ -4133,7 +4218,10 @@ class _NerdStatsPanel extends StatelessWidget {
                 for (final (k, v) in rows)
                   TableRow(
                     children: [
-                      Padding(padding: const EdgeInsets.only(right: 14), child: Text(k, style: label)),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 14),
+                        child: Text(k, style: label),
+                      ),
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ConstrainedBox(
@@ -4151,7 +4239,6 @@ class _NerdStatsPanel extends StatelessWidget {
     );
   }
 }
-
 
 class _SkipToast extends StatelessWidget {
   const _SkipToast({required this.text, required this.accent, required this.onUndo});
@@ -4173,7 +4260,10 @@ class _SkipToast extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          Text(
+            text,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(width: 12),
           OutlinedButton(
             onPressed: onUndo,
@@ -4539,7 +4629,10 @@ class _ChannelStrip extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+            Text(
+              title,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+            ),
             const SizedBox(width: 12),
             TextButton(
               onPressed: onOpenChannel,
@@ -4578,7 +4671,7 @@ class _ChannelStrip extends StatelessWidget {
                                 CachedNetworkImage(
                                   imageUrl: video.thumbnailUrl!,
                                   fit: BoxFit.cover,
-                          memCacheWidth: 480,
+                                  memCacheWidth: 480,
                                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
                                 ),
                               if (i == 0 && firstLabel != null)
@@ -4598,7 +4691,11 @@ class _ChannelStrip extends StatelessWidget {
                                         firstLabel!,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -4628,12 +4725,17 @@ class _ChannelStrip extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Tooltip(message: video.title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
-                        video.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-                      )),
+                      Tooltip(
+                        message: video.title,
+                        triggerMode: TooltipTriggerMode.manual,
+                        waitDuration: const Duration(milliseconds: 400),
+                        child: Text(
+                          video.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
                     ],
                   ),
                 ),

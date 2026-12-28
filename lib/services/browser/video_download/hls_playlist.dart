@@ -72,7 +72,9 @@ class HlsVariant {
   bool get isAudioOnly {
     final c = codecs;
     if (c == null || width != null || height != null) return false;
-    return !c.split(',').any((x) => RegExp(r'^(avc|hvc|hev|vp0|vp9|av01|dvh|dva)', caseSensitive: false).hasMatch(x.trim()));
+    return !c
+        .split(',')
+        .any((x) => RegExp(r'^(avc|hvc|hev|vp0|vp9|av01|dvh|dva)', caseSensitive: false).hasMatch(x.trim()));
   }
 
   /// "1080p", or the bitrate when the size isn't given.
@@ -176,8 +178,7 @@ class HlsKey {
 
   /// Plain AES-128 with its key next to the stream: decryptable. Anything
   /// else (SAMPLE-AES, FairPlay/Widevine key formats) is copy protection.
-  bool get isPlainAes =>
-      method == 'AES-128' && uri != null && (keyFormat == null || keyFormat == 'identity');
+  bool get isPlainAes => method == 'AES-128' && uri != null && (keyFormat == null || keyFormat == 'identity');
 }
 
 /// A byte range within a file (`#EXT-X-BYTERANGE` / `BYTERANGE=`).
@@ -197,7 +198,10 @@ class HlsInit {
 
   @override
   bool operator ==(Object other) =>
-      other is HlsInit && other.uri == uri && other.range?.offset == range?.offset && other.range?.length == range?.length;
+      other is HlsInit &&
+      other.uri == uri &&
+      other.range?.offset == range?.offset &&
+      other.range?.length == range?.length;
 
   @override
   int get hashCode => Object.hash(uri, range?.offset, range?.length);

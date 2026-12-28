@@ -83,12 +83,7 @@ class _YouTubeWebSignInScreenState extends State<YouTubeWebSignInScreen> {
     if (sent != null && sent[0] == rect[0] && sent[1] == rect[1] && sent[2] == rect[2] && sent[3] == rect[3]) return;
     _sent = rect;
     unawaited(
-      YouTubeWebView.setSignInRect(
-        left: rect[0],
-        top: rect[1],
-        right: rect[2],
-        bottom: rect[3],
-      ).catchError((_) {}),
+      YouTubeWebView.setSignInRect(left: rect[0], top: rect[1], right: rect[2], bottom: rect[3]).catchError((_) {}),
     );
   }
 

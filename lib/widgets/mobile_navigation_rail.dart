@@ -96,10 +96,12 @@ class MobileNavigationRail extends StatelessWidget {
         // The rail's own SafeArea takes the vertical insets out of the space.
         final usableHeight = height - MediaQuery.paddingOf(context).vertical;
         final labelled =
-            showLabels && labelsFit(destinations: tabs.length + (extra == null ? 0 : 1), hasLeading: isOffline, height: usableHeight);
+            showLabels &&
+            labelsFit(destinations: tabs.length + (extra == null ? 0 : 1), hasLeading: isOffline, height: usableHeight);
         Widget rail = NavigationRail(
           selectedIndex: selectedIndex >= 0 ? selectedIndex : null,
-          onDestinationSelected: (index) => index < tabs.length ? onDestinationSelected(tabs[index].id) : extra?.onTap(),
+          onDestinationSelected: (index) =>
+              index < tabs.length ? onDestinationSelected(tabs[index].id) : extra?.onTap(),
           labelType: labelled ? NavigationRailLabelType.all : NavigationRailLabelType.none,
           groupAlignment: groupAlignment,
           minWidth: minWidth,

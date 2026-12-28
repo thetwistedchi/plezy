@@ -52,7 +52,10 @@ class DialServer {
     if (_http != null) return;
     try {
       _http = await _bindHttp();
-      _http!.listen((r) => unawaited(_handle(r)), onError: (Object e) => appLogger.d('YouTube cast: web server error', error: e));
+      _http!.listen(
+        (r) => unawaited(_handle(r)),
+        onError: (Object e) => appLogger.d('YouTube cast: web server error', error: e),
+      );
     } catch (e) {
       appLogger.w('YouTube cast: network discovery off (no web server)', error: e);
       return;

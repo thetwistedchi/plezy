@@ -1070,10 +1070,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
     // by a title in another language (Plex's online search) are added, when
     // the title search fits in one page.
     final search = widget.searchText.trim();
-    if (start != 0 ||
-        search.isEmpty ||
-        _selectedGrouping == 'folders' ||
-        page.totalCount > page.items.length) {
+    if (start != 0 || search.isEmpty || _selectedGrouping == 'folders' || page.totalCount > page.items.length) {
       return page;
     }
     try {
@@ -1260,7 +1257,9 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
                   leading: AppIcon(quick.icon, fill: 1),
                   title: Text(quick.label),
                   trailing: AppIcon(
-                    quick.isActive(_selectedFilters) ? Symbols.check_box_rounded : Symbols.check_box_outline_blank_rounded,
+                    quick.isActive(_selectedFilters)
+                        ? Symbols.check_box_rounded
+                        : Symbols.check_box_outline_blank_rounded,
                     fill: 1,
                   ),
                   onTap: () {
@@ -1336,10 +1335,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
           primary: false,
           shrinkWrap: true,
           padding: const EdgeInsets.symmetric(vertical: 8),
-          children: [
-            tile(null, FilterStrings.anyLanguage),
-            for (final c in quick.choices) tile(c.id, c.title),
-          ],
+          children: [tile(null, FilterStrings.anyLanguage), for (final c in quick.choices) tile(c.id, c.title)],
         ),
       ),
     );
@@ -1349,47 +1345,48 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
     final libraryKey = widget.library.globalKey;
     final sets = await SavedFilterSets.load(libraryKey);
     if (!mounted) return;
-    unawaited(controller.push<void>(
-      builder: (_) => BottomSheetPageScaffold(
-        title: FilterStrings.saved,
-        icon: Symbols.bookmark_manager_rounded,
-        onBack: () => controller.pop(),
-        child: ListView(
-          primary: false,
-          shrinkWrap: true,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          children: [
-            if (sets.isEmpty)
-              Padding(padding: const EdgeInsets.all(16), child: Text(FilterStrings.noSaved)),
-            for (final set in sets)
-              FocusableListTile(
-                leading: const AppIcon(Symbols.bookmark_rounded, fill: 1),
-                title: Text(set.name),
-                trailing: IconButton(
-                  tooltip: FilterStrings.deleteNamed(set.name),
-                  icon: const AppIcon(Symbols.delete_rounded, fill: 1),
-                  onPressed: () {
+    unawaited(
+      controller.push<void>(
+        builder: (_) => BottomSheetPageScaffold(
+          title: FilterStrings.saved,
+          icon: Symbols.bookmark_manager_rounded,
+          onBack: () => controller.pop(),
+          child: ListView(
+            primary: false,
+            shrinkWrap: true,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            children: [
+              if (sets.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(FilterStrings.noSaved)),
+              for (final set in sets)
+                FocusableListTile(
+                  leading: const AppIcon(Symbols.bookmark_rounded, fill: 1),
+                  title: Text(set.name),
+                  trailing: IconButton(
+                    tooltip: FilterStrings.deleteNamed(set.name),
+                    icon: const AppIcon(Symbols.delete_rounded, fill: 1),
+                    onPressed: () {
+                      controller.close();
+                      unawaited(SavedFilterSets.remove(libraryKey, set.name));
+                    },
+                  ),
+                  onTap: () {
                     controller.close();
-                    unawaited(SavedFilterSets.remove(libraryKey, set.name));
+                    _applySavedSet(set);
                   },
                 ),
+              FocusableListTile(
+                leading: const AppIcon(Symbols.bookmark_add_rounded, fill: 1),
+                title: Text(FilterStrings.saveCurrent),
                 onTap: () {
                   controller.close();
-                  _applySavedSet(set);
+                  unawaited(_saveCurrentSet());
                 },
               ),
-            FocusableListTile(
-              leading: const AppIcon(Symbols.bookmark_add_rounded, fill: 1),
-              title: Text(FilterStrings.saveCurrent),
-              onTap: () {
-                controller.close();
-                unawaited(_saveCurrentSet());
-              },
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 
   void _showGroupingBottomSheet() {
@@ -2419,9 +2416,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
         filters,
         (field) async => cached[field.filter] ?? await _loadFilterValues(field),
         cacheKey: widget.library.globalKey,
-      ).then((
-        quick,
-      ) {
+      ).then((quick) {
         if (!mounted || generation != _quickFiltersGeneration) return;
         setState(() => _quickFilters = quick);
         _tryApplyPendingJump();
@@ -2566,11 +2561,7 @@ class _LibraryBrowseTabState extends BaseLibraryTabState<MediaItem, LibraryBrows
       showAppSnackBar(context, FilterStrings.nothingToSave);
       return;
     }
-    final name = await showTextInputDialog(
-      context,
-      title: FilterStrings.nameTitle,
-      labelText: FilterStrings.nameLabel,
-    );
+    final name = await showTextInputDialog(context, title: FilterStrings.nameTitle, labelText: FilterStrings.nameLabel);
     final trimmed = name?.trim();
     if (!mounted || trimmed == null || trimmed.isEmpty) return;
     await SavedFilterSets.upsert(

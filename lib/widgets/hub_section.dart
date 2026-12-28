@@ -218,9 +218,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
     // library all its titles come from.
     final itemLibraries = {for (final item in hub.items) item.libraryId};
     final libraryId =
-        hub.libraryId ??
-        _sectionIdFromKey(hub.id) ??
-        (itemLibraries.length == 1 ? itemLibraries.first : null);
+        hub.libraryId ?? _sectionIdFromKey(hub.id) ?? (itemLibraries.length == 1 ? itemLibraries.first : null);
     if (libraryId == null) return null;
     return buildGlobalKey(ServerId(serverId), libraryId);
   }
@@ -607,85 +605,97 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: MouseRegion(
-              onEnter: widget.onToggleHideWatched == null ? null : (_) => setState(() => _headerHovered = true),
-              onExit: widget.onToggleHideWatched == null ? null : (_) => setState(() => _headerHovered = false),
-              child: ExcludeFocus(
-              child: InkWell(
-                mouseCursor: widget.hub.more ? SystemMouseCursors.click : MouseCursor.defer,
-                onTap: widget.hub.more ? () => _navigateToHubDetail(context) : null,
-                borderRadius: BorderRadius.circular(tokens(context).radiusSm),
-                child: Padding(
-                  padding: widget.inset
-                      ? const EdgeInsets.symmetric(vertical: 2)
-                      : const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Row(
-                    mainAxisSize: .min,
-                    children: [
-                      // Fork: room for the neon glow, and an icon as tall as the title.
-                      if (retro && !widget.inset) const SizedBox(width: 6),
-                      AppIcon.retro(widget.icon, fill: 1, size: isTv ? 30 : (retro ? 28 : null), color: retroHeading),
-                      SizedBox(width: isTv ? 12 : (retro ? 10 : 8)),
-                      Flexible(
-                        child: Text(
-                          widget.hub.title,
-                          style: retroTitleStyle,
-                          overflow: .ellipsis,
-                          maxLines: 1,
-                        ),
-                      ),
-                      if (widget.totalResults case final totalResults?) ...[
-                        SizedBox(width: isTv ? 12 : 8),
-                        Text(
-                          t.explore.totalResults(n: totalResults),
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
-                            fontSize: isTv ? 17 : null,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                      if (widget.showServerName && widget.hub.serverName != null) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          '•',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: serverNameColor),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          widget.hub.serverName!,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: serverNameColor),
-                        ),
-                      ],
-                      if (widget.hub.more && !isKeyboardMode) ...[
-                        const SizedBox(width: 4),
-                        AppIcon.retro(Symbols.chevron_right_rounded, fill: 1, size: isTv ? 26 : 20, color: retroHeading),
-                      ],
-                      if (widget.onToggleHideWatched case final toggle?
-                          when !isTv && !isKeyboardMode && (_headerHovered || widget.hidesWatched)) ...[
-                        const SizedBox(width: 6),
-                        Tooltip(
-                          message: widget.hidesWatched ? RetroStrings.showWatched : RetroStrings.hideWatched,
-                          child: InkResponse(
-                            onTap: toggle,
-                            radius: 16,
-                            child: AppIcon.retro(
-                              widget.hidesWatched ? Symbols.visibility_off_rounded : Symbols.visibility_rounded,
-                              fill: 1,
-                              size: 18,
-                              color: (retroHeading ?? Theme.of(context).colorScheme.onSurface).withValues(
-                                alpha: widget.hidesWatched ? 0.9 : 0.55,
-                              ),
+                      onEnter: widget.onToggleHideWatched == null ? null : (_) => setState(() => _headerHovered = true),
+                      onExit: widget.onToggleHideWatched == null ? null : (_) => setState(() => _headerHovered = false),
+                      child: ExcludeFocus(
+                        child: InkWell(
+                          mouseCursor: widget.hub.more ? SystemMouseCursors.click : MouseCursor.defer,
+                          onTap: widget.hub.more ? () => _navigateToHubDetail(context) : null,
+                          borderRadius: BorderRadius.circular(tokens(context).radiusSm),
+                          child: Padding(
+                            padding: widget.inset
+                                ? const EdgeInsets.symmetric(vertical: 2)
+                                : const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                            child: Row(
+                              mainAxisSize: .min,
+                              children: [
+                                // Fork: room for the neon glow, and an icon as tall as the title.
+                                if (retro && !widget.inset) const SizedBox(width: 6),
+                                AppIcon.retro(
+                                  widget.icon,
+                                  fill: 1,
+                                  size: isTv ? 30 : (retro ? 28 : null),
+                                  color: retroHeading,
+                                ),
+                                SizedBox(width: isTv ? 12 : (retro ? 10 : 8)),
+                                Flexible(
+                                  child: Text(
+                                    widget.hub.title,
+                                    style: retroTitleStyle,
+                                    overflow: .ellipsis,
+                                    maxLines: 1,
+                                  ),
+                                ),
+                                if (widget.totalResults case final totalResults?) ...[
+                                  SizedBox(width: isTv ? 12 : 8),
+                                  Text(
+                                    t.explore.totalResults(n: totalResults),
+                                    maxLines: 1,
+                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
+                                      fontSize: isTv ? 17 : null,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                                if (widget.showServerName && widget.hub.serverName != null) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '•',
+                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(color: serverNameColor),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    widget.hub.serverName!,
+                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(color: serverNameColor),
+                                  ),
+                                ],
+                                if (widget.hub.more && !isKeyboardMode) ...[
+                                  const SizedBox(width: 4),
+                                  AppIcon.retro(
+                                    Symbols.chevron_right_rounded,
+                                    fill: 1,
+                                    size: isTv ? 26 : 20,
+                                    color: retroHeading,
+                                  ),
+                                ],
+                                if (widget.onToggleHideWatched case final toggle?
+                                    when !isTv && !isKeyboardMode && (_headerHovered || widget.hidesWatched)) ...[
+                                  const SizedBox(width: 6),
+                                  Tooltip(
+                                    message: widget.hidesWatched ? RetroStrings.showWatched : RetroStrings.hideWatched,
+                                    child: InkResponse(
+                                      onTap: toggle,
+                                      radius: 16,
+                                      child: AppIcon.retro(
+                                        widget.hidesWatched
+                                            ? Symbols.visibility_off_rounded
+                                            : Symbols.visibility_rounded,
+                                        fill: 1,
+                                        size: 18,
+                                        color: (retroHeading ?? Theme.of(context).colorScheme.onSurface).withValues(
+                                          alpha: widget.hidesWatched ? 0.9 : 0.55,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            ),
+                      ),
+                    ),
                   ),
                 ),
                 // Fork: "Show all" on a Recently added row opens its library
@@ -799,10 +809,10 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                         ? EdgeInsets.only(right: cardGap)
                         : EdgeInsets.symmetric(horizontal: cardGap / 2);
 
-                    final infoPills = !UpcomingLabelScope.isUpcomingHub(widget.hub.identifier) &&
+                    final infoPills =
+                        !UpcomingLabelScope.isUpcomingHub(widget.hub.identifier) &&
                         (widget.showInfoPills ?? MediaCard.showsInfoPills(context));
-                    final containerHeight =
-                        posterHeight + (isTv ? 48 : 33) + (infoPills ? MediaCard.infoPillsBand : 0);
+                    final containerHeight = posterHeight + (isTv ? 48 : 33) + (infoPills ? MediaCard.infoPillsBand : 0);
                     final focusBorderWidth = FocusTheme.focusBorderWidth;
                     final focusExtra = focusBorderWidth * 2; // border on both sides
                     _itemExtent = cardWidth + focusExtra + cardGap;

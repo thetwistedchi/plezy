@@ -560,8 +560,7 @@ class _AlbumDetailScreenState extends BaseMediaListDetailScreen<AlbumDetailScree
           if (_mode != AudioMode.podcast) return trackRow;
           return ListenableBuilder(
             listenable: AudioExtras.instance,
-            builder: (context, child) =>
-                Opacity(opacity: AudioExtras.instance.isPlayed(item) ? 0.5 : 1, child: child),
+            builder: (context, child) => Opacity(opacity: AudioExtras.instance.isPlayed(item) ? 0.5 : 1, child: child),
             child: trackRow,
           );
         },

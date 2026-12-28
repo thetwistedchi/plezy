@@ -149,7 +149,11 @@ class YouTubeTvSignInCode extends StatelessWidget {
             children: [
               Text(
                 code,
-                style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 4, color: color),
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 4,
+                  color: color,
+                ),
               ),
               const SizedBox(width: 10),
               AppIcon(Symbols.content_copy_rounded, size: 20, color: color),

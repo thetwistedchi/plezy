@@ -214,11 +214,11 @@ class AppearanceSettingsScreen extends StatelessWidget {
               subtitle: t.settings.showUnwatchedCountDescription,
             ),
             SettingSwitchTile(
-                pref: SettingsService.posterInfoPills,
-                icon: Symbols.hd_rounded,
-                title: YtStrings.posterInfoPills,
-                subtitle: YtStrings.posterInfoPillsDescription,
-              ),
+              pref: SettingsService.posterInfoPills,
+              icon: Symbols.hd_rounded,
+              title: YtStrings.posterInfoPills,
+              subtitle: YtStrings.posterInfoPillsDescription,
+            ),
             if (PlatformDetector.isDesktopOS() && !PlatformDetector.isTV())
               SettingSwitchTile(
                 pref: SettingsService.hoverPreview,

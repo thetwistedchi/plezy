@@ -28,7 +28,10 @@ class FilterSetRows {
 
   /// Loads the rows of every library's sets marked for Home. [clientFor]
   /// gives the library's server.
-  Future<void> refresh(List<MediaLibrary> libraries, MediaServerClient? Function(MediaLibrary library) clientFor) async {
+  Future<void> refresh(
+    List<MediaLibrary> libraries,
+    MediaServerClient? Function(MediaLibrary library) clientFor,
+  ) async {
     final generation = ++_generation;
     final result = <String, List<MediaHub>>{};
     for (final library in libraries) {

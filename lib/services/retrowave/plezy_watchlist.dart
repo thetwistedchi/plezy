@@ -133,7 +133,10 @@ class PlezyWatchlist {
       // Servers that are offline or failed keep their titles as last seen;
       // those of a removed server go.
       final waiting = {...?_servers?.registeredServerIds}.difference({for (final l in lists.nonNulls) l.serverId});
-      final kept = [for (final i in items.value ?? const <MediaItem>[]) if (waiting.contains(i.serverId)) i];
+      final kept = [
+        for (final i in items.value ?? const <MediaItem>[])
+          if (waiting.contains(i.serverId)) i,
+      ];
       final read = lists.nonNulls.toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       _set([for (final l in read) ...l.items, ...kept]);
       // Asked again sooner when a server did not answer.
@@ -152,7 +155,10 @@ class PlezyWatchlist {
       final known = {for (final i in items.value ?? const <MediaItem>[]) i.globalKey: i};
       final playlists = await _playlists(client);
       final entries = [for (final p in playlists) ...await _entries(client, p.id)];
-      final shows = <String>{for (final e in entries) if (e.kind == MediaKind.episode) ?e.grandparentId}.toList();
+      final shows = <String>{
+        for (final e in entries)
+          if (e.kind == MediaKind.episode) ?e.grandparentId,
+      }.toList();
       final byId = <String, MediaItem>{};
       // A few at a time: small servers answer many requests slowly.
       for (final ids in shows.slices(6)) {

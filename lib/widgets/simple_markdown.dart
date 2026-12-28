@@ -19,7 +19,12 @@ class SimpleMarkdown extends StatelessWidget {
       if (m.start > last) spans.add(TextSpan(text: line.substring(last, m.start)));
       final token = m.group(0)!;
       if (token.startsWith('**')) {
-        spans.add(TextSpan(text: token.substring(2, token.length - 2), style: const TextStyle(fontWeight: FontWeight.w700)));
+        spans.add(
+          TextSpan(
+            text: token.substring(2, token.length - 2),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        );
       } else {
         spans.add(
           TextSpan(
@@ -71,7 +76,9 @@ class SimpleMarkdown extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(depth == 0 ? '•  ' : '◦  ', style: body),
-                Expanded(child: Text.rich(TextSpan(children: _spans(m.group(2)!, body, theme)), style: body)),
+                Expanded(
+                  child: Text.rich(TextSpan(children: _spans(m.group(2)!, body, theme)), style: body),
+                ),
               ],
             ),
           ),

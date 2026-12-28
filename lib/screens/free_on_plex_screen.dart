@@ -28,13 +28,9 @@ import 'libraries/state_messages.dart';
 
 /// Whether to offer the free catalog: a Plex server is connected (it needs
 /// a Plex account). On Android the titles play in the in-app browser.
-bool hasPlexServer(BuildContext context) =>
-    context
-    .read<MultiServerProvider>()
-    .serverManager
-    .onlineClients
-    .values
-    .any((client) => client.backend == MediaBackend.plex);
+bool hasPlexServer(BuildContext context) => context.read<MultiServerProvider>().serverManager.onlineClients.values.any(
+  (client) => client.backend == MediaBackend.plex,
+);
 
 /// Fork: Plex's free, ad-supported Movies & Shows as its own library-like
 /// page. The titles are listed here; playing them happens in Plex's own app
@@ -66,7 +62,8 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
     _allKeyResolved = true;
     try {
       final sections = await client.getSections();
-      final movies = sections.firstWhereOrNull((s) => s['type'] == 'movie') ??
+      final movies =
+          sections.firstWhereOrNull((s) => s['type'] == 'movie') ??
           sections.firstWhereOrNull((s) => '${s['title']}'.toLowerCase().contains('movie'));
       final key = movies?['key']?.toString();
       if (key == null || key.isEmpty) return null;
@@ -79,6 +76,7 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
       return null;
     }
   }
+
   static const _rowLimit = 30;
   static const _viewAllCap = 500;
 
@@ -121,7 +119,10 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
   Future<List<Map<String, dynamic>>> _freeOf(List<String> keys) async {
     final client = _client;
     if (client == null) return const [];
-    final todo = [for (final k in keys) if (!_freeEntries.containsKey(k)) k];
+    final todo = [
+      for (final k in keys)
+        if (!_freeEntries.containsKey(k)) k,
+    ];
     var next = 0;
     Future<void> worker() async {
       while (next < todo.length) {
@@ -133,14 +134,25 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
         }
       }
     }
+
     await Future.wait([for (var i = 0; i < 12; i++) worker()]);
-    return [for (final k in keys) if (_freeEntries[k] case final Map<String, dynamic> entry) entry];
+    return [
+      for (final k in keys)
+        if (_freeEntries[k] case final Map<String, dynamic> entry) entry,
+    ];
   }
 
   MediaHub? _hubFrom(String id, String title, List<Map<String, dynamic>> entries) {
     final items = _mapper.mediaItems(entries);
     if (items.isEmpty) return null;
-    return MediaHub(id: id, identifier: id.replaceFirst(':', '.'), title: title, type: 'mixed', items: items, size: items.length);
+    return MediaHub(
+      id: id,
+      identifier: id.replaceFirst(':', '.'),
+      title: title,
+      type: 'mixed',
+      items: items,
+      size: items.length,
+    );
   }
 
   Future<void> _loadWatchlist({bool useCache = true}) async {
@@ -197,18 +209,24 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
       ]) {
         final hubs = await client.listHubs(section);
         found = hubs.firstWhereOrNull(
-          (h) => RegExp(r'continue|inprogress|in_progress|ondeck|on_deck', caseSensitive: false).hasMatch('${h.id} ${h.key}'),
+          (h) => RegExp(
+            r'continue|inprogress|in_progress|ondeck|on_deck',
+            caseSensitive: false,
+          ).hasMatch('${h.id} ${h.key}'),
         );
         if (found != null) {
-          appLogger.i('Free on Plex: continue watching from ${client == _client ? 'the free catalog' : 'Discover'} (${found.id})');
+          appLogger.i(
+            'Free on Plex: continue watching from ${client == _client ? 'the free catalog' : 'Discover'} (${found.id})',
+          );
           final page = await client.getHub(found.key, limit: 40);
           final keys = <String>[];
           for (final entry in page.items) {
             final type = entry['type']?.toString();
-            final key = (type == 'episode' || type == 'season'
-                    ? entry['grandparentRatingKey'] ?? entry['parentRatingKey']
-                    : entry['ratingKey'])
-                ?.toString();
+            final key =
+                (type == 'episode' || type == 'season'
+                        ? entry['grandparentRatingKey'] ?? entry['parentRatingKey']
+                        : entry['ratingKey'])
+                    ?.toString();
             if (key != null && key.isNotEmpty && !keys.contains(key)) keys.add(key);
           }
           final hub = _hubFrom('vod:continue', RetroStrings.freeOnPlexContinue, await _freeOf(keys));
@@ -293,7 +311,9 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
     _searchFocus.dispose();
     super.dispose();
   }
+
   final Map<String, GlobalKey<HubSectionState>> _hubKeys = {};
+
   /// One per row (rows can share an id), for moving the focus between them.
   GlobalKey<HubSectionState> _hubKey(int index) =>
       _hubKeys.putIfAbsent('${_shown[index].id}#$index', GlobalKey<HubSectionState>.new);
@@ -521,10 +541,7 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
       SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: Text(
-            RetroStrings.freeOnPlexHint,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          child: Text(RetroStrings.freeOnPlexHint, style: Theme.of(context).textTheme.bodySmall),
         ),
       ),
       SliverToBoxAdapter(

@@ -46,7 +46,13 @@ class TrackRef {
 
 /// One quality the user can pick.
 class VideoChoice {
-  const VideoChoice({required this.label, required this.track, this.estimatedBytes, this.audioGroup, this.separateAudio = false});
+  const VideoChoice({
+    required this.label,
+    required this.track,
+    this.estimatedBytes,
+    this.audioGroup,
+    this.separateAudio = false,
+  });
 
   /// "1080p"; empty for a single plain file.
   final String label;
@@ -62,7 +68,14 @@ class VideoChoice {
 
 /// A sound track in its own stream (other language, audio description…).
 class AudioChoice {
-  const AudioChoice({required this.label, required this.track, this.language, this.group, this.isDefault = false, this.estimatedBytes});
+  const AudioChoice({
+    required this.label,
+    required this.track,
+    this.language,
+    this.group,
+    this.isDefault = false,
+    this.estimatedBytes,
+  });
 
   final String label;
   final TrackRef track;

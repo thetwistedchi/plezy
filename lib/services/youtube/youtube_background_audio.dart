@@ -121,7 +121,8 @@ class YouTubeBackgroundAudio {
     // The notification comes with the first playback, not before.
     if (!_started && !playing) return;
     final now = DateTime.now();
-    final expected = _sentPosition + ((_sentPlaying ?? false) ? now.difference(_sentAt).inMilliseconds / 1000 * _sentRate : 0);
+    final expected =
+        _sentPosition + ((_sentPlaying ?? false) ? now.difference(_sentAt).inMilliseconds / 1000 * _sentRate : 0);
     final nav = (next: s.hasNext, previous: s.hasPrevious);
     final changed =
         !_started ||

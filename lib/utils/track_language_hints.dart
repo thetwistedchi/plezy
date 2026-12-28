@@ -86,7 +86,8 @@ const _notLanguages = {
 const _skippable = {'forced', 'full', 'sdh', 'cc', 'hi', 'signs', 'songs', 'commentary', 'default', 'original', 'subs'};
 
 final Map<String, String> _englishNames = {
-  for (final entry in languageEntries.values) entry.name.split(RegExp(r'[,;(]')).first.trim().toLowerCase(): entry.code1,
+  for (final entry in languageEntries.values)
+    entry.name.split(RegExp(r'[,;(]')).first.trim().toLowerCase(): entry.code1,
 };
 
 /// Language code for a single word, or null. Two- and three-letter codes are

@@ -66,7 +66,8 @@ void main() {
 
   group('extractSubtitleText', () {
     test('drops SRT numbering, timings and tags', () {
-      const srt = '1\n00:00:01,000 --> 00:00:02,000\n<i>Hallo</i> Welt\n\n2\n00:00:03,000 --> 00:00:04,000\n{\\an8}Tschüss\n';
+      const srt =
+          '1\n00:00:01,000 --> 00:00:02,000\n<i>Hallo</i> Welt\n\n2\n00:00:03,000 --> 00:00:04,000\n{\\an8}Tschüss\n';
       expect(extractSubtitleText(srt).trim().split('\n'), ['Hallo Welt', 'Tschüss']);
     });
 

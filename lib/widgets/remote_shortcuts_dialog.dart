@@ -15,7 +15,10 @@ Future<void> showRemoteShortcuts(BuildContext context) => showScopedDialog<void>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(color: t.accent, fontWeight: FontWeight.w700)),
+          Text(
+            title,
+            style: TextStyle(color: t.accent, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 6),
           for (final (key, action) in rows)
             Padding(
@@ -27,7 +30,9 @@ Future<void> showRemoteShortcuts(BuildContext context) => showScopedDialog<void>
                     width: 190,
                     child: Text(key, style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
-                  Expanded(child: Text(action, style: TextStyle(color: t.textMuted))),
+                  Expanded(
+                    child: Text(action, style: TextStyle(color: t.textMuted)),
+                  ),
                 ],
               ),
             ),
@@ -93,10 +98,7 @@ Future<void> showRemoteShortcuts(BuildContext context) => showScopedDialog<void>
                       ('Touchpad', 'Move the pointer, tap to click, two fingers scroll'),
                       ('Bar on the right of the touchpad', 'Scroll like a scroll bar'),
                     ]),
-                    section('Free on plex.tv', [
-                      ('Play/Pause', 'Pause and resume'),
-                      ('Back', 'Close playback'),
-                    ]),
+                    section('Free on plex.tv', [('Play/Pause', 'Pause and resume'), ('Back', 'Close playback')]),
                   ],
           ),
         ),

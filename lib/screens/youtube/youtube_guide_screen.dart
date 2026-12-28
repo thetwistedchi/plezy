@@ -52,10 +52,14 @@ class YouTubeGuideScreen extends StatelessWidget {
         icon: Symbols.tv_rounded,
         title: _t('Sign in with a code (your YouTube account)', 'Mit Code anmelden (dein YouTube-Konto)'),
         steps: [
-          _t('Open YouTube settings › Sign in with a code › Show code.',
-              'Öffne die YouTube-Einstellungen › Mit Code anmelden › Code anzeigen.'),
-          _t('On your phone or PC, open the address shown and enter the code.',
-              'Öffne am Handy oder PC die angezeigte Adresse und gib den Code ein.'),
+          _t(
+            'Open YouTube settings › Sign in with a code › Show code.',
+            'Öffne die YouTube-Einstellungen › Mit Code anmelden › Code anzeigen.',
+          ),
+          _t(
+            'On your phone or PC, open the address shown and enter the code.',
+            'Öffne am Handy oder PC die angezeigte Adresse und gib den Code ein.',
+          ),
           _t(
             'Your subscriptions join the feed, and Watch later, History, your playlists, Recommended, likes and '
                 'subscribing work. With "Add watched videos to my YouTube history" on, videos watched here go into your history.',
@@ -74,12 +78,18 @@ class YouTubeGuideScreen extends StatelessWidget {
         title: _t('Import subscriptions with Google Takeout', 'Abos mit Google Takeout importieren'),
         steps: [
           _t('Open takeout.google.com and sign in.', 'Öffne takeout.google.com und melde dich an.'),
-          _t('Click "Deselect all", then tick only "YouTube and YouTube Music".',
-              'Klicke „Auswahl aufheben“ und hake nur „YouTube und YouTube Music“ an.'),
-          _t('Click "All YouTube data included", keep only "subscriptions" and confirm.',
-              'Klicke „Alle YouTube-Daten ausgewählt“, lass nur „Abos“ an und bestätige.'),
-          _t('Create the export and download the zip file when Google emails you.',
-              'Erstelle den Export und lade die ZIP-Datei herunter, sobald Google dir eine Mail schickt.'),
+          _t(
+            'Click "Deselect all", then tick only "YouTube and YouTube Music".',
+            'Klicke „Auswahl aufheben“ und hake nur „YouTube und YouTube Music“ an.',
+          ),
+          _t(
+            'Click "All YouTube data included", keep only "subscriptions" and confirm.',
+            'Klicke „Alle YouTube-Daten ausgewählt“, lass nur „Abos“ an und bestätige.',
+          ),
+          _t(
+            'Create the export and download the zip file when Google emails you.',
+            'Erstelle den Export und lade die ZIP-Datei herunter, sobald Google dir eine Mail schickt.',
+          ),
           _t(
             'Unzip it. In YouTube › Channels click "Import from Google Takeout" and pick '
                 'Takeout/YouTube and YouTube Music/subscriptions/subscriptions.csv.',
@@ -93,10 +103,14 @@ class YouTubeGuideScreen extends StatelessWidget {
         icon: Symbols.workspace_premium_rounded,
         title: _t('YouTube Premium (no ads)', 'YouTube Premium (ohne Werbung)'),
         steps: [
-          _t('Open YouTube settings › Player sign-in › Sign in to YouTube.',
-              'Öffne die YouTube-Einstellungen › Player-Anmeldung › Bei YouTube anmelden.'),
-          _t('Sign in with your Premium account and click Done.',
-              'Melde dich mit deinem Premium-Konto an und klicke Fertig.'),
+          _t(
+            'Open YouTube settings › Player sign-in › Sign in to YouTube.',
+            'Öffne die YouTube-Einstellungen › Player-Anmeldung › Bei YouTube anmelden.',
+          ),
+          _t(
+            'Sign in with your Premium account and click Done.',
+            'Melde dich mit deinem Premium-Konto an und klicke Fertig.',
+          ),
           _t(
             'The player now plays without ads (Windows). Bell channels can be imported from there too.',
             'Der Player spielt jetzt ohne Werbung (Windows). Von dort lassen sich auch Glocken-Kanäle übernehmen.',
@@ -113,10 +127,14 @@ class YouTubeGuideScreen extends StatelessWidget {
               'eigenes, kostenloses Google-Cloud-Projekt:',
         ),
         steps: [
-          _t('Open console.cloud.google.com and create a new project.',
-              'Öffne console.cloud.google.com und lege ein neues Projekt an.'),
-          _t('APIs & Services › Library: enable "YouTube Data API v3".',
-              'APIs & Dienste › Bibliothek: „YouTube Data API v3“ aktivieren.'),
+          _t(
+            'Open console.cloud.google.com and create a new project.',
+            'Öffne console.cloud.google.com und lege ein neues Projekt an.',
+          ),
+          _t(
+            'APIs & Services › Library: enable "YouTube Data API v3".',
+            'APIs & Dienste › Bibliothek: „YouTube Data API v3“ aktivieren.',
+          ),
           _t(
             'Google Auth Platform › Branding: enter an app name and your email. Leave the logo empty.',
             'Google Auth Platform › Branding: App-Namen und deine E-Mail eintragen. Kein Logo hochladen.',
@@ -171,22 +189,31 @@ class YouTubeGuideScreen extends StatelessWidget {
             'New videos from favourite channels show a Windows notification while the app is running.',
             'Neue Videos von Lieblingskanälen zeigen eine Windows-Benachrichtigung, solange die App läuft.',
           ),
-          _t('Undo hiding in YouTube settings › Hidden and favourites.',
-              'Ausblenden rückgängig machen unter YouTube-Einstellungen › Ausgeblendet und Favoriten.'),
+          _t(
+            'Undo hiding in YouTube settings › Hidden and favourites.',
+            'Ausblenden rückgängig machen unter YouTube-Einstellungen › Ausgeblendet und Favoriten.',
+          ),
         ],
       ),
       _Section(
         icon: Symbols.keyboard_rounded,
         title: _t('Player shortcuts', 'Player-Tastenkürzel'),
         steps: [
-          _t('Space or K: play / pause · click the video: play / pause',
-              'Leertaste oder K: Play/Pause · Klick aufs Video: Play/Pause'),
+          _t(
+            'Space or K: play / pause · click the video: play / pause',
+            'Leertaste oder K: Play/Pause · Klick aufs Video: Play/Pause',
+          ),
           _t('J / L or ← / →: 10 seconds back / forward', 'J / L oder ← / →: 10 Sekunden zurück / vor'),
           _t('↑ / ↓: volume · M: mute', '↑ / ↓: Lautstärke · M: stumm'),
           if (PlatformDetector.isDesktopOS())
-            _t('F or double-click: fullscreen · Esc: leave fullscreen / player',
-                'F oder Doppelklick: Vollbild · Esc: Vollbild / Player verlassen'),
-          _t('C: comments · N / Shift+N: next / previous video', 'C: Kommentare · N / Umschalt+N: nächstes / vorheriges Video'),
+            _t(
+              'F or double-click: fullscreen · Esc: leave fullscreen / player',
+              'F oder Doppelklick: Vollbild · Esc: Vollbild / Player verlassen',
+            ),
+          _t(
+            'C: comments · N / Shift+N: next / previous video',
+            'C: Kommentare · N / Umschalt+N: nächstes / vorheriges Video',
+          ),
           _t('0–9: jump to 0–90 % · < / >: slower / faster', '0–9: zu 0–90 % springen · < / >: langsamer / schneller'),
           _t(', / . while paused: one frame back / forward', ', / . bei Pause: ein Bild zurück / vor'),
         ],
@@ -270,7 +297,10 @@ class _SectionCard extends StatelessWidget {
                     width: 24,
                     height: 24,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: accent)),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: accent),
+                    ),
                     child: Text(
                       '${i + 1}',
                       style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w700),

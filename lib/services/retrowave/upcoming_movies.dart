@@ -134,8 +134,7 @@ class UpcomingMovies {
     return id;
   }
 
-  bool reminds(UpcomingMovie m) =>
-      SettingsService.instance.read(SettingsService.upcomingMovieReminders).contains(m.id);
+  bool reminds(UpcomingMovie m) => SettingsService.instance.read(SettingsService.upcomingMovieReminders).contains(m.id);
 
   Future<void> setReminder(UpcomingMovie m, bool on) async {
     final list = SettingsService.instance.read(SettingsService.upcomingMovieReminders).where((id) => id != m.id);
@@ -252,8 +251,7 @@ class UpcomingMovies {
       // Trakt takes at most 33 days per request.
       for (var offset = 0; offset < _windowDays; offset += 30) {
         final start = today.add(Duration(days: offset));
-        final date =
-            '${start.year}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}';
+        final date = '${start.year}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}';
         final res = await http
             .get(
               Uri.parse('${TraktConstants.apiBase}/calendars/all/${release.path}/$date/30?extended=full,images'),

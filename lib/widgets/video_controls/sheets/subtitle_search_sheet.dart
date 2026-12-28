@@ -111,7 +111,9 @@ class _SubtitleSearchSheetState extends State<SubtitleSearchSheet> with Controll
         // Fork: Jellyfin and Emby search through their subtitle providers.
         final jellyfin = context.tryGetMediaClientForServer(ServerId(widget.serverId));
         if (jellyfin is JellyfinClient) {
-          final code3 = LanguageCodes.getVariations(_languageCode).firstWhere((c) => c.length == 3, orElse: () => _languageCode);
+          final code3 = LanguageCodes.getVariations(
+            _languageCode,
+          ).firstWhere((c) => c.length == 3, orElse: () => _languageCode);
           final raw = await jellyfin.searchRemoteSubtitles(widget.ratingKey, code3);
           if (!mounted || generation != _searchGeneration) return;
           setState(() {

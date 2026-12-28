@@ -327,7 +327,9 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform}) {
     dividerColor: c.outline,
     scaffoldBackgroundColor: c.bg,
     pageTransitionsTheme: c == MonoPalette.retrowave
-        ? PageTransitionsTheme(builders: {for (final p in TargetPlatform.values) p: const BackdropPageTransitionsBuilder()})
+        ? PageTransitionsTheme(
+            builders: {for (final p in TargetPlatform.values) p: const BackdropPageTransitionsBuilder()},
+          )
         : null,
     appBarTheme: AppBarTheme(
       backgroundColor: c.bg,
@@ -448,7 +450,8 @@ ThemeData _buildMonoTheme(MonoPalette c, {required TargetPlatform platform}) {
         accent: c.accent,
       ),
       if (c == MonoPalette.retrowave) PlayerStyle.retrowave,
-      if (c == MonoPalette.retrowave) const PageBackdropStyle(color: RetroColors.night, gradient: retroBackdropGradient),
+      if (c == MonoPalette.retrowave)
+        const PageBackdropStyle(color: RetroColors.night, gradient: retroBackdropGradient),
     ],
   );
 }
@@ -538,4 +541,3 @@ final ChipThemeData _retroChipTheme = ChipThemeData(
   shape: const StadiumBorder(),
   showCheckmark: true,
 );
-

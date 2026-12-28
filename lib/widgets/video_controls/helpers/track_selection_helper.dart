@@ -109,10 +109,7 @@ class TrackSelectionHelper {
           ? null
           : Text(
               secondaryLabel,
-              style: TextStyle(
-                color: onSurface.withValues(alpha: isSelected ? 0.85 : 0.7),
-                fontSize: 12,
-              ),
+              style: TextStyle(color: onSurface.withValues(alpha: isSelected ? 0.85 : 0.7), fontSize: 12),
               maxLines: 1,
               overflow: .ellipsis,
             ),

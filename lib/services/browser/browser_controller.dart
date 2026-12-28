@@ -305,8 +305,13 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
       _cutoutsQueued = false;
       unawaited(
         _native.setCutouts([
-          for (final (r, radius) in _cutouts.values)
-            ...[r.left.floor(), r.top.floor(), r.right.ceil(), r.bottom.ceil(), radius.round()],
+          for (final (r, radius) in _cutouts.values) ...[
+            r.left.floor(),
+            r.top.floor(),
+            r.right.ceil(),
+            r.bottom.ceil(),
+            radius.round(),
+          ],
         ]),
       );
     });
@@ -395,7 +400,9 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setShown(bool shown) async {
     if (_shown == shown) return;
     _shown = shown;
-    appLogger.d('Browser: ${shown ? 'shown' : 'hidden'} (${tabs.length} tabs, ${tabs.where((t) => t.live).length} running)');
+    appLogger.d(
+      'Browser: ${shown ? 'shown' : 'hidden'} (${tabs.length} tabs, ${tabs.where((t) => t.live).length} running)',
+    );
     if (shown) {
       _hiddenSince = null;
       _release?.cancel();
@@ -755,8 +762,7 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get hasActiveDownloads => downloads.any((d) => d.active);
 
-  Future<void> cancelDownload(int id) =>
-      id < 0 ? VideoDownloader.instance.cancel(id) : _native.cancelDownload(id);
+  Future<void> cancelDownload(int id) => id < 0 ? VideoDownloader.instance.cancel(id) : _native.cancelDownload(id);
   Future<void> pauseDownload(int id) => id < 0 ? VideoDownloader.instance.pause(id) : _native.pauseDownload(id);
   Future<void> resumeDownload(int id) => id < 0 ? VideoDownloader.instance.resume(id) : _native.resumeDownload(id);
 
@@ -1128,10 +1134,12 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
                 ..suspended = false
                 ..loading = false;
             }
-            unawaited(_native.dispose().then((_) async {
-              final shown = active;
-              if (_shown && shown != null) await _show(shown);
-            }));
+            unawaited(
+              _native.dispose().then((_) async {
+                final shown = active;
+                if (_shown && shown != null) await _show(shown);
+              }),
+            );
           // A frame (often an ad), the GPU or a helper process: Chromium
           // restarts these itself and the page keeps working.
           default:

@@ -76,9 +76,7 @@ class YouTubeRecommended extends ChangeNotifier {
 
   List<YouTubeVideo> _pick(DateTime? since) {
     final settings = YouTubeSettings.instance;
-    final subscribedNames = <String>{
-      for (final c in YouTubeChannels.instance.channels) c.title.toLowerCase(),
-    };
+    final subscribedNames = <String>{for (final c in YouTubeChannels.instance.channels) c.title.toLowerCase()};
     final subscribed = <String>{
       ...YouTubeChannels.instance.ids,
       for (final v in YouTubeService.instance.videos) v.channelId,
@@ -97,7 +95,8 @@ class YouTubeRecommended extends ChangeNotifier {
       if (since != null && v.publishedAt.isBefore(since)) continue;
       // Fork: the TV tiles don't always carry the channel id; the name
       // tells too.
-      final isSubscribed = subscribed.contains(v.channelId) ||
+      final isSubscribed =
+          subscribed.contains(v.channelId) ||
           (v.channelTitle.isNotEmpty && subscribedNames.contains(v.channelTitle.toLowerCase()));
       (isSubscribed ? fromSubscribed : others).add(v);
     }
@@ -105,7 +104,8 @@ class YouTubeRecommended extends ChangeNotifier {
     // Fork: the next video of a playlist being watched leads the row until
     // it is hidden ("Not interested") or watched.
     final next = _upNext;
-    final upNext = next != null &&
+    final upNext =
+        next != null &&
             !settings.isHidden(next.id) &&
             !settings.isMuted(next.channelId, next.channelTitle) &&
             (settings.progressOf(next.id)?.position ?? 0) < 30 &&

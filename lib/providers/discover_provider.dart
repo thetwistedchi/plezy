@@ -430,8 +430,11 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
 
   /// Fetches every server separately and returns what arrived within
   /// [_firstPaintBudget] (or the first server to answer, if none did).
-  Future<({OnDeckAggregationResult onDeck, HubAggregationResult hubs, List<_LateServerFetch> late})>
-  _fetchWithinBudget(DataAggregationService aggregation, List<String> serverIds, bool useGlobalHubs) async {
+  Future<({OnDeckAggregationResult onDeck, HubAggregationResult hubs, List<_LateServerFetch> late})> _fetchWithinBudget(
+    DataAggregationService aggregation,
+    List<String> serverIds,
+    bool useGlobalHubs,
+  ) async {
     final fetches = [
       for (final id in serverIds)
         _LateServerFetch(
@@ -459,13 +462,22 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     for (final fetch in fetches) {
       unawaited(fetch.done.then((_) => finished.add(fetch.serverId)));
     }
-    await Future.any([Future.wait([for (final f in fetches) f.done]), Future<void>.delayed(_firstPaintBudget)]);
+    await Future.any([
+      Future.wait([for (final f in fetches) f.done]),
+      Future<void>.delayed(_firstPaintBudget),
+    ]);
     if (finished.isEmpty) await Future.any([for (final f in fetches) f.done]);
     // Let the completion callbacks above run.
     await null;
 
-    final fast = [for (final f in fetches) if (finished.contains(f.serverId)) f];
-    final late = [for (final f in fetches) if (!finished.contains(f.serverId)) f];
+    final fast = [
+      for (final f in fetches)
+        if (finished.contains(f.serverId)) f,
+    ];
+    final late = [
+      for (final f in fetches)
+        if (!finished.contains(f.serverId)) f,
+    ];
     if (late.isNotEmpty) {
       appLogger.i('DiscoverProvider: showing Home without slow servers ${late.map((f) => f.serverId).toList()}');
     }
@@ -481,8 +493,14 @@ class DiscoverProvider extends ChangeNotifier with DisposableChangeNotifierMixin
       limit: _continueWatchingProbeLimit,
     );
     // A server whose leg errored outright counts as failed.
-    final erroredOnDeck = {for (var i = 0; i < fast.length; i++) if (results[i].onDeck == null) fast[i].serverId};
-    final erroredHubs = {for (var i = 0; i < fast.length; i++) if (results[i].hubs == null) fast[i].serverId};
+    final erroredOnDeck = {
+      for (var i = 0; i < fast.length; i++)
+        if (results[i].onDeck == null) fast[i].serverId,
+    };
+    final erroredHubs = {
+      for (var i = 0; i < fast.length; i++)
+        if (results[i].hubs == null) fast[i].serverId,
+    };
     return (
       onDeck: (
         items: merged.items,

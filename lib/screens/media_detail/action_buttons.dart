@@ -278,7 +278,9 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     // (mini player, queue); the server's own trailer is the fallback.
     // Android TV: the trailer opens in the device's YouTube app.
     final youTubeTrailers =
-        (YouTubeWebView.isSupported || Platform.isAndroid) && !widget.isOffline && (metadata.isMovie || metadata.isShow);
+        (YouTubeWebView.isSupported || Platform.isAndroid) &&
+        !widget.isOffline &&
+        (metadata.isMovie || metadata.isShow);
     final VoidCallback? onPlayTrailer = youTubeTrailers
         ? () => unawaited(_playYouTubeTrailer(context, metadata, primaryTrailer))
         : primaryTrailer == null
@@ -630,7 +632,8 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       var width = estimatedPlayWidth;
       for (var i = 1; i < actions.length; i++) {
         final actionWidth = identical(actions[i], versionAction) || identical(actions[i], restartAction)
-            ? versionSegmentWidth : actionSize;
+            ? versionSegmentWidth
+            : actionSize;
         width += (actions[i].spacingBefore ?? gap) + actionWidth;
       }
       return width;
@@ -643,7 +646,14 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         return compact;
       }
 
-      final medium = <FocusableAction>[playAction, ?restartAction, ?versionAction, ?downloadAction, watchedAction, ?moreActionsAction];
+      final medium = <FocusableAction>[
+        playAction,
+        ?restartAction,
+        ?versionAction,
+        ?downloadAction,
+        watchedAction,
+        ?moreActionsAction,
+      ];
       if (!maxWidth.isFinite || estimatedRowWidth(medium) <= maxWidth) return medium;
 
       final compact = <FocusableAction>[playAction, ?restartAction, ?versionAction, watchedAction, ?moreActionsAction];
@@ -683,7 +693,10 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         // Fork: on TV the series skip button gives way first when the row
         // would reach past the hero column (the ⋮ menu still has it).
         final tvActions = isTv && maxWidth.isFinite && estimatedRowWidth(allActions) > maxWidth
-            ? [for (final a in allActions) if (!identical(a, seriesSkipAction)) a]
+            ? [
+                for (final a in allActions)
+                  if (!identical(a, seriesSkipAction)) a,
+              ]
             : allActions;
         final actions = isTv || !maxWidth.isFinite || estimatedRowWidth(allActions) <= maxWidth
             ? tvActions
@@ -840,7 +853,11 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     final ids = _externalIds;
     final imdb = ids?.imdb;
     final tmdb = ids?.tmdb;
-    final tmdbKind = metadata.isMovie ? 'movie' : metadata.isShow ? 'tv' : null;
+    final tmdbKind = metadata.isMovie
+        ? 'movie'
+        : metadata.isShow
+        ? 'tv'
+        : null;
     return [
       if (title.isNotEmpty)
         MediaMenuExtraEntry(
@@ -1158,7 +1175,9 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       return _DownloadButtonSpec(
         icon: AppIcon(isEnabled ? Symbols.sync_rounded : Symbols.sync_disabled_rounded, fill: 1),
         tooltip: tooltip,
-        foregroundColor: isEnabled ? RetroColors.pick(context, retro: RetroColors.cyan, other: Colors.teal) : Colors.grey,
+        foregroundColor: isEnabled
+            ? RetroColors.pick(context, retro: RetroColors.cyan, other: Colors.teal)
+            : Colors.grey,
       );
     }
 
@@ -1193,4 +1212,3 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     );
   }
 }
-

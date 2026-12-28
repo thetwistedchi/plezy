@@ -249,9 +249,10 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
   // Starts and stops run one after the other (a quick on, off, on).
   Future<void> _ops = Future<void>.value();
 
-  Future<void> _serial(Future<void> Function() op) => _ops = _ops.then((_) => op()).catchError((Object e, StackTrace st) {
-    appLogger.w('YouTube cast: start or stop failed', error: e, stackTrace: st);
-  });
+  Future<void> _serial(Future<void> Function() op) =>
+      _ops = _ops.then((_) => op()).catchError((Object e, StackTrace st) {
+        appLogger.w('YouTube cast: start or stop failed', error: e, stackTrace: st);
+      });
 
   Future<void> start() => _serial(_start);
 
@@ -443,7 +444,9 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
         if (rate != null && rate >= 0.25 && rate <= 4) YouTubePlayerScreen.castRate(rate);
       case 'setAutoplayMode':
         // Not offered: the phone is told so.
-        _send([const LoungeOutgoing('onAutoplayModeChanged', {'autoplayMode': 'UNSUPPORTED'})]);
+        _send([
+          const LoungeOutgoing('onAutoplayModeChanged', {'autoplayMode': 'UNSUPPORTED'}),
+        ]);
       case 'dpadCommand':
         unawaited(_dpad(m.text('key')));
       case 'getDiscoveryDeviceId':
@@ -458,9 +461,14 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
       case 'getSubtitlesTrack' || 'setSubtitlesTrack':
         // Subtitles aren't switched from the phone: it is told there are none.
         final id = YouTubePlayerScreen.castState()?.videoId;
-        if (id != null) _send([LoungeOutgoing('onSubtitlesTrackChanged', {'videoId': id})]);
+        if (id != null)
+          _send([
+            LoungeOutgoing('onSubtitlesTrackChanged', {'videoId': id}),
+          ]);
       case 'getPartyGamesMode':
-        _send([const LoungeOutgoing('onPartyGamesModeChanged', {'isActive': 'false'})]);
+        _send([
+          const LoungeOutgoing('onPartyGamesModeChanged', {'isActive': 'false'}),
+        ]);
       case 'onUserActivity' || 'playlistModified' || 'onAdStateChange' || 'skipAd' || 'onSetDiscoveryDeviceId':
         break;
       default:
@@ -498,8 +506,14 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
   void _setRemotes(List<CastRemote> remotes) {
     final before = {for (final r in _remotes) r.id};
     final after = {for (final r in remotes) r.id};
-    final joined = [for (final r in remotes) if (!before.contains(r.id)) r];
-    final left = [for (final r in _remotes) if (!after.contains(r.id)) r];
+    final joined = [
+      for (final r in remotes)
+        if (!before.contains(r.id)) r,
+    ];
+    final left = [
+      for (final r in _remotes)
+        if (!after.contains(r.id)) r,
+    ];
     _remotes = List.unmodifiable(remotes);
     for (final r in joined) {
       appLogger.i('YouTube cast: ${r.label} connected (account ${r.identity ?? 'unknown'})');
@@ -595,7 +609,11 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
     var queue = [for (final id in ids) _video(id)];
     if (!YouTubePlayerScreen.castSetQueue(queue, index: index)) {
       // Not in the phone's queue: it stays first, the phone's videos after it.
-      queue = [_video(state.videoId), for (final id in ids) if (id != state.videoId) _video(id)];
+      queue = [
+        _video(state.videoId),
+        for (final id in ids)
+          if (id != state.videoId) _video(id),
+      ];
       YouTubePlayerScreen.castSetQueue(queue, index: 0);
     }
     unawaited(_fillTitles(queue, queue.indexWhere((v) => v.id == state.videoId)));
@@ -818,9 +836,11 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
       _lastState = s.state;
       _lastStateSent = now;
     } else {
-      final expected = _lastPosition + (_lastState == 1 ? now.difference(_lastPositionAt).inMilliseconds / 1000 * s.rate : 0);
+      final expected =
+          _lastPosition + (_lastState == 1 ? now.difference(_lastPositionAt).inMilliseconds / 1000 * s.rate : 0);
       final jumped = (s.position - expected).abs() > 3;
-      final heartbeat = s.state == 1 && _remotes.isNotEmpty && now.difference(_lastStateSent) > const Duration(seconds: 20);
+      final heartbeat =
+          s.state == 1 && _remotes.isNotEmpty && now.difference(_lastStateSent) > const Duration(seconds: 20);
       if (s.state != _lastState || jumped || heartbeat) {
         out.add(_stateChange(s));
         _lastState = s.state;

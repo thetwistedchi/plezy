@@ -151,7 +151,8 @@ class KidsLibrary {
       genres != null && genres.any((g) => _adultGenre.hasMatch(g.toLowerCase()));
 
   /// Key of a title across servers (kind, title, year).
-  static String keyOf(MediaItem item) => '${item.kind.id}:${(item.title ?? '').trim().toLowerCase()}:${item.year ?? ''}';
+  static String keyOf(MediaItem item) =>
+      '${item.kind.id}:${(item.title ?? '').trim().toLowerCase()}:${item.year ?? ''}';
 
   /// Titles left out by hand ("Hide from Kids"), by [keyOf].
   Set<String> get hidden => SettingsService.instance.read(SettingsService.kidsHidden).toSet();
@@ -168,7 +169,10 @@ class KidsLibrary {
     await SettingsService.instance.write(SettingsService.kidsHidden, {...hidden, key}.toList());
     final list = items.value;
     if (list == null) return;
-    final next = [for (final i in list) if (keyOf(i) != key) i];
+    final next = [
+      for (final i in list)
+        if (keyOf(i) != key) i,
+    ];
     items.value = next;
     unawaited(_store(next));
   }

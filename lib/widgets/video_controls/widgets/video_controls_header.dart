@@ -144,11 +144,7 @@ class VideoControlsHeader extends StatelessWidget {
                   ),
                 ),
               if (duration != null)
-                Text(
-                  episodeParts.isEmpty ? duration : ' · $duration',
-                  style: secondStyle,
-                  maxLines: 1,
-                ),
+                Text(episodeParts.isEmpty ? duration : ' · $duration', style: secondStyle, maxLines: 1),
             ],
           ),
       ],

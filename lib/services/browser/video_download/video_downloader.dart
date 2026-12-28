@@ -85,12 +85,7 @@ class VideoDownloader {
   static Map<String, String> headersFor(String? referer) {
     final ref = referer == null ? null : Uri.tryParse(referer);
     final web = ref != null && (ref.isScheme('http') || ref.isScheme('https'));
-    return {
-      'User-Agent': _userAgent,
-      'Accept': '*/*',
-      if (web) 'Referer': referer!,
-      if (web) 'Origin': ref.origin,
-    };
+    return {'User-Agent': _userAgent, 'Accept': '*/*', if (web) 'Referer': referer!, if (web) 'Origin': ref.origin};
   }
 
   static bool _pathEnds(String url, String ext) => Uri.tryParse(url)?.path.toLowerCase().endsWith(ext) ?? false;
@@ -269,7 +264,12 @@ class VideoDownloader {
           ],
           subtitles: [
             for (final (i, r) in subtitleRenditions.indexed)
-              SubtitleChoice(label: _trackLabel(r.name, r.language, i), track: TrackRef.hls(r.uri), language: r.language, forced: r.forced),
+              SubtitleChoice(
+                label: _trackLabel(r.name, r.language, i),
+                track: TrackRef.hls(r.uri),
+                language: r.language,
+                forced: r.forced,
+              ),
           ],
           headers: headers,
           title: title,
@@ -381,13 +381,25 @@ class VideoDownloader {
     String part(String what) => '${dir.path}${Platform.pathSeparator}$stamp.$what.part';
     final needsJoin = selection.audio != null || video.extension == 'ts';
     final ext = needsJoin ? 'mp4' : video.extension;
-    final name = cleanVideoFileName(video.title, selection.video.label, ext, host: Uri.tryParse(video.headers['Referer'] ?? '')?.host);
+    final name = cleanVideoFileName(
+      video.title,
+      selection.video.label,
+      ext,
+      host: Uri.tryParse(video.headers['Referer'] ?? '')?.host,
+    );
     final jobs = [
       _Job(kind: _JobKind.video, track: selection.video.track, path: part('v'), extension: video.extension),
       if (selection.audio case final audio?)
         _Job(kind: _JobKind.audio, track: audio.track, path: part('a'), extension: 'm4a', language: audio.language),
       for (final (i, s) in selection.subtitles.indexed)
-        _Job(kind: _JobKind.subtitle, track: s.track, path: part('s$i'), extension: 'vtt', language: s.language, forced: s.forced),
+        _Job(
+          kind: _JobKind.subtitle,
+          track: s.track,
+          path: part('s$i'),
+          extension: 'vtt',
+          language: s.language,
+          forced: s.forced,
+        ),
     ];
     final estimate = (selection.video.estimatedBytes ?? 0) + (selection.audio?.estimatedBytes ?? 0);
     final download = BrowserDownload(
@@ -539,7 +551,12 @@ class VideoDownloader {
   /// Moves the finished [main] file into place, with [extras] (subtitles,
   /// a separate sound file) next to it under the same name plus their
   /// suffix. Returns where the main file is now.
-  static Future<String> _finish(File main, String name, String mime, List<({File file, String suffix, String mime})> extras) async {
+  static Future<String> _finish(
+    File main,
+    String name,
+    String mime,
+    List<({File file, String suffix, String mime})> extras,
+  ) async {
     if (Platform.isAndroid) {
       return BrowserNative.instance.saveVideo(
         main.path,
@@ -549,7 +566,9 @@ class VideoDownloader {
       );
     }
     final folder = BrowserSettings.instance.downloadFolder;
-    final dir = folder.isNotEmpty ? Directory(folder) : (await getDownloadsDirectory()) ?? await getTemporaryDirectory();
+    final dir = folder.isNotEmpty
+        ? Directory(folder)
+        : (await getDownloadsDirectory()) ?? await getTemporaryDirectory();
     if (!await dir.exists()) await dir.create(recursive: true);
     final dot = name.lastIndexOf('.');
     final base = dot < 0 ? name : name.substring(0, dot);
@@ -557,7 +576,11 @@ class VideoDownloader {
     String at(String file) => '${dir.path}${Platform.pathSeparator}$file';
     // One free name for the video and everything next to it.
     var chosen = base;
-    for (var n = 2; await File(at('$chosen$ext')).exists() || await _anyExists([for (final e in extras) at('$chosen${e.suffix}')]); n++) {
+    for (
+      var n = 2;
+      await File(at('$chosen$ext')).exists() || await _anyExists([for (final e in extras) at('$chosen${e.suffix}')]);
+      n++
+    ) {
       chosen = '$base ($n)';
     }
     final target = at('$chosen$ext');
@@ -610,6 +633,7 @@ String cleanVideoFileName(String title, String label, String ext, {String? host}
       final p = letters(part);
       return p.length >= 3 && p.length <= site.length + 12 && (p.contains(site) || site.contains(p));
     }
+
     if (parts.length > 1 && isSite(parts.last)) parts.removeLast();
     if (parts.length > 1 && isSite(parts.first)) parts.removeAt(0);
     base = parts.join(' - ').trim();
@@ -764,7 +788,13 @@ class _Task {
     }
     if (jobs.isEmpty) return null;
     final download =
-        BrowserDownload(id, url: m['url'] as String? ?? '', path: path, name: m['name'] as String?, mime: m['mime'] as String?)
+        BrowserDownload(
+            id,
+            url: m['url'] as String? ?? '',
+            path: path,
+            name: m['name'] as String?,
+            mime: m['mime'] as String?,
+          )
           ..total = (m['total'] as int?) ?? 0
           ..received = (m['received'] as int?) ?? 0
           ..fraction = (m['fraction'] as num?)?.toDouble()
@@ -910,7 +940,8 @@ class _Task {
       '-o', '$base.%(ext)s',
       if (job.extension != 'm4a') ...['--merge-output-format', 'mp4'],
       if (ffmpeg != null) ...['--ffmpeg-location', ffmpeg],
-      '--progress-template', 'download:PLEZY %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s',
+      '--progress-template',
+      'download:PLEZY %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s',
     ];
     final process = _process = await Process.start(ytdlp, args);
     // Picture and sound come one after the other; each restarts at 0.
@@ -921,7 +952,8 @@ class _Task {
       if (!line.startsWith('PLEZY ')) return;
       final parts = line.split(' ');
       final done = int.tryParse(parts.elementAtOrNull(1) ?? '') ?? 0;
-      final total = int.tryParse(parts.elementAtOrNull(2) ?? '') ?? double.tryParse(parts.elementAtOrNull(3) ?? '')?.round() ?? 0;
+      final total =
+          int.tryParse(parts.elementAtOrNull(2) ?? '') ?? double.tryParse(parts.elementAtOrNull(3) ?? '')?.round() ?? 0;
       if (total <= 0) return;
       final f = (done / total).clamp(0.0, 1.0);
       if (f + 0.2 < lastFraction) stage++;
@@ -1016,7 +1048,11 @@ class _Task {
         if (audio != null) await audio.file.delete().catchError((_) => audio.file);
       } else if (audio != null) {
         // Couldn't join: the sound is saved next to the picture.
-        extras.add((file: audio.file, suffix: '.audio.${audio.extension}', mime: VideoDownloader._mimeFor(audio.extension)));
+        extras.add((
+          file: audio.file,
+          suffix: '.audio.${audio.extension}',
+          mime: VideoDownloader._mimeFor(audio.extension),
+        ));
       }
     }
     name = '$base.$mainExt';
@@ -1111,7 +1147,10 @@ class _Task {
     final keyBytes = _keys[key.uri!] ??= await _get(client, key.uri!);
     final iv = key.iv ?? (Uint8List(16)..buffer.asByteData().setUint64(8, s.sequence));
     final aes = AesCbc.with128bits(macAlgorithm: MacAlgorithm.empty);
-    final clear = await aes.decrypt(SecretBox(data, nonce: iv, mac: Mac.empty), secretKey: SecretKey(keyBytes));
+    final clear = await aes.decrypt(
+      SecretBox(data, nonce: iv, mac: Mac.empty),
+      secretKey: SecretKey(keyBytes),
+    );
     return Uint8List.fromList(clear);
   }
 
@@ -1123,7 +1162,8 @@ class _Task {
       final mpd = DashManifest.parse(text, at);
       final rep = mpd?.byId(job.track.representation ?? '');
       if (rep == null) throw const HttpException('Stream no longer in the manifest');
-      if (job.kind != _JobKind.subtitle) job.extension = rep.extension == 'webm' ? 'webm' : (job.kind == _JobKind.audio ? 'm4a' : 'mp4');
+      if (job.kind != _JobKind.subtitle)
+        job.extension = rep.extension == 'webm' ? 'webm' : (job.kind == _JobKind.audio ? 'm4a' : 'mp4');
       return rep.segments();
     }
     final parsed = HlsPlaylist.parse(text, at);

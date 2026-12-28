@@ -767,7 +767,8 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
           _LibraryServerHeaderRow(
             section: section,
             serverId: serverKey,
-            serverName: bucket.firstWhere((l) => l.serverName != null, orElse: () => bucket.first).serverName ?? serverKey,
+            serverName:
+                bucket.firstWhere((l) => l.serverName != null, orElse: () => bucket.first).serverName ?? serverKey,
           ),
         );
       }
@@ -1179,9 +1180,9 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                         label: RetroStrings.watchStats,
                                         isSelected: false,
                                         onTap: () => unawaited(
-                                          Navigator.of(context).push(
-                                            MaterialPageRoute<void>(builder: (_) => const WatchStatsScreen()),
-                                          ),
+                                          Navigator.of(
+                                            context,
+                                          ).push(MaterialPageRoute<void>(builder: (_) => const WatchStatsScreen())),
                                         ),
                                         focusNode: _focusTracker.get(_kStats),
                                         isCollapsed: isCollapsed,
@@ -1495,20 +1496,9 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         case _LibraryItemRow(:final section, :final library, :final showServerName):
           final level = inServer ? 2 : 1;
           lines = [_treeRootX, if (level == 2) _treeRootX + _treeStep];
-          child = _buildLibraryItem(
-            section,
-            library,
-            t,
-            showServerName: showServerName,
-            indent: _treeStep * level,
-          );
+          child = _buildLibraryItem(section, library, t, showServerName: showServerName, indent: _treeStep * level);
       }
-      children.add(
-        CustomPaint(
-          painter: _TreeLinesPainter(lines, lineColors),
-          child: child,
-        ),
-      );
+      children.add(CustomPaint(painter: _TreeLinesPainter(lines, lineColors), child: child));
     }
     return Column(crossAxisAlignment: .start, children: children);
   }
@@ -1530,9 +1520,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
       icon: Symbols.dns_rounded,
       iconSize: 22,
       // Fork: a little larger than the library icons, dimmed like them.
-      leading: backend == null
-          ? null
-          : BackendBadge(backend: backend, size: 22, color: t.textMuted, retroOpacity: 0.7),
+      leading: backend == null ? null : BackendBadge(backend: backend, size: 22, color: t.textMuted, retroOpacity: 0.7),
       label: serverName,
       labelStyle: TextStyle(fontSize: 11, fontWeight: .w600, letterSpacing: 0.4, color: t.textMuted),
       verticalPadding: 6,
@@ -1692,7 +1680,6 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     );
   }
 }
-
 
 /// Fork: the faint vertical lines of the libraries tree, one per level.
 class _TreeLinesPainter extends CustomPainter {

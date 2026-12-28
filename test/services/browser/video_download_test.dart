@@ -132,12 +132,18 @@ Tom &amp; Jerry
 
   group('cleanVideoFileName', () {
     test("drops the site's name and adds the quality", () {
-      expect(cleanVideoFileName('Big Buck Bunny | Vimeo', '1080p', 'mp4', host: 'player.vimeo.com'), 'Big Buck Bunny (1080p).mp4');
+      expect(
+        cleanVideoFileName('Big Buck Bunny | Vimeo', '1080p', 'mp4', host: 'player.vimeo.com'),
+        'Big Buck Bunny (1080p).mp4',
+      );
       expect(cleanVideoFileName('BBC iPlayer - Planet Earth', '', 'mp4', host: 'www.bbc.co.uk'), 'Planet Earth.mp4');
     });
 
     test('keeps parts that are not the site', () {
-      expect(cleanVideoFileName('Episode 1 - The Return', '', 'mp4', host: 'example.com'), 'Episode 1 - The Return.mp4');
+      expect(
+        cleanVideoFileName('Episode 1 - The Return', '', 'mp4', host: 'example.com'),
+        'Episode 1 - The Return.mp4',
+      );
       expect(cleanVideoFileName('(3) A/B: test', '', 'mp4'), 'A B test.mp4');
     });
   });

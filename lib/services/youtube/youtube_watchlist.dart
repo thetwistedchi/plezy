@@ -57,16 +57,16 @@ class YouTubeWatchlist extends ChangeNotifier {
     try {
       final raw = _prefs!.getString(_kKey);
       final list = raw == null ? const [] : jsonDecode(raw) as List;
-      _items = [
-        for (final e in list)
-          ?YouTubeVideo.fromJson(e as Map<String, dynamic>),
-      ];
+      _items = [for (final e in list) ?YouTubeVideo.fromJson(e as Map<String, dynamic>)];
     } catch (_) {
       _items = [];
     }
     try {
       final raw = jsonDecode(_prefs!.getString(_kPlaylists) ?? '[]');
-      _playlists = [for (final e in raw as List) if (e is Map<String, dynamic> && e['id'] is String) e];
+      _playlists = [
+        for (final e in raw as List)
+          if (e is Map<String, dynamic> && e['id'] is String) e,
+      ];
     } catch (_) {
       _playlists = [];
     }
@@ -112,8 +112,7 @@ class YouTubeWatchlist extends ChangeNotifier {
   Future<void> setOrder(List<String> ids) async {
     await load();
     final rank = {for (var i = 0; i < ids.length; i++) ids[i]: i};
-    final ordered = [..._items]
-      ..sort((a, b) => (rank[a.id] ?? ids.length).compareTo(rank[b.id] ?? ids.length));
+    final ordered = [..._items]..sort((a, b) => (rank[a.id] ?? ids.length).compareTo(rank[b.id] ?? ids.length));
     _items = ordered;
     await _save();
   }

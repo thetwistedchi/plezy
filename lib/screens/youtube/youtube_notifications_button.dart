@@ -184,10 +184,7 @@ class _YouTubeNotificationsButtonState extends State<YouTubeNotificationsButton>
               if (entries.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(
-                    YtStrings.notificationsRemoveHint,
-                    style: TextStyle(fontSize: 11, color: mono.textMuted),
-                  ),
+                  child: Text(YtStrings.notificationsRemoveHint, style: TextStyle(fontSize: 11, color: mono.textMuted)),
                 ),
             ],
           ),

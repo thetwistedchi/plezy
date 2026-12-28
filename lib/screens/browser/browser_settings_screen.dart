@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart' show FileType;
 import 'package:material_symbols_icons/symbols.dart';
 
-
 import '../../i18n/retro_strings.dart';
 import '../../services/browser/browser_bookmarks.dart';
 import '../../services/browser/browser_controller.dart';
@@ -126,209 +125,210 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
   Widget build(BuildContext context) {
     // Shown inside a browser tab (plezy://settings), so no app bar.
     return ListenableBuilder(
-        listenable: _settings,
-        builder: (context, _) {
-          if (!_settings.isLoaded) return const Center(child: CircularProgressIndicator());
-          final engine = _settings.searchEngine;
-          final newTab = _settings.newTabPage;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 20),
-                        child: Text(RetroStrings.browserSettings, style: Theme.of(context).textTheme.headlineSmall),
-                      ),
-                      _SectionTitle(RetroStrings.adblock),
-                      _Card(
-                        children: [
-                          ListTile(
-                            leading: const BrowserIcon(Symbols.shield_rounded, size: 22),
-                            title: Text(RetroStrings.filterLists),
-                            subtitle: Text(RetroStrings.adblockDescription),
-                            trailing: const BrowserIcon(Symbols.chevron_right_rounded, size: 20),
-                            onTap: () => unawaited(BrowserController.instance.openInternal(BrowserController.filtersPage)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _SectionTitle(RetroStrings.searchEngine),
-                      _Card(
-                        children: [
-                          ListTile(
-                            title: Text(RetroStrings.searchEngine),
-                            trailing: DropdownButton<BrowserSearchEngine>(
-                              value: engine,
-                              underline: const SizedBox.shrink(),
-                              items: [
-                                for (final e in BrowserSearchEngine.values)
-                                  DropdownMenuItem(
-                                    value: e,
-                                    child: Text(e == BrowserSearchEngine.custom ? RetroStrings.customSearchEngine : e.label),
+      listenable: _settings,
+      builder: (context, _) {
+        if (!_settings.isLoaded) return const Center(child: CircularProgressIndicator());
+        final engine = _settings.searchEngine;
+        final newTab = _settings.newTabPage;
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 20),
+                      child: Text(RetroStrings.browserSettings, style: Theme.of(context).textTheme.headlineSmall),
+                    ),
+                    _SectionTitle(RetroStrings.adblock),
+                    _Card(
+                      children: [
+                        ListTile(
+                          leading: const BrowserIcon(Symbols.shield_rounded, size: 22),
+                          title: Text(RetroStrings.filterLists),
+                          subtitle: Text(RetroStrings.adblockDescription),
+                          trailing: const BrowserIcon(Symbols.chevron_right_rounded, size: 20),
+                          onTap: () =>
+                              unawaited(BrowserController.instance.openInternal(BrowserController.filtersPage)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    _SectionTitle(RetroStrings.searchEngine),
+                    _Card(
+                      children: [
+                        ListTile(
+                          title: Text(RetroStrings.searchEngine),
+                          trailing: DropdownButton<BrowserSearchEngine>(
+                            value: engine,
+                            underline: const SizedBox.shrink(),
+                            items: [
+                              for (final e in BrowserSearchEngine.values)
+                                DropdownMenuItem(
+                                  value: e,
+                                  child: Text(
+                                    e == BrowserSearchEngine.custom ? RetroStrings.customSearchEngine : e.label,
                                   ),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) unawaited(_settings.update(searchEngine: v));
-                              },
-                            ),
-                          ),
-                          if (engine == BrowserSearchEngine.custom)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                              child: TextField(
-                                controller: _customSearch,
-                                decoration: InputDecoration(
-                                  hintText: 'https://example.com/search?q=%s',
-                                  helperText: RetroStrings.customSearchHint,
                                 ),
-                                onChanged: (v) => unawaited(_settings.update(customSearch: v.trim())),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _SectionTitle(RetroStrings.newTabPageSetting),
-                      _Card(
-                        children: [
-                          // Fork: bookmarks bar under the address bar.
-                          SwitchListTile(
-                            title: Text(RetroStrings.bookmarksBar),
-                            subtitle: Text(RetroStrings.bookmarksBarHint),
-                            value: _settings.bookmarksBar,
-                            onChanged: (v) => unawaited(_settings.update(bookmarksBar: v)),
-                          ),
-                          ListTile(
-                            title: Text(RetroStrings.newTabPageSetting),
-                            trailing: DropdownButton<BrowserNewTabPage>(
-                              value: newTab,
-                              underline: const SizedBox.shrink(),
-                              items: [
-                                DropdownMenuItem(value: BrowserNewTabPage.recent, child: Text(RetroStrings.newTabRecent)),
-                                DropdownMenuItem(value: BrowserNewTabPage.blank, child: Text(RetroStrings.newTabBlank)),
-                                DropdownMenuItem(value: BrowserNewTabPage.custom, child: Text(RetroStrings.newTabCustom)),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) unawaited(_settings.update(newTabPage: v));
-                              },
-                            ),
-                          ),
-                          if (newTab == BrowserNewTabPage.recent)
-                            ListTile(
-                              title: Text(RetroStrings.recentCount),
-                              trailing: DropdownButton<int>(
-                                value: _recentChoices.contains(_settings.recentCount) ? _settings.recentCount : 10,
-                                underline: const SizedBox.shrink(),
-                                items: [
-                                  for (final n in _recentChoices) DropdownMenuItem(value: n, child: Text('$n')),
-                                ],
-                                onChanged: (v) {
-                                  if (v != null) unawaited(_settings.update(recentCount: v));
-                                },
-                              ),
-                            ),
-                          SwitchListTile(
-                            title: Text(RetroStrings.keepHistory),
-                            subtitle: Text(RetroStrings.keepHistoryDescription),
-                            value: _settings.keepHistory,
-                            onChanged: (v) async {
-                              await _settings.update(keepHistory: v);
-                              await BrowserHistory.instance.persistChanged();
-                            },
-                          ),
-                          ListTile(
-                            title: Text(RetroStrings.clearHistory),
-                            subtitle: Text(RetroStrings.historyDescription),
-                            trailing: OutlinedButton(
-                              onPressed: () async {
-                                await BrowserHistory.instance.clear();
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(RetroStrings.historyCleared)),
-                                  );
-                                }
-                              },
-                              child: Text(RetroStrings.clearHistory),
-                            ),
-                          ),
-                          // Fork: bookmarks from another browser's HTML export.
-                          ListTile(
-                            title: Text(RetroStrings.importBookmarks),
-                            subtitle: Text(RetroStrings.importBookmarksDescription),
-                            trailing: OutlinedButton(
-                              onPressed: () => unawaited(_importBookmarks(context)),
-                              child: Text(RetroStrings.importAction),
-                            ),
-                          ),
-                          if (newTab == BrowserNewTabPage.custom)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                              child: TextField(
-                                controller: _customNewTab,
-                                decoration: const InputDecoration(hintText: 'https://'),
-                                onChanged: (v) => unawaited(_settings.update(customNewTab: v.trim())),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _SectionTitle(RetroStrings.browser),
-                      _Card(
-                        children: [
-                          ListTile(
-                            title: Text(RetroStrings.suspendTabs),
-                            subtitle: Text(RetroStrings.suspendDescription),
-                            trailing: DropdownButton<int>(
-                              value: _suspendChoices.contains(_settings.suspendMinutes) ? _settings.suspendMinutes : 5,
-                              underline: const SizedBox.shrink(),
-                              items: [
-                                for (final m in _suspendChoices)
-                                  DropdownMenuItem(value: m, child: Text(RetroStrings.suspendAfter(m))),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) unawaited(_settings.update(suspendMinutes: v));
-                              },
-                            ),
-                          ),
-                          SwitchListTile(
-                            title: Text(RetroStrings.keepPlayingAwake),
-                            value: _settings.keepPlayingAwake,
-                            onChanged: (v) => unawaited(_settings.update(keepPlayingAwake: v)),
-                          ),
-                          if (Platform.isAndroid && PlatformDetector.isTV())
-                            SwitchListTile(
-                              title: Text(RetroStrings.tvPointer),
-                              subtitle: Text(RetroStrings.tvPointerDescription),
-                              value: _settings.tvPointer,
-                              onChanged: (v) => unawaited(BrowserController.instance.setTvPointer(v)),
-                            ),
-                          SwitchListTile(
-                            title: Text(RetroStrings.restoreTabs),
-                            subtitle: Text(RetroStrings.restoreTabsDescription),
-                            value: _settings.restoreTabs,
-                            onChanged: (v) => unawaited(_settings.update(restoreTabs: v)),
-                          ),
-                          SwitchListTile(
-                            title: Text(RetroStrings.httpsUpgrade),
-                            subtitle: Text(RetroStrings.httpsUpgradeDescription),
-                            value: _settings.httpsUpgrade,
+                            ],
                             onChanged: (v) {
-                              unawaited(_settings.update(httpsUpgrade: v));
-                              unawaited(BrowserController.instance.setHttpsUpgrade(v));
+                              if (v != null) unawaited(_settings.update(searchEngine: v));
                             },
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _SectionTitle(RetroStrings.browserCache),
-                      _Card(
-                        children: [
-                          // Android's WebView has no cache limit.
-                          if (!Platform.isAndroid)
+                        ),
+                        if (engine == BrowserSearchEngine.custom)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                            child: TextField(
+                              controller: _customSearch,
+                              decoration: InputDecoration(
+                                hintText: 'https://example.com/search?q=%s',
+                                helperText: RetroStrings.customSearchHint,
+                              ),
+                              onChanged: (v) => unawaited(_settings.update(customSearch: v.trim())),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    _SectionTitle(RetroStrings.newTabPageSetting),
+                    _Card(
+                      children: [
+                        // Fork: bookmarks bar under the address bar.
+                        SwitchListTile(
+                          title: Text(RetroStrings.bookmarksBar),
+                          subtitle: Text(RetroStrings.bookmarksBarHint),
+                          value: _settings.bookmarksBar,
+                          onChanged: (v) => unawaited(_settings.update(bookmarksBar: v)),
+                        ),
+                        ListTile(
+                          title: Text(RetroStrings.newTabPageSetting),
+                          trailing: DropdownButton<BrowserNewTabPage>(
+                            value: newTab,
+                            underline: const SizedBox.shrink(),
+                            items: [
+                              DropdownMenuItem(value: BrowserNewTabPage.recent, child: Text(RetroStrings.newTabRecent)),
+                              DropdownMenuItem(value: BrowserNewTabPage.blank, child: Text(RetroStrings.newTabBlank)),
+                              DropdownMenuItem(value: BrowserNewTabPage.custom, child: Text(RetroStrings.newTabCustom)),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) unawaited(_settings.update(newTabPage: v));
+                            },
+                          ),
+                        ),
+                        if (newTab == BrowserNewTabPage.recent)
+                          ListTile(
+                            title: Text(RetroStrings.recentCount),
+                            trailing: DropdownButton<int>(
+                              value: _recentChoices.contains(_settings.recentCount) ? _settings.recentCount : 10,
+                              underline: const SizedBox.shrink(),
+                              items: [for (final n in _recentChoices) DropdownMenuItem(value: n, child: Text('$n'))],
+                              onChanged: (v) {
+                                if (v != null) unawaited(_settings.update(recentCount: v));
+                              },
+                            ),
+                          ),
+                        SwitchListTile(
+                          title: Text(RetroStrings.keepHistory),
+                          subtitle: Text(RetroStrings.keepHistoryDescription),
+                          value: _settings.keepHistory,
+                          onChanged: (v) async {
+                            await _settings.update(keepHistory: v);
+                            await BrowserHistory.instance.persistChanged();
+                          },
+                        ),
+                        ListTile(
+                          title: Text(RetroStrings.clearHistory),
+                          subtitle: Text(RetroStrings.historyDescription),
+                          trailing: OutlinedButton(
+                            onPressed: () async {
+                              await BrowserHistory.instance.clear();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(
+                                  context,
+                                ).showSnackBar(SnackBar(content: Text(RetroStrings.historyCleared)));
+                              }
+                            },
+                            child: Text(RetroStrings.clearHistory),
+                          ),
+                        ),
+                        // Fork: bookmarks from another browser's HTML export.
+                        ListTile(
+                          title: Text(RetroStrings.importBookmarks),
+                          subtitle: Text(RetroStrings.importBookmarksDescription),
+                          trailing: OutlinedButton(
+                            onPressed: () => unawaited(_importBookmarks(context)),
+                            child: Text(RetroStrings.importAction),
+                          ),
+                        ),
+                        if (newTab == BrowserNewTabPage.custom)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                            child: TextField(
+                              controller: _customNewTab,
+                              decoration: const InputDecoration(hintText: 'https://'),
+                              onChanged: (v) => unawaited(_settings.update(customNewTab: v.trim())),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    _SectionTitle(RetroStrings.browser),
+                    _Card(
+                      children: [
+                        ListTile(
+                          title: Text(RetroStrings.suspendTabs),
+                          subtitle: Text(RetroStrings.suspendDescription),
+                          trailing: DropdownButton<int>(
+                            value: _suspendChoices.contains(_settings.suspendMinutes) ? _settings.suspendMinutes : 5,
+                            underline: const SizedBox.shrink(),
+                            items: [
+                              for (final m in _suspendChoices)
+                                DropdownMenuItem(value: m, child: Text(RetroStrings.suspendAfter(m))),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) unawaited(_settings.update(suspendMinutes: v));
+                            },
+                          ),
+                        ),
+                        SwitchListTile(
+                          title: Text(RetroStrings.keepPlayingAwake),
+                          value: _settings.keepPlayingAwake,
+                          onChanged: (v) => unawaited(_settings.update(keepPlayingAwake: v)),
+                        ),
+                        if (Platform.isAndroid && PlatformDetector.isTV())
+                          SwitchListTile(
+                            title: Text(RetroStrings.tvPointer),
+                            subtitle: Text(RetroStrings.tvPointerDescription),
+                            value: _settings.tvPointer,
+                            onChanged: (v) => unawaited(BrowserController.instance.setTvPointer(v)),
+                          ),
+                        SwitchListTile(
+                          title: Text(RetroStrings.restoreTabs),
+                          subtitle: Text(RetroStrings.restoreTabsDescription),
+                          value: _settings.restoreTabs,
+                          onChanged: (v) => unawaited(_settings.update(restoreTabs: v)),
+                        ),
+                        SwitchListTile(
+                          title: Text(RetroStrings.httpsUpgrade),
+                          subtitle: Text(RetroStrings.httpsUpgradeDescription),
+                          value: _settings.httpsUpgrade,
+                          onChanged: (v) {
+                            unawaited(_settings.update(httpsUpgrade: v));
+                            unawaited(BrowserController.instance.setHttpsUpgrade(v));
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    _SectionTitle(RetroStrings.browserCache),
+                    _Card(
+                      children: [
+                        // Android's WebView has no cache limit.
+                        if (!Platform.isAndroid)
                           ListTile(
                             leading: AppIcon(Symbols.storage_rounded, color: tokens(context).textMuted),
                             title: Text(RetroStrings.browserCacheLimit),
@@ -350,21 +350,25 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
                               ),
                             ),
                           ),
-                          ListTile(
-                            leading: AppIcon(Symbols.cleaning_services_rounded, color: tokens(context).textMuted),
-                            title: Text(RetroStrings.browserCache),
-                            subtitle: Text(RetroStrings.browserCacheUsed(RetroStrings.fileSize(_cacheBytes ?? 0))),
-                            trailing: OutlinedButton(
-                              onPressed: _clearing ? null : () => unawaited(_clearCache()),
-                              child: _clearing
-                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                                  : Text(RetroStrings.clearBrowserCache),
-                            ),
+                        ListTile(
+                          leading: AppIcon(Symbols.cleaning_services_rounded, color: tokens(context).textMuted),
+                          title: Text(RetroStrings.browserCache),
+                          subtitle: Text(RetroStrings.browserCacheUsed(RetroStrings.fileSize(_cacheBytes ?? 0))),
+                          trailing: OutlinedButton(
+                            onPressed: _clearing ? null : () => unawaited(_clearCache()),
+                            child: _clearing
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : Text(RetroStrings.clearBrowserCache),
                           ),
-                        ],
-                      ),
-                      // Android saves downloads to its Downloads folder.
-                      if (!Platform.isAndroid) ...[
+                        ),
+                      ],
+                    ),
+                    // Android saves downloads to its Downloads folder.
+                    if (!Platform.isAndroid) ...[
                       const SizedBox(height: 24),
                       _SectionTitle(RetroStrings.downloadSection),
                       _Card(
@@ -403,179 +407,183 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
                           ),
                         ],
                       ),
-                      ],
-                      const SizedBox(height: 24),
-                      _SectionTitle(RetroStrings.darkMode),
-                      _Card(
-                        children: [
-                          SwitchListTile(
-                            title: Text(RetroStrings.darkMode),
-                            subtitle: Text(RetroStrings.darkModeDescription),
-                            value: _settings.darkMode,
-                            onChanged: (v) => unawaited(BrowserController.instance.setDarkMode(enabled: v)),
+                    ],
+                    const SizedBox(height: 24),
+                    _SectionTitle(RetroStrings.darkMode),
+                    _Card(
+                      children: [
+                        SwitchListTile(
+                          title: Text(RetroStrings.darkMode),
+                          subtitle: Text(RetroStrings.darkModeDescription),
+                          value: _settings.darkMode,
+                          onChanged: (v) => unawaited(BrowserController.instance.setDarkMode(enabled: v)),
+                        ),
+                        if (_settings.darkMode) ...[
+                          BrowserSliderTile(
+                            label: RetroStrings.darkBrightness,
+                            value: _settings.darkBrightness,
+                            onChanged: (v) => unawaited(BrowserController.instance.setDarkMode(brightness: v)),
                           ),
-                          if (_settings.darkMode) ...[
-                            BrowserSliderTile(
-                              label: RetroStrings.darkBrightness,
-                              value: _settings.darkBrightness,
-                              onChanged: (v) => unawaited(BrowserController.instance.setDarkMode(brightness: v)),
-                            ),
-                            BrowserSliderTile(
-                              label: RetroStrings.darkContrast,
-                              value: _settings.darkContrast,
-                              onChanged: (v) => unawaited(BrowserController.instance.setDarkMode(contrast: v)),
-                            ),
-                            ListTile(
-                              title: Text(RetroStrings.darkExcluded),
-                              subtitle: _settings.darkExcluded.isEmpty ? Text(RetroStrings.darkExcludedEmpty) : null,
-                            ),
-                            for (final site in _settings.darkExcluded)
-                              ListTile(
-                                contentPadding: const EdgeInsets.only(left: 32, right: 16),
-                                title: Text(site),
-                                trailing: IconButton(
-                                  icon: const BrowserIcon(Symbols.close_rounded, size: 18),
-                                  tooltip: RetroStrings.delete,
-                                  onPressed: () => unawaited(BrowserController.instance.setDarkExcluded(site, false)),
-                                ),
-                              ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _SectionTitle(RetroStrings.trackingPrevention),
-                      _Card(
-                        children: [
+                          BrowserSliderTile(
+                            label: RetroStrings.darkContrast,
+                            value: _settings.darkContrast,
+                            onChanged: (v) => unawaited(BrowserController.instance.setDarkMode(contrast: v)),
+                          ),
                           ListTile(
-                            title: Text(RetroStrings.trackingPrevention),
-                            subtitle: Text(RetroStrings.trackingDescription),
-                            trailing: DropdownButton<int>(
-                              value: _settings.trackingLevel.clamp(0, 3),
-                              underline: const SizedBox.shrink(),
-                              items: [
-                                for (final level in const [0, 1, 2, 3])
-                                  DropdownMenuItem(value: level, child: Text(RetroStrings.trackingLevel(level))),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) unawaited(BrowserController.instance.setTrackingLevel(v));
-                              },
-                            ),
+                            title: Text(RetroStrings.darkExcluded),
+                            subtitle: _settings.darkExcluded.isEmpty ? Text(RetroStrings.darkExcludedEmpty) : null,
                           ),
-                          // Fork: third-party cookies (applies on the next app start).
-                          // Windows only: on Android the tracking level above sets them.
-                          if (Platform.isWindows)
+                          for (final site in _settings.darkExcluded)
+                            ListTile(
+                              contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                              title: Text(site),
+                              trailing: IconButton(
+                                icon: const BrowserIcon(Symbols.close_rounded, size: 18),
+                                tooltip: RetroStrings.delete,
+                                onPressed: () => unawaited(BrowserController.instance.setDarkExcluded(site, false)),
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    _SectionTitle(RetroStrings.trackingPrevention),
+                    _Card(
+                      children: [
+                        ListTile(
+                          title: Text(RetroStrings.trackingPrevention),
+                          subtitle: Text(RetroStrings.trackingDescription),
+                          trailing: DropdownButton<int>(
+                            value: _settings.trackingLevel.clamp(0, 3),
+                            underline: const SizedBox.shrink(),
+                            items: [
+                              for (final level in const [0, 1, 2, 3])
+                                DropdownMenuItem(value: level, child: Text(RetroStrings.trackingLevel(level))),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) unawaited(BrowserController.instance.setTrackingLevel(v));
+                            },
+                          ),
+                        ),
+                        // Fork: third-party cookies (applies on the next app start).
+                        // Windows only: on Android the tracking level above sets them.
+                        if (Platform.isWindows)
                           SwitchListTile(
                             title: Text(RetroStrings.blockThirdPartyCookies),
                             subtitle: Text(RetroStrings.blockThirdPartyCookiesHint),
                             value: _settings.blockThirdPartyCookies,
                             onChanged: (v) => unawaited(_settings.update(blockThirdPartyCookies: v)),
                           ),
-                        ],
-                      ),
-                      if (BrowserExtensions.supported) ...[
-                        const SizedBox(height: 24),
-                        _SectionTitle(RetroStrings.extensions),
-                        _ExtensionsCard(onMessage: _showMessage),
                       ],
+                    ),
+                    if (BrowserExtensions.supported) ...[
                       const SizedBox(height: 24),
-                      _SectionTitle(RetroStrings.siteData),
-                      _Card(
-                        children: [
-                          ListTile(
-                            title: Text(RetroStrings.siteData),
-                            subtitle: Text(RetroStrings.siteDataDescription),
-                            trailing: OutlinedButton(
-                              onPressed: _clearingSiteData ? null : () => unawaited(_clearSiteData()),
-                              child: _clearingSiteData
-                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                                  : Text(RetroStrings.deleteSiteData),
-                            ),
+                      _SectionTitle(RetroStrings.extensions),
+                      _ExtensionsCard(onMessage: _showMessage),
+                    ],
+                    const SizedBox(height: 24),
+                    _SectionTitle(RetroStrings.siteData),
+                    _Card(
+                      children: [
+                        ListTile(
+                          title: Text(RetroStrings.siteData),
+                          subtitle: Text(RetroStrings.siteDataDescription),
+                          trailing: OutlinedButton(
+                            onPressed: _clearingSiteData ? null : () => unawaited(_clearSiteData()),
+                            child: _clearingSiteData
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : Text(RetroStrings.deleteSiteData),
                           ),
-                          SwitchListTile(
-                            title: Text(RetroStrings.clearOnExit),
-                            subtitle: Text(RetroStrings.clearOnExitDescription),
-                            value: _settings.clearSiteDataOnExit,
-                            onChanged: (v) => unawaited(_settings.update(clearSiteDataOnExit: v)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _SectionTitle(RetroStrings.sitePermissions),
-                      _Card(
-                        children: [
-                          if (_settings.permissions.isEmpty)
-                            ListTile(subtitle: Text(RetroStrings.sitePermissionsEmpty))
-                          else
-                            for (final entry in _settings.permissions.entries)
-                              ListTile(
-                                title: Text(entry.key.substring(0, entry.key.lastIndexOf('|'))),
-                                subtitle: Text(
-                                  '${RetroStrings.permissionLabel(int.tryParse(entry.key.substring(entry.key.lastIndexOf('|') + 1)) ?? 0)}: '
-                                  '${entry.value ? RetroStrings.allowed : RetroStrings.blocked}',
-                                ),
-                                trailing: IconButton(
-                                  icon: const BrowserIcon(Symbols.close_rounded, size: 18),
-                                  tooltip: RetroStrings.delete,
-                                  onPressed: () {
-                                    final i = entry.key.lastIndexOf('|');
-                                    unawaited(
-                                      _settings.setPermission(
-                                        entry.key.substring(0, i),
-                                        int.tryParse(entry.key.substring(i + 1)) ?? 0,
-                                        null,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _SectionTitle(RetroStrings.popupSites),
-                      _Card(
-                        children: [
-                          if (_settings.popupSites.isEmpty)
-                            ListTile(subtitle: Text(RetroStrings.popupSitesEmpty))
-                          else
-                            for (final site in _settings.popupSites)
-                              ListTile(
-                                title: Text(site),
-                                trailing: IconButton(
-                                  icon: const BrowserIcon(Symbols.close_rounded, size: 18),
-                                  tooltip: RetroStrings.delete,
-                                  onPressed: () => unawaited(BrowserController.instance.setPopupAllowed(site, false)),
-                                ),
-                              ),
-                        ],
-                      ),
-                      // Fork: sites whose blocked pop-ups show no notice.
-                      if (_settings.popupQuietSites.isNotEmpty) ...[
-                        const SizedBox(height: 24),
-                        _SectionTitle(RetroStrings.popupQuietSites),
-                        _Card(
-                          children: [
-                            for (final site in _settings.popupQuietSites)
-                              ListTile(
-                                title: Text(site),
-                                trailing: IconButton(
-                                  icon: const BrowserIcon(Symbols.close_rounded, size: 18),
-                                  tooltip: RetroStrings.delete,
-                                  onPressed: () => unawaited(_settings.setPopupQuiet(site, false)),
-                                ),
-                              ),
-                          ],
+                        ),
+                        SwitchListTile(
+                          title: Text(RetroStrings.clearOnExit),
+                          subtitle: Text(RetroStrings.clearOnExitDescription),
+                          value: _settings.clearSiteDataOnExit,
+                          onChanged: (v) => unawaited(_settings.update(clearSiteDataOnExit: v)),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 24),
+                    _SectionTitle(RetroStrings.sitePermissions),
+                    _Card(
+                      children: [
+                        if (_settings.permissions.isEmpty)
+                          ListTile(subtitle: Text(RetroStrings.sitePermissionsEmpty))
+                        else
+                          for (final entry in _settings.permissions.entries)
+                            ListTile(
+                              title: Text(entry.key.substring(0, entry.key.lastIndexOf('|'))),
+                              subtitle: Text(
+                                '${RetroStrings.permissionLabel(int.tryParse(entry.key.substring(entry.key.lastIndexOf('|') + 1)) ?? 0)}: '
+                                '${entry.value ? RetroStrings.allowed : RetroStrings.blocked}',
+                              ),
+                              trailing: IconButton(
+                                icon: const BrowserIcon(Symbols.close_rounded, size: 18),
+                                tooltip: RetroStrings.delete,
+                                onPressed: () {
+                                  final i = entry.key.lastIndexOf('|');
+                                  unawaited(
+                                    _settings.setPermission(
+                                      entry.key.substring(0, i),
+                                      int.tryParse(entry.key.substring(i + 1)) ?? 0,
+                                      null,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    _SectionTitle(RetroStrings.popupSites),
+                    _Card(
+                      children: [
+                        if (_settings.popupSites.isEmpty)
+                          ListTile(subtitle: Text(RetroStrings.popupSitesEmpty))
+                        else
+                          for (final site in _settings.popupSites)
+                            ListTile(
+                              title: Text(site),
+                              trailing: IconButton(
+                                icon: const BrowserIcon(Symbols.close_rounded, size: 18),
+                                tooltip: RetroStrings.delete,
+                                onPressed: () => unawaited(BrowserController.instance.setPopupAllowed(site, false)),
+                              ),
+                            ),
+                      ],
+                    ),
+                    // Fork: sites whose blocked pop-ups show no notice.
+                    if (_settings.popupQuietSites.isNotEmpty) ...[
                       const SizedBox(height: 24),
-                      _SectionTitle(RetroStrings.browserProtection),
-                      _Card(children: [ListTile(subtitle: Text(RetroStrings.browserProtectionDescription))]),
+                      _SectionTitle(RetroStrings.popupQuietSites),
+                      _Card(
+                        children: [
+                          for (final site in _settings.popupQuietSites)
+                            ListTile(
+                              title: Text(site),
+                              trailing: IconButton(
+                                icon: const BrowserIcon(Symbols.close_rounded, size: 18),
+                                tooltip: RetroStrings.delete,
+                                onPressed: () => unawaited(_settings.setPopupQuiet(site, false)),
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
-                  ),
+                    const SizedBox(height: 24),
+                    _SectionTitle(RetroStrings.browserProtection),
+                    _Card(children: [ListTile(subtitle: Text(RetroStrings.browserProtectionDescription))]),
+                  ],
                 ),
               ),
-            ],
-          );
-        },
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -600,7 +608,8 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
     unawaited(_extensions.refresh());
   }
 
-  void _report(String? error) => widget.onMessage(error == null ? RetroStrings.extensionAdded : '${RetroStrings.extensionFailed}: $error');
+  void _report(String? error) =>
+      widget.onMessage(error == null ? RetroStrings.extensionAdded : '${RetroStrings.extensionFailed}: $error');
 
   Future<void> _addFile() async {
     final picked = await FilePickerService.instance.pickFiles(
@@ -631,10 +640,7 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
         final hasPass = items.any((e) => e.id == BrowserExtensions.protonPassId);
         return _Card(
           children: [
-            ListTile(
-              title: Text(RetroStrings.extensions),
-              subtitle: Text(RetroStrings.extensionsHint),
-            ),
+            ListTile(title: Text(RetroStrings.extensions), subtitle: Text(RetroStrings.extensionsHint)),
             // The engine's built-in extensions (nothing to open) stay out.
             for (final e in items.where((e) => e.openUrl != null))
               ListTile(
@@ -671,7 +677,10 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
                       child: Text(_extensions.busy ? RetroStrings.extensionInstalling : RetroStrings.addProtonPass),
                     ),
                   OutlinedButton(onPressed: () => unawaited(_addFile()), child: Text(RetroStrings.addExtensionFile)),
-                  OutlinedButton(onPressed: () => unawaited(_addFolder()), child: Text(RetroStrings.addExtensionFolder)),
+                  OutlinedButton(
+                    onPressed: () => unawaited(_addFolder()),
+                    child: Text(RetroStrings.addExtensionFolder),
+                  ),
                 ],
               ),
             ),

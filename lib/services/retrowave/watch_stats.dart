@@ -70,7 +70,9 @@ class WatchRecord {
     'i': id,
     'th': thumb,
     'dr': directors,
-    'a': [for (final a in actors) [a.name, a.thumb]],
+    'a': [
+      for (final a in actors) [a.name, a.thumb],
+    ],
     'h': showId,
     't': title,
   };
@@ -446,6 +448,7 @@ class WatchSummary {
     final id = r.isMovie ? r.id : r.showId;
     return id == null ? null : '${r.server}:$id';
   }
+
   int get shows => byShow.length;
 
   /// Keys of [map] by the number of titles, most first.
@@ -456,8 +459,7 @@ class WatchSummary {
   String? get topDirector => ranked(byDirector, 1).firstOrNull;
   String? get topActor => ranked(byActor, 1).firstOrNull;
   String? get topShowKey => ranked(byShow, 1).firstOrNull;
-  String? get busiestMonth =>
-      months.isEmpty ? null : months.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+  String? get busiestMonth => months.isEmpty ? null : months.entries.reduce((a, b) => b.value > a.value ? b : a).key;
 
   String showTitle(String key) => showInfo[key]?.title ?? byShow[key]?.first.title ?? '';
 }

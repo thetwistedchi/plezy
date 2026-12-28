@@ -153,10 +153,7 @@ class _WatchStatsScreenState extends State<WatchStatsScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialog) {
-          final keys = [
-            for (final k in _excluded) (k, false),
-            for (final k in _countOnce) (k, true),
-          ];
+          final keys = [for (final k in _excluded) (k, false), for (final k in _countOnce) (k, true)];
           void restore(String key, bool once) {
             setState(() {
               if (once) {
@@ -299,10 +296,7 @@ class _WatchStatsScreenState extends State<WatchStatsScreen> {
       perShow[key] = (perShow[key] ?? 0) + 1;
     }
     final shows = perShow.keys.toList()..sort((a, b) => perShow[b]!.compareTo(perShow[a]!));
-    return [
-      for (final key in shows) _showEntry(s, key, perShow[key]!),
-      ..._movieEntries(records),
-    ];
+    return [for (final key in shows) _showEntry(s, key, perShow[key]!), ..._movieEntries(records)];
   }
 
   _Entry _showEntry(WatchSummary s, String key, int episodes) {
@@ -381,16 +375,9 @@ class _WatchStatsScreenState extends State<WatchStatsScreen> {
                   if (_music)
                     ..._musicContent(context)
                   else ...[
-                    ..._content(
-                      context,
-                      _summary(data, _period),
-                      libraries,
-                    ),
+                    ..._content(context, _summary(data, _period), libraries),
                     const SizedBox(height: 28),
-                    _yearInReview(
-                      context,
-                      _summary(data, StatsPeriod.thisYear),
-                    ),
+                    _yearInReview(context, _summary(data, StatsPeriod.thisYear)),
                   ],
                 ],
               ),
@@ -469,14 +456,14 @@ class _WatchStatsScreenState extends State<WatchStatsScreen> {
             }),
           ),
         if (!_music)
-        DropdownButton<String?>(
-          value: shown.any((l) => l.globalKey == _library) ? _library : null,
-          items: [
-            DropdownMenuItem(value: null, child: Text(RetroStrings.statsAllLibraries)),
-            for (final l in shown) DropdownMenuItem(value: l.globalKey, child: Text(l.title)),
-          ],
-          onChanged: (v) => setState(() => _library = v),
-        ),
+          DropdownButton<String?>(
+            value: shown.any((l) => l.globalKey == _library) ? _library : null,
+            items: [
+              DropdownMenuItem(value: null, child: Text(RetroStrings.statsAllLibraries)),
+              for (final l in shown) DropdownMenuItem(value: l.globalKey, child: Text(l.title)),
+            ],
+            onChanged: (v) => setState(() => _library = v),
+          ),
       ],
     );
   }
@@ -537,7 +524,10 @@ class _WatchStatsScreenState extends State<WatchStatsScreen> {
         ],
       ),
       if (artists.isNotEmpty)
-        _Section(title: RetroStrings.statsTopArtists, child: _Bars(entries: top(artists))),
+        _Section(
+          title: RetroStrings.statsTopArtists,
+          child: _Bars(entries: top(artists)),
+        ),
       if (topAlbums.isNotEmpty)
         _Section(
           title: RetroStrings.statsTopAlbums,
@@ -556,7 +546,11 @@ class _WatchStatsScreenState extends State<WatchStatsScreen> {
             onOpen: _openItem,
           ),
         ),
-      if (tracks.isNotEmpty) _Section(title: RetroStrings.statsTopTracks, child: _Bars(entries: top(tracks))),
+      if (tracks.isNotEmpty)
+        _Section(
+          title: RetroStrings.statsTopTracks,
+          child: _Bars(entries: top(tracks)),
+        ),
       _Section(
         title: RetroStrings.statsWeekdays,
         child: _Columns(entries: [for (var i = 0; i < 7; i++) MapEntry(RetroStrings.weekdaysShort[i], weekdays[i])]),
@@ -589,74 +583,75 @@ class _WatchStatsScreenState extends State<WatchStatsScreen> {
           final compact = fit < 170 && fitCompact >= 120;
           final w = fit >= 170 ? fit.floorToDouble() : (compact ? fitCompact.floorToDouble() : 190.0);
           return Wrap(
-        alignment: fit >= 170 || compact ? WrapAlignment.start : WrapAlignment.center,
-        spacing: compact ? 10 : 16,
-        runSpacing: 16,
-        children: [
-          _StatTile(
-            width: w,
-            compact: compact,
-            icon: Symbols.hourglass_bottom_rounded,
-            value: '${s.hours.round()}',
-            label: RetroStrings.statsHours,
-            onTap: () => unawaited(
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => _BarsDetailScreen(
-                    title: RetroStrings.statsHoursByLibrary,
-                    entries: [
-                      for (final e in (s.hoursByLibrary.entries.toList()..sort((a, b) => b.value.compareTo(a.value))))
-                        MapEntry(libraryTitle[e.key] ?? e.key, e.value.round()),
-                    ],
+            alignment: fit >= 170 || compact ? WrapAlignment.start : WrapAlignment.center,
+            spacing: compact ? 10 : 16,
+            runSpacing: 16,
+            children: [
+              _StatTile(
+                width: w,
+                compact: compact,
+                icon: Symbols.hourglass_bottom_rounded,
+                value: '${s.hours.round()}',
+                label: RetroStrings.statsHours,
+                onTap: () => unawaited(
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => _BarsDetailScreen(
+                        title: RetroStrings.statsHoursByLibrary,
+                        entries: [
+                          for (final e
+                              in (s.hoursByLibrary.entries.toList()..sort((a, b) => b.value.compareTo(a.value))))
+                            MapEntry(libraryTitle[e.key] ?? e.key, e.value.round()),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-          _StatTile(
-            width: w,
-            compact: compact,
-            icon: Symbols.movie_rounded,
-            value: '${s.movies}',
-            label: RetroStrings.statsMovies,
-            onTap: () => _openDetail(RetroStrings.statsMovies, _movieEntries(s.movieRecords)),
-          ),
-          _StatTile(
-            width: w,
-            compact: compact,
-            icon: Symbols.tv_rounded,
-            value: '${s.episodes}',
-            label: RetroStrings.statsEpisodes,
-            onTap: () => _openDetail(RetroStrings.statsEpisodes, [
-              for (final key in WatchSummary.ranked(s.byShow, 1000)) _showEntry(s, key, s.byShow[key]!.length),
-            ]),
-          ),
-          _StatTile(
-            width: w,
-            compact: compact,
-            icon: Symbols.video_library_rounded,
-            value: '${s.shows}',
-            label: RetroStrings.statsShows,
-            onTap: () => _openDetail(RetroStrings.statsShows, [
-              for (final key in WatchSummary.ranked(s.byShow, 1000)) _showEntry(s, key, s.byShow[key]!.length),
-            ]),
-          ),
-          _StatTile(
-            width: w,
-            compact: compact,
-            icon: Symbols.local_fire_department_rounded,
-            value: '${s.longestStreak}',
-            label: RetroStrings.statsLongestStreak,
-          ),
-          _StatTile(
-            width: w,
-            compact: compact,
-            icon: Symbols.bolt_rounded,
-            value: '${s.currentStreak}',
-            label: RetroStrings.statsCurrentStreak,
-          ),
-        ],
-      );
+              _StatTile(
+                width: w,
+                compact: compact,
+                icon: Symbols.movie_rounded,
+                value: '${s.movies}',
+                label: RetroStrings.statsMovies,
+                onTap: () => _openDetail(RetroStrings.statsMovies, _movieEntries(s.movieRecords)),
+              ),
+              _StatTile(
+                width: w,
+                compact: compact,
+                icon: Symbols.tv_rounded,
+                value: '${s.episodes}',
+                label: RetroStrings.statsEpisodes,
+                onTap: () => _openDetail(RetroStrings.statsEpisodes, [
+                  for (final key in WatchSummary.ranked(s.byShow, 1000)) _showEntry(s, key, s.byShow[key]!.length),
+                ]),
+              ),
+              _StatTile(
+                width: w,
+                compact: compact,
+                icon: Symbols.video_library_rounded,
+                value: '${s.shows}',
+                label: RetroStrings.statsShows,
+                onTap: () => _openDetail(RetroStrings.statsShows, [
+                  for (final key in WatchSummary.ranked(s.byShow, 1000)) _showEntry(s, key, s.byShow[key]!.length),
+                ]),
+              ),
+              _StatTile(
+                width: w,
+                compact: compact,
+                icon: Symbols.local_fire_department_rounded,
+                value: '${s.longestStreak}',
+                label: RetroStrings.statsLongestStreak,
+              ),
+              _StatTile(
+                width: w,
+                compact: compact,
+                icon: Symbols.bolt_rounded,
+                value: '${s.currentStreak}',
+                label: RetroStrings.statsCurrentStreak,
+              ),
+            ],
+          );
         },
       ),
       if (_period != StatsPeriod.allTime) ...[
@@ -1022,7 +1017,8 @@ class _StatTile extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onTap != null && !compact) AppIcon.retro(Symbols.chevron_right_rounded, size: 18, color: mono.textMuted),
+              if (onTap != null && !compact)
+                AppIcon.retro(Symbols.chevron_right_rounded, size: 18, color: mono.textMuted),
             ],
           ),
         ),
@@ -1071,7 +1067,11 @@ class _Bars extends StatelessWidget {
                   ),
                   SizedBox(
                     width: 56,
-                    child: Text('${e.value}', textAlign: TextAlign.end, style: TextStyle(color: mono.textMuted)),
+                    child: Text(
+                      '${e.value}',
+                      textAlign: TextAlign.end,
+                      style: TextStyle(color: mono.textMuted),
+                    ),
                   ),
                 ],
               ),
@@ -1207,7 +1207,11 @@ class _PosterTile extends StatelessWidget {
                     child: _Badge(text: '#$rank', colors: colors),
                   ),
                 if (entry.badge case final badge?)
-                  Positioned(right: 6, bottom: 6, child: _Badge(text: badge, colors: colors)),
+                  Positioned(
+                    right: 6,
+                    bottom: 6,
+                    child: _Badge(text: badge, colors: colors),
+                  ),
               ],
             ),
           ),
@@ -1232,7 +1236,10 @@ class _Badge extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       border: Border.all(color: colors.last.withValues(alpha: 0.55)),
     ),
-    child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+    child: Text(
+      text,
+      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+    ),
   );
 }
 
@@ -1329,8 +1336,9 @@ class _PersonPicture extends StatefulWidget {
 }
 
 class _PersonPictureState extends State<_PersonPicture> {
-  late final Future<({String server, String path})?> _picture =
-      widget.known != null ? Future.value(widget.known) : _PersonPicture._cache.putIfAbsent(widget.name, _lookUp);
+  late final Future<({String server, String path})?> _picture = widget.known != null
+      ? Future.value(widget.known)
+      : _PersonPicture._cache.putIfAbsent(widget.name, _lookUp);
 
   Future<({String server, String path})?> _lookUp() async {
     final record = widget.records.where((r) => r.id != null).firstOrNull;
@@ -1367,19 +1375,17 @@ class _PersonPictureState extends State<_PersonPicture> {
 
   @override
   Widget build(BuildContext context) {
-    final initials = widget.name
-        .split(' ')
-        .where((p) => p.isNotEmpty)
-        .take(2)
-        .map((p) => p[0].toUpperCase())
-        .join();
+    final initials = widget.name.split(' ').where((p) => p.isNotEmpty).take(2).map((p) => p[0].toUpperCase()).join();
     final mono = tokens(context);
     final fallback = ColoredBox(
       color: RetroColors.isActive(context) ? RetroColors.dusk : mono.surface,
       child: Center(
         child: initials.isEmpty
             ? AppIcon.retro(Symbols.person_rounded, size: 40, color: mono.textMuted)
-            : Text(initials, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: mono.textMuted)),
+            : Text(
+                initials,
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: mono.textMuted),
+              ),
       ),
     );
     return FutureBuilder<({String server, String path})?>(
@@ -1463,6 +1469,9 @@ class _BarsDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(title)),
-    body: ListView(padding: const EdgeInsets.all(24), children: [_Bars(entries: entries)]),
+    body: ListView(
+      padding: const EdgeInsets.all(24),
+      children: [_Bars(entries: entries)],
+    ),
   );
 }

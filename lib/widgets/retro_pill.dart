@@ -8,13 +8,31 @@ import 'retro_glyphs.dart';
 /// The rim colour family of a [RetroPill].
 enum RetroPillTone {
   /// Ratings and languages.
-  violet(Color(0x996956FE), Color(0xFFC7BDFF), neonTube: Color(0xFF8C78FF), neonCore: Color(0xFFE8E2FF), neonHalo: Color(0xFF6956FE)),
+  violet(
+    Color(0x996956FE),
+    Color(0xFFC7BDFF),
+    neonTube: Color(0xFF8C78FF),
+    neonCore: Color(0xFFE8E2FF),
+    neonHalo: Color(0xFF6956FE),
+  ),
 
   /// Counts (unwatched episodes, watched).
-  magenta(Color(0x99C10093), Color(0xFFF2A7DD), neonTube: Color(0xFFFF28C8), neonCore: Color(0xFFFFD6F4), neonHalo: Color(0xFFD600A0)),
+  magenta(
+    Color(0x99C10093),
+    Color(0xFFF2A7DD),
+    neonTube: Color(0xFFFF28C8),
+    neonCore: Color(0xFFFFD6F4),
+    neonHalo: Color(0xFFD600A0),
+  ),
 
   /// Quality (4K, HDR).
-  cyan(Color(0x8C22D2EB), Color(0xFFA9EEF7), neonTube: Color(0xFF22D2EB), neonCore: Color(0xFFD8FBFF), neonHalo: Color(0xFF0FA8C8));
+  cyan(
+    Color(0x8C22D2EB),
+    Color(0xFFA9EEF7),
+    neonTube: Color(0xFF22D2EB),
+    neonCore: Color(0xFFD8FBFF),
+    neonHalo: Color(0xFF0FA8C8),
+  );
 
   const RetroPillTone(this.rim, this.text, {required this.neonTube, required this.neonCore, required this.neonHalo});
 
@@ -32,7 +50,14 @@ enum RetroPillTone {
 /// A small dark-purple pill with a muted neon rim and tinted text: the
 /// retrowave theme's poster badges.
 class RetroPill extends StatelessWidget {
-  const RetroPill({super.key, required this.label, required this.tone, this.icon, this.height = 18, this.fontSize = 10.5});
+  const RetroPill({
+    super.key,
+    required this.label,
+    required this.tone,
+    this.icon,
+    this.height = 18,
+    this.fontSize = 10.5,
+  });
 
   final String label;
   final RetroPillTone tone;
@@ -78,29 +103,29 @@ class RetroPill extends StatelessWidget {
       child: Center(
         widthFactor: 1,
         child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (icon != null) ...[
-            AppIcon(icon!, fill: 1, size: fontSize, color: colors.text),
-            const SizedBox(width: 3),
-          ],
-          Text(
-            label,
-            maxLines: 1,
-            softWrap: false,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: colors.text,
-              fontSize: fontSize,
-              fontWeight: FontWeight.w700,
-              height: 1,
-              leadingDistribution: TextLeadingDistribution.even,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              AppIcon(icon!, fill: 1, size: fontSize, color: colors.text),
+              const SizedBox(width: 3),
+            ],
+            Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: colors.text,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w700,
+                height: 1,
+                leadingDistribution: TextLeadingDistribution.even,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -169,7 +194,11 @@ class NeonPillPainter extends CustomPainter {
     if (glow) {
       canvas.drawRRect(
         shape,
-        stroke(tone.neonHalo.withValues(alpha: 0.7), tubeWidth * 1.6, blur: MaskFilter.blur(BlurStyle.normal, size.height * 0.18)),
+        stroke(
+          tone.neonHalo.withValues(alpha: 0.7),
+          tubeWidth * 1.6,
+          blur: MaskFilter.blur(BlurStyle.normal, size.height * 0.18),
+        ),
       );
     }
     canvas.drawRRect(shape.deflate(tubeWidth / 2), Paint()..color = RetroPill.background);

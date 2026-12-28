@@ -110,7 +110,9 @@ class YouTubeTvAccount extends ChangeNotifier {
         switch (token['error']) {
           case null:
             _accessToken = token['access_token'] as String?;
-            _accessExpiry = DateTime.now().add(Duration(seconds: ((token['expires_in'] as num?)?.toInt() ?? 3600) - 60));
+            _accessExpiry = DateTime.now().add(
+              Duration(seconds: ((token['expires_in'] as num?)?.toInt() ?? 3600) - 60),
+            );
             _refreshToken = token['refresh_token'] as String? ?? '';
             await _tokenStore.write(_refreshToken);
             await _prefs!.setString(_kClient, '$clientId|$clientSecret');
@@ -391,7 +393,13 @@ class YouTubeTvAccount extends ChangeNotifier {
     final suffix = m.group(2);
     if (suffix == null) return int.tryParse(raw.replaceAll(RegExp(r'[.,]'), ''));
     final value = double.tryParse(raw.replaceAll(',', '.')) ?? 0;
-    return (value * switch (suffix) { 'K' => 1e3, 'M' => 1e6, _ => 1e9 }).round();
+    return (value *
+            switch (suffix) {
+              'K' => 1e3,
+              'M' => 1e6,
+              _ => 1e9,
+            })
+        .round();
   }
 
   static int _ageSeconds(String text) {
@@ -440,12 +448,20 @@ class YouTubeTvAccount extends ChangeNotifier {
     if (own == null && others.isNotEmpty) {
       appLogger.d('YouTube TV rating of $videoId: skipped ${others.length} other videos, own ${status ?? 'none'}');
     }
-    return switch (status) { 'LIKE' => 'like', 'DISLIKE' => 'dislike', _ => 'none' };
+    return switch (status) {
+      'LIKE' => 'like',
+      'DISLIKE' => 'dislike',
+      _ => 'none',
+    };
   }
 
   /// Likes, dislikes ('like', 'dislike') or clears ('none') the rating.
   Future<bool> rate(String videoId, String rating) async {
-    final endpoint = switch (rating) { 'like' => 'like/like', 'dislike' => 'like/dislike', _ => 'like/removelike' };
+    final endpoint = switch (rating) {
+      'like' => 'like/like',
+      'dislike' => 'like/dislike',
+      _ => 'like/removelike',
+    };
     final r = await _innertube(endpoint, {
       'target': {'videoId': videoId},
     });
@@ -716,7 +732,6 @@ class YouTubeTvAccount extends ChangeNotifier {
     await importSubscriptions();
   }
 
-
   static Map<String, dynamic> _decodeJson(List<int> bytes) => jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
 
   static void _walk(Object? o, void Function(Map<String, dynamic>) fn) {
@@ -816,7 +831,8 @@ class YtChannelSubscription {
           void findParams(Object? n) {
             if (n is Map) {
               final endpoint = n['modifyChannelNotificationPreferenceEndpoint'];
-              if (params == null && endpoint is Map && endpoint['params'] is String) params = endpoint['params'] as String;
+              if (params == null && endpoint is Map && endpoint['params'] is String)
+                params = endpoint['params'] as String;
               n.values.forEach(findParams);
             } else if (n is List) {
               n.forEach(findParams);

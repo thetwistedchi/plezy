@@ -113,7 +113,9 @@ class _YouTubeChannelPanelState extends State<YouTubeChannelPanel> {
                 : _videos == null
                 ? Center(child: CircularProgressIndicator(color: accent))
                 : videos.isEmpty
-                ? Center(child: Text(YtStrings.channelEmpty, style: const TextStyle(color: Colors.white70)))
+                ? Center(
+                    child: Text(YtStrings.channelEmpty, style: const TextStyle(color: Colors.white70)),
+                  )
                 : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                     itemCount: videos.length,
@@ -190,7 +192,7 @@ class _ChannelVideoRow extends StatelessWidget {
                       CachedNetworkImage(
                         imageUrl: video.thumbnailUrl!,
                         fit: BoxFit.cover,
-                          memCacheWidth: 480,
+                        memCacheWidth: 480,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     if (video.duration > Duration.zero)

@@ -110,7 +110,9 @@ class GeneralSettingsScreen extends StatelessWidget {
     icon: Symbols.timer_rounded,
     title: RetroStrings.actionMessageTime,
     subtitleBuilder: RetroStrings.actionMessageSeconds,
-    options: [for (final s in const [5, 10, 20, 0]) DialogOption(value: s, title: RetroStrings.actionMessageSeconds(s))],
+    options: [
+      for (final s in const [5, 10, 20, 0]) DialogOption(value: s, title: RetroStrings.actionMessageSeconds(s)),
+    ],
   );
 
   Widget _startupSectionSelector() => SettingSelectionTile<NavigationTabId>(

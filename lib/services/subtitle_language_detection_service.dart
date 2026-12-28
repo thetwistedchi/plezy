@@ -105,9 +105,11 @@ class SubtitleLanguageDetectionService {
   }
 
   void _persist() {
-    unawaited(JsonStore.write(_storeKey, json.encode(_saved)).catchError((Object e) {
-      appLogger.d('Subtitle languages: could not save', error: e);
-    }));
+    unawaited(
+      JsonStore.write(_storeKey, json.encode(_saved)).catchError((Object e) {
+        appLogger.d('Subtitle languages: could not save', error: e);
+      }),
+    );
   }
 
   // ── Keys ─────────────────────────────────────────────────────────────

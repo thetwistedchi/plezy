@@ -56,7 +56,6 @@ class _AlphaJumpBarState extends State<AlphaJumpBar> {
   /// Whether this bar currently has focus (for D-pad mode).
   bool _hasFocus = false;
 
-
   /// Minimum vertical space per letter slot.
   static const double _minLetterHeight = 20.0;
 

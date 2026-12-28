@@ -20,11 +20,20 @@ const String kYouTubePlayerRouteName = '${_ytRoutePrefix}player';
 /// Fork: on Android the video is a platform view inside the page, and there
 /// is no mini-player: a normal page.
 MaterialPageRoute<T> ytRoute<T>(String name, WidgetBuilder builder) => name == 'player' && !Platform.isAndroid
-    ? YouTubePlayerRoute<T>(settings: RouteSettings(name: '$_ytRoutePrefix$name'), builder: builder)
+    ? YouTubePlayerRoute<T>(
+        settings: RouteSettings(name: '$_ytRoutePrefix$name'),
+        builder: builder,
+      )
     : name == 'signin'
     // The sign-in page is a native WebView beneath the Flutter view too.
-    ? NoPageBackdropRoute<T>(settings: RouteSettings(name: '$_ytRoutePrefix$name'), builder: builder)
-    : MaterialPageRoute<T>(settings: RouteSettings(name: '$_ytRoutePrefix$name'), builder: builder);
+    ? NoPageBackdropRoute<T>(
+        settings: RouteSettings(name: '$_ytRoutePrefix$name'),
+        builder: builder,
+      )
+    : MaterialPageRoute<T>(
+        settings: RouteSettings(name: '$_ytRoutePrefix$name'),
+        builder: builder,
+      );
 
 /// The YouTube player's route: no page backdrop, and it can step aside for
 /// the mini-player bar.

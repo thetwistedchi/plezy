@@ -320,7 +320,10 @@ class LibrariesProvider extends ChangeNotifier with DisposableChangeNotifierMixi
     var pending = List.of(late);
     while (pending.isNotEmpty) {
       final next = await Future.any([for (final l in pending) l.done.then((_) => l)]);
-      pending = [for (final l in pending) if (!identical(l, next)) l];
+      pending = [
+        for (final l in pending)
+          if (!identical(l, next)) l,
+      ];
       if (isDisposed || _loadState != LibrariesLoadState.loaded) return;
       if (_loadedServerIds.contains(next.serverId)) continue;
       await _mergeLibraries({next.serverId}, await next.done);
@@ -360,14 +363,23 @@ class LibrariesProvider extends ChangeNotifier with DisposableChangeNotifierMixi
     for (final f in fetches) {
       unawaited(f.done.then((_) => finished.add(f.serverId)));
     }
-    await Future.any([Future.wait([for (final f in fetches) f.done]), Future<void>.delayed(_firstLoadBudget)]);
+    await Future.any([
+      Future.wait([for (final f in fetches) f.done]),
+      Future<void>.delayed(_firstLoadBudget),
+    ]);
     if (finished.isEmpty) await Future.any([for (final f in fetches) f.done]);
     await null;
-    late.addAll([for (final f in fetches) if (!finished.contains(f.serverId)) f]);
+    late.addAll([
+      for (final f in fetches)
+        if (!finished.contains(f.serverId)) f,
+    ]);
     if (late.isNotEmpty) {
       appLogger.i('LibrariesProvider: showing libraries without slow servers ${late.map((f) => f.serverId).toList()}');
     }
-    final results = [for (final f in fetches) if (finished.contains(f.serverId)) await f.done];
+    final results = [
+      for (final f in fetches)
+        if (finished.contains(f.serverId)) await f.done,
+    ];
     if (results.isEmpty) return empty;
     return (
       libraries: [for (final r in results) ...r.libraries],

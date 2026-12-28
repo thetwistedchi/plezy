@@ -34,14 +34,8 @@ class RetrowaveRelease {
   /// File name → SHA-256 (hex) that GitHub reports for it, where known.
   final Map<String, String> digests;
 
-  RetrowaveRelease withNotes(String notes) => RetrowaveRelease(
-    version: version,
-    name: name,
-    notes: notes,
-    pageUrl: pageUrl,
-    assets: assets,
-    digests: digests,
-  );
+  RetrowaveRelease withNotes(String notes) =>
+      RetrowaveRelease(version: version, name: name, notes: notes, pageUrl: pageUrl, assets: assets, digests: digests);
 }
 
 /// How [RetrowaveUpdater.install] can update this copy of the app.
@@ -68,6 +62,7 @@ abstract final class RetrowaveUpdater {
 
   /// The version the last install handed over to the installer.
   static const _keyAttempted = 'retrowave_update_attempted';
+
   /// Startup checks run every launch; this only stops a burst of restarts
   /// from asking GitHub again within minutes.
   static const _cooldown = Duration(minutes: 10);
@@ -216,11 +211,12 @@ abstract final class RetrowaveUpdater {
           )
           .timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) return target.notes;
-      final releases = [
-        for (final r in jsonDecode(response.body) as List)
-          if (r is Map<String, dynamic> && r['draft'] != true && r['prerelease'] != true) _parse(r),
-      ].where((r) => isNewer(r.version, installed) && !isNewer(r.version, target.version)).toList()
-        ..sort((a, b) => isNewer(a.version, b.version) ? -1 : (isNewer(b.version, a.version) ? 1 : 0));
+      final releases =
+          [
+              for (final r in jsonDecode(response.body) as List)
+                if (r is Map<String, dynamic> && r['draft'] != true && r['prerelease'] != true) _parse(r),
+            ].where((r) => isNewer(r.version, installed) && !isNewer(r.version, target.version)).toList()
+            ..sort((a, b) => isNewer(a.version, b.version) ? -1 : (isNewer(b.version, a.version) ? 1 : 0));
       if (releases.length <= 1) return target.notes;
       return [for (final r in releases) _withVersionHeading(r)].join('\n\n');
     } catch (e) {
@@ -332,12 +328,7 @@ abstract final class RetrowaveUpdater {
     }
   }
 
-  static Future<File> _download(
-    String url,
-    String name,
-    void Function(double)? onProgress, {
-    String? sha256Hex,
-  }) async {
+  static Future<File> _download(String url, String name, void Function(double)? onProgress, {String? sha256Hex}) async {
     // Only files of the release on GitHub, over HTTPS.
     final uri = Uri.parse(url);
     if (uri.scheme != 'https' || uri.host != 'github.com' || !uri.path.startsWith('/$_repo/releases/download/')) {

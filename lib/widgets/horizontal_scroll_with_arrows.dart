@@ -246,7 +246,6 @@ class _NavigationArrowState extends State<_NavigationArrow> {
   }
 }
 
-
 /// Fork: the row's scroll control as a translucent bar along its edge.
 class _ScrollBar extends StatefulWidget {
   final IconData icon;

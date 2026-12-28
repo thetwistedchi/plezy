@@ -94,7 +94,11 @@ class SkipMarkerButton extends StatelessWidget {
                         color: Colors.white.withValues(alpha: 0.9),
                         borderRadius: BorderRadius.circular(tokens(context).radiusSm),
                         boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 2)),
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
                         ],
                       )
                     : BoxDecoration(

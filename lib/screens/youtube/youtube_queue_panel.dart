@@ -30,6 +30,7 @@ class YouTubeQueuePanel extends StatefulWidget {
   final int currentIndex;
   final ValueChanged<int> onJump;
   final ValueChanged<int> onRemove;
+
   /// [newIndex] is already adjusted for the removed item (onReorderItem).
   final void Function(int oldIndex, int newIndex) onReorder;
   final ValueChanged<YouTubeVideo> onAdd;
@@ -78,13 +79,16 @@ class _YouTubeQueuePanelState extends State<YouTubeQueuePanel> {
               showSelectedIcon: false,
               style: ButtonStyle(
                 backgroundColor: WidgetStateProperty.resolveWith(
-                  (s) => s.contains(WidgetState.selected) ? Color.lerp(accent, Colors.black, 0.55) : PlayerChrome.of(context).surface,
+                  (s) => s.contains(WidgetState.selected)
+                      ? Color.lerp(accent, Colors.black, 0.55)
+                      : PlayerChrome.of(context).surface,
                 ),
                 foregroundColor: WidgetStateProperty.resolveWith(
                   (s) => s.contains(WidgetState.selected) ? Colors.white : Colors.white60,
                 ),
                 side: WidgetStateProperty.resolveWith(
-                  (s) => BorderSide(color: s.contains(WidgetState.selected) ? accent : PlayerChrome.of(context).outline),
+                  (s) =>
+                      BorderSide(color: s.contains(WidgetState.selected) ? accent : PlayerChrome.of(context).outline),
                 ),
               ),
               segments: [
@@ -178,7 +182,11 @@ class _YouTubeQueuePanelState extends State<YouTubeQueuePanel> {
       trailing: IconButton(
         tooltip: added ? YtStrings.inQueue : YtStrings.addToQueue,
         onPressed: added ? null : () => widget.onAdd(video),
-        icon: AppIcon(added ? Symbols.check_rounded : Symbols.add_rounded, color: added ? accent : Colors.white, size: 22),
+        icon: AppIcon(
+          added ? Symbols.check_rounded : Symbols.add_rounded,
+          color: added ? accent : Colors.white,
+          size: 22,
+        ),
       ),
     );
   }
@@ -193,7 +201,10 @@ class _YouTubeQueuePanelState extends State<YouTubeQueuePanel> {
     // Fork: Watch later first: the same list on every device signed in.
     final watchLater = YouTubeAccountWatchLater.instance.items;
     if (watchLater.isNotEmpty) {
-      final missing = [for (final v in watchLater) if (!queued.contains(v.id)) v];
+      final missing = [
+        for (final v in watchLater)
+          if (!queued.contains(v.id)) v,
+      ];
       return ListView(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
         children: [

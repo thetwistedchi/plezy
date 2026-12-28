@@ -376,7 +376,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   static List<MediaItem> _kidsRowItems(List<MediaItem>? kids) {
     if (kids == null || kids.isEmpty) return const [];
     final fresh = {for (final k in _newKids(kids)) k.globalKey};
-    final rest = [for (final k in kids) if (!fresh.contains(k.globalKey)) k];
+    final rest = [
+      for (final k in kids)
+        if (!fresh.contains(k.globalKey)) k,
+    ];
     final today = DateTime.now();
     rest.shuffle(math.Random(today.year * 1000 + today.month * 40 + today.day));
     return rest;
@@ -386,7 +389,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   static List<MediaItem> _newKids(List<MediaItem>? kids) {
     if (kids == null) return const [];
     final since = DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch ~/ 1000;
-    return [for (final k in kids.take(40)) if ((k.addedAt ?? 0) >= since) k];
+    return [
+      for (final k in kids.take(40))
+        if ((k.addedAt ?? 0) >= since) k,
+    ];
   }
 
   void _onUpcomingSettingChanged() {
@@ -438,10 +444,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     }
     for (final hub in _hubs) {
       final shown = hidden.contains(_homeRowKey(hub))
-          ? hub.copyWith(items: [
-              for (final item in hub.items)
-                if (!context.readFreshWatchState(item).isWatched) item,
-            ])
+          ? hub.copyWith(
+              items: [
+                for (final item in hub.items)
+                  if (!context.readFreshWatchState(item).isWatched) item,
+              ],
+            )
           : hub;
       // A row stays while hiding empties it, so its menu can show it again.
       if (hub.items.isNotEmpty && (shown.items.isNotEmpty || hidden.contains(_homeRowKey(hub)))) hubs.add(shown);
@@ -1402,21 +1410,22 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                               )
                             : _hubs[i];
                         return HubSection(
-                      key: i < _orderedHubKeys.length ? _orderedHubKeys[i] : null,
-                      hub: hub,
-                      hidesWatched: hidden,
-                      homeRow: true,
-                      menuEntries: _rowFilterEntries(hub),
-                      onToggleHideWatched: () => _toggleHideWatched(rowKey),
-                      focusMemory: _hubFocusMemory,
-                      icon: hubIconFor(_hubs[i]),
-                      showServerName: showServerNameOnHubs || hubsSpanMultipleServers,
-                      onRefresh: _discover.updateItem,
-                      // Hub index is i + 1 if continue watching exists, otherwise i
-                      onVerticalNavigation: (isUp) => _handleVerticalNavigation(_onDeck.isNotEmpty ? i + 1 : i, isUp),
-                      onNavigateUp: (i == 0 && _onDeck.isEmpty) ? _focusTopBoundary : null,
-                      onNavigateToSidebar: _navigateToSidebar,
-                    );
+                          key: i < _orderedHubKeys.length ? _orderedHubKeys[i] : null,
+                          hub: hub,
+                          hidesWatched: hidden,
+                          homeRow: true,
+                          menuEntries: _rowFilterEntries(hub),
+                          onToggleHideWatched: () => _toggleHideWatched(rowKey),
+                          focusMemory: _hubFocusMemory,
+                          icon: hubIconFor(_hubs[i]),
+                          showServerName: showServerNameOnHubs || hubsSpanMultipleServers,
+                          onRefresh: _discover.updateItem,
+                          // Hub index is i + 1 if continue watching exists, otherwise i
+                          onVerticalNavigation: (isUp) =>
+                              _handleVerticalNavigation(_onDeck.isNotEmpty ? i + 1 : i, isUp),
+                          onNavigateUp: (i == 0 && _onDeck.isEmpty) ? _focusTopBoundary : null,
+                          onNavigateToSidebar: _navigateToSidebar,
+                        );
                       },
                     ),
                   ),

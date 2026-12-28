@@ -593,7 +593,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
               builder: (context, constraints) {
                 if (isTV) return _buildTvLayout(service, track, client);
                 final twoPane = constraints.maxWidth >= 800 && constraints.maxWidth > constraints.maxHeight;
-                return twoPane ? _buildWideLayout(service, track, client) : _buildPortraitLayout(service, track, client);
+                return twoPane
+                    ? _buildWideLayout(service, track, client)
+                    : _buildPortraitLayout(service, track, client);
               },
             ),
           ),
@@ -1001,7 +1003,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
       extraEntries: [
         // Fork: books and audio dramas have the sleep timer in the controls.
         if (!AudioExtras.instance.mode.isSpoken)
-          MediaMenuExtraEntry(icon: Symbols.bedtime_rounded, label: t.music.sleepTimer, onSelected: _showSleepTimerSheet),
+          MediaMenuExtraEntry(
+            icon: Symbols.bedtime_rounded,
+            label: t.music.sleepTimer,
+            onSelected: _showSleepTimerSheet,
+          ),
       ],
       child: FocusableButton(
         focusNode: focusable ? _overflowFocusNode : null,
@@ -1128,9 +1134,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
 
   Widget _buildTransportRow(MusicPlaybackService service) => ListenableBuilder(
     listenable: AudioExtras.instance,
-    builder: (context, _) => AudioExtras.instance.mode.isSpoken
-        ? _buildSpokenTransportRow(service)
-        : _buildMusicTransportRow(service),
+    builder: (context, _) =>
+        AudioExtras.instance.mode.isSpoken ? _buildSpokenTransportRow(service) : _buildMusicTransportRow(service),
   );
 
   /// Fork: books, audio dramas and podcasts: skip buttons instead of
@@ -1140,13 +1145,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
     final back = -SettingsService.instance.read(AudioSettings.skipBack);
     final forward = SettingsService.instance.read(AudioSettings.skipForward);
     final tk = tokens(context);
-    FocusableAction icon(String label, IconData glyph, VoidCallback onPressed, {double size = 26, bool active = true}) =>
-        FocusableAction(
-          debugLabel: 'np_$label',
-          onPressed: onPressed,
-          builder: (context, state) =>
-              _transportIcon(state, icon: glyph, onPressed: onPressed, size: size, active: active, tooltip: label),
-        );
+    FocusableAction icon(
+      String label,
+      IconData glyph,
+      VoidCallback onPressed, {
+      double size = 26,
+      bool active = true,
+    }) => FocusableAction(
+      debugLabel: 'np_$label',
+      onPressed: onPressed,
+      builder: (context, state) =>
+          _transportIcon(state, icon: glyph, onPressed: onPressed, size: size, active: active, tooltip: label),
+    );
     final speedAction = FocusableAction(
       debugLabel: 'np_speed',
       onPressed: () => unawaited(_showSpeedSheet()),
@@ -1194,7 +1204,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
       onNavigateDown: () => _utilityBarKey.currentState?.requestFocusOnFirst(),
       onBack: _pop,
       actions: [
-        icon(t.music.sleepTimer, Symbols.bedtime_rounded, () => unawaited(_showSleepTimerSheet()), size: 22, active: sleepActive),
+        icon(
+          t.music.sleepTimer,
+          Symbols.bedtime_rounded,
+          () => unawaited(_showSleepTimerSheet()),
+          size: 22,
+          active: sleepActive,
+        ),
         icon(
           RetroStrings.audioSingleTrack,
           Symbols.filter_1_rounded,

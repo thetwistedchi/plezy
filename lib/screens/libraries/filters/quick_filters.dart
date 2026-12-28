@@ -38,7 +38,8 @@ class FilterStrings {
   static String get nameLabel => _t('Name', 'Name');
   static String get noSaved =>
       _t('No saved sets yet. Pick filters, then save them here.', 'Noch keine Sets. Filter wählen und hier speichern.');
-  static String get nothingToSave => _t('Choose a filter or sort first.', 'Erst einen Filter oder eine Sortierung wählen.');
+  static String get nothingToSave =>
+      _t('Choose a filter or sort first.', 'Erst einen Filter oder eine Sortierung wählen.');
   static String savedAs(String name) => _t('Saved "$name"', '"$name" gespeichert');
   static String get surprise => _t('Surprise me', 'Überrasch mich');
   static String get surpriseEmpty => _t('Nothing matches these filters.', 'Nichts passt zu diesen Filtern.');
@@ -96,7 +97,11 @@ class QuickFilter {
   /// [selected] with the chooser set to [id] (null clears the field).
   List<LibraryFilter> choose(List<LibraryFilter> selected, String? id) => selected.withField(
     field.filter,
-    id == null ? const [] : [LibraryFilter(field: field.filter, op: LibraryFilterOperator.is_, values: [id])],
+    id == null
+        ? const []
+        : [
+            LibraryFilter(field: field.filter, op: LibraryFilterOperator.is_, values: [id]),
+          ],
   );
 
   IconData get icon => switch (kind) {
@@ -116,7 +121,9 @@ class QuickFilter {
   /// would usually match nothing.
   List<LibraryFilter> toggle(List<LibraryFilter> selected) {
     if (!isActive(selected)) {
-      return selected.withField(field.filter, [LibraryFilter(field: field.filter, op: op, values: [value])]);
+      return selected.withField(field.filter, [
+        LibraryFilter(field: field.filter, op: op, values: [value]),
+      ]);
     }
     final remaining = <LibraryFilter>[];
     for (final clause in selected.clausesFor(field.filter)) {
@@ -244,7 +251,13 @@ Future<List<QuickFilter>> _resolveQuickFilters(
   final hdr = _findField(filters, const ['hdr'], where: (f) => f.isBoolean);
   if (hdr != null) {
     result.add(
-      QuickFilter(kind: QuickFilterKind.hdr, field: hdr, op: LibraryFilterOperator.is_, value: '1', label: FilterStrings.hdr),
+      QuickFilter(
+        kind: QuickFilterKind.hdr,
+        field: hdr,
+        op: LibraryFilterOperator.is_,
+        value: '1',
+        label: FilterStrings.hdr,
+      ),
     );
   }
 
@@ -271,9 +284,7 @@ Future<List<QuickFilter>> _resolveQuickFilters(
       final ids = idsByTitle.putIfAbsent(key, () => []);
       if (!ids.contains(id)) ids.add(id);
     }
-    final choices = [
-      for (final entry in idsByTitle.entries) (id: entry.value.join(','), title: titles[entry.key]!),
-    ];
+    final choices = [for (final entry in idsByTitle.entries) (id: entry.value.join(','), title: titles[entry.key]!)];
     // German first, then English, then the rest alphabetically.
     final german = _languageAliases['de']!;
     final english = _languageAliases['en']!;
@@ -284,6 +295,7 @@ Future<List<QuickFilter>> _resolveQuickFilters(
       if (english.contains(id) || english.contains(title)) return 1;
       return 2;
     }
+
     choices.sort((a, b) {
       final byRank = rank(a) - rank(b);
       return byRank != 0 ? byRank : a.title.toLowerCase().compareTo(b.title.toLowerCase());
@@ -302,11 +314,9 @@ Future<List<QuickFilter>> _resolveQuickFilters(
     }
   }
 
-  final added = _findField(
-    filters,
-    const ['addedAt'],
-    where: (f) => f.editorKind == FilterEditorKind.date && f.operators.contains(LibraryFilterOperator.atLeast),
-  );
+  final added = _findField(filters, const [
+    'addedAt',
+  ], where: (f) => f.editorKind == FilterEditorKind.date && f.operators.contains(LibraryFilterOperator.atLeast));
   if (added != null) {
     result.add(
       QuickFilter(
@@ -414,7 +424,6 @@ abstract final class SavedFilterSets {
     await save(libraryKey, sets);
   }
 }
-
 
 /// Fork: "Show all" on a Recently added row. Opens the row's library in
 /// Libraries › Browse with the Added recently filter and newest first.

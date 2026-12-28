@@ -17,7 +17,6 @@ import '../../utils/provider_extensions.dart';
 import 'filter_set_rows.dart';
 import 'kids_library.dart';
 
-
 /// Fork: app pages that sit in the libraries list like a library: Upcoming
 /// episodes, the Plezy watchlist, the Kids library and Free on Plex. They can be moved and hidden in Manage
 /// libraries like real ones; their place among the real libraries is kept
@@ -44,7 +43,12 @@ class VirtualLibraries {
   }
 
   static List<MediaLibrary> entries({required bool withPlex}) => [
-    MediaLibrary(id: upcomingId, backend: MediaBackend.plex, title: RetroStrings.upcomingEpisodes, kind: MediaKind.show),
+    MediaLibrary(
+      id: upcomingId,
+      backend: MediaBackend.plex,
+      title: RetroStrings.upcomingEpisodes,
+      kind: MediaKind.show,
+    ),
     MediaLibrary(
       id: watchlistId,
       backend: MediaBackend.plex,
@@ -58,12 +62,11 @@ class VirtualLibraries {
   ];
 
   /// Where an app page's titles come from, shown under it in the sidebar.
-  static String sourceLabel(MediaLibrary library) =>
-      switch (library.id) {
-        freeOnPlexId => 'plex.tv',
-        moviesId || discsId => 'Trakt',
-        _ => RetroStrings.allServers,
-      };
+  static String sourceLabel(MediaLibrary library) => switch (library.id) {
+    freeOnPlexId => 'plex.tv',
+    moviesId || discsId => 'Trakt',
+    _ => RetroStrings.allServers,
+  };
 
   static bool isVirtual(MediaLibrary library) => library.serverId == null && library.id.startsWith('retrowave-');
 
@@ -130,13 +133,20 @@ class VirtualLibraries {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_orderKey, _order);
     revision.value++;
-    return [for (final library in merged) if (!isVirtual(library)) library];
+    return [
+      for (final library in merged)
+        if (!isVirtual(library)) library,
+    ];
   }
 
   /// App pages shown inside the libraries page (selected like a library)
   /// rather than as a page of their own.
   static bool opensInline(MediaLibrary library) =>
-      library.id == upcomingId || library.id == watchlistId || library.id == kidsId || library.id == moviesId || library.id == discsId;
+      library.id == upcomingId ||
+      library.id == watchlistId ||
+      library.id == kidsId ||
+      library.id == moviesId ||
+      library.id == discsId;
 
   /// The app page with [globalKey] that [opensInline], if it is one.
   static MediaLibrary? inlineFor(String? globalKey) {

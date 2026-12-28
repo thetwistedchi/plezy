@@ -294,11 +294,11 @@ class PlaybackSettingsScreen extends StatelessWidget {
       if (Platform.isWindows) const _HdrBrightnessTile(),
       if (Platform.isWindows) const _HdrBrightnessTile(sdr: true),
       SettingSwitchTile(
-          pref: SettingsService.rememberTitleTracks,
-          icon: Symbols.audiotrack_rounded,
-          title: RetroStrings.rememberTracks,
-          subtitle: RetroStrings.rememberTracksDescription,
-        ),
+        pref: SettingsService.rememberTitleTracks,
+        icon: Symbols.audiotrack_rounded,
+        title: RetroStrings.rememberTracks,
+        subtitle: RetroStrings.rememberTracksDescription,
+      ),
       if (Platform.isWindows || Platform.isLinux)
         SettingSwitchTile(
           pref: SettingsService.cropLetterbox,

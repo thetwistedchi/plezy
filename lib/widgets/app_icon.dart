@@ -87,7 +87,8 @@ class AppIcon extends StatelessWidget {
           opacity: retroOpacity ?? ((color ?? IconTheme.of(context).color)?.a ?? 1),
           semanticLabel: semanticLabel,
           // Fork: player icons are full neon unless muted in the settings.
-          soft: (scope?.soft ?? retroSoft) &&
+          soft:
+              (scope?.soft ?? retroSoft) &&
               (SettingsService.instanceOrNull?.read(SettingsService.mutedPlayerIcons) ?? false),
           filled: retroFilled,
           glow: scope == null ? retroGlow : false,
@@ -134,7 +135,6 @@ class AppIconDefaults {
     if (shadows != null) AppIconDefaults.shadows = shadows;
   }
 }
-
 
 /// Fork: light, unsaturated-looking icon colours (white, lavender) take the
 /// neon glyph inside a [RetroIconScope]; coloured status icons keep theirs.

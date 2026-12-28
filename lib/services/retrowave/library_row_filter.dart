@@ -71,11 +71,13 @@ class LibraryRowFilter {
   /// The hidden rows of [type]: their stored title by row kind.
   static Map<String, String> hiddenOf(String type) => {
     for (final e in _raw)
-      if (e.startsWith('$type|')) e.split('\t').first.substring(type.length + 1): e.contains('\t') ? e.split('\t')[1] : '',
+      if (e.startsWith('$type|'))
+        e.split('\t').first.substring(type.length + 1): e.contains('\t') ? e.split('\t')[1] : '',
   };
 
-  static Future<void> unhide(String type, String row) => SettingsService.instance.write(SettingsService.libraryHiddenRows, [
-    for (final e in _raw)
-      if (e.split('\t').first != _key(type, row)) e,
-  ]);
+  static Future<void> unhide(String type, String row) =>
+      SettingsService.instance.write(SettingsService.libraryHiddenRows, [
+        for (final e in _raw)
+          if (e.split('\t').first != _key(type, row)) e,
+      ]);
 }

@@ -31,10 +31,7 @@ class LibraryLanguageRules {
       return {
         for (final e in map.entries)
           if (e.value is Map)
-            e.key: (
-              audio: _clean((e.value as Map)['audio']),
-              subtitle: _clean((e.value as Map)['subtitle']),
-            ),
+            e.key: (audio: _clean((e.value as Map)['audio']), subtitle: _clean((e.value as Map)['subtitle'])),
       };
     } catch (_) {
       return {};

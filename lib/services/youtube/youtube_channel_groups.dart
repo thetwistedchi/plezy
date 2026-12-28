@@ -26,8 +26,7 @@ class YouTubeChannelGroups extends ChangeNotifier {
 
   List<YouTubeChannelGroup> get groups => List.unmodifiable(_groups);
 
-  YouTubeChannelGroup? byName(String? name) =>
-      name == null ? null : _groups.where((g) => g.name == name).firstOrNull;
+  YouTubeChannelGroup? byName(String? name) => name == null ? null : _groups.where((g) => g.name == name).firstOrNull;
 
   Future<void> load() => _loading ??= _load();
 

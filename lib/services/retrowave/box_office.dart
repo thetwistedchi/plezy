@@ -99,12 +99,8 @@ class BoxOffice {
       if (response.statusCode != 200) return null;
       final title = (jsonDecode(response.body) as Map)['data']?['title'];
       if (title is! Map) return (budget: null, revenue: null);
-      int? usd(Object? money) =>
-          money is Map && money['currency'] == 'USD' ? _positive(money['amount']) : null;
-      return (
-        budget: usd(title['productionBudget']?['budget']),
-        revenue: usd(title['lifetimeGross']?['total']),
-      );
+      int? usd(Object? money) => money is Map && money['currency'] == 'USD' ? _positive(money['amount']) : null;
+      return (budget: usd(title['productionBudget']?['budget']), revenue: usd(title['lifetimeGross']?['total']));
     } catch (e) {
       appLogger.d('Box office: IMDb lookup failed for $imdbId', error: e);
       return null;

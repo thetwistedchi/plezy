@@ -38,7 +38,15 @@ void main() {
     });
 
     test('stays quiet on ordinary names', () {
-      for (final title in ['Commentary', 'SDH', 'Forced', 'HI', 'Signs Forced', 'Dolby Digital 5.1', 'Director it is']) {
+      for (final title in [
+        'Commentary',
+        'SDH',
+        'Forced',
+        'HI',
+        'Signs Forced',
+        'Dolby Digital 5.1',
+        'Director it is',
+      ]) {
         expect(languageFromTrackTitle(title), isNull, reason: title);
       }
     });

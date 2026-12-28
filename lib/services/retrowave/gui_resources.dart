@@ -61,8 +61,7 @@ class GuiResources {
       if (wallMs <= 0 || deltas.isEmpty) return '';
       final top = [
         for (final d in deltas.take(3))
-          if (d.ms > 0)
-            '${names[d.id]!.isEmpty ? 'thread' : names[d.id]}#${d.id} ${(d.ms / wallMs * 100).round()} %',
+          if (d.ms > 0) '${names[d.id]!.isEmpty ? 'thread' : names[d.id]}#${d.id} ${(d.ms / wallMs * 100).round()} %',
       ];
       return top.isEmpty ? '' : '; busiest threads (share of one core): ${top.join(', ')}';
     } catch (_) {

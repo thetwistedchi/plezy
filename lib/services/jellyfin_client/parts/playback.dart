@@ -76,7 +76,12 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
     final response = await _http.get('/Items/$itemId/RemoteSearch/Subtitles/$language');
     throwIfHttpError(response);
     final data = response.data;
-    return data is List ? [for (final e in data) if (e is Map<String, dynamic>) e] : const [];
+    return data is List
+        ? [
+            for (final e in data)
+              if (e is Map<String, dynamic>) e,
+          ]
+        : const [];
   }
 
   /// Fork: lets the server download [subtitleId] and add it to the item.
@@ -330,7 +335,9 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
     // the server converts the video at full quality instead.
     final unplayableVideoCodec = isTrack ? null : _videoCodecWithoutDecoder(bundle.selectedSource);
     if (unplayableVideoCodec != null) {
-      appLogger.i('Jellyfin: no hardware decoder for $unplayableVideoCodec on this device; asking the server to transcode');
+      appLogger.i(
+        'Jellyfin: no hardware decoder for $unplayableVideoCodec on this device; asking the server to transcode',
+      );
     }
     final wantsOriginal = (isTrack ? audioPreset.isOriginal : preset.isOriginal) && unplayableVideoCodec == null;
     final requestedAudioStreamId = options.selectedAudioStreamId == null
@@ -1102,9 +1109,14 @@ mixin _JellyfinPlaybackMethods on _JellyfinClientInternals {
     final request = _fetchExternalIdsOnce(itemId);
     _externalIdsMemo.remove(itemId);
     _externalIdsMemo[itemId] = (at: DateTime.now(), ids: request);
-    unawaited(request.then<void>((_) {}, onError: (Object _) {
-      if (identical(_externalIdsMemo[itemId]?.ids, request)) _externalIdsMemo.remove(itemId);
-    }));
+    unawaited(
+      request.then<void>(
+        (_) {},
+        onError: (Object _) {
+          if (identical(_externalIdsMemo[itemId]?.ids, request)) _externalIdsMemo.remove(itemId);
+        },
+      ),
+    );
     while (_externalIdsMemo.length > 200) {
       _externalIdsMemo.remove(_externalIdsMemo.keys.first);
     }

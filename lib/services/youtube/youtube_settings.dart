@@ -397,9 +397,11 @@ class YouTubeSettings extends ChangeNotifier {
             (e.key, position),
     ];
   }
+
   Future<void> setNotifyFavorites(bool v) => _setBool(_kNotify, v);
 
   bool isHidden(String videoId) => _hiddenVideos.contains(videoId);
+
   /// Fork: a channel muted from a list that didn't know its id (TV tiles)
   /// is kept by name; an empty id never matches (one such entry had hidden
   /// every video without an id).
@@ -496,6 +498,7 @@ class YouTubeSettings extends ChangeNotifier {
   String get grantedScopes => _prefs?.getString(_kGrantedScopes) ?? '';
   bool get showShorts => _prefs?.getBool(_kShowShorts) ?? false;
   bool get showPremieres => _prefs?.getBool(_kShowPremieres) ?? false;
+
   /// One of [refreshChoices]; anything else (an old or restored value) falls
   /// back to 30, never to a zero-length refresh timer.
   int get refreshMinutes {
@@ -507,8 +510,10 @@ class YouTubeSettings extends ChangeNotifier {
   bool get sponsorBlockEnabled => _prefs?.getBool(_kSbEnabled) ?? true;
   bool get showSegmentsOnTimeline => _prefs?.getBool(_kSbShowSegments) ?? true;
   int get playerCacheLimitMb => _prefs?.getInt(_kCacheLimitMb) ?? defaultCacheLimitMb;
+
   /// YouTube quality id (hd1080, hd720, …) or 'auto'.
   String get preferredQuality => _prefs?.getString(_kQuality) ?? 'auto';
+
   /// Speed new videos start at; the last speed picked in the player.
   double get playbackSpeed => _prefs?.getDouble(_kSpeed) ?? 1.0;
   bool get captionsEnabled => _prefs?.getBool(_kCcEnabled) ?? false;
@@ -592,7 +597,10 @@ class YouTubeSettings extends ChangeNotifier {
 
   Future<void> setTitleFilters(List<String> words) async {
     await load();
-    final clean = {for (final w in words) if (w.trim().isNotEmpty) w.trim()}.toList();
+    final clean = {
+      for (final w in words)
+        if (w.trim().isNotEmpty) w.trim(),
+    }.toList();
     await _prefs!.setStringList(_kTitleFilters, clean);
     notifyListeners();
   }
@@ -665,6 +673,7 @@ class YouTubeSettings extends ChangeNotifier {
     await _prefs!.setString(_kChannelSpeeds, jsonEncode(map));
     notifyListeners();
   }
+
   Future<void> dismissHiddenBanner() => _setBool(_kBannerDismissed, true);
   Future<void> setSponsorBlockEnabled(bool value) => _setBool(_kSbEnabled, value);
   Future<void> setShowSegmentsOnTimeline(bool value) => _setBool(_kSbShowSegments, value);
@@ -755,7 +764,10 @@ class YouTubeSettings extends ChangeNotifier {
     if (identical(raw, _sessionsRaw) || raw == _sessionsRaw) return _sessions;
     _sessionsRaw = raw;
     try {
-      _sessions = [for (final e in jsonDecode(raw) as List) if (e is Map<String, dynamic>) e];
+      _sessions = [
+        for (final e in jsonDecode(raw) as List)
+          if (e is Map<String, dynamic>) e,
+      ];
     } catch (_) {
       _sessions = const [];
     }

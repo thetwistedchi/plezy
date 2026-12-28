@@ -64,7 +64,8 @@ class PosterInfo {
     }
     // The track that plays by default: the server's pick, else the
     // container's default, else the first.
-    final main = audio.where((s) => s.selected).firstOrNull ?? audio.where((s) => s.isDefault).firstOrNull ?? audio.firstOrNull;
+    final main =
+        audio.where((s) => s.selected).firstOrNull ?? audio.where((s) => s.isDefault).firstOrNull ?? audio.firstOrNull;
     return PosterInfo(
       quality: _quality(version.videoResolution, version.height),
       hdr: streams.any((s) => s.kind == MediaStreamKind.video && s.hdr),
@@ -112,11 +113,38 @@ class PosterInfo {
   }
 
   static const _iso3 = {
-    'ger': 'DE', 'deu': 'DE', 'eng': 'EN', 'fre': 'FR', 'fra': 'FR', 'spa': 'ES', 'ita': 'IT',
-    'jpn': 'JA', 'kor': 'KO', 'chi': 'ZH', 'zho': 'ZH', 'rus': 'RU', 'por': 'PT', 'dut': 'NL',
-    'nld': 'NL', 'swe': 'SV', 'dan': 'DA', 'nor': 'NO', 'nob': 'NO', 'fin': 'FI', 'pol': 'PL',
-    'tur': 'TR', 'cze': 'CS', 'ces': 'CS', 'hun': 'HU', 'gre': 'EL', 'ell': 'EL', 'hin': 'HI',
-    'ara': 'AR', 'heb': 'HE', 'tha': 'TH', 'ukr': 'UK',
+    'ger': 'DE',
+    'deu': 'DE',
+    'eng': 'EN',
+    'fre': 'FR',
+    'fra': 'FR',
+    'spa': 'ES',
+    'ita': 'IT',
+    'jpn': 'JA',
+    'kor': 'KO',
+    'chi': 'ZH',
+    'zho': 'ZH',
+    'rus': 'RU',
+    'por': 'PT',
+    'dut': 'NL',
+    'nld': 'NL',
+    'swe': 'SV',
+    'dan': 'DA',
+    'nor': 'NO',
+    'nob': 'NO',
+    'fin': 'FI',
+    'pol': 'PL',
+    'tur': 'TR',
+    'cze': 'CS',
+    'ces': 'CS',
+    'hun': 'HU',
+    'gre': 'EL',
+    'ell': 'EL',
+    'hin': 'HI',
+    'ara': 'AR',
+    'heb': 'HE',
+    'tha': 'TH',
+    'ukr': 'UK',
   };
 
   /// `ger` / `deu` / `de` / `German` → `DE`. Null for unknown or undefined.
@@ -163,6 +191,7 @@ class PosterInfoCache extends ChangeNotifier with KeyedNotifier {
 
   static const _ttl = Duration(days: 30);
   static const _maxEntries = 8000;
+
   /// One at a time on TV boxes, whose CPU also decodes every response.
   static int get _maxConcurrent => PlatformDetector.isTV() ? 1 : 2;
   static const _maxQueued = 120;
@@ -281,7 +310,6 @@ class PosterInfoCache extends ChangeNotifier with KeyedNotifier {
     _saveTimer ??= Timer(const Duration(seconds: 5), () => unawaited(_save()));
   }
 
-
   Future<void> _save() async {
     _saveTimer = null;
     try {
@@ -315,9 +343,14 @@ Future<MediaItem?> fetchItemLight(MediaServerClient client, String id) {
   _lightItems.remove(key);
   _lightItems[key] = (at: now, item: request);
   // A failed request is not kept.
-  unawaited(request.then<void>((_) {}, onError: (Object _) {
-    if (identical(_lightItems[key]?.item, request)) _lightItems.remove(key);
-  }));
+  unawaited(
+    request.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(_lightItems[key]?.item, request)) _lightItems.remove(key);
+      },
+    ),
+  );
   while (_lightItems.length > 300) {
     _lightItems.remove(_lightItems.keys.first);
   }

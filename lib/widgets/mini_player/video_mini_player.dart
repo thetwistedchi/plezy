@@ -343,227 +343,246 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
         final wide = box.maxWidth >= 1000;
         return RetroIconScope(
           child: SizedBox(
-      height: VideoMiniPlayer.barHeight,
-      child: Material(
-        type: MaterialType.transparency,
-        child: CustomPaint(
-        // Paints the bar around a hole: the native video shows through it.
-        painter: _BarPainter(
-          hole: const Rect.fromLTWH(_videoLeft, (VideoMiniPlayer.barHeight - _videoHeight) / 2, _videoWidth, _videoHeight),
-          color: barColor,
-          border: lineColor,
-        ),
-        child: Stack(
-          children: [
-            // Fork: the line at the top seeks (click or drag); it grows a
-            // little under the mouse.
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: 12,
-              child: LayoutBuilder(
-                builder: (context, box) => MouseRegion(
-                  cursor: duration > Duration.zero ? SystemMouseCursors.click : MouseCursor.defer,
-                  onEnter: (_) => setState(() => _seekHover = true),
-                  onExit: (_) => setState(() => _seekHover = false),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (d) => _seekTo(session, d.localPosition.dx, box.maxWidth),
-                    onHorizontalDragUpdate: (d) => _seekTo(session, d.localPosition.dx, box.maxWidth),
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: SizedBox(
-                        height: _seekHover ? 6 : 3,
-                        child: Stack(
-                          children: [
-                            ColoredBox(color: lineColor, child: const SizedBox.expand()),
-                            FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: progress,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(gradient: LinearGradient(colors: gradient)),
-                                child: const SizedBox.expand(),
+            height: VideoMiniPlayer.barHeight,
+            child: Material(
+              type: MaterialType.transparency,
+              child: CustomPaint(
+                // Paints the bar around a hole: the native video shows through it.
+                painter: _BarPainter(
+                  hole: const Rect.fromLTWH(
+                    _videoLeft,
+                    (VideoMiniPlayer.barHeight - _videoHeight) / 2,
+                    _videoWidth,
+                    _videoHeight,
+                  ),
+                  color: barColor,
+                  border: lineColor,
+                ),
+                child: Stack(
+                  children: [
+                    // Fork: the line at the top seeks (click or drag); it grows a
+                    // little under the mouse.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: 12,
+                      child: LayoutBuilder(
+                        builder: (context, box) => MouseRegion(
+                          cursor: duration > Duration.zero ? SystemMouseCursors.click : MouseCursor.defer,
+                          onEnter: (_) => setState(() => _seekHover = true),
+                          onExit: (_) => setState(() => _seekHover = false),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapDown: (d) => _seekTo(session, d.localPosition.dx, box.maxWidth),
+                            onHorizontalDragUpdate: (d) => _seekTo(session, d.localPosition.dx, box.maxWidth),
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: SizedBox(
+                                height: _seekHover ? 6 : 3,
+                                child: Stack(
+                                  children: [
+                                    ColoredBox(color: lineColor, child: const SizedBox.expand()),
+                                    FractionallySizedBox(
+                                      alignment: Alignment.centerLeft,
+                                      widthFactor: progress,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(gradient: LinearGradient(colors: gradient)),
+                                        child: const SizedBox.expand(),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: Padding(
-                padding: const EdgeInsets.only(left: _videoLeft, right: 20),
-                child: Row(
-                  children: [
-                    Tooltip(
-                      message: YtStrings.openPlayer,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: session.expand,
-                          child: SizedBox(key: _videoKey, width: _videoWidth, height: _videoHeight),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    SizedBox(
-                      width: wide ? 260 : 170,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          onTap: session.expand,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                session.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: textColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              if (session.subtitle case final subtitle? when subtitle.isNotEmpty)
-                                Text(
-                                  subtitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                                ),
-                            ],
                           ),
                         ),
                       ),
                     ),
-                    Expanded(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _BarButton(
-                            color: textColor,
-                            icon: Symbols.replay_10_rounded,
-                            tooltip: YtStrings.back10s,
-                            onPressed: () => session.seekBy(const Duration(seconds: -10)),
-                          ),
-                          const SizedBox(width: 8),
-                          Tooltip(
-                            message: session.isPlaying ? YtStrings.pause : YtStrings.play,
-                            // Fork: like the full player's play button: on
-                            // retrowave the neon glyph on a dark disc with a
-                            // rim in the play colour.
-                            child: Material(
-                              color: retro ? const Color(0xE6140327) : (style.playButtonFill ?? scheme.primary),
-                              shape: CircleBorder(
-                                side: retro
-                                    ? BorderSide(color: style.playButtonFill ?? accent, width: 1.5)
-                                    : BorderSide.none,
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: _videoLeft, right: 20),
+                        child: Row(
+                          children: [
+                            Tooltip(
+                              message: YtStrings.openPlayer,
+                              child: MouseRegion(
+                                cursor: SystemMouseCursors.click,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: session.expand,
+                                  child: SizedBox(key: _videoKey, width: _videoWidth, height: _videoHeight),
+                                ),
                               ),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () {
-                                  session.togglePlay();
-                                  setState(() {});
-                                },
-                                child: SizedBox(
-                                  width: 40,
-                                  height: 40,
-                                  child: Center(
-                                    child: AppIcon(
-                                      session.isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
-                                      fill: 1,
-                                      size: retro ? 22 : 20,
-                                      color: retro ? Colors.white : (style.playButtonIcon ?? scheme.onPrimary),
-                                    ),
+                            ),
+                            const SizedBox(width: 16),
+                            SizedBox(
+                              width: wide ? 260 : 170,
+                              child: MouseRegion(
+                                cursor: SystemMouseCursors.click,
+                                child: GestureDetector(
+                                  onTap: session.expand,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        session.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.titleSmall?.copyWith(
+                                          color: textColor,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      if (session.subtitle case final subtitle? when subtitle.isNotEmpty)
+                                        Text(
+                                          subtitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                                        ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          _BarButton(
-                            color: textColor,
-                            icon: Symbols.forward_30_rounded,
-                            tooltip: YtStrings.forward30s,
-                            onPressed: () => session.seekBy(const Duration(seconds: 30)),
-                          ),
-                          if (session.canNext) ...[
+                            Expanded(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  _BarButton(
+                                    color: textColor,
+                                    icon: Symbols.replay_10_rounded,
+                                    tooltip: YtStrings.back10s,
+                                    onPressed: () => session.seekBy(const Duration(seconds: -10)),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Tooltip(
+                                    message: session.isPlaying ? YtStrings.pause : YtStrings.play,
+                                    // Fork: like the full player's play button: on
+                                    // retrowave the neon glyph on a dark disc with a
+                                    // rim in the play colour.
+                                    child: Material(
+                                      color: retro ? const Color(0xE6140327) : (style.playButtonFill ?? scheme.primary),
+                                      shape: CircleBorder(
+                                        side: retro
+                                            ? BorderSide(color: style.playButtonFill ?? accent, width: 1.5)
+                                            : BorderSide.none,
+                                      ),
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () {
+                                          session.togglePlay();
+                                          setState(() {});
+                                        },
+                                        child: SizedBox(
+                                          width: 40,
+                                          height: 40,
+                                          child: Center(
+                                            child: AppIcon(
+                                              session.isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
+                                              fill: 1,
+                                              size: retro ? 22 : 20,
+                                              color: retro ? Colors.white : (style.playButtonIcon ?? scheme.onPrimary),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _BarButton(
+                                    color: textColor,
+                                    icon: Symbols.forward_30_rounded,
+                                    tooltip: YtStrings.forward30s,
+                                    onPressed: () => session.seekBy(const Duration(seconds: 30)),
+                                  ),
+                                  if (session.canNext) ...[
+                                    const SizedBox(width: 4),
+                                    _BarButton(
+                                      color: textColor,
+                                      icon: Symbols.skip_next_rounded,
+                                      tooltip: YtStrings.nextItem,
+                                      onPressed: session.next,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            if (wide)
+                              Text(
+                                duration > Duration.zero ? '${_time(position)} / ${_time(duration)}' : _time(position),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: muted,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            const SizedBox(width: 12),
+                            _BarButton(
+                              color: textColor,
+                              icon: session.volume <= 0 ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
+                              tooltip: session.volume <= 0 ? YtStrings.unmute : YtStrings.mute,
+                              onPressed: () => _toggleMute(session),
+                            ),
+                            if (wide)
+                              SizedBox(
+                                width: 96,
+                                child: SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    trackHeight: 4,
+                                    trackGap: 0,
+                                    trackShape: GappedTrackShape(activeGradient: gradient),
+                                    activeTrackColor: gradient.last,
+                                    inactiveTrackColor: lineColor,
+                                    thumbColor: textColor,
+                                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                                    tickMarkShape: SliderTickMarkShape.noTickMark,
+                                  ),
+                                  child: Slider(
+                                    value: session.volume.clamp(0.0, 1.0),
+                                    onChanged: (v) {
+                                      session.setVolume(v);
+                                      setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
                             const SizedBox(width: 4),
-                            _BarButton(color: textColor, icon: Symbols.skip_next_rounded, tooltip: YtStrings.nextItem, onPressed: session.next),
+                            _BarButton(
+                              color: textColor,
+                              icon: Symbols.open_in_full_rounded,
+                              tooltip: YtStrings.openPlayer,
+                              onPressed: session.expand,
+                            ),
+                            const SizedBox(width: 8),
+                            Tooltip(
+                              message: YtStrings.stopAndClose,
+                              child: OutlinedButton.icon(
+                                onPressed: _stopping
+                                    ? null
+                                    : () {
+                                        setState(() => _stopping = true);
+                                        session.stop();
+                                        // Fork: if the player didn't close (busy
+                                        // restarting), the button works again.
+                                        Timer(const Duration(seconds: 2), () {
+                                          if (mounted && _stopping) setState(() => _stopping = false);
+                                        });
+                                      },
+                                icon: AppIcon(Symbols.stop_rounded, fill: 1, size: 16, color: textColor),
+                                label: Text(YtStrings.stop),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: textColor,
+                                  backgroundColor: accent.withValues(alpha: 0.14),
+                                  side: BorderSide(color: accent),
+                                  shape: const StadiumBorder(),
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                ),
+                              ),
+                            ),
                           ],
-                        ],
-                      ),
-                    ),
-                    if (wide)
-                    Text(
-                      duration > Duration.zero ? '${_time(position)} / ${_time(duration)}' : _time(position),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: muted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    _BarButton(
-                      color: textColor,
-                      icon: session.volume <= 0 ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
-                      tooltip: session.volume <= 0 ? YtStrings.unmute : YtStrings.mute,
-                      onPressed: () => _toggleMute(session),
-                    ),
-                    if (wide)
-                    SizedBox(
-                      width: 96,
-                      child: SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          trackHeight: 4,
-                          trackGap: 0,
-                          trackShape: GappedTrackShape(activeGradient: gradient),
-                          activeTrackColor: gradient.last,
-                          inactiveTrackColor: lineColor,
-                          thumbColor: textColor,
-                          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                          overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                          tickMarkShape: SliderTickMarkShape.noTickMark,
-                        ),
-                        child: Slider(
-                          value: session.volume.clamp(0.0, 1.0),
-                          onChanged: (v) {
-                            session.setVolume(v);
-                            setState(() {});
-                          },
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    _BarButton(color: textColor, icon: Symbols.open_in_full_rounded, tooltip: YtStrings.openPlayer, onPressed: session.expand),
-                    const SizedBox(width: 8),
-                    Tooltip(
-                      message: YtStrings.stopAndClose,
-                      child: OutlinedButton.icon(
-                        onPressed: _stopping
-                            ? null
-                            : () {
-                                setState(() => _stopping = true);
-                                session.stop();
-                                // Fork: if the player didn't close (busy
-                                // restarting), the button works again.
-                                Timer(const Duration(seconds: 2), () {
-                                  if (mounted && _stopping) setState(() => _stopping = false);
-                                });
-                              },
-                        icon: AppIcon(Symbols.stop_rounded, fill: 1, size: 16, color: textColor),
-                        label: Text(YtStrings.stop),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: textColor,
-                          backgroundColor: accent.withValues(alpha: 0.14),
-                          side: BorderSide(color: accent),
-                          shape: const StadiumBorder(),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         ),
                       ),
                     ),
@@ -571,10 +590,6 @@ class _VideoMiniPlayerBarState extends State<VideoMiniPlayerBar> {
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-      ),
           ),
         );
       },

@@ -74,7 +74,10 @@ class PageExtract {
     for (final m in tags.allMatches(html)) {
       add(m.group(1));
     }
-    final direct = RegExp(r'''https?:\\?/\\?/[^"'\s<>]+?\.(?:m3u8|mp4|webm|mpd)(?:\?[^"'\s<>]*)?''', caseSensitive: false);
+    final direct = RegExp(
+      r'''https?:\\?/\\?/[^"'\s<>]+?\.(?:m3u8|mp4|webm|mpd)(?:\?[^"'\s<>]*)?''',
+      caseSensitive: false,
+    );
     for (final m in direct.allMatches(html)) {
       add(m.group(0));
     }
@@ -93,14 +96,24 @@ class PageExtract {
 
   /// The readable part of an article: title and text blocks in order.
   static ({String title, List<({String kind, String text})> blocks}) extractArticle(String html) {
-    final title = _text(RegExp(r'<title[^>]*>(.*?)</title>', caseSensitive: false, dotAll: true).firstMatch(html)?.group(1) ?? '');
+    final title = _text(
+      RegExp(r'<title[^>]*>(.*?)</title>', caseSensitive: false, dotAll: true).firstMatch(html)?.group(1) ?? '',
+    );
     var body = html
-        .replaceAll(RegExp(r'<(script|style|noscript|svg|nav|header|footer|aside|form|iframe)[^>]*>.*?</\1>', caseSensitive: false, dotAll: true), ' ')
+        .replaceAll(
+          RegExp(
+            r'<(script|style|noscript|svg|nav|header|footer|aside|form|iframe)[^>]*>.*?</\1>',
+            caseSensitive: false,
+            dotAll: true,
+          ),
+          ' ',
+        )
         .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), ' ');
-    final article = RegExp(r'<(article|main)[^>]*>(.*?)</\1>', caseSensitive: false, dotAll: true)
-        .allMatches(body)
-        .map((m) => m.group(2)!)
-        .fold<String>('', (best, s) => s.length > best.length ? s : best);
+    final article = RegExp(
+      r'<(article|main)[^>]*>(.*?)</\1>',
+      caseSensitive: false,
+      dotAll: true,
+    ).allMatches(body).map((m) => m.group(2)!).fold<String>('', (best, s) => s.length > best.length ? s : best);
     if (article.length > 500) body = article;
     final blocks = <({String kind, String text})>[];
     final block = RegExp(r'<(h1|h2|h3|p|li|blockquote|pre)[^>]*>(.*?)</\1>', caseSensitive: false, dotAll: true);
@@ -118,11 +131,9 @@ class PageExtract {
     return (title: heading, blocks: blocks.where((b) => !(b.kind == 'h1' && b.text == heading)).toList());
   }
 
-  static String _text(String html) =>
-      _decode(html.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n').replaceAll(RegExp(r'<[^>]+>'), ''))
-          .replaceAll(RegExp(r'[ \t\r\f]+'), ' ')
-          .replaceAll(RegExp(r' *\n *'), '\n')
-          .trim();
+  static String _text(String html) => _decode(
+    html.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n').replaceAll(RegExp(r'<[^>]+>'), ''),
+  ).replaceAll(RegExp(r'[ \t\r\f]+'), ' ').replaceAll(RegExp(r' *\n *'), '\n').trim();
 
   static String _decode(String s) => s
       .replaceAllMapped(RegExp(r'&#(\d+);'), (m) => _char(int.tryParse(m.group(1)!)))

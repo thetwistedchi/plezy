@@ -16,7 +16,6 @@ import 'youtube_linkified_text.dart';
 import 'youtube_strings.dart';
 import '../../theme/retrowave_colors.dart';
 
-
 /// Comments of a video, shown beside the player: top or newest first,
 /// replies on demand, and writing, editing and deleting your own comments.
 class YouTubeCommentsPanel extends StatefulWidget {
@@ -189,7 +188,8 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
       } else {
         final comment = await _service.addComment(widget.videoId, text);
         _comments.insert(0, comment);
-        if (_scroll.hasClients) unawaited(_scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut));
+        if (_scroll.hasClients)
+          unawaited(_scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut));
       }
       if (!mounted) return;
       setState(() {
@@ -279,8 +279,7 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
     }
   }
 
-  bool _isOwn(YtComment c) =>
-      _settings.accountChannelId.isNotEmpty && c.authorChannelId == _settings.accountChannelId;
+  bool _isOwn(YtComment c) => _settings.accountChannelId.isNotEmpty && c.authorChannelId == _settings.accountChannelId;
 
   @override
   Widget build(BuildContext context) {
@@ -349,7 +348,11 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('$_error', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+              Text(
+                '$_error',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
               const SizedBox(height: 12),
               OutlinedButton(onPressed: () => unawaited(_load(reset: true)), child: Text(YtStrings.retry)),
             ],
@@ -358,7 +361,10 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
       );
     }
     // Fork: comments hidden in the app (one by one or by author).
-    final shown = [for (final c in _comments) if (!_hidden(c)) c];
+    final shown = [
+      for (final c in _comments)
+        if (!_hidden(c)) c,
+    ];
     if (shown.isEmpty && _nextPage == null) {
       return _loading ? Center(child: CircularProgressIndicator(color: accent)) : _note(YtStrings.noComments);
     }
@@ -426,22 +432,22 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
                         children: [
                           for (final reply in replies ?? const <YtComment>[])
                             if (!_hidden(reply))
-                            _CommentTile(
-                              onSeek: widget.onSeek,
-                              videoId: widget.videoId,
-                              comment: reply,
-                              own: _isOwn(reply),
-                              canWrite: _settings.canWrite,
-                              small: true,
-                              onReply: comment.canReply && _settings.canWrite ? () => _startReply(comment) : null,
-                              onEdit: () => _startEdit(reply, parentId: comment.id),
-                              onDelete: () => unawaited(_delete(reply, parentId: comment.id)),
-                              onHide: () => unawaited(_hideComment(reply)),
-                              onHideAuthor: () => unawaited(_hideAuthor(reply)),
-                              onRemove: _ownVideo
-                                  ? (ban) => unawaited(_remove(reply, parentId: comment.id, ban: ban))
-                                  : null,
-                            ),
+                              _CommentTile(
+                                onSeek: widget.onSeek,
+                                videoId: widget.videoId,
+                                comment: reply,
+                                own: _isOwn(reply),
+                                canWrite: _settings.canWrite,
+                                small: true,
+                                onReply: comment.canReply && _settings.canWrite ? () => _startReply(comment) : null,
+                                onEdit: () => _startEdit(reply, parentId: comment.id),
+                                onDelete: () => unawaited(_delete(reply, parentId: comment.id)),
+                                onHide: () => unawaited(_hideComment(reply)),
+                                onHideAuthor: () => unawaited(_hideAuthor(reply)),
+                                onRemove: _ownVideo
+                                    ? (ban) => unawaited(_remove(reply, parentId: comment.id, ban: ban))
+                                    : null,
+                              ),
                         ],
                       ),
               ),
@@ -455,7 +461,11 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
   Widget _note(String text) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
-      child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Colors.white70),
+      ),
     ),
   );
 
@@ -463,7 +473,9 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
     if (!_settings.canWrite) {
       return Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: PlayerChrome.of(context).divider))),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: PlayerChrome.of(context).divider)),
+        ),
         child: Text(YtStrings.needWriteAccess, style: const TextStyle(color: Colors.white60, fontSize: 13)),
       );
     }
@@ -474,7 +486,9 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
         : null;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 12, 12),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: PlayerChrome.of(context).divider))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: PlayerChrome.of(context).divider)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -483,7 +497,10 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
             Row(
               children: [
                 Expanded(
-                  child: Text(label, style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    label,
+                    style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
                 ),
                 TextButton(onPressed: _cancelCompose, child: Text(YtStrings.cancel)),
               ],
@@ -588,7 +605,8 @@ class _CommentTile extends StatelessWidget {
               child: comment.avatarUrl == null
                   ? ColoredBox(color: PlayerChrome.of(context).surface)
                   : CachedNetworkImage(
-                      imageUrl: comment.avatarUrl!, memCacheWidth: 96,
+                      imageUrl: comment.avatarUrl!,
+                      memCacheWidth: 96,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => ColoredBox(color: PlayerChrome.of(context).surface),
                     ),

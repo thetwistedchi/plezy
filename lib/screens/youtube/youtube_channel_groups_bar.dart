@@ -149,7 +149,11 @@ extension on YouTubeChannelGroupsBar {
       builder: (dialogContext) => SimpleDialog(
         children: [
           option('', YtStrings.allChannels),
-          option(YouTubeChannelGroupsBar.latestPerChannel, YtStrings.latestPerChannel, icon: Symbols.view_carousel_rounded),
+          option(
+            YouTubeChannelGroupsBar.latestPerChannel,
+            YtStrings.latestPerChannel,
+            icon: Symbols.view_carousel_rounded,
+          ),
           for (final group in groups)
             option(
               group.name,
@@ -298,22 +302,20 @@ class _GroupDialogState extends State<_GroupDialog> {
   @override
   Widget build(BuildContext context) {
     // Channels of the group that have no videos in the feed keep their place.
-    final entries = {
-      ...widget.channels,
-      for (final id in _picked)
-        if (!widget.channels.containsKey(id)) id: id,
-    }.entries.toList()
-      // By category, then name, so related channels sit together.
-      ..sort((a, b) {
-        final ca = YouTubeCategories.name(widget.categories[a.key]) ?? '\uffff';
-        final cb = YouTubeCategories.name(widget.categories[b.key]) ?? '\uffff';
-        final byCategory = ca.compareTo(cb);
-        return byCategory != 0 ? byCategory : a.value.toLowerCase().compareTo(b.value.toLowerCase());
-      });
-    final categoriesPresent = {
-      for (final e in entries)
-        ?widget.categories[e.key],
-    }.toList()
+    final entries =
+        {
+            ...widget.channels,
+            for (final id in _picked)
+              if (!widget.channels.containsKey(id)) id: id,
+          }.entries.toList()
+          // By category, then name, so related channels sit together.
+          ..sort((a, b) {
+            final ca = YouTubeCategories.name(widget.categories[a.key]) ?? '\uffff';
+            final cb = YouTubeCategories.name(widget.categories[b.key]) ?? '\uffff';
+            final byCategory = ca.compareTo(cb);
+            return byCategory != 0 ? byCategory : a.value.toLowerCase().compareTo(b.value.toLowerCase());
+          });
+    final categoriesPresent = {for (final e in entries) ?widget.categories[e.key]}.toList()
       ..sort((a, b) => (YouTubeCategories.name(a) ?? a).compareTo(YouTubeCategories.name(b) ?? b));
     final canSave = _name.text.trim().isNotEmpty && _picked.isNotEmpty;
     return AlertDialog(

@@ -249,9 +249,7 @@ class TvBrowseRailLayout {
     );
     final isTextGrid = TvBrowseRailLayout.isTextGridHub(hub);
     final isTextHub = isTextGrid || TvBrowseRailLayout.isTextHub(hub);
-    final gridLines = isTextGrid
-        ? {for (final item in hub.items) TvBrowseRailLayout.textLineOf(item)}.length
-        : 0;
+    final gridLines = isTextGrid ? {for (final item in hub.items) TvBrowseRailLayout.textLineOf(item)}.length : 0;
     final cardWidth = isTextHub ? 300 * scale : baseCardWidth * (useWideLayout ? widePosterScale : tallPosterScale);
     final posterWidth = fullCardLayout || isTextHub ? cardWidth : cardWidth - (6 * scale);
     final posterHeight = isTextGrid
@@ -262,12 +260,19 @@ class TvBrowseRailLayout {
         ? posterWidth
         : (useWideLayout ? posterWidth * 9 / 16 : posterWidth * 1.5);
     // Fork: room for the quality/language pill row under the caption.
-    final pillsBand = !fullCardLayout && !isPersonHub && !isTextHub && !UpcomingLabelScope.isUpcomingHub(hub.identifier) && SettingsService.instance.read(SettingsService.posterInfoPills)
+    final pillsBand =
+        !fullCardLayout &&
+            !isPersonHub &&
+            !isTextHub &&
+            !UpcomingLabelScope.isUpcomingHub(hub.identifier) &&
+            SettingsService.instance.read(SettingsService.posterInfoPills)
         ? MediaCard.infoPillsBand
         : 0.0;
     // Fork: a third caption line for the German voice actor.
     final hasVoices = isPersonHub && hub.items.any((item) => item.raw?[tvPersonVoiceKey] is String);
-    final labelHeight = fullCardLayout || isTextHub ? 0.0 : ((isPersonHub ? (hasVoices ? 68 : 52) : 36) * scale) + pillsBand;
+    final labelHeight = fullCardLayout || isTextHub
+        ? 0.0
+        : ((isPersonHub ? (hasVoices ? 68 : 52) : 36) * scale) + pillsBand;
     final containerHeight = (posterHeight + labelHeight).ceilToDouble();
     final height = isTextGrid ? containerHeight + (8 * scale) : containerHeight + focusExtra + (22 * scale);
 
@@ -1439,10 +1444,7 @@ class TvBrowseRailState extends State<TvBrowseRail> with TickerProviderStateMixi
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [
-                            theme.pageColor.withValues(alpha: 0),
-                            theme.pageColor.withValues(alpha: 0.7),
-                          ],
+                          colors: [theme.pageColor.withValues(alpha: 0), theme.pageColor.withValues(alpha: 0.7)],
                         ),
                       ),
                     ),
@@ -2139,7 +2141,9 @@ class TvBrowseRailState extends State<TvBrowseRail> with TickerProviderStateMixi
         titleImdb: item.raw?[TvBrowseRailLayout.personTitleImdbKey] as String?,
         fallback: ColoredBox(
           color: mono.surface,
-          child: Center(child: AppIcon.retro(Symbols.person_rounded, size: height * 0.3, color: mono.textMuted)),
+          child: Center(
+            child: AppIcon.retro(Symbols.person_rounded, size: height * 0.3, color: mono.textMuted),
+          ),
         ),
       ),
     );

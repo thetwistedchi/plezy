@@ -96,15 +96,13 @@ class MusicListenTracker {
   /// several MB). Pending scrobbles are few and kept in their own file.
   Future<Directory> _dir() async => getApplicationSupportDirectory();
 
-  Future<File> _logFile() async =>
-      File('${(await _dir()).path}${Platform.pathSeparator}music_listens.jsonl');
+  Future<File> _logFile() async => File('${(await _dir()).path}${Platform.pathSeparator}music_listens.jsonl');
 
   Future<File> _pendingFile() async =>
       File('${(await _dir()).path}${Platform.pathSeparator}music_listens_pending.json');
 
   /// The former single-file format (1.3), converted on first load.
-  Future<File> _legacyFile() async =>
-      File('${(await _dir()).path}${Platform.pathSeparator}music_listens.json');
+  Future<File> _legacyFile() async => File('${(await _dir()).path}${Platform.pathSeparator}music_listens.json');
 
   Future<void> load() => _loaded ??= _load();
 
@@ -279,12 +277,16 @@ class MusicListenTracker {
       // Each service is sent only what it hasn't accepted yet: when one
       // fails and the batch is retried, the other gets no duplicates.
       Future<bool> send(Set<String> done, Future<bool> Function(List<MusicListen>) submit) async {
-        final todo = [for (final l in batch) if (!done.contains(_id(l))) l];
+        final todo = [
+          for (final l in batch)
+            if (!done.contains(_id(l))) l,
+        ];
         if (todo.isEmpty) return true;
         final ok = await submit(todo);
         if (ok) done.addAll(todo.map(_id));
         return ok;
       }
+
       var ok = true;
       if (_lbToken.isNotEmpty) ok = await send(_sentListenBrainz, (l) => _listenBrainz('import', l)) && ok;
       if (_lastFmOn) ok = await send(_sentLastFm, _lastFmScrobble) && ok;

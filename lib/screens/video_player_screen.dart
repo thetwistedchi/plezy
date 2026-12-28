@@ -567,13 +567,16 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     final otherRoute = ModalRoute.of(primaryContext);
     if (otherRoute == null || identical(otherRoute, ownRoute)) return;
     _focusGuardScheduled = true;
-    appLogger.i('Player: focus moved to "${primary.debugLabel ?? primary.runtimeType}" on the screen below; taking it back');
+    appLogger.i(
+      'Player: focus moved to "${primary.debugLabel ?? primary.runtimeType}" on the screen below; taking it back',
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusGuardScheduled = false;
       if (!mounted || _minimized || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
       _screenFocusNode.requestFocus();
     });
   }
+
   _PlexMiniSession? _miniSession;
 
   /// How close to the capture buffer's end counts as "live". A live-edge

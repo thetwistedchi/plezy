@@ -59,7 +59,9 @@ class FilmSeries {
         if (name == null) return null;
         return (
           name: name,
-          parts: [for (final p in (hit['parts'] as List? ?? const [])) FilmSeriesPart.fromJson(p as Map<String, dynamic>)],
+          parts: [
+            for (final p in (hit['parts'] as List? ?? const [])) FilmSeriesPart.fromJson(p as Map<String, dynamic>),
+          ],
         );
       }
     }
@@ -101,7 +103,10 @@ class FilmSeries {
           imdb: value(row, 'imdb') ?? parts[film]?.imdb,
           // A film has a release date per country and festival: the earliest
           // is its year (later ones gave e.g. 2016 for a 2009 film).
-          year: _earliest(date != null && date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null, parts[film]?.year),
+          year: _earliest(
+            date != null && date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null,
+            parts[film]?.year,
+          ),
           ordinal: double.tryParse(value(row, 'ord') ?? '') ?? parts[film]?.ordinal,
         );
       }
@@ -109,11 +114,12 @@ class FilmSeries {
         ..sort((a, b) => a.value.length.compareTo(b.value.length));
       if (candidates.isNotEmpty) {
         final pick = candidates.first;
-        final parts = pick.value.values.where((p) => p.title.isNotEmpty && !RegExp(r'^Q\d+$').hasMatch(p.title)).toList()
-          ..sort((a, b) {
-            final o = (a.ordinal ?? 1e9).compareTo(b.ordinal ?? 1e9);
-            return o != 0 ? o : (a.year ?? 9999).compareTo(b.year ?? 9999);
-          });
+        final parts =
+            pick.value.values.where((p) => p.title.isNotEmpty && !RegExp(r'^Q\d+$').hasMatch(p.title)).toList()
+              ..sort((a, b) {
+                final o = (a.ordinal ?? 1e9).compareTo(b.ordinal ?? 1e9);
+                return o != 0 ? o : (a.year ?? 9999).compareTo(b.year ?? 9999);
+              });
         if (parts.length >= 2) result = (name: names[pick.key] ?? '', parts: parts);
       }
     } catch (e) {

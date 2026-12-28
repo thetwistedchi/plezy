@@ -50,6 +50,7 @@ class Synchronkartei {
 
   final _client = http.Client();
   final _inFlight = <String, Future<DubCast?>>{};
+
   /// One read shared by lookups that start together (one map for all).
   Future<Map<String, dynamic>>? _cache;
 
@@ -117,7 +118,9 @@ class Synchronkartei {
     if (page != null) {
       try {
         cast = await _readPage(page);
-        appLogger.i('Synchronkartei: $page gave ${cast?.voices.length ?? 0} voices after ${watch.elapsedMilliseconds} ms');
+        appLogger.i(
+          'Synchronkartei: $page gave ${cast?.voices.length ?? 0} voices after ${watch.elapsedMilliseconds} ms',
+        );
       } catch (e) {
         failed = true;
         appLogger.w('Synchronkartei: reading $page failed', error: e);

@@ -261,6 +261,7 @@ class VideoFilterManager {
     }
     _maybeDetectLetterbox(position);
   }
+
   StreamSubscription<void>? _fileLoadedSub;
   StreamSubscription<Duration>? _positionSub;
   bool _letterboxChecked = false;
@@ -273,7 +274,6 @@ class VideoFilterManager {
   String _letterboxCrop = '';
   int? _cropSourceWidth;
   int? _cropSourceHeight;
-
 
   /// Bumped for each new file and on dispose: a detection still running
   /// for the previous file must not crop the new one.
@@ -727,7 +727,9 @@ class VideoFilterManager {
         // and bottom on ultrawide screens.
         final fitZoom = coverMode ? _fitHeightZoom(playerSize) : 1.0;
         if (coverMode) {
-          appLogger.d('Fit height: zoom=$fitZoom aspect=$_videoAspect crop=$_letterboxCrop player=${playerSize == null ? 'none' : '${playerSize.width.round()}x${playerSize.height.round()}'}');
+          appLogger.d(
+            'Fit height: zoom=$fitZoom aspect=$_videoAspect crop=$_letterboxCrop player=${playerSize == null ? 'none' : '${playerSize.width.round()}x${playerSize.height.round()}'}',
+          );
         }
         await _applyProperty('panscan', '0');
         await _applyProperty(
@@ -789,10 +791,6 @@ class _Box {
   final double right;
   final double bottom;
 
-  _Box union(_Box o) => _Box(
-    math.min(left, o.left),
-    math.min(top, o.top),
-    math.max(right, o.right),
-    math.max(bottom, o.bottom),
-  );
+  _Box union(_Box o) =>
+      _Box(math.min(left, o.left), math.min(top, o.top), math.max(right, o.right), math.max(bottom, o.bottom));
 }

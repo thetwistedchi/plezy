@@ -149,6 +149,7 @@ class YouTubeWebView {
   static bool _signInOpen = false;
 
   static Future<void> _historyChain = Future<void>.value();
+
   /// Video id → position sent this run (a later, further one is sent again).
   static final Map<String, double> _historyDone = {};
   static bool _backfillStarted = false;
@@ -190,21 +191,24 @@ class YouTubeWebView {
     _historyQueued++;
     _roundTotal++;
     _publishProgress();
-    _historyChain = _historyChain.then((_) async {
-      if (!YouTubeSettings.instance.syncHistory) return;
-      if (await tv.reportWatched(videoId, position)) {
-        await YouTubeSettings.instance.markHistorySynced(videoId, position);
-      } else {
-        // Tried again on the next backfill.
-        _historyDone.remove(videoId);
-      }
-    }).catchError((Object e) {
-      appLogger.d('YouTube history report failed', error: e);
-    }).whenComplete(() {
-      _historyQueued--;
-      _roundDone++;
-      _publishProgress();
-    });
+    _historyChain = _historyChain
+        .then((_) async {
+          if (!YouTubeSettings.instance.syncHistory) return;
+          if (await tv.reportWatched(videoId, position)) {
+            await YouTubeSettings.instance.markHistorySynced(videoId, position);
+          } else {
+            // Tried again on the next backfill.
+            _historyDone.remove(videoId);
+          }
+        })
+        .catchError((Object e) {
+          appLogger.d('YouTube history report failed', error: e);
+        })
+        .whenComplete(() {
+          _historyQueued--;
+          _roundDone++;
+          _publishProgress();
+        });
   }
 
   /// Fork: progress of the running history sync for the settings page;
@@ -280,7 +284,8 @@ class YouTubeWebView {
   /// comment comes first), the comment's like action token, then
   /// `comment/perform_comment_action`. The first call starts that work; later
   /// calls answer "wait" until it ends with "liked", "unliked" or a reason.
-  static String _likeScript(String commentId, bool like) => r'''
+  static String _likeScript(String commentId, bool like) =>
+      r'''
 (() => {
   const S = window.__plezyLike || (window.__plezyLike = { state: 'idle' });
   if (S.state === 'running') return 'wait';
@@ -451,7 +456,9 @@ class YouTubeWebView {
   );
   return 'wait';
 })()
-'''.replaceAll('__CID__', commentId.replaceAll(RegExp(r"[^A-Za-z0-9_.\-]"), '')).replaceAll('__LIKE__', '$like');
+'''
+          .replaceAll('__CID__', commentId.replaceAll(RegExp(r"[^A-Za-z0-9_.\-]"), ''))
+          .replaceAll('__LIKE__', '$like');
 
   /// Likes (or un-likes) a comment with the signed-in account: the comment's
   /// page opens in the hidden, muted view, the like button is pressed there
@@ -466,53 +473,54 @@ class YouTubeWebView {
     lastLikeNeedsChannel = false;
     appLogger.d('YouTube comment ${like ? 'like' : 'unlike'}: queued');
     return _withHiddenView(urgent: true, () async {
-        if (_signInOpen) return false;
-        var ok = false;
-        final watch = Stopwatch()..start();
-        try {
-          final url = Uri.https('www.youtube.com', '/watch', {'v': videoId, 'lc': commentId});
-          await _channel.invokeMethod<void>('authVisit', {...await _profileArgs(), 'url': url.toString()});
-          String? last;
-          while (watch.elapsed < const Duration(seconds: 25)) {
-            await Future<void>.delayed(const Duration(milliseconds: 700));
-            final raw = await _channel.invokeMethod<String>('authScript', {'script': _likeScript(commentId, like)});
-            // ExecuteScript hands back the script's value as JSON: "wait", or
-            // a JSON string holding the result object.
-            final value = raw == null ? null : jsonDecode(raw);
-            if (value is! String || value == 'wait') continue;
-            last = value;
-            final result = jsonDecode(value);
-            final r = result is Map ? result['r'] : null;
-            ok = r == 'liked' || r == 'unliked';
-            if (r == 'nochannel') lastLikeNeedsChannel = true;
-            break;
-          }
-          appLogger.d(
-            'YouTube comment ${like ? 'like' : 'unlike'}: ${ok ? 'done' : 'failed'} after ${watch.elapsedMilliseconds} ms: $last',
-          );
-        } catch (e) {
-          appLogger.d('YouTube comment like failed', error: e);
-        } finally {
-          if (!_signInOpen) await closeSignIn().catchError((_) {});
+      if (_signInOpen) return false;
+      var ok = false;
+      final watch = Stopwatch()..start();
+      try {
+        final url = Uri.https('www.youtube.com', '/watch', {'v': videoId, 'lc': commentId});
+        await _channel.invokeMethod<void>('authVisit', {...await _profileArgs(), 'url': url.toString()});
+        String? last;
+        while (watch.elapsed < const Duration(seconds: 25)) {
+          await Future<void>.delayed(const Duration(milliseconds: 700));
+          final raw = await _channel.invokeMethod<String>('authScript', {'script': _likeScript(commentId, like)});
+          // ExecuteScript hands back the script's value as JSON: "wait", or
+          // a JSON string holding the result object.
+          final value = raw == null ? null : jsonDecode(raw);
+          if (value is! String || value == 'wait') continue;
+          last = value;
+          final result = jsonDecode(value);
+          final r = result is Map ? result['r'] : null;
+          ok = r == 'liked' || r == 'unliked';
+          if (r == 'nochannel') lastLikeNeedsChannel = true;
+          break;
         }
-        if (ok) {
-          final next = {...likedComments.value};
-          if (like) {
-            next.add(commentId);
-          } else {
-            next.remove(commentId);
-          }
-          likeCountChange[commentId] = (likeCountChange[commentId] ?? 0) + (like ? 1 : -1);
-          likedComments.value = next;
+        appLogger.d(
+          'YouTube comment ${like ? 'like' : 'unlike'}: ${ok ? 'done' : 'failed'} after ${watch.elapsedMilliseconds} ms: $last',
+        );
+      } catch (e) {
+        appLogger.d('YouTube comment like failed', error: e);
+      } finally {
+        if (!_signInOpen) await closeSignIn().catchError((_) {});
+      }
+      if (ok) {
+        final next = {...likedComments.value};
+        if (like) {
+          next.add(commentId);
+        } else {
+          next.remove(commentId);
         }
-        return ok;
-      });
+        likeCountChange[commentId] = (likeCountChange[commentId] ?? 0) + (like ? 1 : -1);
+        likedComments.value = next;
+      }
+      return ok;
+    });
   }
 
   /// Script for [fetchLikedComments]: reads the first pages of the video's
   /// comments with the page's own sign-in and lists the ones liked by the
   /// account. Answers "wait" until done, then a JSON object.
-  static String _likedScript(int pages) => r'''
+  static String _likedScript(int pages) =>
+      r'''
 (() => {
   const S = window.__plezyLiked || (window.__plezyLiked = { state: 'idle' });
   if (S.state === 'running') return 'wait';
@@ -601,13 +609,15 @@ class YouTubeWebView {
   );
   return 'wait';
 })()
-'''.replaceAll('__PAGES__', '$pages');
+'''
+          .replaceAll('__PAGES__', '$pages');
 
   /// Fork: reads the account's subscriptions with their bell setting
   /// through youtube.com's own requests, with the page's sign-in (the
   /// sign-in with a code can't see bells). Answers "wait" until done, then
   /// a JSON object.
-  static String _importScript(String mode) => r'''
+  static String _importScript(String mode) =>
+      r'''
 (() => {
   const S = window.__plezyImport || (window.__plezyImport = { state: 'idle' });
   if (S.state === 'running') return 'wait';
@@ -692,7 +702,8 @@ class YouTubeWebView {
   );
   return 'wait';
 })()
-'''.replaceAll('__MODE__', mode);
+'''
+          .replaceAll('__MODE__', mode);
 
   /// Fork: runs [_importScript] in the hidden view. Null when it failed;
   /// the result's `r` says why ("signedout", "error").
@@ -728,7 +739,9 @@ class YouTubeWebView {
           final value = raw == null ? null : jsonDecode(raw);
           if (value is! String || value == 'wait') continue;
           final result = jsonDecode(value);
-          appLogger.d('YouTube import $mode: ${result is Map ? result['r'] : '?'} after ${watch.elapsedMilliseconds} ms');
+          appLogger.d(
+            'YouTube import $mode: ${result is Map ? result['r'] : '?'} after ${watch.elapsedMilliseconds} ms',
+          );
           return result is Map<String, dynamic> ? result : null;
         }
       } catch (e) {
@@ -781,9 +794,7 @@ class YouTubeWebView {
       for (final v in YouTubeService.instance.videos)
         if (v.duration > Duration.zero) v.id: v.duration.inSeconds,
     };
-    list = [
-      for (final i in list) i.seconds > 0 ? i : (id: i.id, percent: i.percent, seconds: lengths[i.id] ?? 0),
-    ];
+    list = [for (final i in list) i.seconds > 0 ? i : (id: i.id, percent: i.percent, seconds: lengths[i.id] ?? 0)];
     final changed = await settings.mergeAccountProgress(list);
     appLogger.d('YouTube account progress ($source): ${list.length} videos, $changed taken over');
     return changed;
@@ -849,18 +860,11 @@ class YouTubeWebView {
   /// Fork: YouTube's own watch page, for videos whose creator blocks the
   /// embedded player. The frame script shows only the video there and
   /// connects it like the player page (it acts only with plezy=1).
-  static Uri watchUrl(String videoId, {double start = 0}) => Uri.https('www.youtube.com', '/watch', {
-    'v': videoId,
-    if (start > 0) 't': '${start.floor()}s',
-    'plezy': '1',
-  });
+  static Uri watchUrl(String videoId, {double start = 0}) =>
+      Uri.https('www.youtube.com', '/watch', {'v': videoId, if (start > 0) 't': '${start.floor()}s', 'plezy': '1'});
 
   static Uri playerUrl(String videoId, {double start = 0, String language = 'en'}) =>
-      Uri.https(host, '/player.html', {
-        'v': videoId,
-        'hl': language,
-        if (start > 0) 't': start.floor().toString(),
-      });
+      Uri.https(host, '/player.html', {'v': videoId, 'hl': language, if (start > 0) 't': start.floor().toString()});
 
   /// Injected into every document of the player's WebView, including the
   /// YouTube embed frame, where it reaches the real <video> element and the

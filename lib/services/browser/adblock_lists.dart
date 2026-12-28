@@ -187,7 +187,10 @@ const filterListCatalog = <FilterListInfo>[
     id: 'DEU-0',
     name: 'EasyList Germany (de, ch, at)',
     group: FilterGroup.regional,
-    urls: ['https://easylist.to/easylistgermany/easylistgermany.txt', 'https://easylist-downloads.adblockplus.org/easylistgermany.txt'],
+    urls: [
+      'https://easylist.to/easylistgermany/easylistgermany.txt',
+      'https://easylist-downloads.adblockplus.org/easylistgermany.txt',
+    ],
     language: 'de',
   ),
   FilterListInfo(
@@ -286,7 +289,8 @@ class AdblockManager extends ChangeNotifier {
     enabled = p.getBool('${_prefix}enabled') ?? true;
     final saved = p.getStringList('${_prefix}lists');
     final language = LocaleSettings.currentLocale.languageCode;
-    enabledLists = saved?.toSet() ??
+    enabledLists =
+        saved?.toSet() ??
         {
           for (final l in filterListCatalog)
             if (l.defaultOn || l.language == language) l.id,
@@ -400,9 +404,8 @@ class AdblockManager extends ChangeNotifier {
       for (final (id, urls, _) in _activeLists) {
         final state = states[id] ??= FilterListState();
         final file = _fileFor(id);
-        final fresh = state.updatedAt != null &&
-            DateTime.now().difference(state.updatedAt!) < updateEvery &&
-            await file.exists();
+        final fresh =
+            state.updatedAt != null && DateTime.now().difference(state.updatedAt!) < updateEvery && await file.exists();
         if (fresh && !force) continue;
         final text = await _download(urls);
         if (text == null) {
@@ -480,7 +483,8 @@ class AdblockManager extends ChangeNotifier {
   Future<bool> addCustomList(String url) async {
     await load();
     final uri = Uri.tryParse(url.trim());
-    if (uri == null || !(uri.isScheme('https') || uri.isScheme('http')) || customUrls.contains(url.trim())) return false;
+    if (uri == null || !(uri.isScheme('https') || uri.isScheme('http')) || customUrls.contains(url.trim()))
+      return false;
     customUrls = [...customUrls, url.trim()];
     await _prefs!.setStringList('${_prefix}custom', customUrls);
     notifyListeners();

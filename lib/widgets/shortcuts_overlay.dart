@@ -33,7 +33,8 @@ class ShortcutsOverlay {
   static bool _handle(KeyEvent event) {
     if (event is! KeyDownEvent || event.character != '?' || _open) return false;
     final focused = FocusManager.instance.primaryFocus?.context;
-    if (focused != null && (focused.widget is EditableText || focused.findAncestorWidgetOfExactType<EditableText>() != null)) {
+    if (focused != null &&
+        (focused.widget is EditableText || focused.findAncestorWidgetOfExactType<EditableText>() != null)) {
       return false;
     }
     final context = _contextOf?.call();
@@ -48,7 +49,10 @@ class ShortcutsOverlay {
     try {
       final service = await KeyboardShortcutsService.getInstance();
       if (!context.mounted) return;
-      await showDialog<void>(context: context, builder: (_) => _ShortcutsDialog(service: service));
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _ShortcutsDialog(service: service),
+      );
     } finally {
       _open = false;
     }

@@ -36,6 +36,7 @@ class RatingMedianCache extends ChangeNotifier with KeyedNotifier {
   static final instance = RatingMedianCache._();
 
   static const _maxEntries = 8000;
+
   /// One at a time on TV boxes, whose CPU also decodes every response.
   static int get _maxConcurrent => PlatformDetector.isTV() ? 1 : 3;
   static const _maxQueued = 120;
@@ -62,7 +63,12 @@ class RatingMedianCache extends ChangeNotifier with KeyedNotifier {
       for (final e in json.entries) {
         final v = e.value;
         if (v is! List || v.length != 4) continue;
-        final entry = _Entry((v[0] as num).toInt(), (v[1] as num).toInt(), v[2] == 1, DateTime.fromMillisecondsSinceEpoch((v[3] as num).toInt()));
+        final entry = _Entry(
+          (v[0] as num).toInt(),
+          (v[1] as num).toInt(),
+          v[2] == 1,
+          DateTime.fromMillisecondsSinceEpoch((v[3] as num).toInt()),
+        );
         if (!entry.expired(now)) _entries['${e.key}'] = entry;
       }
       markAllChanged();
@@ -189,7 +195,12 @@ class RatingMedianCache extends ChangeNotifier with KeyedNotifier {
       // asked again on every scroll.
       _put(
         key,
-        _Entry(median?.score ?? -1, median?.sources ?? 0, false, median == null ? DateTime.now().subtract(_serverTtl - const Duration(days: 2)) : DateTime.now()),
+        _Entry(
+          median?.score ?? -1,
+          median?.sources ?? 0,
+          false,
+          median == null ? DateTime.now().subtract(_serverTtl - const Duration(days: 2)) : DateTime.now(),
+        ),
       );
     } catch (e) {
       appLogger.d('Rating median for ${item.id} unavailable: $e');
@@ -216,7 +227,6 @@ class RatingMedianCache extends ChangeNotifier with KeyedNotifier {
     markChanged(key);
     _saveTimer ??= Timer(const Duration(seconds: 5), () => unawaited(_save()));
   }
-
 
   Future<void> _save() async {
     _saveTimer = null;

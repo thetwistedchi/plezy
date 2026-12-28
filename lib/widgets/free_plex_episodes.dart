@@ -38,7 +38,9 @@ class FreePlexEpisodesState extends State<FreePlexEpisodes> {
   late List<FocusNode> _seasonNodes = _nodes(widget.seasons.length, 'season');
   List<FocusNode> _episodeNodes = const [];
 
-  static List<FocusNode> _nodes(int n, String label) => [for (var i = 0; i < n; i++) FocusNode(debugLabel: 'free_plex_$label$i')];
+  static List<FocusNode> _nodes(int n, String label) => [
+    for (var i = 0; i < n; i++) FocusNode(debugLabel: 'free_plex_$label$i'),
+  ];
 
   @override
   void didUpdateWidget(FreePlexEpisodes oldWidget) {
@@ -107,7 +109,12 @@ class FreePlexEpisodesState extends State<FreePlexEpisodes> {
     node.requestFocus();
     final ctx = node.context;
     if (ctx != null) {
-      Scrollable.ensureVisible(ctx, alignment: 0.35, duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.35,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
     }
   }
 
@@ -117,8 +124,16 @@ class FreePlexEpisodesState extends State<FreePlexEpisodes> {
       k == LogicalKeyboardKey.numpadEnter ||
       k == LogicalKeyboardKey.gameButtonA;
 
-  KeyEventResult _keys(KeyEvent e, {VoidCallback? up, VoidCallback? down, VoidCallback? left, VoidCallback? right, VoidCallback? ok}) {
-    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return _isSelect(e.logicalKey) ? KeyEventResult.handled : KeyEventResult.ignored;
+  KeyEventResult _keys(
+    KeyEvent e, {
+    VoidCallback? up,
+    VoidCallback? down,
+    VoidCallback? left,
+    VoidCallback? right,
+    VoidCallback? ok,
+  }) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent)
+      return _isSelect(e.logicalKey) ? KeyEventResult.handled : KeyEventResult.ignored;
     final k = e.logicalKey;
     VoidCallback? action;
     if (k == LogicalKeyboardKey.arrowUp) {
@@ -206,7 +221,8 @@ class FreePlexEpisodesState extends State<FreePlexEpisodes> {
                     onKey: (_, e) => _keys(
                       e,
                       up: widget.onNavigateUp,
-                      down: () => _episodeNodes.isNotEmpty ? _focus(_episodeNodes.first) : widget.onNavigateDown?.call(),
+                      down: () =>
+                          _episodeNodes.isNotEmpty ? _focus(_episodeNodes.first) : widget.onNavigateDown?.call(),
                       left: i > 0 ? () => _focus(_seasonNodes[i - 1]) : null,
                       right: i < _seasonNodes.length - 1 ? () => _focus(_seasonNodes[i + 1]) : null,
                       ok: () => _loadSeason(i),
@@ -234,7 +250,8 @@ class FreePlexEpisodesState extends State<FreePlexEpisodes> {
                 onKey: (_, e) => _keys(
                   e,
                   up: () => i > 0 ? _focus(_episodeNodes[i - 1]) : focusFirst(),
-                  down: () => i < _episodeNodes.length - 1 ? _focus(_episodeNodes[i + 1]) : widget.onNavigateDown?.call(),
+                  down: () =>
+                      i < _episodeNodes.length - 1 ? _focus(_episodeNodes[i + 1]) : widget.onNavigateDown?.call(),
                   ok: () => widget.onPlay(episode.key),
                 ),
                 child: Row(
@@ -248,7 +265,12 @@ class FreePlexEpisodesState extends State<FreePlexEpisodes> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(episode.title, style: theme.textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(
+                            episode.title,
+                            style: theme.textTheme.titleSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           if (episode.summary?.trim().isNotEmpty ?? false)
                             Text(
                               episode.summary!.trim(),

@@ -568,8 +568,10 @@ class _MainScreenState extends State<MainScreen>
       SnackBar(
         duration: timing.duration,
         persist: timing.persist,
-          showCloseIcon: true,
-        content: Text(body.isEmpty ? RetroStrings.upcomingNowAiring(show) : '${RetroStrings.upcomingNowAiring(show)} · $body'),
+        showCloseIcon: true,
+        content: Text(
+          body.isEmpty ? RetroStrings.upcomingNowAiring(show) : '${RetroStrings.upcomingNowAiring(show)} · $body',
+        ),
         action: SnackBarAction(label: RetroStrings.upcomingOpen, onPressed: open),
       ),
     );
@@ -611,9 +613,8 @@ class _MainScreenState extends State<MainScreen>
           content: Text(RetroStrings.previousCrashed),
           action: SnackBarAction(
             label: RetroStrings.previousLogShow,
-            onPressed: () => rootNavigatorKey.currentState?.push(
-              MaterialPageRoute<void>(builder: (_) => const LogsScreen()),
-            ),
+            onPressed: () =>
+                rootNavigatorKey.currentState?.push(MaterialPageRoute<void>(builder: (_) => const LogsScreen())),
           ),
         ),
       );
@@ -2433,7 +2434,11 @@ class _MainScreenState extends State<MainScreen>
   /// Fork: the browser on the landscape rail, as on the bottom bar.
   ({IconData icon, String label, VoidCallback onTap})? _browserRailEntry(BuildContext context) =>
       BrowserNative.isSupported && !_isOffline
-      ? (icon: Symbols.public_rounded, label: RetroStrings.browserNav, onTap: () => unawaited(BrowserScreen.open(context)))
+      ? (
+          icon: Symbols.public_rounded,
+          label: RetroStrings.browserNav,
+          onTap: () => unawaited(BrowserScreen.open(context)),
+        )
       : null;
 
   Widget _buildLandscapeShell(BuildContext context) {

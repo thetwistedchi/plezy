@@ -518,7 +518,8 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
         context,
         title: RetroStrings.freeOnPlexChooseEpisode,
         options: [
-          if (seasons.length == 1) (icon: Symbols.play_arrow_rounded, label: RetroStrings.freeOnPlexPlexChoice, value: ''),
+          if (seasons.length == 1)
+            (icon: Symbols.play_arrow_rounded, label: RetroStrings.freeOnPlexPlexChoice, value: ''),
           for (final e in episodes)
             if (e['ratingKey']?.toString() case final String k when k.isNotEmpty)
               (icon: null, label: '${e['index'] != null ? '${e['index']}. ' : ''}${e['title'] ?? k}', value: k),
@@ -884,7 +885,10 @@ class _CatalogItemDetailScreenState extends State<CatalogItemDetailScreen> {
     final uri = Uri.tryParse(value);
     // Fork: on Android and Windows, Plex's free titles play in their own
     // Plex Web page.
-    if ((Platform.isAndroid || Platform.isWindows) && uri != null && uri.host == 'app.plex.tv' && BrowserNative.isSupported) {
+    if ((Platform.isAndroid || Platform.isWindows) &&
+        uri != null &&
+        uri.host == 'app.plex.tv' &&
+        BrowserNative.isSupported) {
       await FreePlexPlayerScreen.open(context, value);
       return;
     }
@@ -1875,9 +1879,16 @@ class _FreePlexButton extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: const LinearGradient(colors: [magenta, purple]),
-        border: Border.all(color: Colors.white.withValues(alpha: focused ? 0.95 : 0.25), width: focused ? 2.5 : 1),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: focused ? 0.95 : 0.25),
+          width: focused ? 2.5 : 1,
+        ),
         boxShadow: [
-          BoxShadow(color: magenta.withValues(alpha: focused ? 0.75 : 0.4), blurRadius: focused ? 22 : 12, spreadRadius: focused ? 2 : 0),
+          BoxShadow(
+            color: magenta.withValues(alpha: focused ? 0.75 : 0.4),
+            blurRadius: focused ? 22 : 12,
+            spreadRadius: focused ? 2 : 0,
+          ),
         ],
       ),
       child: Material(

@@ -77,8 +77,7 @@ class _KeyListenable implements Listenable {
   }
 
   @override
-  bool operator ==(Object other) =>
-      other is _KeyListenable && identical(other._owner, _owner) && other._key == _key;
+  bool operator ==(Object other) => other is _KeyListenable && identical(other._owner, _owner) && other._key == _key;
 
   @override
   int get hashCode => Object.hash(identityHashCode(_owner), _key);

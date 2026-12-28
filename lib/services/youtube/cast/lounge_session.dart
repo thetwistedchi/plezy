@@ -480,9 +480,7 @@ class LoungeSession {
     _rid = 41000 + _random.nextInt(9000);
     await _takeAccount();
     final uri = _bindUri({..._common(), 'deviceInfo': jsonEncode(deviceInfo), 'RID': '${_rid++}', 'CVER': '1'});
-    final r = await _client
-        .post(uri, headers: await _authHeaders(), body: {'count': '0'})
-        .timeout(_requestTimeout);
+    final r = await _client.post(uri, headers: await _authHeaders(), body: {'count': '0'}).timeout(_requestTimeout);
     final code = r.statusCode;
     if (_gaia != null && (code == 400 || code == 401 || code == 403)) {
       // Maybe the channel doesn't take the account: once more without it.

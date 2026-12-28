@@ -258,7 +258,11 @@ extension _MediaDetailPlaybackTracksStatus on _MediaDetailScreenState {
                 ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 14 * tvScale, vertical: 6 * tvScale),
-                  child: FittedMetadataLine(textStyle: textStyle, parts: parts, ratingIconSize: textStyle.fontSize! * 1.15),
+                  child: FittedMetadataLine(
+                    textStyle: textStyle,
+                    parts: parts,
+                    ratingIconSize: textStyle.fontSize! * 1.15,
+                  ),
                 ),
               )
             : FittedMetadataLine(textStyle: textStyle, parts: parts, ratingIconSize: textStyle.fontSize! * 1.15),
@@ -411,7 +415,10 @@ extension _MediaDetailTrackPickers on _MediaDetailScreenState {
       ],
     );
     if (picked == null || !_canUseDetail) return;
-    _pickSubtitleRow(metadata, picked < 0 ? null : entry.source.subtitleTracks.where((track) => track.id == picked).firstOrNull);
+    _pickSubtitleRow(
+      metadata,
+      picked < 0 ? null : entry.source.subtitleTracks.where((track) => track.id == picked).firstOrNull,
+    );
   }
 
   Widget _buildTrackPickers(BuildContext context, MediaItem metadata) {
@@ -435,8 +442,10 @@ extension _MediaDetailTrackPickers on _MediaDetailScreenState {
           if (row != null) _pickAudioRow(metadata, row);
         }
 
-        void pickSubtitle(int id) =>
-            _pickSubtitleRow(metadata, id < 0 ? null : source.subtitleTracks.where((track) => track.id == id).firstOrNull);
+        void pickSubtitle(int id) => _pickSubtitleRow(
+          metadata,
+          id < 0 ? null : source.subtitleTracks.where((track) => track.id == id).firstOrNull,
+        );
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 20),
@@ -455,7 +464,11 @@ extension _MediaDetailTrackPickers on _MediaDetailScreenState {
                   selected: audio?.id,
                   options: [
                     for (final (i, track) in source.audioTracks.indexed)
-                      (value: track.id, label: track.labelForIndex(i).primary, detail: track.labelForIndex(i).secondary),
+                      (
+                        value: track.id,
+                        label: track.labelForIndex(i).primary,
+                        detail: track.labelForIndex(i).secondary,
+                      ),
                   ],
                   onSelected: pickAudio,
                 ),
@@ -470,7 +483,11 @@ extension _MediaDetailTrackPickers on _MediaDetailScreenState {
                   options: [
                     (value: -1, label: t.common.off, detail: null),
                     for (final (i, track) in source.subtitleTracks.indexed)
-                      (value: track.id, label: track.labelForIndex(i).primary, detail: track.labelForIndex(i).secondary),
+                      (
+                        value: track.id,
+                        label: track.labelForIndex(i).primary,
+                        detail: track.labelForIndex(i).secondary,
+                      ),
                   ],
                   onSelected: pickSubtitle,
                 ),
@@ -526,8 +543,7 @@ class _TrackPickerButton<T> extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(o.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                if (o.detail != null)
-                  Text(o.detail!, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                if (o.detail != null) Text(o.detail!, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
               ],
             ),
           ),

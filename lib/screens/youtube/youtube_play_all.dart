@@ -17,10 +17,14 @@ enum YouTubePlayAllMode { unwatchedOldest, unwatchedNewest, allNewest, shuffle }
 /// left out. At most 200, so the queue stays manageable.
 List<YouTubeVideo> playAllOrder(List<YouTubeVideo> videos, YouTubePlayAllMode mode) {
   final settings = YouTubeSettings.instance;
-  final playable = [for (final v in videos) if (!v.isUpcoming) v];
+  final playable = [
+    for (final v in videos)
+      if (!v.isUpcoming) v,
+  ];
   final list = switch (mode) {
     YouTubePlayAllMode.unwatchedOldest || YouTubePlayAllMode.unwatchedNewest => [
-      for (final v in playable) if (!settings.isWatched(v.id)) v,
+      for (final v in playable)
+        if (!settings.isWatched(v.id)) v,
     ],
     _ => playable,
   };

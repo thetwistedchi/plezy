@@ -138,12 +138,8 @@ class _NotesScrollScopeState extends State<_NotesScrollScope> {
   }
 
   @override
-  Widget build(BuildContext context) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    onKeyEvent: _onKey,
-    child: widget.builder(_controller),
-  );
+  Widget build(BuildContext context) =>
+      Focus(canRequestFocus: false, skipTraversal: true, onKeyEvent: _onKey, child: widget.builder(_controller));
 }
 
 /// Release notes that scroll with touch, mouse and (through
@@ -297,10 +293,7 @@ class _UpdateDialogState extends State<_UpdateDialog> with WidgetsBindingObserve
                 controller: controller,
               ),
             ),
-            if (_busy) ...[
-              const SizedBox(height: 16),
-              LinearProgressIndicator(value: _progress),
-            ],
+            if (_busy) ...[const SizedBox(height: 16), LinearProgressIndicator(value: _progress)],
             if (_problem != null) ...[
               const SizedBox(height: 12),
               Text(

@@ -115,7 +115,10 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
                 onPressed: () => Navigator.of(context).pop(e.key),
                 child: Row(
                   children: [
-                    SizedBox(width: 28, child: sub.bell == e.key ? const AppIcon(Symbols.check_rounded, size: 18) : null),
+                    SizedBox(
+                      width: 28,
+                      child: sub.bell == e.key ? const AppIcon(Symbols.check_rounded, size: 18) : null,
+                    ),
                     AppIcon(_bellIcon(e.key), size: 20),
                     const SizedBox(width: 10),
                     Text(e.value),
@@ -256,7 +259,9 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
             ],
           ),
           IconButton(
-            tooltip: _settings.isFavorite(widget.channelId) ? YtStrings.unfavoriteChannel : YtStrings.favoriteChannelAction,
+            tooltip: _settings.isFavorite(widget.channelId)
+                ? YtStrings.unfavoriteChannel
+                : YtStrings.favoriteChannelAction,
             onPressed: () async {
               await _settings.setFavorite(
                 widget.channelId,
@@ -326,10 +331,7 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
                             Text(stats, style: theme.textTheme.bodyMedium?.copyWith(color: mono.textMuted)),
                           ],
                           // Fork: subscription and bell, like on YouTube.
-                          if (_sub != null) ...[
-                            const SizedBox(height: 8),
-                            _subscriptionButton(),
-                          ],
+                          if (_sub != null) ...[const SizedBox(height: 8), _subscriptionButton()],
                           if (info != null && info.description.isNotEmpty) ...[
                             const SizedBox(height: 6),
                             Text(
@@ -383,12 +385,16 @@ class _YouTubeChannelScreenState extends State<YouTubeChannelScreen> {
             if (_error != null && _videos.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(child: Text('$_error', style: TextStyle(color: mono.textMuted))),
+                child: Center(
+                  child: Text('$_error', style: TextStyle(color: mono.textMuted)),
+                ),
               )
             else if (videos.isEmpty && !_loading)
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(child: Text(YtStrings.channelEmpty, style: TextStyle(color: mono.textMuted))),
+                child: Center(
+                  child: Text(YtStrings.channelEmpty, style: TextStyle(color: mono.textMuted)),
+                ),
               )
             else
               SliverPadding(
@@ -469,7 +475,7 @@ class _ChannelCard extends StatelessWidget {
                       CachedNetworkImage(
                         imageUrl: video.thumbnailUrl!,
                         fit: BoxFit.cover,
-                          memCacheWidth: 480,
+                        memCacheWidth: 480,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     if (video.duration > Duration.zero)
@@ -494,7 +500,9 @@ class _ChannelCard extends StatelessWidget {
                       child: Tooltip(
                         message: inWatchlist ? YtStrings.removeFromWatchlist : YtStrings.addToWatchlist,
                         child: Material(
-                          color: inWatchlist ? Color.lerp(accent, Colors.black, 0.55) : Colors.black.withValues(alpha: 0.7),
+                          color: inWatchlist
+                              ? Color.lerp(accent, Colors.black, 0.55)
+                              : Colors.black.withValues(alpha: 0.7),
                           shape: CircleBorder(
                             side: BorderSide(color: inWatchlist ? accent : Colors.white.withValues(alpha: 0.35)),
                           ),
@@ -527,7 +535,9 @@ class _ChannelCard extends StatelessWidget {
                           widthFactor: progress!.clamp(0.02, 1.0),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              gradient: gradient != null && gradient.length >= 2 ? LinearGradient(colors: gradient) : null,
+                              gradient: gradient != null && gradient.length >= 2
+                                  ? LinearGradient(colors: gradient)
+                                  : null,
                               color: gradient == null || gradient.length < 2 ? accent : null,
                             ),
                           ),
@@ -538,18 +548,20 @@ class _ChannelCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Tooltip(message: video.title, triggerMode: TooltipTriggerMode.manual, waitDuration: const Duration(milliseconds: 400), child: Text(
-              video.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
-            )),
+            Tooltip(
+              message: video.title,
+              triggerMode: TooltipTriggerMode.manual,
+              waitDuration: const Duration(milliseconds: 400),
+              child: Text(
+                video.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
-              [
-                if (video.viewCount > 0) YtStrings.views(video.viewCount),
-                YtStrings.age(video.publishedAt),
-              ].join(' · '),
+              [if (video.viewCount > 0) YtStrings.views(video.viewCount), YtStrings.age(video.publishedAt)].join(' · '),
               style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
             ),
           ],

@@ -66,9 +66,7 @@ class AudioLibraryRows {
       await AudioExtras.instance.load();
       final tracks = await _tracks(client, library);
       if (tracks.isEmpty) return const [];
-      return mode == AudioMode.podcast
-          ? _podcastRows(library, tracks)
-          : _bookRows(library, serverId, tracks, mode);
+      return mode == AudioMode.podcast ? _podcastRows(library, tracks) : _bookRows(library, serverId, tracks, mode);
     } catch (e) {
       appLogger.d('Audio library rows failed for ${library.title}', error: e);
       return const [];
@@ -88,7 +86,8 @@ class AudioLibraryRows {
     }
     fresh.sort((a, b) => stamps[b]!.compareTo(stamps[a]!));
     return [
-      if (fresh.isNotEmpty) _hub(library, 'new_episodes', RetroStrings.audioNewEpisodes, 'track', fresh.take(30).toList()),
+      if (fresh.isNotEmpty)
+        _hub(library, 'new_episodes', RetroStrings.audioNewEpisodes, 'track', fresh.take(30).toList()),
     ];
   }
 
@@ -121,11 +120,19 @@ class AudioLibraryRows {
       );
     }
     bool untouched(String id) => !started.contains('$serverId:$id') && !finished.contains('$serverId:$id');
-    final fresh = [for (final e in albums.entries) if (untouched(e.key)) e.value];
+    final fresh = [
+      for (final e in albums.entries)
+        if (untouched(e.key)) e.value,
+    ];
 
     // More from the author listened to last.
     final author = extras.lastAuthor(serverId, library.id);
-    final byAuthor = author == null ? const <MediaItem>[] : [for (final a in fresh) if (a.parentTitle == author) a];
+    final byAuthor = author == null
+        ? const <MediaItem>[]
+        : [
+            for (final a in fresh)
+              if (a.parentTitle == author) a,
+          ];
 
     // Short listens.
     final short = [
@@ -160,10 +167,12 @@ class AudioLibraryRows {
     }
 
     return [
-      if (next.isNotEmpty) _hub(library, 'next_in_series', RetroStrings.audioNextInSeries, 'album', next.take(40).toList()),
+      if (next.isNotEmpty)
+        _hub(library, 'next_in_series', RetroStrings.audioNextInSeries, 'album', next.take(40).toList()),
       if (byAuthor.isNotEmpty)
         _hub(library, 'more_from_author', RetroStrings.audioMoreFrom(author!), 'album', byAuthor.take(30).toList()),
-      if (short.isNotEmpty) _hub(library, 'short_listens', RetroStrings.audioShortListens, 'album', short.take(30).toList()),
+      if (short.isNotEmpty)
+        _hub(library, 'short_listens', RetroStrings.audioShortListens, 'album', short.take(30).toList()),
       if (pick.isNotEmpty)
         _hub(
           library,

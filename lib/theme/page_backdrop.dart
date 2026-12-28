@@ -50,9 +50,13 @@ class PageBackdrop extends StatelessWidget {
     final inner = _transparentThemes[theme] ??= theme.copyWith(scaffoldBackgroundColor: Colors.transparent);
     return DecoratedBox(
       // Reduced effects tier: the flat page colour instead of the gradient.
-      decoration: DevicePerformance.isReduced ? BoxDecoration(color: style.color) : BoxDecoration(gradient: style.gradient),
+      decoration: DevicePerformance.isReduced
+          ? BoxDecoration(color: style.color)
+          : BoxDecoration(gradient: style.gradient),
       // Own layer for the page, so scrolling does not repaint the gradient.
-      child: RepaintBoundary(child: Theme(data: inner, child: child)),
+      child: RepaintBoundary(
+        child: Theme(data: inner, child: child),
+      ),
     );
   }
 }
@@ -72,7 +76,8 @@ class BackdropPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (route is NoPageBackdropRoute) return _defaults.buildTransitions(route, context, animation, secondaryAnimation, child);
+    if (route is NoPageBackdropRoute)
+      return _defaults.buildTransitions(route, context, animation, secondaryAnimation, child);
     return _defaults.buildTransitions(route, context, animation, secondaryAnimation, PageBackdrop(child: child));
   }
 }

@@ -703,9 +703,17 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         if (canLinkItem(mediaItem))
           _MenuAction(value: 'show_link', icon: Symbols.link_rounded, label: t.deepLinks.showLink),
         if (UpcomingEpisodes.instance.reminds(mediaItem))
-          _MenuAction(value: 'upcoming_remind_off', icon: Symbols.notifications_off_rounded, label: RetroStrings.upcomingRemindOff)
+          _MenuAction(
+            value: 'upcoming_remind_off',
+            icon: Symbols.notifications_off_rounded,
+            label: RetroStrings.upcomingRemindOff,
+          )
         else
-          _MenuAction(value: 'upcoming_remind', icon: Symbols.notifications_active_rounded, label: RetroStrings.upcomingRemind),
+          _MenuAction(
+            value: 'upcoming_remind',
+            icon: Symbols.notifications_active_rounded,
+            label: RetroStrings.upcomingRemind,
+          ),
         _MenuAction(value: 'upcoming_hide', icon: Symbols.visibility_off_rounded, label: RetroStrings.upcomingHide),
         ...linkExtras,
       ];
@@ -730,8 +738,14 @@ class MediaContextMenuState extends State<MediaContextMenu> {
     // downloads, then file and admin tools; deletes always come last. Rarer
     // entries of a kind sit together in a row that opens them.
     final media = _mediaSourceMenuActions(menu, mediaItem);
-    final playbackSource = [for (final a in media) if (a.value != 'fileinfo') a];
-    final fileInfo = [for (final a in media) if (a.value == 'fileinfo') a];
+    final playbackSource = [
+      for (final a in media)
+        if (a.value != 'fileinfo') a,
+    ];
+    final fileInfo = [
+      for (final a in media)
+        if (a.value == 'fileinfo') a,
+    ];
     final playOptions = [
       // Trailer playback. The detail row may hide its trailer button on small
       // screens, so surface it here whenever the screen wires up onPlayTrailer.
@@ -1306,8 +1320,14 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       );
     }
 
-    final safe = [for (final a in actions) if (!a.destructive) a];
-    final destructive = [for (final a in actions) if (a.destructive) a];
+    final safe = [
+      for (final a in actions)
+        if (!a.destructive) a,
+    ];
+    final destructive = [
+      for (final a in actions)
+        if (a.destructive) a,
+    ];
     return [
       for (final a in safe) item(a),
       if (safe.isNotEmpty && destructive.isNotEmpty) const AppMenuDivider<String>(),

@@ -246,7 +246,11 @@ class CastMemberStripState extends State<CastMemberStrip> {
                                   // Fork: without a server picture, one from
                                   // Wikidata, kept on the device.
                                   child: (member.imagePath?.isEmpty ?? true)
-                                      ? ExternalPersonPicture(name: member.name, fallback: personIcon, titleImdb: widget.titleImdb)
+                                      ? ExternalPersonPicture(
+                                          name: member.name,
+                                          fallback: personIcon,
+                                          titleImdb: widget.titleImdb,
+                                        )
                                       : OptimizedMediaImage(
                                           client: widget.imageClient,
                                           imagePath: member.imagePath,
@@ -255,12 +259,11 @@ class CastMemberStripState extends State<CastMemberStrip> {
                                           fit: BoxFit.cover,
                                           imageType: ImageType.square,
                                           fallbackIcon: Symbols.person_rounded,
-                                          errorWidget: (_, _, _) =>
-                                              ExternalPersonPicture(
-                                                name: member.name,
-                                                fallback: personIcon,
-                                                titleImdb: widget.titleImdb,
-                                              ),
+                                          errorWidget: (_, _, _) => ExternalPersonPicture(
+                                            name: member.name,
+                                            fallback: personIcon,
+                                            titleImdb: widget.titleImdb,
+                                          ),
                                         ),
                                 ),
                               ),

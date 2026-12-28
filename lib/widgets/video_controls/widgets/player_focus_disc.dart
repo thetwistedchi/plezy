@@ -83,7 +83,9 @@ class PlayerFocusDisc extends StatelessWidget {
             builder(
               context,
               showFocus
-                  ? (isActive ? (PlayerStyle.of(context).active ?? _activeFill) : RetroColors.moon.withValues(alpha: iconColor.a))
+                  ? (isActive
+                        ? (PlayerStyle.of(context).active ?? _activeFill)
+                        : RetroColors.moon.withValues(alpha: iconColor.a))
                   : iconColor,
             ),
           ],
@@ -104,7 +106,9 @@ class PlayerFocusDisc extends StatelessWidget {
         child: builder(
           context,
           showFocus
-              ? (isActive ? (PlayerStyle.of(context).active ?? _activeFill) : RetroColors.moon.withValues(alpha: iconColor.a))
+              ? (isActive
+                    ? (PlayerStyle.of(context).active ?? _activeFill)
+                    : RetroColors.moon.withValues(alpha: iconColor.a))
               : iconColor,
         ),
       );

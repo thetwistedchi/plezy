@@ -259,7 +259,10 @@ class AudioExtras extends ChangeNotifier {
   final skippedAd = ValueNotifier<String?>(null);
 
   static bool _isAd(String title, String keywords) {
-    final words = [for (final w in keywords.split(',')) if (w.trim().isNotEmpty) RegExp.escape(w.trim())];
+    final words = [
+      for (final w in keywords.split(','))
+        if (w.trim().isNotEmpty) RegExp.escape(w.trim()),
+    ];
     if (words.isEmpty) return false;
     return RegExp('\\b(${words.join('|')})\\b', caseSensitive: false).hasMatch(title);
   }
@@ -369,11 +372,11 @@ class AudioExtras extends ChangeNotifier {
 
   /// Author (album artist) of the book listened to last in a library.
   String? lastAuthor(String serverId, String libraryId) {
-    final all = [
-      ..._resume.entries,
-      ..._finished.entries,
-    ].where((e) => e.key.startsWith('$serverId:') && (e.value['lib'] == null || e.value['lib'] == libraryId)).toList()
-      ..sort((a, b) => ((b.value['at'] as num?) ?? 0).compareTo((a.value['at'] as num?) ?? 0));
+    final all =
+        [..._resume.entries, ..._finished.entries]
+            .where((e) => e.key.startsWith('$serverId:') && (e.value['lib'] == null || e.value['lib'] == libraryId))
+            .toList()
+          ..sort((a, b) => ((b.value['at'] as num?) ?? 0).compareTo((a.value['at'] as num?) ?? 0));
     for (final e in all) {
       final author = e.value['ar'] as String?;
       if (author != null && author.isNotEmpty) return author;
@@ -696,7 +699,10 @@ class AudioExtras extends ChangeNotifier {
 
   void _fadeOut(MusicPlaybackService service, MediaItem track, Duration position, Duration? duration) {
     final seconds = SettingsService.instance.read(AudioSettings.fadeSeconds);
-    if (seconds <= 0 || _mode != AudioMode.music || duration == null || duration <= Duration.zero ||
+    if (seconds <= 0 ||
+        _mode != AudioMode.music ||
+        duration == null ||
+        duration <= Duration.zero ||
         service.repeatMode == MusicRepeatMode.one) {
       // Fade turned off (or repeat one turned on) mid-fade: back to full.
       if (_fadeFactor < 1) {

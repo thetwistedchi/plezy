@@ -118,7 +118,8 @@ class _PlexMiniSession implements VideoMiniSession {
   }
 
   @override
-  String? get subtitle => _screen.widget.isLive ? _screen._currentMetadata.title : _screen._currentMetadata.displaySubtitle;
+  String? get subtitle =>
+      _screen.widget.isLive ? _screen._currentMetadata.title : _screen._currentMetadata.displaySubtitle;
 
   @override
   bool get isPlaying => _screen.player?.state.playing ?? false;

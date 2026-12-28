@@ -427,12 +427,7 @@ class _ProfileSessionNavigatorState extends State<_ProfileSessionNavigator> {
                 listenable: VideoMiniPlayer.instance,
                 child: Navigator(
                   key: _navigatorKey,
-                  observers: [
-                    _routeObserver,
-                    _musicRouteObserver,
-                    _settingsRouteTracker,
-                    BackKeySuppressorObserver(),
-                  ],
+                  observers: [_routeObserver, _musicRouteObserver, _settingsRouteTracker, BackKeySuppressorObserver()],
                   onGenerateRoute: _onGenerateRoute,
                 ),
                 builder: (context, navigator) {
@@ -444,13 +439,7 @@ class _ProfileSessionNavigatorState extends State<_ProfileSessionNavigator> {
                   return Stack(
                     children: [
                       Positioned(left: 0, top: 0, right: 0, bottom: barHeight, child: navigator!),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 0,
-                        bottom: barHeight,
-                        child: const MusicMiniPlayerOverlay(),
-                      ),
+                      Positioned(left: 0, right: 0, top: 0, bottom: barHeight, child: const MusicMiniPlayerOverlay()),
                       if (videoMini != null)
                         Positioned(
                           left: 0,

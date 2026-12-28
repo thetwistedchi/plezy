@@ -52,19 +52,18 @@ class YtStrings {
   static String get bellAll => _t('All', 'Alle');
   static String get bellPersonalized => _t('Personalized', 'Personalisiert');
   static String get bellNone => _t('None', 'Keine');
-  static String get subscriptionFailed =>
-      _t('YouTube did not take the change. Try again later.', 'YouTube hat die Änderung nicht übernommen. Versuch es später nochmal.');
-  static String notificationsUnread(int n) => _t('Notifications ($n new)', 'Benachrichtigungen ($n neu)');
-  static String get notificationsNone => _t(
-    'New videos from favourite channels are listed here.',
-    'Neue Videos von Lieblingskanälen erscheinen hier.',
+  static String get subscriptionFailed => _t(
+    'YouTube did not take the change. Try again later.',
+    'YouTube hat die Änderung nicht übernommen. Versuch es später nochmal.',
   );
+  static String notificationsUnread(int n) => _t('Notifications ($n new)', 'Benachrichtigungen ($n neu)');
+  static String get notificationsNone =>
+      _t('New videos from favourite channels are listed here.', 'Neue Videos von Lieblingskanälen erscheinen hier.');
   static String get notificationsRemoveHint =>
       _t('Right click or long press removes an entry.', 'Rechtsklick oder langes Drücken entfernt einen Eintrag.');
   static String get markAllRead => _t('Mark all as read', 'Alle als gelesen markieren');
   static String get clearNotifications => _t('Clear list', 'Liste leeren');
-  static String get hiddenBanner =>
-      _t('Shorts and premieres are hidden.', 'Shorts und Premieren sind ausgeblendet.');
+  static String get hiddenBanner => _t('Shorts and premieres are hidden.', 'Shorts und Premieren sind ausgeblendet.');
   static String get shortsHiddenBanner => _t('Shorts are hidden.', 'Shorts sind ausgeblendet.');
   static String get premieresHiddenBanner => _t('Premieres are hidden.', 'Premieren sind ausgeblendet.');
   static String get changeInSettings => _t('Change in settings', 'In den Einstellungen ändern');
@@ -99,17 +98,22 @@ class YtStrings {
   );
   static String get resumeWatching => _t('Continue where you left off', 'Weiterschauen, wo du aufgehört hast');
   static String resumeAt(String time) => _t('Resume at $time', 'Bei $time fortsetzen');
-  static String get fitHeight => _t('Fit height (nothing cut at top or bottom)', 'Höhe füllen (oben und unten nichts abgeschnitten)');
+  static String get fitHeight =>
+      _t('Fit height (nothing cut at top or bottom)', 'Höhe füllen (oben und unten nichts abgeschnitten)');
   static String get hdrBrightness => _t('HDR brightness boost', 'HDR-Helligkeitsboost');
   static String get hdrBrightnessOff => _t('Off · as mastered', 'Aus · wie gemastert');
-  static String get hdrBoostShort => _t('Extra lift for dark HDR. Off = as mastered; HDR stays on.', 'Extra-Aufhellung für dunkles HDR. Aus = wie gemastert; HDR bleibt an.');
+  static String get hdrBoostShort => _t(
+    'Extra lift for dark HDR. Off = as mastered; HDR stays on.',
+    'Extra-Aufhellung für dunkles HDR. Aus = wie gemastert; HDR bleibt an.',
+  );
   static String get hdrBrightnessDescription => _t(
     'An extra lift for HDR videos that look too dark. Off keeps the full HDR picture exactly as mastered; higher values brighten the midtones on top of it. HDR stays on at every setting. Changes apply right away.',
     'Zusätzliche Aufhellung für HDR-Videos, die zu dunkel wirken. Aus zeigt das volle HDR-Bild genau wie gemastert; höhere Werte hellen die Mitteltöne zusätzlich auf. HDR bleibt bei jeder Einstellung aktiv. Änderungen wirken sofort.',
   );
   static String get sdrBrightness => _t('SDR brightness boost', 'SDR-Helligkeitsboost');
   static String get sdrBrightnessOff => _t('Off · unchanged', 'Aus · unverändert');
-  static String get sdrBoostShort => _t('Extra lift for dark non-HDR videos.', 'Extra-Aufhellung für dunkle Videos ohne HDR.');
+  static String get sdrBoostShort =>
+      _t('Extra lift for dark non-HDR videos.', 'Extra-Aufhellung für dunkle Videos ohne HDR.');
   static String get sdrBrightnessDescription => _t(
     'The same lift for normal (non-HDR) videos that look too dark: higher values brighten the midtones, highlights and black stay where they are. Changes apply right away.',
     'Dieselbe Aufhellung für normale Videos (ohne HDR), die zu dunkel wirken: Höhere Werte hellen die Mitteltöne auf, Lichter und Schwarz bleiben, wie sie sind. Änderungen wirken sofort.',
@@ -178,7 +182,8 @@ class YtStrings {
     'Der Ersteller erlaubt dieses Video nicht außerhalb von YouTube.',
   );
   static String get videoUnavailable => _t('This video is unavailable.', 'Dieses Video ist nicht verfügbar.');
-  static String skipCategory(String c) => _t('SKIP ${sbLabelEn(c).toUpperCase()} ›', '${sbLabelDe(c).toUpperCase()} ÜBERSPRINGEN ›');
+  static String skipCategory(String c) =>
+      _t('SKIP ${sbLabelEn(c).toUpperCase()} ›', '${sbLabelDe(c).toUpperCase()} ÜBERSPRINGEN ›');
   static String skipped(String c) => _t('Skipped ${sbLabelEn(c).toLowerCase()}', '${sbLabelDe(c)} übersprungen');
   static String get undo => _t('Undo', 'Rückgängig');
   static String get quality => _t('Quality', 'Qualität');
@@ -224,14 +229,14 @@ class YtStrings {
     if (n >= 1000) return '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}k';
     return '$n';
   }
+
   static String get defaultSpeed => _t('Playback speed', 'Wiedergabegeschwindigkeit');
   static String get defaultSpeedSub =>
       _t('Also changes when you pick a speed in the player', 'Ändert sich auch, wenn du im Player eine wählst');
   static String speedLabel(double s) => s == 1 ? normalSpeed : '${s == s.roundToDouble() ? s.toStringAsFixed(0) : s}×';
   static String get queue => _t('Playing order', 'Reihenfolge');
   static String get addVideos => _t('Add videos', 'Videos hinzufügen');
-  static String get addFromSubscriptions =>
-      _t('Newest from your subscriptions', 'Neueste aus deinen Abos');
+  static String get addFromSubscriptions => _t('Newest from your subscriptions', 'Neueste aus deinen Abos');
   static String get addToQueue => _t('Add to watchlist and queue', 'Zur Merkliste und Warteschlange');
   static String get inQueue => _t('In the queue', 'In der Warteschlange');
   static String get removeFromQueue => _t('Remove from queue', 'Aus der Warteschlange entfernen');
@@ -285,7 +290,8 @@ class YtStrings {
   static String get showHiddenAgain => _t('Show again', 'Wieder zeigen');
   static String get mutedChannels => _t('Hidden channels', 'Ausgeblendete Kanäle');
   static String get hideComment => _t('Hide comment', 'Kommentar ausblenden');
-  static String hideCommenter(String name) => _t('Hide all comments from $name', 'Alle Kommentare von $name ausblenden');
+  static String hideCommenter(String name) =>
+      _t('Hide all comments from $name', 'Alle Kommentare von $name ausblenden');
   static String get removeComment => _t('Remove from your video', 'Aus deinem Video entfernen');
   static String get removeAndBan =>
       _t('Remove and hide user from your channel', 'Entfernen und Nutzer auf deinem Kanal ausblenden');
@@ -307,10 +313,11 @@ class YtStrings {
   static String get communityFeatures => _t('Community features', 'Community-Funktionen');
   static String get deArrowTitles => _t('DeArrow: better titles', 'DeArrow: bessere Titel');
   static String get deArrowThumbs => _t('DeArrow: better thumbnails', 'DeArrow: bessere Vorschaubilder');
-  static String get deArrowSub =>
-      _t('Community replacements for clickbait (dearrow.ajay.app)', 'Community-Ersatz für Clickbait (dearrow.ajay.app)');
-  static String get smoothWhileGaming =>
-      _t('Smooth playback while gaming', 'Flüssige Wiedergabe beim Spielen');
+  static String get deArrowSub => _t(
+    'Community replacements for clickbait (dearrow.ajay.app)',
+    'Community-Ersatz für Clickbait (dearrow.ajay.app)',
+  );
+  static String get smoothWhileGaming => _t('Smooth playback while gaming', 'Flüssige Wiedergabe beim Spielen');
   static String get smoothWhileGamingSub => _t(
     'Gives the player a higher priority while a video plays, so a game in full screen doesn\'t make it stutter. Can cost the game a little performance.',
     'Gibt dem Player eine höhere Priorität, solange ein Video läuft, damit ein Spiel im Vollbild es nicht ruckeln lässt. Kann das Spiel etwas Leistung kosten.',
@@ -322,8 +329,7 @@ class YtStrings {
   static String get nerdResolution => _t('Current / optimal res', 'Aktuelle / optimale Aufl.');
   static String get nerdColor => _t('Color', 'Farbe');
   static String get nerdDropped => _t('Dropped frames', 'Verlorene Frames');
-  static String nerdDroppedTotal(int dropped, int total) =>
-      _t('$dropped of $total', '$dropped von $total');
+  static String nerdDroppedTotal(int dropped, int total) => _t('$dropped of $total', '$dropped von $total');
   static String get nerdDroppedRecent => _t('Recently dropped', 'Zuletzt verloren');
   static String nerdDroppedLast(int lost, int frames, String percent, int seconds) =>
       _t('$lost of $frames ($percent %) in $seconds s', '$lost von $frames ($percent %) in $seconds s');
@@ -337,7 +343,8 @@ class YtStrings {
       _t('auto, held at $level after a stall', 'Auto, nach Stocken bei $level gehalten');
   static String get nerdAutoYouTube => _t("auto, YouTube's choice", 'Auto, Wahl von YouTube');
   static String get nerdPriority => _t('Player priority', 'Player-Priorität');
-  static String get nerdRaised => _t('raised (smooth playback while gaming)', 'erhöht (flüssige Wiedergabe beim Spielen)');
+  static String get nerdRaised =>
+      _t('raised (smooth playback while gaming)', 'erhöht (flüssige Wiedergabe beim Spielen)');
   static String get nerdNormal => _t('normal', 'normal');
   static String get nerdWindow => _t('Plezy window', 'Plezy-Fenster');
   static String get nerdActive => _t('active', 'aktiv');
@@ -351,8 +358,10 @@ class YtStrings {
   static String get returnDislikes => _t('Return YouTube Dislike', 'Return YouTube Dislike');
   static String get returnDislikesSub =>
       _t('Estimated dislike counts (returnyoutubedislike.com)', 'Geschätzte Dislikes (returnyoutubedislike.com)');
-  static String get historySync =>
-      _t('Sync watched videos and progress with my YouTube account', 'Gesehene Videos und Fortschritt mit meinem YouTube-Konto abgleichen');
+  static String get historySync => _t(
+    'Sync watched videos and progress with my YouTube account',
+    'Gesehene Videos und Fortschritt mit meinem YouTube-Konto abgleichen',
+  );
   static String get historySyncSub => _t(
     'YouTube does not record videos played in the app. With this on, every video you watched for at least 30 seconds is reported to your YouTube history through the sign-in with a code, with the point where you stopped. Videos watched in the app before are added too. It also works the other way: where you got further on another device, Continue watching picks up from there.',
     'YouTube zeichnet in der App abgespielte Videos nicht auf. Ist dies an, wird jedes Video, das du mindestens 30 Sekunden geschaut hast, über die Anmeldung mit Code an deinen YouTube-Verlauf gemeldet, mit der Stelle, an der du aufgehört hast. Zuvor in der App geschaute Videos kommen auch dazu. Das geht auch umgekehrt: Wo du auf einem anderen Gerät weiter gekommen bist, setzt „Weiterschauen“ dort an.',
@@ -374,12 +383,16 @@ class YtStrings {
   static String historySyncNowSub(int n) => n == 0
       ? _t('Everything watched here is in the YouTube history.', 'Alles hier Geschaute ist im YouTube-Verlauf.')
       : _t('$n videos are not in the YouTube history yet.', '$n Videos sind noch nicht im YouTube-Verlauf.');
-  static String historySyncStarted(int n) =>
-      _t('Adding $n videos to the YouTube history in the background…', '$n Videos werden im Hintergrund zum YouTube-Verlauf hinzugefügt…');
+  static String historySyncStarted(int n) => _t(
+    'Adding $n videos to the YouTube history in the background…',
+    '$n Videos werden im Hintergrund zum YouTube-Verlauf hinzugefügt…',
+  );
   static String get sleepTimer => _t('Sleep timer', 'Sleep-Timer');
   static String get sleepOff => _t('Off', 'Aus');
-  static String resumedFromAccount(String at) =>
-      _t('Continued at $at, where you left off on another device', 'Fortgesetzt bei $at, wo du auf einem anderen Gerät aufgehört hast');
+  static String resumedFromAccount(String at) => _t(
+    'Continued at $at, where you left off on another device',
+    'Fortgesetzt bei $at, wo du auf einem anderen Gerät aufgehört hast',
+  );
   static String sleepMinutes(int m) => _t('$m minutes', '$m Minuten');
   static String get sleepEndOfVideo => _t('End of this video', 'Ende dieses Videos');
   static String sleepActive(String left) => _t('Pauses in $left', 'Pausiert in $left');
@@ -402,8 +415,10 @@ class YtStrings {
   static String get recommendedSubscribedOnly =>
       _t('Recommended: subscribed channels only', 'Empfohlen: nur abonnierte Kanäle');
   static String get recommendedLoading => _t('Loading recommendations…', 'Empfehlungen werden geladen…');
-  static String get recommendedEmpty =>
-      _t('No recommendations yet. Refresh to try again.', 'Noch keine Empfehlungen. Zum erneuten Versuch aktualisieren.');
+  static String get recommendedEmpty => _t(
+    'No recommendations yet. Refresh to try again.',
+    'Noch keine Empfehlungen. Zum erneuten Versuch aktualisieren.',
+  );
   static String get showChannelStrip =>
       _t('"More from this channel" row when paused', '„Mehr von diesem Kanal“-Leiste bei Pause');
   static String get moreOptions => _t('More options', 'Weitere Optionen');
@@ -497,10 +512,7 @@ class YtStrings {
   static String playerCacheSub(String size) =>
       _t('$size used · clearing keeps you signed in', '$size belegt · Leeren hält dich angemeldet');
   static String get cacheLimit => _t('Cache limit', 'Cache-Limit');
-  static String get cacheLimitSub => _t(
-    'Takes effect after restarting the app',
-    'Gilt nach einem Neustart der App',
-  );
+  static String get cacheLimitSub => _t('Takes effect after restarting the app', 'Gilt nach einem Neustart der App');
   static String get clearPlayerCache => _t('Clear player cache', 'Player-Cache leeren');
   static String get cacheCleared => _t('Player cache cleared.', 'Player-Cache geleert.');
   static String fileSize(int bytes) {
@@ -509,6 +521,7 @@ class YtStrings {
     if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
     return '$bytes B';
   }
+
   static String get done => _t('Done', 'Fertig');
   static String get writeAccessMissing => _t(
     'This sign-in can only read. Sign out and in again to allow rating and comments.',
@@ -568,12 +581,15 @@ class YtStrings {
     'Meldet dein YouTube-Konto an wie TV-Apps: Code am Handy oder PC eingeben. Für Abos, „Später ansehen“, Verlauf, Playlists, Empfehlungen, Likes und Abonnieren, ohne Google-Cloud-Projekt.',
   );
   static String get tvImportSubs => _t('Import subscriptions', 'Abos importieren');
-  static String get tvImportSubsFailed =>
-      _t('Could not read the subscriptions. Try again later.', 'Die Abos konnten nicht gelesen werden. Versuch es später nochmal.');
+  static String get tvImportSubsFailed => _t(
+    'Could not read the subscriptions. Try again later.',
+    'Die Abos konnten nicht gelesen werden. Versuch es später nochmal.',
+  );
   static String tvImportSubsDone(int added) =>
       _t('$added channels added to the feed.', '$added Kanäle zum Feed hinzugefügt.');
   static String get tvSignInButton => _t('Show code', 'Code anzeigen');
-  static String tvSignInEnterAt(String url) => _t('Go to $url and enter this code:', 'Öffne $url und gib diesen Code ein:');
+  static String tvSignInEnterAt(String url) =>
+      _t('Go to $url and enter this code:', 'Öffne $url und gib diesen Code ein:');
   static String get tvSignInWaiting => _t('Waiting for the code to be entered…', 'Warte auf die Eingabe des Codes…');
   static String get tvSignOut => _t('Sign out', 'Abmelden');
   static String get tvSignedIn => _t('Signed in', 'Angemeldet');
@@ -610,9 +626,11 @@ class YtStrings {
     'Download gestartet. Er erscheint unter Browser › Downloads.',
   );
   static String get addAllToQueue => _t('Add all to the queue', 'Alle zur Warteschlange hinzufügen');
-  static String get addToAccountWatchLater => _t('Add to YouTube Watch later', 'Zu „Später ansehen“ auf YouTube hinzufügen');
+  static String get addToAccountWatchLater =>
+      _t('Add to YouTube Watch later', 'Zu „Später ansehen“ auf YouTube hinzufügen');
   static String get inAccountWatchLater => _t('In YouTube Watch later', 'In „Später ansehen“ auf YouTube');
-  static String get accountWatchLaterAdding => _t('Adding to YouTube Watch later…', 'Wird zu „Später ansehen“ hinzugefügt…');
+  static String get accountWatchLaterAdding =>
+      _t('Adding to YouTube Watch later…', 'Wird zu „Später ansehen“ hinzugefügt…');
   static String get accountWatchLaterAdded => _t('Added to YouTube Watch later', 'Zu „Später ansehen“ hinzugefügt');
   static String get accountWatchLaterRemoveFailed => _t(
     'Could not remove it on YouTube. Sign in to YouTube in the player settings and try again.',
@@ -630,8 +648,10 @@ class YtStrings {
     'Nothing loaded yet. Refresh reads it from your signed-in YouTube account.',
     'Noch nichts geladen. Aktualisieren liest sie aus deinem angemeldeten YouTube-Konto.',
   );
-  static String importBellsDone(int added, int total) =>
-      _t('$added of $total bell channels added as favourites', '$added von $total Glocken-Kanälen als Favoriten übernommen');
+  static String importBellsDone(int added, int total) => _t(
+    '$added of $total bell channels added as favourites',
+    '$added von $total Glocken-Kanälen als Favoriten übernommen',
+  );
   static String get playerSignedIn => _t('Signed in', 'Angemeldet');
   static String get playerSignedOut => _t('Not signed in', 'Nicht angemeldet');
   static String get playerChecking => _t('Checking…', 'Prüfe…');
@@ -639,15 +659,15 @@ class YtStrings {
   static String get myPlaylistsEmpty =>
       _t('No playlists, or the account is not signed in.', 'Keine Playlists oder das Konto ist nicht angemeldet.');
   static String get addChannels => _t('Add channels', 'Kanäle hinzufügen');
-  static String get syncHistoryButton => _t('Sync watched videos to the YouTube history', 'Geschaute Videos mit dem YouTube-Verlauf abgleichen');
+  static String get syncHistoryButton =>
+      _t('Sync watched videos to the YouTube history', 'Geschaute Videos mit dem YouTube-Verlauf abgleichen');
   static String get guide => _t('How it works', 'So funktioniert es');
   static String get channelsTitle => _t('Followed channels', 'Gefolgte Kanäle');
   static String get channelsSubtitle => _t(
     'Channels followed in the app, no Google account needed. Their newest videos come from YouTube\'s public feeds.',
     'In der App gefolgte Kanäle, ohne Google-Konto. Ihre neuesten Videos kommen aus YouTubes öffentlichen Feeds.',
   );
-  static String get addChannelHint =>
-      _t('Channel link, video link or @handle', 'Kanal-Link, Video-Link oder @Handle');
+  static String get addChannelHint => _t('Channel link, video link or @handle', 'Kanal-Link, Video-Link oder @Handle');
   static String get add => _t('Add', 'Hinzufügen');
   static String get importTakeout => _t('Import from Google Takeout', 'Aus Google Takeout importieren');
   static String get importTakeoutHelp => _t(
@@ -661,15 +681,13 @@ class YtStrings {
       _t('Volume above 100 % is not available here.', 'Lautstärke über 100 % ist hier nicht verfügbar.');
   static String get videoChannelUnknown =>
       _t('The channel of this video could not be found.', 'Der Kanal dieses Videos wurde nicht gefunden.');
-  static String get channelNotFound => _t('Channel not found. Check the link or handle.',
-      'Kanal nicht gefunden. Prüfe den Link oder das Handle.');
+  static String get channelNotFound =>
+      _t('Channel not found. Check the link or handle.', 'Kanal nicht gefunden. Prüfe den Link oder das Handle.');
   static String get removeChannel => _t('Remove', 'Entfernen');
   static String get removeAllChannels => _t('Remove all', 'Alle entfernen');
   static String get noChannels => _t('No channels yet.', 'Noch keine Kanäle.');
-  static String googleChannels(int n) => _t(
-    '+ $n subscriptions from your Google account',
-    '+ $n Abos aus deinem Google-Konto',
-  );
+  static String googleChannels(int n) =>
+      _t('+ $n subscriptions from your Google account', '+ $n Abos aus deinem Google-Konto');
 
   static String get account => _t('Account', 'Konto');
   static String get googleApiAccount =>
@@ -689,8 +707,7 @@ class YtStrings {
   static String get save => _t('Save', 'Speichern');
   static String get signIn => _t('Sign in with Google', 'Mit Google anmelden');
   static String get signOut => _t('Sign out', 'Abmelden');
-  static String get signingIn =>
-      _t('Finish the sign-in in your browser…', 'Schließe die Anmeldung im Browser ab…');
+  static String get signingIn => _t('Finish the sign-in in your browser…', 'Schließe die Anmeldung im Browser ab…');
   static String get loginExpiredTitle => _t('Your YouTube login ended', 'Deine YouTube-Anmeldung ist abgelaufen');
   static String get loginExpiredText => _t(
     'Google ended the login (apps in Testing mode last 7 days). Sign in again to continue.',
@@ -711,18 +728,23 @@ class YtStrings {
   static String get settingsAccountSignedOut =>
       _t('Sign in with a code for your subscriptions and lists', 'Mit Code anmelden für deine Abos und Listen');
   static String get settingsFeed => _t('Feed', 'Feed');
-  static String get settingsFeedSub =>
-      _t('Shorts, premieres, Recommended, length and word filters', 'Shorts, Premieren, Empfehlungen, Längen- und Wortfilter');
+  static String get settingsFeedSub => _t(
+    'Shorts, premieres, Recommended, length and word filters',
+    'Shorts, Premieren, Empfehlungen, Längen- und Wortfilter',
+  );
   static String get settingsPlayer => _t('Player', 'Player');
   static String get settingsPlayerSub =>
       _t('Speed, captions and audio, player buttons', 'Tempo, Untertitel und Audio, Player-Buttons');
   static String get settingsChannels => _t('Favourites and hidden', 'Favoriten und Ausgeblendetes');
-  static String get settingsChannelsSub =>
-      _t('Favourite and muted channels, hidden videos and comments', 'Favoriten, stummgeschaltete Kanäle, ausgeblendete Videos und Kommentare');
+  static String get settingsChannelsSub => _t(
+    'Favourite and muted channels, hidden videos and comments',
+    'Favoriten, stummgeschaltete Kanäle, ausgeblendete Videos und Kommentare',
+  );
   static String get settingsCommunity => _t('Community', 'Community');
   static String get settingsCommunitySub =>
       _t('SponsorBlock, DeArrow, dislike counts', 'SponsorBlock, DeArrow, Dislike-Zahlen');
-  static String get settingsCommunitySubNoPlayer => _t('DeArrow titles and thumbnails', 'DeArrow-Titel und -Vorschaubilder');
+  static String get settingsCommunitySubNoPlayer =>
+      _t('DeArrow titles and thumbnails', 'DeArrow-Titel und -Vorschaubilder');
   static String get settingsAdvanced => _t('Advanced', 'Erweitert');
   static String get settingsAdvancedSub =>
       _t('Google sign-in for comments, player storage', 'Google-Anmeldung für Kommentare, Player-Speicher');
@@ -766,8 +788,10 @@ class YtStrings {
   static String get editGroup => _t('Edit group', 'Gruppe bearbeiten');
   static String get groupName => _t('Group name', 'Gruppenname');
   static String get groupChannels => _t('Channels in this group', 'Kanäle in dieser Gruppe');
-  static String get noChannelsYet =>
-      _t('Channels appear here once their videos are in the feed.', 'Kanäle erscheinen hier, sobald ihre Videos im Feed sind.');
+  static String get noChannelsYet => _t(
+    'Channels appear here once their videos are in the feed.',
+    'Kanäle erscheinen hier, sobald ihre Videos im Feed sind.',
+  );
   static String get emptyGroup => _t('No videos from this group yet.', 'Noch keine Videos aus dieser Gruppe.');
   static String get suggestGroups => _t('Suggest groups', 'Gruppen vorschlagen');
   static String get suggestGroupsHint => _t(
@@ -800,7 +824,8 @@ class YtStrings {
   static String get castStatusReady => _t('Ready', 'Bereit');
   static String get castStatusReadyAccount =>
       _t('Ready, connected as your YouTube account', 'Bereit, verbunden als dein YouTube-Konto');
-  static String get castStatusFailed => _t('YouTube can\'t be reached; trying again', 'YouTube nicht erreichbar; neuer Versuch läuft');
+  static String get castStatusFailed =>
+      _t('YouTube can\'t be reached; trying again', 'YouTube nicht erreichbar; neuer Versuch läuft');
   static String get castStatusBackground =>
       _t('Paused while Plezy is in the background', 'Pausiert, solange Plezy im Hintergrund ist');
   static String get castNotDiscoverable => _t(
@@ -826,7 +851,8 @@ class YtStrings {
   static String get castLinkWaiting => _t('Getting a code…', 'Code wird geholt…');
   static String get castLinkFailed =>
       _t('No code right now. Is the screen ready?', 'Gerade kein Code. Ist der Bildschirm bereit?');
-  static String get castLinkRenews => _t('A new code comes every few minutes.', 'Alle paar Minuten kommt ein neuer Code.');
+  static String get castLinkRenews =>
+      _t('A new code comes every few minutes.', 'Alle paar Minuten kommt ein neuer Code.');
   static String get castUnlinkAll => _t('Unlink all phones', 'Alle Handys trennen');
   static String get castUnlinkAllSub => _t(
     'Phones linked with the TV code have to link again',

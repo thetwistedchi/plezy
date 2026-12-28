@@ -60,24 +60,24 @@ class YouTubeDescriptionPanel extends StatelessWidget {
                 ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
                 : _RemoteScroll(
                     builder: (controller) => ListView(
-                    controller: controller,
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(color: chrome.text, fontSize: 16, fontWeight: FontWeight.w600, height: 1.3),
-                      ),
-                      const SizedBox(height: 12),
-                      if (text.isEmpty)
-                        Text(YtStrings.noDescription, style: const TextStyle(color: Colors.white54))
-                      else
-                        YouTubeLinkifiedText(
-                          text,
-                          style: TextStyle(color: chrome.text, fontSize: 14, height: 1.45),
-                          onSeek: onSeek,
+                      controller: controller,
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(color: chrome.text, fontSize: 16, fontWeight: FontWeight.w600, height: 1.3),
                         ),
-                    ],
-                  ),
+                        const SizedBox(height: 12),
+                        if (text.isEmpty)
+                          Text(YtStrings.noDescription, style: const TextStyle(color: Colors.white54))
+                        else
+                          YouTubeLinkifiedText(
+                            text,
+                            style: TextStyle(color: chrome.text, fontSize: 14, height: 1.45),
+                            onSeek: onSeek,
+                          ),
+                      ],
+                    ),
                   ),
           ),
         ],
@@ -85,7 +85,6 @@ class YouTubeDescriptionPanel extends StatelessWidget {
     );
   }
 }
-
 
 /// Fork: the text takes the selection when the panel opens, so a remote
 /// can read it: Up/Down scroll (Back closes the panel, in the player).

@@ -128,9 +128,7 @@ class TitleLinksService {
     final rtCritic = score('rottenTomatoesCritic') ?? score('rottenTomatoes');
     final rtAudience = score('rottenTomatoesAudience');
     final rtUrl = Uri.parse('https://www.rottentomatoes.com/search?search=$query');
-    links.add(
-      TitleLink(source: 'rottenTomatoesCritic', siteName: 'Rotten Tomatoes', url: rtUrl, rating: rtCritic),
-    );
+    links.add(TitleLink(source: 'rottenTomatoesCritic', siteName: 'Rotten Tomatoes', url: rtUrl, rating: rtCritic));
     if (rtAudience != null) {
       links.add(
         TitleLink(source: 'rottenTomatoesAudience', siteName: 'Rotten Tomatoes', url: rtUrl, rating: rtAudience),
@@ -187,7 +185,10 @@ class TitleLinksService {
     int? year,
     bool isAnime = false,
   }) async {
-    final have = <String>{for (final link in links) if (link.rating != null) link.source};
+    final have = <String>{
+      for (final link in links)
+        if (link.rating != null) link.source,
+    };
     final found = <String, MediaRatingSource>{};
     bool missing(String source) => !have.contains(source) && !found.containsKey(source);
     void take(ProviderScores scores) {
@@ -215,8 +216,7 @@ class TitleLinksService {
     }
 
     final omdbKey = keys.key(RatingKeys.omdb);
-    if (omdbKey.isNotEmpty &&
-        (missing('metacritic') || missing('imdb') || missing('rottenTomatoesCritic'))) {
+    if (omdbKey.isNotEmpty && (missing('metacritic') || missing('imdb') || missing('rottenTomatoesCritic'))) {
       take(
         await _cachedScores('omdb:$idKey', () => _keyed(RatingKeys.omdb, () => _omdb.fetch(apiKey: omdbKey, ids: ids))),
       );
@@ -234,32 +234,32 @@ class TitleLinksService {
     // Letterboxd and Trakt directly, for what the providers left open.
     final result = <TitleLink>[
       ...await Future.wait([
-      for (final link in links)
-        () async {
-          final rating = link.rating ?? found[link.source];
-          // Trakt's id search pages (`/search/tmdb/…`) can answer 404, so its
-          // card needs the real page even when another source had the score.
-          if (rating != null && link.source != 'trakt') return link.withRating(rating);
-          switch (link.source) {
-            case 'letterboxd':
-              final fetched = await _cached('lb:${ids.tmdb ?? ids.imdb}', () => _fetchLetterboxd(link.url));
-              return link.withRating(fetched.rating);
-            case 'trakt':
-              final fetched = await _cached('trakt:$idKey', () => _fetchTrakt(kind, ids));
-              // The title's page by slug, else by Trakt's numeric id (from
-              // MDBList), which Trakt also resolves.
-              final page = fetched.slug ?? traktId?.toString();
-              final pageUrl = page == null ? null : traktUrl(kind: kind, slug: page);
-              return TitleLink(
-                source: link.source,
-                siteName: link.siteName,
-                url: pageUrl ?? link.url,
-                rating: rating ?? fetched.rating,
-              );
-            default:
-              return link;
-          }
-        }(),
+        for (final link in links)
+          () async {
+            final rating = link.rating ?? found[link.source];
+            // Trakt's id search pages (`/search/tmdb/…`) can answer 404, so its
+            // card needs the real page even when another source had the score.
+            if (rating != null && link.source != 'trakt') return link.withRating(rating);
+            switch (link.source) {
+              case 'letterboxd':
+                final fetched = await _cached('lb:${ids.tmdb ?? ids.imdb}', () => _fetchLetterboxd(link.url));
+                return link.withRating(fetched.rating);
+              case 'trakt':
+                final fetched = await _cached('trakt:$idKey', () => _fetchTrakt(kind, ids));
+                // The title's page by slug, else by Trakt's numeric id (from
+                // MDBList), which Trakt also resolves.
+                final page = fetched.slug ?? traktId?.toString();
+                final pageUrl = page == null ? null : traktUrl(kind: kind, slug: page);
+                return TitleLink(
+                  source: link.source,
+                  siteName: link.siteName,
+                  url: pageUrl ?? link.url,
+                  rating: rating ?? fetched.rating,
+                );
+              default:
+                return link;
+            }
+          }(),
       ]),
     ];
 

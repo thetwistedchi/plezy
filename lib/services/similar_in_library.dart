@@ -70,10 +70,7 @@ Future<MediaHub?> _similarInLibraryHub(MediaServerClient client, MediaItem item)
   try {
     final genreIds = await _genreIds(client, item);
     if (genreIds == null) return null;
-    final ids = [
-      for (final g in genres)
-        ?genreIds.ids[g],
-    ];
+    final ids = [for (final g in genres) ?genreIds.ids[g]];
     if (ids.isEmpty) return null;
 
     final page = await client.fetchLibraryPagedContent(

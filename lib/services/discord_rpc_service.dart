@@ -101,7 +101,8 @@ class DiscordRPCService {
   VoidCallback? _youTubeRepost;
   bool _youTubePlaying = false;
 
-  bool get _active => !_connectOnlyWhilePlaying || (_currentMetadata != null && _playbackStartTime != null) || _youTubePlaying;
+  bool get _active =>
+      !_connectOnlyWhilePlaying || (_currentMetadata != null && _playbackStartTime != null) || _youTubePlaying;
 
   /// Connects when something plays, disconnects a while after it stopped.
   void _sync() {

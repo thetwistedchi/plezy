@@ -63,7 +63,8 @@ bool isYouTubeChannelLink(Uri uri) {
   if (host != 'youtube.com') return false;
   final segments = uri.pathSegments;
   if (segments.isEmpty) return false;
-  return segments.first.startsWith('@') || (segments.length >= 2 && const {'channel', 'c', 'user'}.contains(segments.first));
+  return segments.first.startsWith('@') ||
+      (segments.length >= 2 && const {'channel', 'c', 'user'}.contains(segments.first));
 }
 
 /// Fork: text with clickable links (open in the browser) and timestamps

@@ -919,6 +919,7 @@ class SettingsService extends BaseSharedPreferencesService {
 
   /// Fork: titles left out of the Kids library by hand (`kind:title:year`).
   static const kidsHidden = StringListPref('retrowave_kids_hidden');
+
   /// Fork: servers left out of Upcoming episodes.
   static const upcomingServersOff = StringListPref('retrowave_upcoming_servers_off');
 

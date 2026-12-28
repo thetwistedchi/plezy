@@ -1514,7 +1514,10 @@ abstract class PlayerBase with PlayerStreamControllersMixin implements Player {
   List<String> _extraFilters = const [];
 
   Future<void> setExtraAudioFilters(List<String> filters) async {
-    final clean = [for (final f in filters) if (f.isNotEmpty) f];
+    final clean = [
+      for (final f in filters)
+        if (f.isNotEmpty) f,
+    ];
     if (listEquals(clean, _extraFilters)) return;
     _extraFilters = clean;
     await _applyAudioFilters();

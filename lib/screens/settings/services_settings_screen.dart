@@ -51,7 +51,11 @@ class ServicesSettingsScreen extends StatelessWidget {
               ),
             ),
             SettingsGroup(
-              children: [for (final info in TrackerServiceInfo.all) _TrackerHubRow(info), _seerr(), if (YouTubeWebView.tabSupported) _youtube()],
+              children: [
+                for (final info in TrackerServiceInfo.all) _TrackerHubRow(info),
+                _seerr(),
+                if (YouTubeWebView.tabSupported) _youtube(),
+              ],
             ),
             SettingsGroup(
               title: _de ? 'Bewertungsquellen' : 'Rating sources',
@@ -123,7 +127,8 @@ class ServicesSettingsScreen extends StatelessWidget {
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => account.isConnected ? const SeerrSettingsScreen() : const SeerrConnectScreen(),
+          MaterialPageRoute(
+            builder: (_) => account.isConnected ? const SeerrSettingsScreen() : const SeerrConnectScreen(),
           ),
         );
       },
@@ -237,7 +242,10 @@ class _ApiKeyTile extends StatelessWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, ''), child: Text(_de ? 'Entfernen' : 'Remove')),
           TextButton(onPressed: () => Navigator.pop(context), child: Text(_de ? 'Abbrechen' : 'Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(_de ? 'Speichern' : 'Save')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: Text(_de ? 'Speichern' : 'Save'),
+          ),
         ],
       ),
     );
