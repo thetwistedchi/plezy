@@ -954,6 +954,10 @@ class RetroStrings {
     'These extensions run in private tabs: $names. Cookies, history and site data are deleted when the last private tab closes, or at the next start if Plezy ends first. Downloads and bookmarks stay.',
     'Diese Erweiterungen laufen in privaten Tabs: $names. Cookies, Verlauf und Websitedaten werden gelöscht, sobald der letzte private Tab geschlossen wird, oder beim nächsten Start, falls Plezy vorher beendet wird. Downloads und Lesezeichen bleiben.',
   );
+  static String get privateTabOwnVpn => _t(
+    'Proton VPN has its own connection in private tabs: open it from the extensions menu here and connect.',
+    'Proton VPN hat in privaten Tabs eine eigene Verbindung: Öffne es hier im Erweiterungsmenü und verbinde dich.',
+  );
   static String get privateTabNoVpn => _t(
     'Proton VPN does not cover private tabs. You can allow it there in the browser settings.',
     'Proton VPN gilt nicht für private Tabs. Du kannst es dort in den Browser-Einstellungen erlauben.',

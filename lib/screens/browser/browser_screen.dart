@@ -2762,7 +2762,11 @@ class _ExtensionPopupState extends State<_ExtensionPopup> {
   Future<void> _open() async {
     if (!mounted) return;
     try {
-      await BrowserNative.instance.extensionPopupOpen(widget.url, private: widget.private);
+      await BrowserNative.instance.extensionPopupOpen(
+        widget.url,
+        private: widget.private,
+        allowed: BrowserExtensions.instance.items.any((e) => e.inPrivate && e.popupUrl == widget.url),
+      );
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
       return;
@@ -3284,7 +3288,10 @@ class _NewTabPage extends StatelessWidget {
       running.isEmpty
           ? RetroStrings.privateTabHint
           : RetroStrings.privateTabExtensions(running.map((e) => e.name).join(', ')),
-      if (extensions.any(isVpn) && !running.any(isVpn)) RetroStrings.privateTabNoVpn,
+      if (running.any(isVpn))
+        RetroStrings.privateTabOwnVpn
+      else if (extensions.any(isVpn))
+        RetroStrings.privateTabNoVpn,
     ].join('\n\n');
   }
 

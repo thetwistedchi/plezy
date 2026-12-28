@@ -193,7 +193,8 @@ class BrowserWebPlugin : public flutter::Plugin {
   void WipeDone(int run, bool ok);
   void ClearPrivate();
   void EndWipe();
-  void OpenExtensionPopup(const std::wstring& url, bool in_private, Result result);
+  // [allowed]: the user lets the extension run in private tabs.
+  void OpenExtensionPopup(const std::wstring& url, bool in_private, bool allowed, Result result);
   void PlaceExtensionPopup(RECT rect);
   void CloseExtensionPopup();
   std::vector<std::pair<ProfileAction, std::function<void(const std::string&)>>> profile_waiters_;

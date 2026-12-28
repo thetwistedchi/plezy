@@ -150,9 +150,10 @@ class BrowserNative {
 
   /// Fork: loads an extension's popup window out of sight; it reports the size
   /// it needs (`extensionPopupSize`) and is shown by [extensionPopupPlace].
-  /// [private]: the extension as it runs in private tabs.
-  Future<void> extensionPopupOpen(String url, {bool private = false}) =>
-      _channel.invokeMethod<void>('extensionPopupOpen', {'url': url, 'private': private});
+  /// [private]: the extension as it runs in private tabs. [allowed]: what it
+  /// is told when it asks whether it may run there.
+  Future<void> extensionPopupOpen(String url, {bool private = false, bool allowed = false}) =>
+      _channel.invokeMethod<void>('extensionPopupOpen', {'url': url, 'private': private, 'allowed': allowed});
 
   /// Shows or moves it to [rect] (physical pixels of the app window).
   Future<void> extensionPopupPlace(Rect rect) => _channel.invokeMethod<void>('extensionPopupPlace', {

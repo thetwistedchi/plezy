@@ -190,6 +190,16 @@ document.addEventListener('DOMContentLoaded',()=>{queue();const o=new ResizeObse
 o.observe(document.documentElement);if(document.body)o.observe(document.body);});
 })();)JS";
 
+// Extensions ask the browser whether they may run in private tabs (Proton
+// VPN warns if not). The engine only knows its own setting, which nothing can
+// change; the answer is Plezy's switch for the extension.
+constexpr wchar_t kPrivateAllowedScript[] = LR"JS((()=>{
+const yes=f=>typeof f==='function'?void setTimeout(()=>f(true)):Promise.resolve(true);
+for(const b of [window.chrome,window.browser]){
+try{if(b&&b.extension)b.extension.isAllowedIncognitoAccess=yes;}catch(_){}}
+})();
+)JS";
+
 // The profile of private tabs with extensions.
 constexpr wchar_t kPrivateProfile[] = L"PrivateTabs";
 
@@ -835,7 +845,8 @@ void BrowserWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
 
   const int id = GetInt(args, "id");
   if (method == "extensionPopupOpen") {
-    OpenExtensionPopup(ToWide(GetString(args, "url").value_or("")), GetBool(args, "private", false), std::move(result));
+    OpenExtensionPopup(ToWide(GetString(args, "url").value_or("")), GetBool(args, "private", false),
+                       GetBool(args, "allowed", false), std::move(result));
     return;
   }
   if (method == "extensionsInPrivate") {
@@ -1319,7 +1330,7 @@ void BrowserWebPlugin::MarkOfTheWeb(ICoreWebView2DownloadOperation* operation) {
 
 // Loads the popup out of sight and tiny, so its content tells how much room
 // it needs (kPopupSizeScript); PlaceExtensionPopup then shows it.
-void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, bool in_private, Result result) {
+void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, bool in_private, bool allowed, Result result) {
   CloseExtensionPopup();
   if (!environment_) {
     result->Error("NOT_READY", "Browser not initialized");
@@ -1342,7 +1353,8 @@ void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, bool in_priva
   const int generation = ++popup_generation_;
   auto shared = std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>>(std::move(result));
   const auto ready = Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-      [this, generation, url, in_private, shared](HRESULT created, ICoreWebView2Controller* controller) -> HRESULT {
+      [this, generation, url, in_private, allowed, shared](HRESULT created,
+                                                           ICoreWebView2Controller* controller) -> HRESULT {
         if (generation != popup_generation_ || FAILED(created) || !controller) {
           if (controller) controller->Close();
           shared->Error("CREATE_FAILED", "The extension window could not start");
@@ -1425,8 +1437,9 @@ void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, bool in_priva
               if (target) target->Navigate(url.c_str());
             });
           };
+          const std::wstring script = (allowed ? std::wstring(kPrivateAllowedScript) : std::wstring()) + kPopupSizeScript;
           const HRESULT added = webview->AddScriptToExecuteOnDocumentCreated(
-              kPopupSizeScript, Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
+              script.c_str(), Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
                                     [load](HRESULT, LPCWSTR) -> HRESULT {
                                       load();
                                       return S_OK;
