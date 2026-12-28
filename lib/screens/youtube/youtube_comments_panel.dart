@@ -189,8 +189,9 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
       } else {
         final comment = await _service.addComment(widget.videoId, text);
         _comments.insert(0, comment);
-        if (_scroll.hasClients)
+        if (_scroll.hasClients) {
           unawaited(_scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut));
+        }
       }
       if (!mounted) return;
       setState(() {

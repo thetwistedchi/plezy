@@ -861,8 +861,9 @@ class YtChannelSubscription {
           void findParams(Object? n) {
             if (n is Map) {
               final endpoint = n['modifyChannelNotificationPreferenceEndpoint'];
-              if (params == null && endpoint is Map && endpoint['params'] is String)
+              if (params == null && endpoint is Map && endpoint['params'] is String) {
                 params = endpoint['params'] as String;
+              }
               n.values.forEach(findParams);
             } else if (n is List) {
               n.forEach(findParams);

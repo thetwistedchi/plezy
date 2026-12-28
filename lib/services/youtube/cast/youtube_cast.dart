@@ -460,10 +460,11 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
       case 'getSubtitlesTrack' || 'setSubtitlesTrack':
         // Subtitles aren't switched from the phone: it is told there are none.
         final id = YouTubePlayerScreen.castState()?.videoId;
-        if (id != null)
+        if (id != null) {
           _send([
             LoungeOutgoing('onSubtitlesTrackChanged', {'videoId': id}),
           ]);
+        }
       case 'getPartyGamesMode':
         _send([
           const LoungeOutgoing('onPartyGamesModeChanged', {'isActive': 'false'}),

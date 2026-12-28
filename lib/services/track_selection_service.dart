@@ -1151,8 +1151,9 @@ class TrackSelectionService {
     if (_libraryRule?.subtitle case final language?) {
       var matching = availableTracks.where((t) => languageMatches(t.language, language));
       // Fork: untagged tracks by their name, file name or saved guess.
-      if (matching.isEmpty)
+      if (matching.isEmpty) {
         matching = availableTracks.where((t) => languageMatches(_subtitleHintLanguage(t), language));
+      }
       final ruled = matching.where((t) => !t.effectiveForced).firstOrNull ?? matching.firstOrNull;
       if (ruled != null) return TrackSelectionResult(ruled, TrackSelectionPriority.profile);
     }

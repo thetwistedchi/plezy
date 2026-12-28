@@ -1210,8 +1210,9 @@ class _Task {
       final mpd = DashManifest.parse(text, at);
       final rep = mpd?.byId(job.track.representation ?? '');
       if (rep == null) throw const HttpException('Stream no longer in the manifest');
-      if (job.kind != _JobKind.subtitle)
+      if (job.kind != _JobKind.subtitle) {
         job.extension = rep.extension == 'webm' ? 'webm' : (job.kind == _JobKind.audio ? 'm4a' : 'mp4');
+      }
       return rep.segments();
     }
     final parsed = HlsPlaylist.parse(text, at);

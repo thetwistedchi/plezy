@@ -65,8 +65,9 @@ class _TraktImportScreenState extends State<TraktImportScreen> {
         final movie = raw['movie'] as Map?;
         if (movie == null) continue;
         n++;
-        if (n % 10 == 0 && mounted)
+        if (n % 10 == 0 && mounted) {
           setState(() => _status = RetroStrings.traktProgress(n, movies.length + shows.length));
+        }
         final found = await _find(servers, _ids(movie['ids'] as Map?), MediaKind.movie, movie);
         if (found.isEmpty) _missing++;
         for (final (server, item) in found) {

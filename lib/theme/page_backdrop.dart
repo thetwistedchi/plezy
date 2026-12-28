@@ -76,8 +76,9 @@ class BackdropPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (route is NoPageBackdropRoute)
+    if (route is NoPageBackdropRoute) {
       return _defaults.buildTransitions(route, context, animation, secondaryAnimation, child);
+    }
     return _defaults.buildTransitions(route, context, animation, secondaryAnimation, PageBackdrop(child: child));
   }
 }

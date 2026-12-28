@@ -2405,8 +2405,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     onSecondaryTapDown: (d) => unawaited(_bookmarkBarMenu(b, d.globalPosition)),
                     onLongPress: () {
                       final box = context.findRenderObject() as RenderBox?;
-                      if (box != null)
+                      if (box != null) {
                         unawaited(_bookmarkBarMenu(b, box.localToGlobal(box.size.bottomLeft(Offset.zero))));
+                      }
                     },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),

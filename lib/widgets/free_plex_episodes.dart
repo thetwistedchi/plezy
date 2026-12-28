@@ -132,8 +132,9 @@ class FreePlexEpisodesState extends State<FreePlexEpisodes> {
     VoidCallback? right,
     VoidCallback? ok,
   }) {
-    if (e is! KeyDownEvent && e is! KeyRepeatEvent)
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
       return _isSelect(e.logicalKey) ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
     final k = e.logicalKey;
     VoidCallback? action;
     if (k == LogicalKeyboardKey.arrowUp) {

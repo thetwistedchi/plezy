@@ -483,8 +483,9 @@ class AdblockManager extends ChangeNotifier {
   Future<bool> addCustomList(String url) async {
     await load();
     final uri = Uri.tryParse(url.trim());
-    if (uri == null || !(uri.isScheme('https') || uri.isScheme('http')) || customUrls.contains(url.trim()))
+    if (uri == null || !(uri.isScheme('https') || uri.isScheme('http')) || customUrls.contains(url.trim())) {
       return false;
+    }
     customUrls = [...customUrls, url.trim()];
     await _prefs!.setStringList('${_prefix}custom', customUrls);
     notifyListeners();
