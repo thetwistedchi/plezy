@@ -481,7 +481,8 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
       if (fresh) {
         appLogger.i(
           'Browser: engine started in ${DateTime.now().difference(started).inMilliseconds} ms '
-          '(cache limit ${_settings.cacheLimitMb} MB)',
+          '(cache limit ${_settings.cacheLimitMb} MB'
+          '${Platform.isWindows && !_settings.hardwareVideo ? ', hardware video decoding off' : ''})',
         );
       }
       await _native.setPopupSites(_settings.popupSites);
@@ -745,17 +746,7 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Deletes cookies and site data; signs out of every website.
-  Future<void> clearSiteData() async {
-    await _closeEngine();
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
-    await BrowserNative.deleteSiteData();
-    if (_shown) {
-      _sweep ??= Timer.periodic(const Duration(seconds: 30), (_) => _suspendIdle());
-      final tab = active;
-      if (tab != null) await _show(tab);
-    }
-    notifyListeners();
-  }
+  Future<void> clearSiteData() => _restartEngine(BrowserNative.deleteSiteData);
 
   bool get hasActiveDownloads => downloads.any((d) => d.active);
 
@@ -1235,17 +1226,33 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Clears the disk cache and keeps cookies and site sign-ins. Open tabs
   /// load again; a new cache limit applies from now on.
-  Future<void> clearCache() async {
+  Future<void> clearCache() => _restartEngine(BrowserNative.deleteCache);
+
+  /// Ends the engine, runs [between] once its processes are gone, and shows
+  /// the current tab again.
+  Future<void> _restartEngine([Future<void> Function()? between]) async {
     await _closeEngine();
     // Let the browser processes exit and release their files.
     await Future<void>.delayed(const Duration(milliseconds: 1500));
-    await BrowserNative.deleteCache();
+    await between?.call();
     if (_shown) {
       _sweep ??= Timer.periodic(const Duration(seconds: 30), (_) => _suspendIdle());
       final tab = active;
       if (tab != null) await _show(tab);
     }
     notifyListeners();
+  }
+
+  /// Fork: who decodes videos on pages, the graphics card or the processor.
+  /// The engine only takes this when it starts, so a running one restarts
+  /// and open pages load again. False while a browser download isn't
+  /// finished (a restart would end it): then it applies at the next start.
+  Future<bool> setHardwareVideo(bool value) async {
+    await _settings.update(hardwareVideo: value);
+    if (!_native.isReady) return true;
+    if (downloads.any((d) => !d.isVideo && d.active)) return false;
+    await _restartEngine();
+    return true;
   }
 
   void _scheduleSave() {

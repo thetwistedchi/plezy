@@ -993,6 +993,15 @@ class RetroStrings {
     'Loads pages encrypted when possible. Addresses in your home network are left as they are.',
     'Lädt Seiten wenn möglich verschlüsselt. Adressen im Heimnetz bleiben unverändert.',
   );
+  static String get hardwareVideo => _t('Hardware video decoding', 'Hardwaredekodierung für Videos');
+  static String get hardwareVideoHint => _t(
+    'Turn this off if videos on websites cause errors or graphics driver crashes. The processor then does the work. Open pages load again.',
+    'Ausschalten, wenn Videos auf Webseiten Fehler oder Abstürze des Grafiktreibers auslösen. Die Arbeit übernimmt dann der Prozessor. Offene Seiten laden neu.',
+  );
+  static String get hardwareVideoLater => _t(
+    'Applies after restarting the app, as a download is not finished yet',
+    'Gilt nach einem Neustart der App, da ein Download noch nicht fertig ist',
+  );
   static String get browserCacheLimit => _t('Cache limit', 'Cache-Limit');
   static String get browserCacheLimitDescription => _t(
     'Applies after clearing the cache or restarting the app',

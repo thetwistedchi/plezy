@@ -98,6 +98,8 @@ class BrowserNative {
         '--disk-cache-size=${cacheLimitMb * 1024 * 1024}',
         // Fork: Chromium's switch that blocks third-party cookies.
         if (BrowserSettings.instance.blockThirdPartyCookies) '--test-third-party-cookie-phaseout',
+        // Fork: videos are decoded by the processor (BrowserSettings.hardwareVideo).
+        if (!BrowserSettings.instance.hardwareVideo) '--disable-accelerated-video-decode',
       ].join(' '),
     });
     activeCacheLimitMb = cacheLimitMb;

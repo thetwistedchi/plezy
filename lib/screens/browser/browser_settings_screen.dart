@@ -321,6 +321,19 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
                             unawaited(BrowserController.instance.setHttpsUpgrade(v));
                           },
                         ),
+                        // Fork: a way around graphics drivers that crash with
+                        // web videos. WebView2 only: Android's WebView has no
+                        // such switch.
+                        if (Platform.isWindows)
+                          SwitchListTile(
+                            title: Text(RetroStrings.hardwareVideo),
+                            subtitle: Text(RetroStrings.hardwareVideoHint),
+                            value: _settings.hardwareVideo,
+                            onChanged: (v) async {
+                              final applied = await BrowserController.instance.setHardwareVideo(v);
+                              if (!applied) _showMessage(RetroStrings.hardwareVideoLater);
+                            },
+                          ),
                       ],
                     ),
                     const SizedBox(height: 24),

@@ -167,6 +167,7 @@ final List<SettingsSearchEntry> _generatedEntries = [
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.tvPointer, () => RetroStrings.tvPointerDescription),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.restoreTabs, () => RetroStrings.restoreTabsDescription),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.httpsUpgrade, () => RetroStrings.httpsUpgradeDescription),
+  SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.hardwareVideo, () => RetroStrings.hardwareVideoHint),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.browserCacheLimit, () => RetroStrings.browserCacheLimitDescription),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.browserCache, null),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.downloadFolder, null),

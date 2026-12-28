@@ -49,6 +49,12 @@ class BrowserSettings extends ChangeNotifier {
   /// cross-site tracking). Takes effect when the browser engine starts.
   bool blockThirdPartyCookies = true;
 
+  /// Fork: Windows: the graphics card decodes videos on pages; off, the
+  /// processor does (for graphics drivers that crash or show errors with
+  /// video). Read when the browser engine starts, see
+  /// `BrowserController.setHardwareVideo`.
+  bool hardwareVideo = true;
+
   /// Android TV: the remote moves a pointer instead of selecting the page's elements.
   bool tvPointer = false;
 
@@ -115,6 +121,7 @@ class BrowserSettings extends ChangeNotifier {
     restoreTabs = p.getBool('${_prefix}restoreTabs') ?? restoreTabs;
     bookmarksBar = p.getBool('${_prefix}bookmarksBar') ?? bookmarksBar;
     blockThirdPartyCookies = p.getBool('${_prefix}blockThirdPartyCookies') ?? blockThirdPartyCookies;
+    hardwareVideo = p.getBool('${_prefix}hardwareVideo') ?? hardwareVideo;
     tvPointer = p.getBool('${_prefix}tvPointer') ?? tvPointer;
     keepHistory = p.getBool('${_prefix}keepHistory') ?? keepHistory;
     httpsUpgrade = p.getBool('${_prefix}httpsUpgrade') ?? httpsUpgrade;
@@ -245,6 +252,7 @@ class BrowserSettings extends ChangeNotifier {
     bool? restoreTabs,
     bool? bookmarksBar,
     bool? blockThirdPartyCookies,
+    bool? hardwareVideo,
     bool? tvPointer,
     bool? keepHistory,
     bool? httpsUpgrade,
@@ -298,6 +306,10 @@ class BrowserSettings extends ChangeNotifier {
     if (blockThirdPartyCookies != null) {
       this.blockThirdPartyCookies = blockThirdPartyCookies;
       await p.setBool('${_prefix}blockThirdPartyCookies', blockThirdPartyCookies);
+    }
+    if (hardwareVideo != null) {
+      this.hardwareVideo = hardwareVideo;
+      await p.setBool('${_prefix}hardwareVideo', hardwareVideo);
     }
     if (bookmarksBar != null) {
       this.bookmarksBar = bookmarksBar;

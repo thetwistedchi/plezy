@@ -1,0 +1,1 @@
+- Browser (Windows): new setting to turn off hardware video decoding, for graphics drivers that have trouble with videos on websites.
