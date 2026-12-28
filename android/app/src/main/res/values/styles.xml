@@ -33,4 +33,11 @@
         <item name="android:windowBackground">@color/splash_background</item>
         <item name="android:colorControlHighlight">@android:color/transparent</item>
     </style>
+
+    <!-- Fork: the floating video's screen: black, there at once. -->
+    <style name="FloatingVideoTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

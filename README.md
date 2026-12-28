@@ -55,7 +55,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 **Player**
 - **Play from start**, trailers, per-title and per-series track memory, and a neon **Skip intro / credits** button.
 - **Fit height** crops black bars baked into a video, for ultrawide screens.
-- A **mini player** bar to keep watching while browsing (Windows).
+- A **mini player** bar to keep watching while browsing (Windows). On Android phones and tablets, a YouTube video goes on in a small **floating window**, over the app and over other apps.
 - **HDR and SDR brightness boost** and badges for the playing quality and audio format.
 - Neon or pastel icons for all player controls.
 - **Track languages**: tracks without a language tag show the language from their name, file name or subtitle text instead of "Unknown".
@@ -109,7 +109,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 ## Known limitations
 
 - Windows is the main platform. Android gets less testing, and the macOS build is experimental (no YouTube tab, no browser).
-- The YouTube tab on Android is a beta; YouTube Premium (ad-free playback) and the mini player are available on Windows only.
+- The YouTube tab on Android is a beta; YouTube Premium (ad-free playback) is available on Windows only.
 - The browser on Android is a beta: file downloads can't be paused (video downloads can), websites get no camera, microphone or location access, and private tabs need a recent Android System WebView.
 - Free on plex.tv plays in Plex Web with Plex's ads, not in the app's own player.
 - Upcoming movies and Upcoming on disc use Trakt's dates, which are mostly the US release.

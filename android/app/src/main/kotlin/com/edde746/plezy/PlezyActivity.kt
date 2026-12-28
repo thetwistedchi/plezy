@@ -31,6 +31,8 @@ import com.edde746.mpv.MediaCodecQuery
 import com.edde746.plezy.car.CarRestrictionsMonitor
 import com.edde746.plezy.deeplink.DeepLinkPlugin
 import com.edde746.plezy.exoplayer.ExoPlayerPlugin
+import com.edde746.plezy.floating.FloatingVideo
+import com.edde746.plezy.floating.FloatingVideoPlugin
 import com.edde746.plezy.mpv.MpvAudioPlayerPlugin
 import com.edde746.plezy.mpv.MpvPlayerPlugin
 import com.edde746.plezy.shared.AssistiveTechnologyMonitor
@@ -972,6 +974,8 @@ class PlezyActivity : FlutterActivity() {
     flutterEngine.plugins.add(com.edde746.plezy.browser.BrowserPlugin())
     // Fork: the YouTube player's WebView.
     flutterEngine.plugins.add(com.edde746.plezy.youtube.YouTubeWebPlugin())
+    // Fork: the floating video on phones and tablets.
+    flutterEngine.plugins.add(FloatingVideoPlugin())
 
     // Fork: the CEC hold filter, switched from the app's controls settings.
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.plezy.retrowave/input").setMethodCallHandler { call, result ->
@@ -1086,7 +1090,8 @@ class PlezyActivity : FlutterActivity() {
         "requestExit" -> {
           result.success(true)
           window.decorView.post {
-            finishAndRemoveTask()
+            // Fork: a floating video plays on, so the app only steps aside.
+            if (FloatingVideo.isOpen) moveTaskToBack(true) else finishAndRemoveTask()
           }
         }
         else -> result.notImplemented()

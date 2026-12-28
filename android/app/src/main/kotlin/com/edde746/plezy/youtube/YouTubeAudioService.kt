@@ -23,6 +23,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import com.edde746.plezy.R
+import com.edde746.plezy.floating.FloatingVideoActivity
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -157,6 +158,8 @@ class YouTubeAudioService : Service() {
 
   // Swiped away from the recent apps: the player goes with the app.
   override fun onTaskRemoved(rootIntent: Intent?) {
+    // The floating video's own screen going is not the app going.
+    if (rootIntent?.component?.className == FloatingVideoActivity::class.java.name) return
     send("stop")
     shutdown()
     super.onTaskRemoved(rootIntent)

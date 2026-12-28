@@ -37,6 +37,7 @@ import '../mixins/mounted_set_state_mixin.dart';
 import '../mixins/refreshable.dart';
 import '../widgets/overlay_sheet.dart';
 import '../mixins/tab_visibility_aware.dart';
+import 'youtube/youtube_player_screen.dart';
 import 'youtube/youtube_screen.dart';
 import '../services/retrowave/upcoming_movies.dart';
 import '../navigation/navigation_tabs.dart';
@@ -69,11 +70,13 @@ import '../services/settings_service.dart';
 import '../providers/offline_mode_provider.dart';
 import '../services/companion_remote/companion_remote_host_controller.dart';
 import '../services/companion_remote/companion_remote_receiver.dart';
+import '../services/floating_video.dart';
 import '../services/fullscreen_state_manager.dart';
 import '../providers/companion_remote_provider.dart';
 import '../utils/desktop_window_padding.dart';
 import '../services/deep_links/deep_link_launcher.dart';
 import '../services/deep_links/deep_link_service.dart';
+import '../widgets/mini_player/video_mini_player.dart' show MinimizableRoute;
 import '../widgets/music/mini_player.dart';
 import '../widgets/navigation_label_fit.dart';
 import '../widgets/mobile_navigation_rail.dart';
@@ -629,6 +632,7 @@ class _MainScreenState extends State<MainScreen>
     // Fork: reminders for new episodes of chosen shows (Upcoming).
     UpcomingEpisodes.onReminder = _announceEpisode;
     unawaited(UpcomingEpisodes.instance.startReminders());
+    MinimizableRoute.minimizedRevision.addListener(_onPlayerMinimized);
     // Fork: release-day reminders of Upcoming movies / on disc.
     UpcomingMovies.onReminder = _announceMovie;
     unawaited(UpcomingMovies.instance.startReminders());
@@ -1161,6 +1165,7 @@ class _MainScreenState extends State<MainScreen>
 
   @override
   void dispose() {
+    MinimizableRoute.minimizedRevision.removeListener(_onPlayerMinimized);
     if (Platform.isAndroid) _remoteChannel.setMethodCallHandler(null);
     _retrowaveRecheck?.cancel();
     if (LibraryJump.openLibrary == _selectLibrary) LibraryJump.openLibrary = null;
@@ -1246,7 +1251,8 @@ class _MainScreenState extends State<MainScreen>
     // Always consume: the gates latch backgrounding on every lifecycle event.
     final resumedFromBackground = _profileSelectionResumeGate.consumePromptOn(
       state,
-      sessionContinuesInPip: VideoPlayerScreenState.activeSessionContinuesInPip,
+      // Fork: also a floating YouTube video.
+      sessionContinuesInPip: VideoPlayerScreenState.activeSessionContinuesInPip || YouTubePlayerScreen.staysInSight,
     );
     final refreshStaleContent = _contentRefreshResumeGate.consumeRefreshOn(state);
     // Seerr authority is independent of media-server reachability and stale
@@ -1833,6 +1839,7 @@ class _MainScreenState extends State<MainScreen>
 
   @override
   void didPushNext() {
+    _coveredByPage = true;
     _setTvosMenuPassthrough(false);
     // A pushed detail route covers the bottom bar — drop the mini-player to
     // the true (safe-area) bottom while it's hidden.
@@ -1843,8 +1850,29 @@ class _MainScreenState extends State<MainScreen>
     }
   }
 
+  /// Fork: a page covers this one (didPushNext to didPopNext). A player whose
+  /// video floats (Android) sits on top but covers nothing: this page is in
+  /// view again although nothing was popped.
+  bool _coveredByPage = false;
+
+  void _onPlayerMinimized() {
+    if (!mounted || !FloatingVideo.isSupported) return;
+    final route = ModalRoute.of(context);
+    if (route == null || route.isCurrent) return;
+    final covered = !MinimizableRoute.isCurrentOrUnderMinimized(route);
+    if (covered == _coveredByPage) return;
+    _coveredByPage = covered;
+    _miniPlayerInsets?.setNavBarSuspended(covered);
+    if (_currentTab != NavigationTabId.discover) return;
+    _onScreen<TabVisibilityAware>(
+      NavigationTabId.discover,
+      (screen) => covered ? screen.onTabHidden() : screen.onTabShown(),
+    );
+  }
+
   @override
   void didPopNext() {
+    _coveredByPage = false;
     // Suppress stray back key events from the pop that just returned us here
     _suppressBackAfterPop = true;
     // Auto-clear after 2 frames in case no back event arrives

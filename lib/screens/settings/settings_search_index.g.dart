@@ -105,6 +105,7 @@ final List<SettingsSearchEntry> _generatedEntries = [
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.externalPlayer.title, null),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.hardwareDecoding, () => t.settings.hardwareDecodingDescription),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.autoPip, () => t.settings.autoPipDescription),
+  SettingsSearchEntry(SettingsSearchScreen.playback, () => YtStrings.backFloats, () => YtStrings.backFloatsDescription),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.matchContentFrameRate, () => t.settings.matchContentFrameRateDescription),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.matchContentResolution, () => t.settings.matchContentResolutionDescription),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.matchRefreshRate, () => t.settings.matchRefreshRateDescription),

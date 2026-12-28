@@ -431,7 +431,9 @@ class _ProfileSessionNavigatorState extends State<_ProfileSessionNavigator> {
                   onGenerateRoute: _onGenerateRoute,
                 ),
                 builder: (context, navigator) {
-                  final videoMini = VideoMiniPlayer.instance.session;
+                  final mini = VideoMiniPlayer.instance.session;
+                  // Fork: none for a video in Android's floating window.
+                  final videoMini = mini != null && mini.hasBar ? mini : null;
                   // A minimized video takes a bar below the pages; nothing
                   // else paints there, so the native video shows through
                   // the bar's hole.

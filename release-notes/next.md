@@ -1,0 +1,2 @@
+- YouTube on phones and tablets: a playing video goes on in a small floating window when you go back from the player, so you can keep browsing. Can be turned off under Settings › Playback.
+- YouTube on phones and tablets: leaving the app during a video keeps the picture in the small window, not just the sound ("Auto Picture-in-Picture" in the playback settings).

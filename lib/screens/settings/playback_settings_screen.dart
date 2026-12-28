@@ -15,6 +15,7 @@ import '../../models/player_setting_scope.dart';
 import '../../mpv/player/player_base.dart';
 import '../../utils/audio_channel_limit_labels.dart';
 import '../../utils/quality_preset_labels.dart';
+import '../../services/floating_video.dart';
 import '../../services/settings_service.dart';
 import '../../services/video_decode_capabilities.dart';
 import '../../utils/codec_utils.dart';
@@ -83,6 +84,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
                 if (exoActive) _playbackBufferTile(),
                 if (exoActive) _tunneledPlaybackTile(),
                 if (PlatformDetector.supportsPictureInPicture()) _autoPipTile(),
+                if (FloatingVideo.isSupported) _backFloatsTile(),
               ],
             ),
 
@@ -495,6 +497,14 @@ class PlaybackSettingsScreen extends StatelessWidget {
     icon: Symbols.picture_in_picture_alt_rounded,
     title: t.settings.autoPip,
     subtitle: t.settings.autoPipDescription,
+  );
+
+  // Fork: phones and tablets; the desktop's "Back opens the mini player".
+  Widget _backFloatsTile() => SettingSwitchTile(
+    pref: SettingsService.backMinimizesPlayer,
+    icon: Symbols.picture_in_picture_alt_rounded,
+    title: YtStrings.backFloats,
+    subtitle: YtStrings.backFloatsDescription,
   );
 
   Widget _matchContentFrameRateTile() => SettingSwitchTile(

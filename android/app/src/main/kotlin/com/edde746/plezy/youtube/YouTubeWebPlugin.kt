@@ -23,6 +23,9 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.edde746.plezy.floating.FloatingVideo
+import com.edde746.plezy.floating.FloatingVideoSource
+import com.edde746.plezy.floating.KeptSizeFrame
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -45,12 +48,14 @@ import java.io.File
  * virtual https host as on Windows, and the page's WebView2 messaging
  * (chrome.webview) is provided by a small shim.
  */
-class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler {
+class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler, FloatingVideoSource {
   companion object {
     private const val TAG = "YouTubeWeb"
     const val CHANNEL = "com.plezy.retrowave/youtube_web"
     const val AUDIO_CHANNEL = "com.plezy.retrowave/youtube_audio"
     const val VIEW_TYPE = "com.plezy.retrowave/youtube_player_view"
+    const val FLOATING_KIND = "youtube"
+    private const val MOVE_TIMEOUT_MS = 2500L
 
     /** WebView2's chrome.webview for the player page. */
     private const val SHIM = "(function(){if(window.__plezyYtDispatch)return;var ls=[];" +
@@ -80,15 +85,34 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
   private class PlayerWebView(context: Context) : WebView(context) {
     var keepPlaying = false
 
+    /** Between two windows (the floating video): hidden for a moment only. */
+    private var moving = false
+
+    private val moved = Runnable {
+      moving = false
+      // Still not shown: from now on that counts.
+      if (!keepPlaying && windowVisibility != View.VISIBLE) super.onWindowVisibilityChanged(windowVisibility)
+    }
+
+    fun startMove() {
+      moving = true
+      mover.removeCallbacks(moved)
+      mover.postDelayed(moved, MOVE_TIMEOUT_MS)
+    }
+
     override fun onWindowVisibilityChanged(visibility: Int) {
-      if (keepPlaying && visibility != View.VISIBLE) return
+      if ((keepPlaying || moving) && visibility != View.VISIBLE) return
       super.onWindowVisibilityChanged(visibility)
     }
 
     // Also while a page opened from the player covers it.
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
-      if (keepPlaying && visibility != View.VISIBLE) return
+      if ((keepPlaying || moving) && visibility != View.VISIBLE) return
       super.onVisibilityChanged(changedView, visibility)
+    }
+
+    private companion object {
+      val mover = Handler(Looper.getMainLooper())
     }
   }
 
@@ -130,10 +154,14 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
   private var hostName = ""
   private var hostFolder: File? = null
   private var slot: FrameLayout? = null
+
+  /** The floating window, while the video is there. */
+  private var floating: KeptSizeFrame? = null
   private var visible = true
 
   override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     appContext = binding.applicationContext
+    FloatingVideo.register(FLOATING_KIND, this)
     channel = MethodChannel(binding.binaryMessenger, CHANNEL).also { it.setMethodCallHandler(this) }
     audioChannel = MethodChannel(binding.binaryMessenger, AUDIO_CHANNEL).also { audio ->
       audio.setMethodCallHandler { call, result -> onAudioCall(call, result) }
@@ -156,6 +184,7 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
   }
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+    FloatingVideo.unregister(FLOATING_KIND, this)
     channel?.setMethodCallHandler(null)
     channel = null
     audioChannel?.setMethodCallHandler(null)
@@ -310,7 +339,34 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
     view.visibility = if (visible) View.VISIBLE else View.INVISIBLE
     web = view
     applyKeepPlaying()
-    slot?.let { adopt(it) } ?: park()
+    place()
+  }
+
+  /** The video goes where it belongs now: floating, in the player, or parked. */
+  private fun place() {
+    (floating ?: slot)?.let { adopt(it) } ?: park()
+  }
+
+  override fun attachFloating(container: FrameLayout) {
+    val frame = KeptSizeFrame(container.context)
+    frame.pictureRatio = FloatingVideo.state.ratio
+    container.addView(
+      frame,
+      FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
+    )
+    floating = frame
+    web?.startMove()
+    place()
+  }
+
+  override fun floatingChanged() {
+    floating?.pictureRatio = FloatingVideo.state.ratio
+  }
+
+  override fun detachFloating() {
+    floating = null
+    web?.startMove()
+    place()
   }
 
   /**
@@ -365,7 +421,7 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
 
     init {
       slot = container
-      adopt(container)
+      place()
     }
 
     override fun getView(): View = container

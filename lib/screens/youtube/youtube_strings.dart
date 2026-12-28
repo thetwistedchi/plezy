@@ -128,6 +128,13 @@ class YtStrings {
     'Back in the Plex or YouTube player keeps the video playing in the bar at the bottom. Off: Back closes the player.',
     'Zurück im Plex- oder YouTube-Player spielt das Video in der Leiste unten weiter. Aus: Zurück schließt den Player.',
   );
+  // Fork: Android phones and tablets.
+  static String get floatingVideo => _t('Small floating window', 'Kleines schwebendes Fenster');
+  static String get backFloats => _t('Back keeps the video floating', 'Zurück lässt das Video schweben');
+  static String get backFloatsDescription => _t(
+    'While a YouTube video plays, Back moves it into a small window, so you can keep browsing. Off: Back closes the player.',
+    'Läuft ein YouTube-Video, verschiebt Zurück es in ein kleines Fenster, damit du weiter stöbern kannst. Aus: Zurück schließt den Player.',
+  );
   static String get openPlayer => _t('Open player', 'Player öffnen');
   static String get stop => _t('Stop', 'Stopp');
   static String get stopAndClose => _t('Stop and close', 'Stoppen und schließen');

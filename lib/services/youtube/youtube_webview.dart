@@ -1278,7 +1278,9 @@ setInterval(function(){
 // only scales it down. YouTube picks the quality by the player's size, so
 // it doesn't switch down and pause to load. A new video starts at the
 // view's size.
-var keepSize = null;
+// Fork: as Android's small window (`fit`, with the picture's shape) the
+// picture fills the view, not the player with its black bars around it.
+var keepSize = null, fitRatio = 0;
 function viewSize(){ return {w: window.innerWidth, h: window.innerHeight}; }
 function fitKept(){
   var f = document.getElementById('p');
@@ -1289,7 +1291,9 @@ function fitKept(){
     f.style.width = '100%'; f.style.height = '100%'; f.style.transform = '';
     return;
   }
-  var k = Math.min(v.w / keepSize.w, v.h / keepSize.h);
+  var pw = keepSize.w, ph = keepSize.h;
+  if (fitRatio > 0) { pw = Math.min(pw, ph * fitRatio); ph = pw / fitRatio; }
+  var k = Math.min(v.w / pw, v.h / ph);
   f.style.width = keepSize.w + 'px';
   f.style.height = keepSize.h + 'px';
   f.style.transformOrigin = '0 0';
@@ -1299,7 +1303,8 @@ window.addEventListener('resize', fitKept);
 fitKept();
 window.chrome.webview.addEventListener('message', function(e){
   var m = e.data;
-  if (m && m.cmd === 'load') { keepSize = null; fitKept(); }
+  if (m && m.cmd === 'load') { if (!fitRatio) keepSize = null; fitKept(); }
+  if (m && m.cmd === 'fit') { fitRatio = m.ratio || 0; fitKept(); return; }
   if (!player || !ready || !m) return;
   switch (m.cmd) {
     case 'play': player.playVideo(); break;

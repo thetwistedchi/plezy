@@ -19,9 +19,11 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../i18n/strings.g.dart';
+import '../../services/floating_video.dart';
 import '../../services/fullscreen_state_manager.dart';
 import '../../services/discord_rpc_service.dart';
 import '../../services/music/music_playback_service.dart';
+import '../../services/pip_service.dart';
 import '../../services/youtube/sponsorblock.dart';
 import '../../services/youtube/youtube_channels.dart';
 import '../../services/youtube/youtube_extras.dart';
@@ -172,7 +174,14 @@ class YouTubePlayerScreen extends StatefulWidget {
 
   static _YouTubePlayerScreenState? get _open {
     final current = _YouTubePlayerScreenState._current;
-    return current != null && current.mounted ? current : null;
+    return current != null && current.mounted && !current._stopped ? current : null;
+  }
+
+  /// Fork: a video stays in sight in Android's small window while Plezy goes
+  /// to the background (or just shows the pages beneath it).
+  static bool get staysInSight {
+    final s = _open;
+    return s != null && (s._floatingUp || s._inPip || FloatingVideo.instance.holds(s._mini));
   }
 
   /// The open player's state for the phones (null when none is open).
@@ -259,6 +268,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   /// Fork: the phones (cast screen) and the notification (background play)
   /// follow the player.
   static void _playerChanged() {
+    _current?._syncWindow();
     YouTubeCast.instance.playerChanged();
     YouTubeBackgroundAudio.instance.playerChanged();
   }
@@ -519,8 +529,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _watchdog = Timer.periodic(const Duration(seconds: 4), (_) {
       _checkHealth();
       _autoTick();
+      _syncWindow();
     });
     _startResourceLog();
+    if (FloatingVideo.isSupported) PipService().isPipActive.addListener(_onPipChanged);
     _posterTimer = Timer(const Duration(seconds: 12), _hidePoster);
     _volume = _settings.playerVolume;
     _rate = _settings.playbackSpeed;
@@ -537,7 +549,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _playerChanged();
     _settings.removeListener(_onSettingsChanged);
     final mini = _mini;
-    if (mini != null) VideoMiniPlayer.instance.clear(mini);
+    if (mini != null) {
+      VideoMiniPlayer.instance.clear(mini);
+      unawaited(FloatingVideo.instance.close(mini));
+    }
+    if (FloatingVideo.isSupported) {
+      PipService().isPipActive.removeListener(_onPipChanged);
+      if (_leavesAsWindow) unawaited(PipService.setAutoPipReady(ready: false));
+      _watchMusic(null);
+    }
     _syncHistory();
     _saveProgress(flush: true);
     _sleepTimer?.cancel();
@@ -1541,7 +1561,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   void _autoTick() {
     // Fork: the mini player keeps the level: a switch down there, and up
     // again after expanding, would each pause to load.
-    if (_wantedQuality != 'auto' || _audioOnly || _minimized || _state != 1) return;
+    if (_wantedQuality != 'auto' || _audioOnly || _minimized || _inPip || _state != 1) return;
     if (DateTime.now().isBefore(_autoPausedUntil)) return;
     if (_panelPin != null) return;
     // Fork: the level held after a stall goes back to YouTube's choice once
@@ -2074,12 +2094,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     // Fork: the video keeps playing in the mini player while the channel
     // page is open, and comes back full size when you return. Without a
     // minimizable route the native view is only hidden.
-    final canMinimize = ModalRoute.of(context) is MinimizableRoute && !_minimized;
-    if (canMinimize) {
+    final playerRoute = ModalRoute.of(context);
+    var canMinimize = playerRoute is MinimizableRoute && !_minimized;
+    if (canMinimize && Platform.isAndroid) {
+      // Fork: a playing video floats meanwhile.
+      canMinimize = _playing && await _float();
+      if (!mounted) return;
+    } else if (canMinimize) {
       _minimize();
-    } else {
-      unawaited(_host.setVisible(false));
     }
+    if (!canMinimize) unawaited(_host.setVisible(false));
     final picked = await Navigator.of(context).push<YouTubeVideo>(
       ytRoute(
         'channel',
@@ -2093,7 +2117,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (!mounted) return;
     if (canMinimize) {
       // Still minimized unless the mini player's expand already brought it back.
-      if (_minimized) _expand();
+      final leftElsewhere = playerRoute is MinimizableRoute && playerRoute.staysMinimized;
+      if (_minimized && !(leftElsewhere && picked == null)) _expand();
     } else {
       unawaited(_host.setVisible(true));
       _focusNode.requestFocus();
@@ -2503,6 +2528,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   // ---- Controls visibility ----
 
   void _showControls({bool autoHide = true}) {
+    if (_inPip) return;
     if (!_controlsVisible) setState(() => _controlsVisible = true);
     if (autoHide) {
       _scheduleHide();
@@ -2774,14 +2800,184 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     }
     setState(() => _minimized = false);
     final mini = _mini;
-    if (mini != null) VideoMiniPlayer.instance.clear(mini);
+    if (mini != null) {
+      VideoMiniPlayer.instance.clear(mini);
+      if (FloatingVideo.instance.holds(mini)) unawaited(_takeVideoBack(mini));
+    }
     _focusNode.requestFocus();
     _showControls();
   }
 
+  // ---- Fork: the floating video (Android phones and tablets) ----
+
+  /// On the way into the window.
+  bool _floatingUp = false;
+
+  /// Moves the playing video into Android's small window and steps aside, so
+  /// the app can be browsed. False when Android doesn't allow it.
+  Future<bool> _float() async {
+    final route = ModalRoute.of(context);
+    if (route is! MinimizableRoute || _minimized || _floatingUp) return false;
+    final mini = _mini ??= _YouTubeMiniSession(this);
+    final music = context.read<MusicPlaybackService?>();
+    _floatingUp = true;
+    _syncWindow();
+    final opened = await FloatingVideo.instance.open(mini);
+    _floatingUp = false;
+    if (!opened) {
+      _syncWindow();
+      return false;
+    }
+    if (!mounted) {
+      unawaited(FloatingVideo.instance.close(mini));
+      return true;
+    }
+    _setPanel(_SidePanel.none);
+    _focusNode.unfocus();
+    setState(() {
+      _minimized = true;
+      _nerdStats = false;
+    });
+    route.minimized = true;
+    VideoMiniPlayer.instance.show(mini);
+    _watchMusic(music);
+    _syncWindow();
+    // The page beneath is drawn before the window gets out of its way.
+    await _frameOr(const Duration(milliseconds: 250));
+    await FloatingVideo.instance.shrink();
+    return true;
+  }
+
+  static Future<void> _frameOr(Duration limit) => WidgetsBinding.instance.endOfFrame.timeout(limit, onTimeout: () {});
+
+  /// The player's page is back: once it is drawn, the video returns to it.
+  Future<void> _takeVideoBack(FloatingVideoClient mini) async {
+    _watchMusic(null);
+    // The app may still be on its way to the front.
+    await _frameOr(const Duration(milliseconds: 1200));
+    await FloatingVideo.instance.close(mini);
+    if (mounted) _syncWindow();
+  }
+
+  /// Back in the player: a playing video floats on, a paused one is done.
+  Future<void> _floatOrClose() async {
+    if (_floatingUp || FloatingVideo.instance.holds(_mini)) return;
+    final route = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
+    if (_playing && await _float()) return;
+    if (!mounted || route == null || !route.isCurrent) return;
+    navigator.pop();
+  }
+
+  /// The button for it: also paused, and it says when it isn't possible.
+  Future<void> _floatFromButton() async {
+    if (_floatingUp || FloatingVideo.instance.holds(_mini)) return;
+    if (await _float()) return;
+    _snack(t.videoControls.pipErrors.permissionDisabled);
+  }
+
+  /// Music started while the video floats takes over, and the other way
+  /// round ([_floatingCommand]).
+  MusicPlaybackService? _music;
+  bool _musicPlayed = false;
+
+  void _watchMusic(MusicPlaybackService? music) {
+    _music?.removeListener(_onMusicChanged);
+    _music = music;
+    _musicPlayed = music?.isPlaying ?? false;
+    music?.addListener(_onMusicChanged);
+  }
+
+  void _onMusicChanged() {
+    final playing = _music?.isPlaying ?? false;
+    if (playing == _musicPlayed) return;
+    _musicPlayed = playing;
+    if (playing && _playing) _send({'cmd': 'pause'});
+  }
+
+  void _floatingCommand(String command) {
+    switch (command) {
+      case 'play':
+        final music = _music;
+        if (music != null && music.isPlaying) unawaited(music.pause());
+        _castPlay();
+      case 'pause':
+        _send({'cmd': 'pause'});
+      case 'next':
+        _castNext();
+      case 'previous':
+        _castPrevious();
+    }
+  }
+
+  /// Leaving the app from the full player: Plezy itself becomes the small
+  /// window (as with movies), showing only the video.
+  bool _inPip = false;
+  bool _leavesAsWindow = false;
+  (int, int) _windowShape = (16, 9);
+
+  /// The picture's size, or the usual one until it is known.
+  (int, int) get _videoShape {
+    final m = RegExp(r'^(\d+)x(\d+)$').firstMatch('${_stats?['size'] ?? ''}');
+    final w = int.tryParse(m?.group(1) ?? '') ?? 0;
+    final h = int.tryParse(m?.group(2) ?? '') ?? 0;
+    // The usual shape whatever the quality (854x480 is not quite 16:9).
+    if (w > 0 && h > 0) return (w * 9 - h * 16).abs() < h ~/ 4 ? (16, 9) : (w, h);
+    return _video.isShort ? (9, 16) : (16, 9);
+  }
+
+  /// Tells Android what the small window shows, and whether leaving the app
+  /// now should open it.
+  void _syncWindow() {
+    if (!FloatingVideo.isSupported) return;
+    final mini = _mini;
+    if (mini != null) FloatingVideo.instance.update(mini);
+    final leaves =
+        _playing &&
+        !_minimized &&
+        !_floatingUp &&
+        _errorCode == null &&
+        (SettingsService.instanceOrNull?.read(SettingsService.autoPip) ?? false);
+    final shape = _videoShape;
+    if (leaves == _leavesAsWindow && (!leaves || shape == _windowShape)) return;
+    _leavesAsWindow = leaves;
+    if (shape != _windowShape && _inPip) _fitPicture(shape);
+    _windowShape = shape;
+    unawaited(PipService.setAutoPipReady(ready: leaves, width: shape.$1, height: shape.$2));
+  }
+
+  /// The picture fills Plezy's own small window (null: the usual player).
+  void _fitPicture((int, int)? shape) => _send({'cmd': 'fit', 'ratio': shape == null ? 0 : shape.$1 / shape.$2});
+
+  void _onPipChanged() {
+    final inPip = PipService().isPipActive.value;
+    if (!mounted || inPip == _inPip) return;
+    _hideTimer?.cancel();
+    _fitPicture(inPip ? _videoShape : null);
+    setState(() {
+      _inPip = inPip;
+      _controlsVisible = !inPip;
+    });
+    if (inPip) return;
+    _scheduleHide();
+    // Closed with the window's cross, the app stays in the background: then
+    // the sound stops too.
+    Timer(const Duration(milliseconds: 500), () {
+      if (!mounted || _inPip) return;
+      final app = WidgetsBinding.instance.lifecycleState;
+      if (app == AppLifecycleState.paused || app == AppLifecycleState.hidden) _send({'cmd': 'pause'});
+    });
+  }
+
+  /// Fork: closed for good. In the background (floating video) the page only
+  /// goes once the app draws again; nothing is offered for it until then.
+  bool _stopped = false;
+
   void _stopMinimized() {
     if (!mounted) return;
     _send({'cmd': 'pause'});
+    _stopped = true;
+    _playerChanged();
     final route = ModalRoute.of(context);
     // Fork: closes the player whatever it is doing (also mid-restart); if
     // the route is gone already, at least the bar goes.
@@ -2824,6 +3020,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             setState(() => _nerdStats = false);
           } else if (_panel != _SidePanel.none) {
             _closePanelToControls();
+          } else if (Platform.isAndroid) {
+            unawaited(_floatOrClose());
           } else {
             _minimize();
           }
@@ -2834,10 +3032,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   }
 
   Widget _buildScaffold(BuildContext context) {
+    // Fork: as Android's small window, only the video.
+    final panel = _inPip ? _SidePanel.none : _panel;
     return Scaffold(
       // Transparent: the native YouTube WebView sits beneath the Flutter UI
-      // and shows through the video area.
-      backgroundColor: Colors.transparent,
+      // and shows through the video area. Fork: on Android it is in the page.
+      backgroundColor: Platform.isAndroid ? Colors.black : Colors.transparent,
       body: Focus(
         focusNode: _focusNode,
         autofocus: !_minimized,
@@ -2846,7 +3046,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         child: Row(
           children: [
             Expanded(child: _buildVideoArea(context)),
-            if (_panel == _SidePanel.comments)
+            if (panel == _SidePanel.comments)
               SizedBox(
                 width: 440,
                 child: YouTubeCommentsPanel(
@@ -2858,7 +3058,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   channelId: _video.channelId,
                 ),
               ),
-            if (_panel == _SidePanel.description)
+            if (panel == _SidePanel.description)
               SizedBox(
                 width: 440,
                 child: YouTubeDescriptionPanel(
@@ -2868,7 +3068,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   onClose: () => _setPanel(_SidePanel.none),
                 ),
               ),
-            if (_panel == _SidePanel.queue)
+            if (panel == _SidePanel.queue)
               SizedBox(
                 width: 440,
                 child: YouTubeQueuePanel(
@@ -2881,7 +3081,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   onClose: () => _setPanel(_SidePanel.none),
                 ),
               ),
-            if (_panel == _SidePanel.channel)
+            if (panel == _SidePanel.channel)
               SizedBox(
                 width: 440,
                 child: YouTubeChannelPanel(
@@ -2943,7 +3143,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               ),
               // Fork: YouTube's end screen cards lead to their video or
               // channel in the app.
-              if (_endCards.isNotEmpty && !_audioOnly && !_minimized) _buildEndCards(),
+              if (_endCards.isNotEmpty && !_audioOnly && !_minimized && !_inPip) _buildEndCards(),
             ],
             // Fork: audio only: the picture is covered (and played at the
             // lowest quality).
@@ -2994,7 +3194,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 ),
               ),
             ),
-            if (_nerdStats && !_minimized)
+            if (_nerdStats && !_minimized && !_inPip)
               Positioned(
                 top: 92,
                 left: 28,
@@ -3004,7 +3204,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   onClose: () => setState(() => _nerdStats = false),
                 ),
               ),
-            if (_toastSegment != null)
+            if (_toastSegment != null && !_inPip)
               Positioned(
                 top: 92,
                 left: 0,
@@ -3040,7 +3240,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   onOpenChannel: () => unawaited(_openChannel()),
                 ),
               ),
-            if (_buttonSegment != null)
+            if (_buttonSegment != null && !_inPip)
               Positioned(
                 right: 28,
                 bottom: 150,
@@ -3052,8 +3252,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                   selected: _tv && (!_controlsVisible || _focusNode.hasPrimaryFocus),
                 ),
               ),
-            _fade(Align(alignment: Alignment.topCenter, child: _buildTopBar(context))),
-            _fade(Align(alignment: Alignment.bottomCenter, child: _buildBottomBar(context))),
+            if (!_inPip) ...[
+              _fade(Align(alignment: Alignment.topCenter, child: _buildTopBar(context))),
+              _fade(Align(alignment: Alignment.bottomCenter, child: _buildBottomBar(context))),
+            ],
           ],
         ),
       ),
@@ -3148,7 +3350,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               tooltip: YtStrings.back,
               onPressed: () => Navigator.of(context).maybePop(),
             ),
-            if (ModalRoute.of(context) is MinimizableRoute)
+            if (FloatingVideo.isSupported)
+              _PlayerButton(
+                icon: Symbols.picture_in_picture_alt_rounded,
+                tooltip: YtStrings.floatingVideo,
+                onPressed: () => unawaited(_floatFromButton()),
+              )
+            else if (ModalRoute.of(context) is MinimizableRoute)
               _PlayerButton(icon: Symbols.call_to_action_rounded, tooltip: YtStrings.miniPlayer, onPressed: _minimize),
             const SizedBox(width: 8),
             Expanded(
@@ -4960,7 +5168,7 @@ class _VideoSurfaceState extends State<_VideoSurface> {
   }
 }
 
-class _YouTubeMiniSession implements VideoMiniSession {
+class _YouTubeMiniSession implements VideoMiniSession, FloatingVideoClient {
   _YouTubeMiniSession(this._screen);
 
   final _YouTubePlayerScreenState _screen;
@@ -4968,8 +5176,45 @@ class _YouTubeMiniSession implements VideoMiniSession {
   @override
   String get kind => 'youtube';
 
+  // Fork: on Android the notification's media session takes the media keys.
   @override
-  bool get hasSystemMediaControls => false;
+  bool get hasSystemMediaControls => Platform.isAndroid;
+
+  @override
+  bool get hasBar => !Platform.isAndroid;
+
+  @override
+  String get floatingKind => 'youtube';
+
+  @override
+  FloatingVideoState get floatingState {
+    final (width, height) = _screen._videoShape;
+    return (
+      title: title,
+      width: width,
+      height: height,
+      playing: isPlaying,
+      hasPrevious: _screen._index > 0,
+      hasNext: canNext,
+      labels: {
+        'play': YtStrings.play,
+        'pause': YtStrings.pause,
+        'previous': YtStrings.previous,
+        'next': YtStrings.next,
+      },
+    );
+  }
+
+  @override
+  void floatingExpand() => _screen._expand();
+
+  @override
+  void floatingClosed() => _screen._stopMinimized();
+
+  @override
+  void floatingCommand(String command) {
+    if (_screen.mounted) _screen._floatingCommand(command);
+  }
 
   @override
   String get title {

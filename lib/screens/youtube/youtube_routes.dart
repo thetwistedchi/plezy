@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../services/floating_video.dart';
 import '../../theme/page_backdrop.dart';
 import '../../widgets/mini_player/video_mini_player.dart';
 import '../../widgets/app_icon.dart';
@@ -17,9 +18,10 @@ const String kYouTubePlayerRouteName = '${_ytRoutePrefix}player';
 
 /// The player route is [NoPageBackdropRoute]: its video is the native WebView
 /// beneath the Flutter view, which a painted backdrop would cover.
-/// Fork: on Android the video is a platform view inside the page, and there
-/// is no mini-player: a normal page.
-MaterialPageRoute<T> ytRoute<T>(String name, WidgetBuilder builder) => name == 'player' && !Platform.isAndroid
+/// Fork: on Android the video is a platform view inside the page. Phones and
+/// tablets can float it ([FloatingVideo]); on a TV it is a normal page.
+MaterialPageRoute<T> ytRoute<T>(String name, WidgetBuilder builder) =>
+    name == 'player' && (!Platform.isAndroid || FloatingVideo.isSupported)
     ? YouTubePlayerRoute<T>(
         settings: RouteSettings(name: '$_ytRoutePrefix$name'),
         builder: builder,
@@ -46,7 +48,10 @@ class YouTubeHomeButton extends StatelessWidget {
   const YouTubeHomeButton({super.key});
 
   static void goHome(BuildContext context) {
-    Navigator.of(context).popUntil((route) => !(route.settings.name?.startsWith(_ytRoutePrefix) ?? false));
+    MinimizableRoute.popUntil(
+      Navigator.of(context),
+      (route) => !(route.settings.name?.startsWith(_ytRoutePrefix) ?? false),
+    );
   }
 
   @override

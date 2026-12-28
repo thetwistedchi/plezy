@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -46,6 +47,10 @@ abstract class VideoMiniSession {
   /// controls (the Plex player); otherwise the mini player handles the
   /// keyboard's media keys while minimized.
   bool get hasSystemMediaControls => false;
+
+  /// Fork: false when the video is in Android's floating window
+  /// (FloatingVideo), which brings its own buttons.
+  bool get hasBar => true;
 }
 
 /// The minimized video, if any. The profile shell shows [VideoMiniPlayerBar]
@@ -143,6 +148,27 @@ mixin MinimizableRoute<T> on ModalRoute<T> {
     return false;
   }
 
+  /// Fork: [NavigatorState.popUntil] that leaves a minimized player alone:
+  /// the pages above and below it close until [predicate] holds.
+  static void popUntil(NavigatorState nav, RoutePredicate predicate) {
+    nav.popUntil((route) => predicate(route) || (route is MinimizableRoute && route.minimized));
+    for (final player in _minimizedRoutes) {
+      if (!identical(player.navigator, nav) || !player.isTopRoute) continue;
+      player.staysMinimized = true;
+      var below = player._below;
+      while (below != null && below.isActive && !below.isFirst && !predicate(below)) {
+        nav.removeRouteBelow(player);
+        if (identical(player._below, below)) return;
+        below = player._below;
+      }
+      return;
+    }
+  }
+
+  /// Fork: set when the page the player opened (a channel) was left for
+  /// somewhere else than the player, which then doesn't come back full size.
+  bool staysMinimized = false;
+
   /// Fork: closes [route] if [isCurrentOrUnderMinimized]: a plain pop when it
   /// is on top, otherwise it is taken out from under the mini player.
   static bool popRoute(Route<dynamic> route, [Object? result]) {
@@ -162,6 +188,10 @@ mixin MinimizableRoute<T> on ModalRoute<T> {
   set minimized(bool value) {
     if (_minimized == value) return;
     _minimized = value;
+    staysMinimized = false;
+    // Fork: Android's page transition leaves a covered page faded out and
+    // moved aside. Under a minimized player it is the page in view.
+    if (Platform.isAndroid) controller?.value = value ? 0 : 1;
     if (value) {
       _minimizedRoutes.add(this);
       // Keyboard focus goes to the page under the bar instead of nowhere.
@@ -204,6 +234,28 @@ mixin MinimizableRoute<T> on ModalRoute<T> {
   void didChangePrevious(Route<dynamic>? previousRoute) {
     _below = previousRoute;
     super.didChangePrevious(previousRoute);
+    _neighbourChanged();
+  }
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    _neighbourChanged();
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    _neighbourChanged();
+  }
+
+  /// Fork: with a page opened over the minimized player, or the one under it
+  /// closed, another page is in view.
+  void _neighbourChanged() {
+    if (!_minimized) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_minimized) minimizedRevision.value++;
+    });
   }
 
   @override
@@ -215,11 +267,45 @@ mixin MinimizableRoute<T> on ModalRoute<T> {
       super.onPopInvokedWithResult(didPop, result);
       return;
     }
+    if (didPop) return;
     // Back on the page under the minimized player: close that page.
     final below = _below;
+    // Fork: Android's Back always arrives here, so the page has its say as if
+    // it were on top: an open sheet, the browser's history, the home tab.
+    if (Platform.isAndroid && below != null && below.isActive) {
+      if (below.willHandlePopInternally) {
+        below.didPop(null);
+        return;
+      }
+      if (below is ModalRoute && below.popDisposition == RoutePopDisposition.doNotPop) {
+        below.onPopInvokedWithResult(false, null);
+        return;
+      }
+    }
+    _removeBelow();
+  }
+
+  void _removeBelow() {
+    final below = _below;
     final nav = navigator;
-    if (didPop || nav == null || below == null || below.isFirst || !below.isActive) return;
+    if (nav == null || below == null || below.isFirst || !below.isActive) return;
     nav.removeRouteBelow(this);
+  }
+
+  bool _popPending = false;
+
+  /// Fork: a page under the minimized player that closes itself with
+  /// [NavigatorState.pop] means itself, not the player that is formally on
+  /// top. A second pop in the same breath (popUntil) takes the player along.
+  @override
+  bool didPop(T? result) {
+    if (!_minimized || _popPending) return super.didPop(result);
+    _popPending = true;
+    scheduleMicrotask(() {
+      _popPending = false;
+      if (_minimized && isActive && isTopRoute) _removeBelow();
+    });
+    return false;
   }
 }
 

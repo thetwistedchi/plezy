@@ -82,6 +82,20 @@
                 <data android:scheme="plezy"/>
             </intent-filter>
         </activity>
+        <!-- Fork: the floating video, a screen (and task) of its own so that Plezy can be browsed
+             meanwhile. The task never shows among the recent apps. -->
+        <activity
+            android:name=".floating.FloatingVideoActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.edde746.plezy.floating"
+            android:excludeFromRecents="true"
+            android:autoRemoveFromRecents="true"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:theme="@style/FloatingVideoTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true" />
         <!-- The default icon. Keep this component name forever: it was the launcher activity before
              app icons became switchable, so every existing home-screen shortcut, TV favourite and
              recent task points at it. The meta-data repeats the activity's because FlutterActivity
