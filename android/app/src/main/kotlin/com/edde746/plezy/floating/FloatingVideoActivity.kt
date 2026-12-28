@@ -56,6 +56,9 @@ class FloatingVideoActivity : Activity() {
   private var started = false
   private var resumed = false
   private var shown = false
+
+  /** What Plezy showed, until the video is here. */
+  private var cover: StillCover? = null
   private var wantsShrink = false
   private var shrunk = false
 
@@ -66,7 +69,12 @@ class FloatingVideoActivity : Activity() {
     super.onCreate(savedInstanceState)
     val video = VideoFrame(this)
     FloatingVideo.hostLook?.let { applyLook(it) }
-    setContentView(video)
+    val root = FrameLayout(this)
+    root.addView(video, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+    cover = FloatingVideo.coverFor(this)?.also {
+      root.addView(it, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+    }
+    setContentView(root)
     container = video
     // Restored by the system without its player: nothing to show.
     if (savedInstanceState != null || !FloatingVideo.isExpected) {
@@ -85,7 +93,7 @@ class FloatingVideoActivity : Activity() {
 
   private fun takeVideo(video: FrameLayout) {
     if (done) return
-    if (!FloatingVideo.onReady(this, video)) {
+    if (!FloatingVideo.onReady(this, video, onDrawn = ::uncover)) {
       dismiss()
       return
     }
@@ -97,6 +105,14 @@ class FloatingVideoActivity : Activity() {
       FloatingVideo.onShown(this)
       if (wantsShrink) shrink()
       main.postDelayed({ shrink() }, SHRINK_AFTER_MS)
+    }
+  }
+
+  /** The video shows: the still picture over it goes. */
+  private fun uncover() {
+    cover?.lift {
+      cover = null
+      if (wantsShrink) shrink()
     }
   }
 
@@ -150,7 +166,7 @@ class FloatingVideoActivity : Activity() {
   fun shrink() {
     if (done || shrunk) return
     // Android only shrinks a screen that is in front.
-    if (!resumed || !shown) {
+    if (!resumed || !shown || cover != null) {
       wantsShrink = true
       return
     }

@@ -9,16 +9,19 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.lang.ref.WeakReference
 
 /** Fork: a player whose video can move into the floating window. */
 interface FloatingVideoSource {
@@ -31,6 +34,9 @@ interface FloatingVideoSource {
 
   /** Takes it back into the player's page. */
   fun detachFloating()
+
+  /** Calls [done] once the video is ready to be drawn where it is now. */
+  fun whenDrawn(done: () -> Unit) = done()
 
   /** Another video, or its shape became known ([FloatingVideo.state]). */
   fun floatingChanged() {}
@@ -47,6 +53,13 @@ interface FloatingVideoSource {
 object FloatingVideo {
   private const val TAG = "FloatingVideo"
   private const val OPEN_TIMEOUT_MS = 4000L
+
+  /** From "ready to be drawn" to surely on screen, and the most it may take. */
+  private const val DRAWN_MS = 100L
+  private const val DRAWN_TIMEOUT_MS = 500L
+
+  /** However long the way back takes, the page is not covered for longer. */
+  private const val HOST_COVER_TIMEOUT_MS = 2500L
 
   /** What the window shows and offers. */
   data class State(
@@ -67,6 +80,13 @@ object FloatingVideo {
   private var source: FloatingVideoSource? = null
   private var window: FloatingVideoActivity? = null
   private var hostTask = -1
+  private var host = WeakReference<Activity>(null)
+
+  /** What Plezy showed when the window was opened, for the window to begin with. */
+  private var picture: Bitmap? = null
+
+  /** The window's last picture over the player's page, until the video is back. */
+  private var hostCover: StillCover? = null
 
   /** Answers Dart's `open` once the video is in the window. */
   private var opening: ((Boolean) -> Unit)? = null
@@ -118,12 +138,23 @@ object FloatingVideo {
     this.state = state
     source = from
     hostTask = host.taskId
+    this.host = WeakReference(host)
     hostLook = HostLook(
       systemUi = host.window.decorView.systemUiVisibility,
       cutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) host.window.attributes.layoutInDisplayCutoutMode else 0,
       orientation = host.requestedOrientation,
     )
     opening = done
+    main.postDelayed(openTimeout, OPEN_TIMEOUT_MS)
+    StillCover.take(host) { taken ->
+      // Not wanted any more.
+      if (opening !== done) return@take
+      picture = taken
+      openWindow(host)
+    }
+  }
+
+  private fun openWindow(host: Activity) {
     val intent = Intent(host, FloatingVideoActivity::class.java).addFlags(
       // No user action: opening it is not "leaving the app", which would send
       // Plezy itself into picture-in-picture.
@@ -134,9 +165,7 @@ object FloatingVideo {
     } catch (e: Exception) {
       Log.w(TAG, "Not opened", e)
       answerOpen(false)
-      return
     }
-    main.postDelayed(openTimeout, OPEN_TIMEOUT_MS)
   }
 
   private val openTimeout = Runnable {
@@ -148,6 +177,7 @@ object FloatingVideo {
     main.removeCallbacks(openTimeout)
     val done = opening
     opening = null
+    picture = null
     if (!ok) source = null
     done?.invoke(ok)
   }
@@ -181,6 +211,21 @@ object FloatingVideo {
     val from = source
     source = null
     from?.detachFloating()
+    val cover = hostCover ?: return
+    hostCover = null
+    whenDrawn(from) { cover.lift() }
+  }
+
+  /** [then] runs once the video shows where it just moved to, or after a moment. */
+  private fun whenDrawn(from: FloatingVideoSource?, then: () -> Unit) {
+    var waiting = true
+    fun ready() {
+      if (!waiting) return
+      waiting = false
+      main.postDelayed({ then() }, DRAWN_MS)
+    }
+    main.postDelayed({ ready() }, DRAWN_TIMEOUT_MS)
+    from?.whenDrawn { ready() } ?: ready()
   }
 
   // ---- From the window ----
@@ -188,11 +233,15 @@ object FloatingVideo {
   /** False when nobody waits for a window (opened too late, or by the system). */
   val isExpected: Boolean get() = opening != null && source != null && window == null
 
-  /** The window is on screen: the video moves in. */
-  fun onReady(activity: FloatingVideoActivity, container: FrameLayout): Boolean {
+  /** What the window shows until the video is in it. */
+  fun coverFor(activity: FloatingVideoActivity): StillCover? = picture?.let { StillCover(activity, it) }
+
+  /** The window is on screen: the video moves in. [onDrawn]: it shows there. */
+  fun onReady(activity: FloatingVideoActivity, container: FrameLayout, onDrawn: () -> Unit): Boolean {
     if (!isExpected) return false
     window = activity
     source?.attachFloating(container)
+    whenDrawn(source, onDrawn)
     Log.i(TAG, "Video moved into the window (${container.width}x${container.height})")
     return true
   }
@@ -209,8 +258,25 @@ object FloatingVideo {
   fun onExpand(activity: FloatingVideoActivity, failed: Boolean = false) {
     if (window !== activity) return
     Log.i(TAG, if (failed) "The system did not make it small" else "Back to full size")
-    bringHostToFront(activity)
-    listener?.invoke(if (failed) "failed" else "expand")
+    StillCover.take(activity) { taken ->
+      // Closed, or taken back already.
+      if (window !== activity) return@take
+      if (taken != null) coverHost(taken)
+      bringHostToFront(activity)
+      listener?.invoke(if (failed) "failed" else "expand")
+    }
+  }
+
+  private fun coverHost(taken: Bitmap) {
+    val content = host.get()?.takeUnless { it.isDestroyed }?.findViewById<ViewGroup>(android.R.id.content) ?: return
+    hostCover?.lift()
+    val cover = StillCover(content.context, taken)
+    hostCover = cover
+    content.addView(cover, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    main.postDelayed({
+      if (hostCover === cover) hostCover = null
+      cover.lift()
+    }, HOST_COVER_TIMEOUT_MS)
   }
 
   /** Closed with its cross, or by the system. */
@@ -225,6 +291,14 @@ object FloatingVideo {
 
   private fun bringHostToFront(context: Context) {
     val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    try {
+      // Without the system's animation between two apps.
+      val still = ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
+      manager.moveTaskToFront(hostTask, ActivityManager.MOVE_TASK_NO_USER_ACTION, still)
+      return
+    } catch (e: Exception) {
+      Log.w(TAG, "Task not moved: ${e.message}")
+    }
     for (task in manager.appTasks) {
       try {
         val info = task.taskInfo ?: continue

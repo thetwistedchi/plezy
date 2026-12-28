@@ -919,7 +919,9 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         final reported = (message['vol'] as num?)?.round() ?? _volume;
         final volume = _volume > 100 && reported >= 100 ? _volume : reported;
         final muted = message['muted'] as bool? ?? _muted;
+        final before = _position;
         _position = (message['cur'] as num?)?.toDouble() ?? _position;
+        _countWatched(before);
         _buffered = (message['buf'] as num?)?.toDouble() ?? _buffered;
         // While the controls are hidden nothing shows the time, so skip the
         // rebuild unless something visible changed.
@@ -934,8 +936,13 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         if (_playing && DateTime.now().difference(_lastProgressSave) > const Duration(seconds: 5)) {
           _saveProgress();
         }
-        // Fork: while it plays, the account hears every few minutes too.
-        if (_playing && DateTime.now().difference(_lastHistorySync) > const Duration(minutes: 3)) {
+        // Fork: the account hears of a video once it was watched for a while
+        // (it may play on for long, e.g. in the floating window), and then
+        // every few minutes.
+        if (_playing &&
+            (_historySentFor != _video.id
+                ? _watchedSeconds >= 30
+                : DateTime.now().difference(_lastHistorySync) > const Duration(minutes: 3))) {
           _syncHistory();
         }
       case 'state':
@@ -2185,11 +2192,29 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   /// once it was watched for at least 30 seconds (or to the end).
   DateTime _lastHistorySync = DateTime.now();
 
+  /// The video the account heard about already.
+  String? _historySentFor;
+
+  /// Seconds of the current video that really played here.
+  double _watchedSeconds = 0;
+  String? _watchedId;
+
+  void _countWatched(double before) {
+    if (_watchedId != _video.id) {
+      _watchedId = _video.id;
+      _watchedSeconds = 0;
+    }
+    final step = _position - before;
+    // More than that is a jump.
+    if (_playing && step > 0 && step < 5) _watchedSeconds += step;
+  }
+
   void _syncHistory({bool ended = false}) {
     _lastHistorySync = DateTime.now();
     if (!_settings.syncHistory) return;
     if (!ended && _position < 30) return;
     final position = ended && _duration > 10 ? _duration - 5 : _position;
+    _historySentFor = _video.id;
     YouTubeWebView.addToHistory(_video.id, position, ended: ended);
   }
 

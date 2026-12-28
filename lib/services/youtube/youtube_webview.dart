@@ -187,7 +187,7 @@ class YouTubeWebView {
     }
     appLogger.i('YouTube history: adding ${backlog.length} earlier videos in the background');
     for (final (id, position) in backlog) {
-      addToHistory(id, position);
+      addToHistory(id, position, earlier: true);
     }
     return backlog.length;
   }
@@ -196,13 +196,14 @@ class YouTubeWebView {
   /// Fork: through the sign-in with a code, as a direct report (YouTube does
   /// not count plays in the embedded player); one video at a time.
   /// [ended]: watched to the end, which counts however short the last bit was.
-  static void addToHistory(String videoId, double position, {bool ended = false}) {
+  /// [earlier]: one of many caught up on ([backfillHistory]).
+  static void addToHistory(String videoId, double position, {bool ended = false, bool earlier = false}) {
     final tv = YouTubeTvAccount.instance;
     if (!tv.isSignedIn || videoId.isEmpty) return;
-    // Once per video, unless it was watched a minute further since (left at
-    // a third, finished later: YouTube gets the end too).
+    // Once per video, unless it was watched further since (left at a third,
+    // finished later: YouTube gets the end too).
     final sent = _historyDone[videoId];
-    if (sent != null && position < sent + (ended ? 1 : 60)) return;
+    if (sent != null && position < sent + (ended ? 1 : 15)) return;
     _historyDone[videoId] = position;
     _historyQueued++;
     _roundTotal++;
@@ -218,7 +219,12 @@ class YouTubeWebView {
             // Fork: no connection (a tablet just woken up): before, the video
             // counted as sent.
             answered = false;
-            appLogger.d('YouTube history report failed', error: e);
+            tv.refusal = '$e';
+          }
+          if (!ok && (!earlier || _historyFailed.length < 3)) {
+            appLogger.w('YouTube history: $videoId not added (${tv.refusal})');
+          } else if (ok && !earlier) {
+            appLogger.i('YouTube history: $videoId added at ${position.floor()} s');
           }
           if (ok) {
             _historyRetries = 0;
@@ -848,7 +854,8 @@ class YouTubeWebView {
     };
     list = [for (final i in list) i.seconds > 0 ? i : (id: i.id, percent: i.percent, seconds: lengths[i.id] ?? 0)];
     final changed = await settings.mergeAccountProgress(list);
-    appLogger.d('YouTube account progress ($source): ${list.length} videos, $changed taken over');
+    final summary = 'YouTube account progress ($source): ${list.length} videos, $changed taken over';
+    deep ? appLogger.i(summary) : appLogger.d(summary);
     return changed;
   }
 

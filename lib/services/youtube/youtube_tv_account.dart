@@ -231,6 +231,7 @@ class YouTubeTvAccount extends ChangeNotifier {
     }
     final r = await _tvPost(endpoint, token, body);
     if (r.statusCode != 200) {
+      refusal = '$endpoint: HTTP ${r.statusCode}';
       appLogger.d('YouTube TV $endpoint: HTTP ${r.statusCode}');
       return null;
     }
@@ -536,16 +537,20 @@ class YouTubeTvAccount extends ChangeNotifier {
     return r != null;
   }
 
+  /// Why the last [reportWatched] failed, for the log.
+  String refusal = '';
+
   /// Fork: marks a video as watched up to [position] seconds in the
   /// account's history, the way YouTube's own players report a play: the
   /// video's tracking addresses from the player request, then a playback
   /// and a watch-time report.
   Future<bool> reportWatched(String videoId, double position) async {
+    refusal = 'no answer';
     final player = await _innertube('player', {'videoId': videoId, 'contentCheckOk': true, 'racyCheckOk': true});
     final tracking = player?['playbackTracking'];
     if (tracking is! Map) {
       final status = player?['playabilityStatus'];
-      appLogger.d('YouTube TV: $videoId can\'t be reported (${status is Map ? status['status'] : 'no answer'})');
+      if (status is Map) refusal = '${status['status']}: ${status['reason'] ?? 'no tracking address'}';
       return false;
     }
     String? base(String key) {
@@ -555,7 +560,10 @@ class YouTubeTvAccount extends ChangeNotifier {
 
     final playback = base('videostatsPlaybackUrl');
     final watchtime = base('videostatsWatchtimeUrl');
-    if (playback == null) return false;
+    if (playback == null) {
+      refusal = 'no tracking address';
+      return false;
+    }
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
     final random = Random.secure();
     final cpn = String.fromCharCodes(List.generate(16, (_) => alphabet.codeUnitAt(random.nextInt(64))));
@@ -573,6 +581,7 @@ class YouTubeTvAccount extends ChangeNotifier {
             },
           )
           .timeout(_timeout);
+      refusal = 'HTTP ${r.statusCode}';
       return r.statusCode >= 200 && r.statusCode < 300;
     }
 

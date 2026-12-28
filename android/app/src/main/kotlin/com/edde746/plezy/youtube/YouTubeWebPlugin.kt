@@ -359,6 +359,13 @@ class YouTubeWebPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
     place()
   }
 
+  override fun whenDrawn(done: () -> Unit) {
+    val view = web ?: return done()
+    view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+      override fun onComplete(requestId: Long) = done()
+    })
+  }
+
   override fun floatingChanged() {
     floating?.pictureRatio = FloatingVideo.state.ratio
   }
