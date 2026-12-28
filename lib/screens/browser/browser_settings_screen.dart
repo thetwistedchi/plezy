@@ -601,8 +601,8 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
   }
 }
 
-/// Fork: the browser's extensions: Proton Pass in one click, others from a
-/// .crx/.zip file or an unpacked folder.
+/// Fork: the browser's extensions: Proton Pass and Proton VPN in one click,
+/// others from a .crx/.zip file or an unpacked folder.
 class _ExtensionsCard extends StatefulWidget {
   const _ExtensionsCard({required this.onMessage});
 
@@ -650,7 +650,14 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
       listenable: _extensions,
       builder: (context, _) {
         final items = _extensions.items;
-        final hasPass = items.any((e) => e.id == BrowserExtensions.protonPassId);
+        Widget? addButton(String id, String label, Future<String?> Function() add) {
+          if (items.any((e) => e.id == id)) return null;
+          return FilledButton(
+            onPressed: _extensions.installing != null ? null : () async => _report(await add()),
+            child: Text(_extensions.installing == id ? RetroStrings.extensionInstalling : label),
+          );
+        }
+
         return _Card(
           children: [
             ListTile(title: Text(RetroStrings.extensions), subtitle: Text(RetroStrings.extensionsHint)),
@@ -659,6 +666,7 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
               ListTile(
                 leading: const BrowserIcon(Symbols.extension_rounded, size: 20),
                 title: Text(e.name),
+                subtitle: e.id == BrowserExtensions.protonVpnId ? Text(RetroStrings.protonVpnHint) : null,
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -684,11 +692,8 @@ class _ExtensionsCardState extends State<_ExtensionsCard> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (!hasPass)
-                    FilledButton(
-                      onPressed: _extensions.busy ? null : () async => _report(await _extensions.addProtonPass()),
-                      child: Text(_extensions.busy ? RetroStrings.extensionInstalling : RetroStrings.addProtonPass),
-                    ),
+                  ?addButton(BrowserExtensions.protonPassId, RetroStrings.addProtonPass, _extensions.addProtonPass),
+                  ?addButton(BrowserExtensions.protonVpnId, RetroStrings.addProtonVpn, _extensions.addProtonVpn),
                   OutlinedButton(onPressed: () => unawaited(_addFile()), child: Text(RetroStrings.addExtensionFile)),
                   OutlinedButton(
                     onPressed: () => unawaited(_addFolder()),

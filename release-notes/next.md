@@ -1,1 +1,2 @@
 - Browser (Windows): new setting to turn off hardware video decoding, for graphics drivers that have trouble with videos on websites.
+- Browser (Windows): Proton VPN can be added with one click in the browser settings, next to Proton Pass.

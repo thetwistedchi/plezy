@@ -935,6 +935,11 @@ class RetroStrings {
   static String get on => _t('On', 'An');
   static String get off => _t('Off', 'Aus');
   static String get addProtonPass => _t('Add Proton Pass', 'Proton Pass hinzufügen');
+  static String get addProtonVpn => _t('Add Proton VPN', 'Proton VPN hinzufügen');
+  static String get protonVpnHint => _t(
+    'Covers websites only: video downloads, the YouTube tab and your media servers don\'t use it. Don\'t rely on it in private tabs.',
+    'Gilt nur für Webseiten: Video-Downloads, der YouTube-Tab und deine Medienserver nutzen es nicht. In privaten Tabs nicht darauf verlassen.',
+  );
   static String get addExtensionFile => _t('Add .crx / .zip file', '.crx- / .zip-Datei hinzufügen');
   static String get addExtensionFolder => _t('Add unpacked folder', 'Entpackten Ordner hinzufügen');
   static String get removeExtension => _t('Remove extension', 'Erweiterung entfernen');

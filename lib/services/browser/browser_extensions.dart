@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../utils/app_logger.dart';
 import 'browser_controller.dart';
 import 'browser_native.dart';
+import 'crx_file.dart';
 
 /// Fork: an installed browser extension.
 class BrowserExtension {
@@ -42,13 +43,15 @@ class BrowserExtension {
 
 /// Fork: Chrome extensions in the browser (Windows only). They are added from
 /// a .crx or .zip file or an unpacked folder; the browser engine keeps them
-/// in its profile. Proton Pass can be fetched from the Chrome Web Store.
+/// in its profile. Proton Pass and Proton VPN can be fetched from the Chrome
+/// Web Store.
 class BrowserExtensions extends ChangeNotifier {
   BrowserExtensions._();
 
   static final BrowserExtensions instance = BrowserExtensions._();
 
   static const protonPassId = 'ghmbeldphafepmbegfdlkpapadhbakde';
+  static const protonVpnId = 'jplgfhpmjnbigmhklmmbgecoobifkmpa';
 
   static bool get supported => Platform.isWindows;
 
@@ -85,7 +88,8 @@ class BrowserExtensions extends ChangeNotifier {
     } catch (_) {}
   }
 
-  bool busy = false;
+  /// The id of the extension being fetched from the Chrome Web Store.
+  String? installing;
 
   /// Extension id → unpacked folder, to read its manifest (the popup page).
   final Map<String, String> _folders = {};
@@ -216,10 +220,10 @@ class BrowserExtensions extends ChangeNotifier {
 
   /// Adds an extension from a .crx or .zip file.
   Future<String?> addPackage(List<int> bytes, String name) async {
-    final zip = _zipPart(bytes);
-    if (zip == null) return 'Not an extension file';
+    final package = CrxFile.parse(bytes);
+    if (package == null) return 'Not an extension file';
     try {
-      final archive = ZipDecoder().decodeBytes(zip);
+      final archive = ZipDecoder().decodeBytes(package.zip);
       final root = await _root();
       final safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
       final folder = Directory('${root.path}${Platform.pathSeparator}$safe');
@@ -232,6 +236,7 @@ class BrowserExtensions extends ChangeNotifier {
         await out.parent.create(recursive: true);
         await out.writeAsBytes(file.readBytes() ?? const <int>[]);
       }
+      await _keepId(folder.path, package.publicKey);
       return await addFolder(folder.path);
     } catch (e) {
       appLogger.w('Browser extensions: unpack failed', error: e);
@@ -239,40 +244,47 @@ class BrowserExtensions extends ChangeNotifier {
     }
   }
 
-  /// The zip inside a .crx (CRX2 or CRX3), or the file itself for a .zip.
-  static List<int>? _zipPart(List<int> bytes) {
-    if (bytes.length < 16) return null;
-    if (bytes[0] == 0x50 && bytes[1] == 0x4B) return bytes;
-    if (utf8.decode(bytes.sublist(0, 4), allowMalformed: true) != 'Cr24') return null;
-    int u32(int at) => bytes[at] | bytes[at + 1] << 8 | bytes[at + 2] << 16 | bytes[at + 3] << 24;
-    final version = u32(4);
-    final start = version == 3 ? 12 + u32(8) : 16 + u32(8) + u32(12);
-    return start < bytes.length ? bytes.sublist(start) : null;
+  /// Gives the unpacked extension its store id: without a key in the
+  /// manifest the engine makes one up from the folder's path, and websites
+  /// that talk to the extension (Proton's sign-in) no longer find it.
+  static Future<void> _keepId(String folder, String? publicKey) async {
+    if (publicKey == null) return;
+    final file = File('$folder${Platform.pathSeparator}manifest.json');
+    try {
+      final manifest = jsonDecode(await file.readAsString());
+      if (manifest is! Map<String, dynamic> || manifest['key'] != null) return;
+      await file.writeAsString(jsonEncode({...manifest, 'key': publicKey}));
+    } catch (e) {
+      appLogger.d('Browser extensions: manifest left as it is', error: e);
+    }
   }
 
   /// Downloads Proton Pass from the Chrome Web Store and adds it.
   Future<String?> addProtonPass() => addFromWebStore(protonPassId, 'proton-pass');
 
+  /// The same for Proton VPN.
+  Future<String?> addProtonVpn() => addFromWebStore(protonVpnId, 'proton-vpn');
+
   Future<String?> addFromWebStore(String id, String name) async {
-    busy = true;
+    installing = id;
     notifyListeners();
-    final client = HttpClient();
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 30);
     try {
       final uri = Uri.parse(
         'https://clients2.google.com/service/update2/crx?response=redirect&prodversion=140.0'
         '&acceptformat=crx2,crx3&x=${Uri.encodeQueryComponent('id=$id&uc')}',
       );
       final request = await client.getUrl(uri);
-      final response = await request.close();
+      final response = await request.close().timeout(const Duration(seconds: 30));
       if (response.statusCode != 200) return 'Download failed (HTTP ${response.statusCode})';
-      final bytes = await consolidateHttpClientResponseBytes(response);
+      final bytes = await consolidateHttpClientResponseBytes(response).timeout(const Duration(minutes: 3));
       return await addPackage(bytes, name);
     } catch (e) {
       appLogger.w('Browser extensions: web store download failed', error: e);
       return '$e';
     } finally {
       client.close();
-      busy = false;
+      installing = null;
       notifyListeners();
     }
   }
