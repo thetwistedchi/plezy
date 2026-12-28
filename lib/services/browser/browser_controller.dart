@@ -12,6 +12,7 @@ import 'adblock_lists.dart';
 import 'browser_bookmarks.dart';
 import 'browser_history.dart';
 import 'browser_native.dart';
+import 'extension_popup_size.dart';
 import 'video_download/video_downloader.dart';
 import 'browser_settings.dart';
 
@@ -249,6 +250,11 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Fork: the extension popup asked to close.
   Stream<void> get extensionPopupClosed => _extensionPopupClosed.stream;
+
+  final StreamController<ExtensionPopupSize> _extensionPopupSize = StreamController<ExtensionPopupSize>.broadcast();
+
+  /// Fork: the size the open extension popup needs for its content.
+  Stream<ExtensionPopupSize> get extensionPopupSize => _extensionPopupSize.stream;
 
   final StreamController<void> _leavePage = StreamController<void>.broadcast();
 
@@ -963,6 +969,11 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
     // Fork: an extension's popup closed itself, or opened a link.
     if (e.type == 'extensionPopupClosed') {
       _extensionPopupClosed.add(null);
+      return;
+    }
+    if (e.type == 'extensionPopupSize') {
+      final size = ExtensionPopupSize.parse(e.str('size') ?? '');
+      if (size != null) _extensionPopupSize.add(size);
       return;
     }
     if (e.type == 'extensionOpenTab') {

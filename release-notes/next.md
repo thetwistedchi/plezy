@@ -2,3 +2,4 @@
 - Browser (Windows): Proton VPN can be added with one click in the browser settings, next to Proton Pass.
 - Browser (Windows): windows that extensions open inside a page now also work while dark mode is on.
 - Browser: in dark mode, pages no longer flash white while they load, and content embedded in a page turns dark too.
+- Browser (Windows): an extension's window is as large as its content needs.

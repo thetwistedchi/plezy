@@ -156,7 +156,8 @@ class BrowserWebPlugin : public flutter::Plugin {
   HWND popup_host_ = nullptr;
   Microsoft::WRL::ComPtr<ICoreWebView2Controller> popup_controller_;
   int popup_generation_ = 0;
-  void OpenExtensionPopup(const std::wstring& url, RECT rect, Result result);
+  void OpenExtensionPopup(const std::wstring& url, Result result);
+  void PlaceExtensionPopup(RECT rect);
   void CloseExtensionPopup();
   std::vector<std::pair<ProfileAction, std::function<void(const std::string&)>>> profile_waiters_;
   int active_ = 0;

@@ -159,7 +159,39 @@ constexpr wchar_t kLinkScript[] =
     L"if(document.readyState==='loading')addEventListener('DOMContentLoaded',st,{once:true});else st();"
     L"})();";
 
+// Reports the size an extension's popup needs, as Chrome works it out: the
+// smallest width its content allows, then the height at that width. Again
+// whenever the content changes.
+constexpr wchar_t kPopupSizeScript[] = LR"JS((()=>{
+if(window.top!==window||!window.chrome||!chrome.webview)return;
+const w=chrome.webview,ch=new MessageChannel();
+let sheet=null,last='',queued=false,at=0;
+const rule=r=>{
+if(!sheet)sheet=new CSSStyleSheet();
+if(!document.adoptedStyleSheets.includes(sheet))document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];
+sheet.replaceSync(r?':root{width:'+r+'!important;box-sizing:border-box!important;transition:none!important}':'');};
+const measure=()=>{queued=false;at=performance.now();
+const h=document.documentElement;
+if(!h||!document.body||document.readyState==='loading')return;
+try{
+const bar=Math.max(0,innerWidth-h.clientWidth);
+rule('min-content');const W=Math.ceil(h.getBoundingClientRect().width);
+rule(W+'px');const H=h.scrollHeight>h.clientHeight?h.scrollHeight:Math.ceil(h.getBoundingClientRect().bottom+scrollY);
+rule('');
+const s=[W,H,bar,devicePixelRatio].join();
+if(s!==last){last=s;w.postMessage('plezy-size:'+s);}
+}catch(_){}};
+ch.port1.onmessage=measure;
+const queue=()=>{if(queued)return;queued=true;
+if(performance.now()-at<40)setTimeout(measure,40);else ch.port2.postMessage(0);};
+new MutationObserver(queue).observe(document,{childList:true,subtree:true,attributes:true,characterData:true});
+addEventListener('resize',queue);document.addEventListener('load',queue,true);addEventListener('load',queue);
+document.addEventListener('DOMContentLoaded',()=>{queue();const o=new ResizeObserver(queue);
+o.observe(document.documentElement);if(document.body)o.observe(document.body);});
+})();)JS";
+
 constexpr wchar_t kLinkPrefix[] = L"plezy-link:";
+constexpr wchar_t kPopupSizePrefix[] = L"plezy-size:";
 constexpr wchar_t kCosmeticPrefix[] = L"plezy-cosm:";
 
 // Adblock request types for WebView2's resource contexts.
@@ -800,10 +832,14 @@ void BrowserWebPlugin::HandleMethodCall(const flutter::MethodCall<flutter::Encod
 
   const int id = GetInt(args, "id");
   if (method == "extensionPopupOpen") {
+    OpenExtensionPopup(ToWide(GetString(args, "url").value_or("")), std::move(result));
+    return;
+  }
+  if (method == "extensionPopupPlace") {
     const int left = GetInt(args, "left");
     const int top = GetInt(args, "top");
-    OpenExtensionPopup(ToWide(GetString(args, "url").value_or("")),
-                       RECT{left, top, left + GetInt(args, "width"), top + GetInt(args, "height")}, std::move(result));
+    PlaceExtensionPopup(RECT{left, top, left + GetInt(args, "width"), top + GetInt(args, "height")});
+    result->Success();
     return;
   }
   if (method == "extensionPopupClose") {
@@ -1233,7 +1269,9 @@ void BrowserWebPlugin::MarkOfTheWeb(ICoreWebView2DownloadOperation* operation) {
   ::CloseHandle(file);
 }
 
-void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, RECT rect, Result result) {
+// Loads the popup out of sight and tiny, so its content tells how much room
+// it needs (kPopupSizeScript); PlaceExtensionPopup then shows it.
+void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, Result result) {
   CloseExtensionPopup();
   if (!environment_) {
     result->Error("NOT_READY", "Browser not initialized");
@@ -1244,24 +1282,21 @@ void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, RECT rect, Re
   // of the popup.
   const HWND view = registrar_->GetView()->GetNativeWindow();
   const HWND owner = ::GetAncestor(view, GA_ROOT);
-  POINT origin{rect.left, rect.top};
+  POINT origin{0, 0};
   ::ClientToScreen(view, &origin);
+  constexpr int kStart = 25;
   popup_host_ = ::CreateWindowExW(WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP | WS_CLIPCHILDREN, origin.x, origin.y,
-                                  rect.right - rect.left, rect.bottom - rect.top, owner, nullptr,
-                                  ::GetModuleHandle(nullptr), nullptr);
+                                  kStart, kStart, owner, nullptr, ::GetModuleHandle(nullptr), nullptr);
   if (!popup_host_) {
     result->Error("CREATE_FAILED", "Could not create the popup window");
     return;
   }
-  ::ShowWindow(popup_host_, SW_SHOW);
   const int generation = ++popup_generation_;
   auto shared = std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>>(std::move(result));
-  const LONG width = rect.right - rect.left;
-  const LONG height = rect.bottom - rect.top;
   const HRESULT hr = environment_->CreateCoreWebView2Controller(
       popup_host_,
       Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-          [this, generation, url, width, height, shared](HRESULT created, ICoreWebView2Controller* controller) -> HRESULT {
+          [this, generation, url, shared](HRESULT created, ICoreWebView2Controller* controller) -> HRESULT {
             if (generation != popup_generation_ || FAILED(created) || !controller) {
               if (controller) controller->Close();
               shared->Error("CREATE_FAILED", "The extension window could not start");
@@ -1273,7 +1308,9 @@ void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, RECT rect, Re
             if (SUCCEEDED(popup_controller_.As(&controller2))) {
               controller2->put_DefaultBackgroundColor(COREWEBVIEW2_COLOR{255, 0x22, 0x1A, 0x55});
             }
-            popup_controller_->put_Bounds(RECT{0, 0, width, height});
+            RECT room{};
+            ::GetClientRect(popup_host_, &room);
+            popup_controller_->put_Bounds(room);
             popup_controller_->put_IsVisible(TRUE);
             ComPtr<ICoreWebView2> webview;
             popup_controller_->get_CoreWebView2(&webview);
@@ -1305,9 +1342,36 @@ void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, RECT rect, Re
                       })
                       .Get(),
                   &token);
-              webview->Navigate(url.c_str());
+              webview->add_WebMessageReceived(
+                  Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+                      [this, generation](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
+                        if (generation != popup_generation_) return S_OK;
+                        LPWSTR raw = nullptr;
+                        if (FAILED(args->TryGetWebMessageAsString(&raw)) || !raw) return S_OK;
+                        const std::wstring message = raw;
+                        ::CoTaskMemFree(raw);
+                        const std::wstring prefix = kPopupSizePrefix;
+                        if (message.size() > 100 || !StartsWith(message, prefix)) return S_OK;
+                        Send(0, "extensionPopupSize",
+                             {{flutter::EncodableValue("size"),
+                               flutter::EncodableValue(ToUtf8(message.substr(prefix.size()).c_str()))}});
+                        return S_OK;
+                      })
+                      .Get(),
+                  &token);
+              // The page loads once the script is in place.
+              const HRESULT added = webview->AddScriptToExecuteOnDocumentCreated(
+                  kPopupSizeScript, Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
+                                        [this, generation, url](HRESULT, LPCWSTR) -> HRESULT {
+                                          if (generation != popup_generation_ || !popup_controller_) return S_OK;
+                                          ComPtr<ICoreWebView2> page;
+                                          popup_controller_->get_CoreWebView2(&page);
+                                          if (page) page->Navigate(url.c_str());
+                                          return S_OK;
+                                        })
+                                        .Get());
+              if (FAILED(added)) webview->Navigate(url.c_str());
             }
-            popup_controller_->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
             shared->Success();
             return S_OK;
           })
@@ -1315,6 +1379,23 @@ void BrowserWebPlugin::OpenExtensionPopup(const std::wstring& url, RECT rect, Re
   if (FAILED(hr)) {
     CloseExtensionPopup();
     shared->Error("CREATE_FAILED", "The extension window could not start");
+  }
+}
+
+void BrowserWebPlugin::PlaceExtensionPopup(RECT rect) {
+  if (!popup_host_) return;
+  POINT origin{rect.left, rect.top};
+  ::ClientToScreen(registrar_->GetView()->GetNativeWindow(), &origin);
+  const int width = rect.right - rect.left;
+  const int height = rect.bottom - rect.top;
+  ::SetWindowPos(popup_host_, nullptr, origin.x, origin.y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+  if (popup_controller_) {
+    popup_controller_->put_Bounds(RECT{0, 0, width, height});
+    popup_controller_->NotifyParentWindowPositionChanged();
+  }
+  if (!::IsWindowVisible(popup_host_)) {
+    ::ShowWindow(popup_host_, SW_SHOW);
+    if (popup_controller_) popup_controller_->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
   }
 }
 

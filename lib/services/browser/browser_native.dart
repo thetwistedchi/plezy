@@ -145,9 +145,12 @@ class BrowserNative {
           .whereType<Map<Object?, Object?>>()
           .toList();
 
-  /// Fork: an extension's popup window at [rect] (physical pixels of the app window).
-  Future<void> extensionPopupOpen(String url, Rect rect) => _channel.invokeMethod<void>('extensionPopupOpen', {
-    'url': url,
+  /// Fork: loads an extension's popup window out of sight; it reports the size
+  /// it needs (`extensionPopupSize`) and is shown by [extensionPopupPlace].
+  Future<void> extensionPopupOpen(String url) => _channel.invokeMethod<void>('extensionPopupOpen', {'url': url});
+
+  /// Shows or moves it to [rect] (physical pixels of the app window).
+  Future<void> extensionPopupPlace(Rect rect) => _channel.invokeMethod<void>('extensionPopupPlace', {
     'left': rect.left.round(),
     'top': rect.top.round(),
     'width': rect.width.round(),

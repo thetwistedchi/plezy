@@ -21,6 +21,7 @@ import '../../services/browser/browser_extensions.dart';
 import '../../services/browser/browser_history.dart';
 import '../../services/browser/browser_native.dart';
 import '../../services/browser/browser_settings.dart';
+import '../../services/browser/extension_popup_size.dart';
 import '../../theme/mono_tokens.dart';
 import '../../theme/page_backdrop.dart';
 import '../../theme/retrowave_colors.dart';
@@ -1711,17 +1712,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
   /// under the extensions button. A click outside or the extension itself
   /// closes it.
   Future<void> _showExtensionPopup(Rect anchor, String url) async {
-    final screen = MediaQuery.sizeOf(context);
-    final width = (screen.width - 16).clamp(200.0, 620.0);
-    final height = (screen.height - anchor.bottom - 24).clamp(200.0, 600.0);
     final sub = _controller.extensionPopupClosed.listen((_) {
       final popup = _popupContext;
       if (popup != null && popup.mounted) Navigator.pop(popup);
     });
     if (_popupContext != null) Navigator.pop(_popupContext!);
     try {
-      // Not the usual panel: the native view lies under the app's drawing,
-      // so the inside stays see-through and only the frame is drawn.
       await showGeneralDialog<void>(
         context: context,
         barrierDismissible: true,
@@ -1730,31 +1726,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
         transitionDuration: Duration.zero,
         pageBuilder: (context, _, _) {
           _popupContext = context;
-          final t = tokens(context);
-          final left = (anchor.right - width).clamp(8.0, math.max<double>(8.0, screen.width - width - 8));
-          return Stack(
-            children: [
-              Positioned(
-                left: left,
-                top: anchor.bottom + 4,
-                width: width,
-                height: height,
-                child: _Cutout(
-                  radius: t.radiusMd,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(t.radiusMd),
-                      border: Border.all(color: t.accent.withValues(alpha: 0.8), width: 1.5),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(1.5),
-                      child: _ExtensionPopupView(url: url, height: height - 3),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
+          return _ExtensionPopup(url: url, anchor: anchor);
         },
       );
     } finally {
@@ -2730,68 +2702,136 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 }
 
-/// Fork: the place of an extension's popup window: the native view is put
-/// over it once laid out, and closed with it.
-class _ExtensionPopupView extends StatefulWidget {
-  const _ExtensionPopupView({required this.url, required this.height});
+/// Fork: an extension's popup: a frame under the extensions button, with the
+/// native window inside. It is as large as the extension's content needs and
+/// follows when that changes. Shown once the size is known.
+class _ExtensionPopup extends StatefulWidget {
+  const _ExtensionPopup({required this.url, required this.anchor});
 
   final String url;
-  final double height;
+
+  /// The extensions button.
+  final Rect anchor;
 
   @override
-  State<_ExtensionPopupView> createState() => _ExtensionPopupViewState();
+  State<_ExtensionPopup> createState() => _ExtensionPopupState();
 }
 
-class _ExtensionPopupViewState extends State<_ExtensionPopupView> {
-  bool _opened = false;
+class _ExtensionPopupState extends State<_ExtensionPopup> {
+  static const double _border = 1.5;
+
+  final _inside = GlobalKey();
+  late final StreamSubscription<ExtensionPopupSize> _sizes;
+  Timer? _patience;
+
+  /// The size to show; [_reported] is the page's last word on it.
+  ExtensionPopupSize? _size;
+  ExtensionPopupSize? _reported;
+  Rect? _placed;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _sizes = BrowserController.instance.extensionPopupSize.listen((size) {
+      _reported = size;
+      if (_size == null && size.isEmpty) return;
+      _patience?.cancel();
+      setState(() => _size = size);
+    });
+    // After a popup this one replaces is gone (closing it closes the window).
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_open()));
   }
 
-  Future<void> _open([int attempt = 0]) async {
-    if (!mounted || _opened) return;
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize || !box.attached) {
-      if (attempt < 20) Future.delayed(const Duration(milliseconds: 50), () => _open(attempt + 1));
-      return;
-    }
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    final rect = box.localToGlobal(Offset.zero) & box.size;
-    _opened = true;
+  Future<void> _open() async {
+    if (!mounted) return;
     try {
-      await BrowserNative.instance.extensionPopupOpen(
-        widget.url,
-        Rect.fromLTRB(rect.left * dpr, rect.top * dpr, rect.right * dpr, rect.bottom * dpr),
-      );
+      await BrowserNative.instance.extensionPopupOpen(widget.url);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
+      return;
     }
+    if (!mounted || _size != null) return;
+    // A page that doesn't tell its size is shown all the same.
+    _patience = Timer(const Duration(milliseconds: 700), () {
+      if (mounted) setState(() => _size ??= _reported ?? const ExtensionPopupSize(620, 600));
+    });
+  }
+
+  /// Puts the native window where the frame's inside is.
+  void _place() {
+    final box = _inside.currentContext?.findRenderObject() as RenderBox?;
+    if (!mounted || _error != null || box == null || !box.hasSize || !box.attached) return;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    final physical = Rect.fromLTRB(rect.left * dpr, rect.top * dpr, rect.right * dpr, rect.bottom * dpr);
+    if (physical == _placed) return;
+    _placed = physical;
+    unawaited(
+      BrowserNative.instance.extensionPopupPlace(physical).catchError((Object e) {
+        appLogger.w('Browser: extension popup', error: e);
+      }),
+    );
   }
 
   @override
   void dispose() {
+    _patience?.cancel();
+    unawaited(_sizes.cancel());
     unawaited(BrowserNative.instance.extensionPopupClose());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // The extension's window covers this once open; until then nothing (a
-    // spinner here showed through gaps of the page).
-    return SizedBox(
-      height: widget.height,
-      child: _error == null
-          ? null
-          : Center(
+    final size = _size;
+    final error = _error;
+    if (size == null && error == null) return const SizedBox.shrink();
+    final t = tokens(context);
+    final screen = MediaQuery.sizeOf(context);
+    final room = Size(
+      math.max(48, screen.width - 16 - 2 * _border),
+      math.max(48, screen.height - widget.anchor.bottom - 24 - 2 * _border),
+    );
+    final inside = error != null || size == null
+        ? Size(math.min(320, room.width), math.min(140, room.height))
+        : size.fit(room, MediaQuery.devicePixelRatioOf(context));
+    final width = inside.width + 2 * _border;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _place());
+    // Not the usual panel: the native view lies under the app's drawing, so
+    // the inside stays see-through and only the frame is drawn.
+    return Stack(
+      children: [
+        Positioned(
+          left: (widget.anchor.right - width).clamp(8.0, math.max<double>(8.0, screen.width - width - 8)),
+          top: widget.anchor.bottom + 4,
+          width: width,
+          height: inside.height + 2 * _border,
+          child: _Cutout(
+            radius: t.radiusMd,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(t.radiusMd),
+                border: Border.all(color: t.accent.withValues(alpha: 0.8), width: _border),
+              ),
               child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(_error!, textAlign: TextAlign.center),
+                padding: const EdgeInsets.all(_border),
+                child: SizedBox.expand(
+                  key: _inside,
+                  child: error == null
+                      ? null
+                      : Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(error, textAlign: TextAlign.center),
+                          ),
+                        ),
+                ),
               ),
             ),
+          ),
+        ),
+      ],
     );
   }
 }
