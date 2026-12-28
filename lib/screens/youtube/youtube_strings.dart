@@ -390,6 +390,10 @@ class YtStrings {
   static String historySyncNowSub(int n) => n == 0
       ? _t('Everything watched here is in the YouTube history.', 'Alles hier Geschaute ist im YouTube-Verlauf.')
       : _t('$n videos are not in the YouTube history yet.', '$n Videos sind noch nicht im YouTube-Verlauf.');
+  static String get historySyncSignIn => _t(
+    'Sign in with a code first (settings), then watched videos can go to your YouTube history.',
+    'Erst mit Code anmelden (Einstellungen), dann können geschaute Videos in deinen YouTube-Verlauf.',
+  );
   static String historySyncStarted(int n) => _t(
     'Adding $n videos to the YouTube history in the background…',
     '$n Videos werden im Hintergrund zum YouTube-Verlauf hinzugefügt…',

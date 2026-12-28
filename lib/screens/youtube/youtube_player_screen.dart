@@ -533,6 +533,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     });
     _startResourceLog();
     if (FloatingVideo.isSupported) PipService().isPipActive.addListener(_onPipChanged);
+    if (Platform.isAndroid) _appLifecycle = AppLifecycleListener(onHide: _onAppHidden);
     _posterTimer = Timer(const Duration(seconds: 12), _hidePoster);
     _volume = _settings.playerVolume;
     _rate = _settings.playbackSpeed;
@@ -548,6 +549,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (_current == this) _current = null;
     _playerChanged();
     _settings.removeListener(_onSettingsChanged);
+    _appLifecycle?.dispose();
     final mini = _mini;
     if (mini != null) {
       VideoMiniPlayer.instance.clear(mini);
@@ -2182,7 +2184,16 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     if (!_settings.syncHistory) return;
     if (!ended && _position < 30) return;
     final position = ended && _duration > 10 ? _duration - 5 : _position;
-    YouTubeWebView.addToHistory(_video.id, position);
+    YouTubeWebView.addToHistory(_video.id, position, ended: ended);
+  }
+
+  /// Fork: out of sight (another app, screen off): the app may be closed from
+  /// there without another word, so what was watched is kept and sent now.
+  AppLifecycleListener? _appLifecycle;
+
+  void _onAppHidden() {
+    _saveProgress(flush: true);
+    if (_playing) _syncHistory();
   }
 
   /// Fork: the video starts at once from the position kept here; if the

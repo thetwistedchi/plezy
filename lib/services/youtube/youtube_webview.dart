@@ -152,18 +152,33 @@ class YouTubeWebView {
 
   /// Video id → position sent this run (a later, further one is sent again).
   static final Map<String, double> _historyDone = {};
-  static bool _backfillStarted = false;
+  static DateTime? _backfilledAt;
 
-  /// Once per app run with the setting on: the videos watched in the app
-  /// before (at least 30 seconds) go into the YouTube history too, one
-  /// after another in the background.
-  static Future<int> backfillHistory({bool now = false}) async {
-    if (!YouTubeTvAccount.instance.isSignedIn || (_backfillStarted && !now)) return 0;
+  /// Reports YouTube refused this run, per video: one it never takes
+  /// (removed, private) isn't tried forever.
+  static final Map<String, int> _historyFailed = {};
+  static const _historyTries = 4;
+  static Timer? _historyRetry;
+  static int _historyRetries = 0;
+
+  /// With the setting on: the videos watched in the app (at least 30
+  /// seconds) that the YouTube history doesn't have yet go there, one after
+  /// another in the background. At the start, when the YouTube page comes
+  /// back into view (at most every 10 minutes) and after a failed report
+  /// ([retry]): a tablet is often offline or put aside right after watching.
+  static Future<int> backfillHistory({bool now = false, bool retry = false}) async {
+    if (!YouTubeTvAccount.instance.isSignedIn) return 0;
+    final last = _backfilledAt;
+    if (!now && !retry && last != null && DateTime.now().difference(last) < const Duration(minutes: 10)) return 0;
     final settings = YouTubeSettings.instance;
     await settings.load();
     if (!settings.syncHistory) return 0;
-    _backfillStarted = true;
-    final backlog = await settings.historyBacklog();
+    _backfilledAt = DateTime.now();
+    if (now) _historyFailed.clear();
+    final backlog = [
+      for (final entry in await settings.historyBacklog())
+        if ((_historyFailed[entry.$1] ?? 0) < _historyTries) entry,
+    ];
     if (backlog.isEmpty) return 0;
     if (now) {
       for (final (id, _) in backlog) {
@@ -180,13 +195,14 @@ class YouTubeWebView {
   /// Adds [videoId] at [position] seconds to the account's YouTube history.
   /// Fork: through the sign-in with a code, as a direct report (YouTube does
   /// not count plays in the embedded player); one video at a time.
-  static void addToHistory(String videoId, double position) {
+  /// [ended]: watched to the end, which counts however short the last bit was.
+  static void addToHistory(String videoId, double position, {bool ended = false}) {
     final tv = YouTubeTvAccount.instance;
     if (!tv.isSignedIn || videoId.isEmpty) return;
     // Once per video, unless it was watched a minute further since (left at
     // a third, finished later: YouTube gets the end too).
     final sent = _historyDone[videoId];
-    if (sent != null && position < sent + 60) return;
+    if (sent != null && position < sent + (ended ? 1 : 60)) return;
     _historyDone[videoId] = position;
     _historyQueued++;
     _roundTotal++;
@@ -194,21 +210,44 @@ class YouTubeWebView {
     _historyChain = _historyChain
         .then((_) async {
           if (!YouTubeSettings.instance.syncHistory) return;
-          if (await tv.reportWatched(videoId, position)) {
+          var ok = false;
+          var answered = true;
+          try {
+            ok = await tv.reportWatched(videoId, position);
+          } catch (e) {
+            // Fork: no connection (a tablet just woken up): before, the video
+            // counted as sent.
+            answered = false;
+            appLogger.d('YouTube history report failed', error: e);
+          }
+          if (ok) {
+            _historyRetries = 0;
+            _historyFailed.remove(videoId);
             await YouTubeSettings.instance.markHistorySynced(videoId, position);
           } else {
-            // Tried again on the next backfill.
             _historyDone.remove(videoId);
+            if (answered) _historyFailed.update(videoId, (n) => n + 1, ifAbsent: () => 1);
+            _retryHistoryLater();
           }
         })
         .catchError((Object e) {
-          appLogger.d('YouTube history report failed', error: e);
+          appLogger.d('YouTube history not updated', error: e);
         })
         .whenComplete(() {
           _historyQueued--;
           _roundDone++;
           _publishProgress();
         });
+  }
+
+  /// Fork: what didn't reach YouTube is sent again after 1, 4, 9... minutes.
+  static void _retryHistoryLater() {
+    if (_historyRetry?.isActive ?? false) return;
+    _historyRetries = (_historyRetries + 1).clamp(1, 5);
+    _historyRetry = Timer(
+      Duration(minutes: _historyRetries * _historyRetries),
+      () => unawaited(backfillHistory(retry: true)),
+    );
   }
 
   /// Fork: progress of the running history sync for the settings page;

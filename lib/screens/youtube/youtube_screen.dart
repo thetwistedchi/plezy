@@ -88,6 +88,11 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   void initState() {
     super.initState();
     _settings.addListener(_onSettingsChanged);
+    _appLifecycle = AppLifecycleListener(
+      onResume: () {
+        if (_inView) _syncWithAccount();
+      },
+    );
     _pinTopBar.addListener(_onPinTopBarChanged);
     YouTubeChannels.instance.addListener(_onSettingsChanged);
     YouTubeChannelGroups.instance.addListener(_onGroupsChanged);
@@ -128,6 +133,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   @override
   void dispose() {
     _settings.removeListener(_onSettingsChanged);
+    _appLifecycle.dispose();
     _pinTopBar.removeListener(_onPinTopBarChanged);
     YouTubeChannels.instance.removeListener(_onSettingsChanged);
     YouTubeChannelGroups.instance.removeListener(_onGroupsChanged);
@@ -167,9 +173,27 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   @override
   void focusActiveTabIfReady() {
     _focusInto(attempt: 0, from: FocusManager.instance.primaryFocus);
-    // Fork: back on the tab: positions from other devices (at most once a
-    // minute, the long history every 20 minutes).
+    _syncWithAccount();
+  }
+
+  /// Fork: the page comes into view: positions from other devices (at most
+  /// once a minute, the long history every 20 minutes), and what this one
+  /// watched but couldn't send yet.
+  void _syncWithAccount() {
     unawaited(YouTubeWebView.syncAccountProgress());
+    unawaited(YouTubeWebView.backfillHistory());
+  }
+
+  /// Fork: in view: this tab is chosen and no page covers it.
+  bool _inView = true;
+  late final AppLifecycleListener _appLifecycle;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final inView = TickerMode.valuesOf(context).enabled;
+    if (inView && !_inView) _syncWithAccount();
+    _inView = inView;
   }
 
   /// Fork: tries again for a few seconds while the page is still loading
@@ -1202,6 +1226,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
 
   Future<void> _syncHistoryNow() async {
     final messenger = ScaffoldMessenger.maybeOf(context);
+    if (!YouTubeTvAccount.instance.isSignedIn) {
+      messenger?.showSnackBar(SnackBar(content: Text(YtStrings.historySyncSignIn)));
+      return;
+    }
     final started = await YouTubeWebView.backfillHistory(now: true);
     unawaited(YouTubeWebView.syncAccountProgress(now: true));
     messenger?.showSnackBar(

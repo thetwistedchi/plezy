@@ -543,7 +543,11 @@ class YouTubeTvAccount extends ChangeNotifier {
   Future<bool> reportWatched(String videoId, double position) async {
     final player = await _innertube('player', {'videoId': videoId, 'contentCheckOk': true, 'racyCheckOk': true});
     final tracking = player?['playbackTracking'];
-    if (tracking is! Map) return false;
+    if (tracking is! Map) {
+      final status = player?['playabilityStatus'];
+      appLogger.d('YouTube TV: $videoId can\'t be reported (${status is Map ? status['status'] : 'no answer'})');
+      return false;
+    }
     String? base(String key) {
       final node = tracking[key];
       return node is Map ? node['baseUrl'] as String? : null;
@@ -573,13 +577,16 @@ class YouTubeTvAccount extends ChangeNotifier {
     }
 
     try {
-      final ok = await ping(playback, {'cmt': '0', 'fs': '0'});
-      if (watchtime != null) await ping(watchtime, {'cmt': seconds, 'st': '0', 'et': seconds, 'state': 'paused'});
+      // Fork: the second report carries how far it got; without it the video
+      // is in the history but not where it stopped.
+      final ok =
+          await ping(playback, {'cmt': '0', 'fs': '0'}) &&
+          (watchtime == null || await ping(watchtime, {'cmt': seconds, 'st': '0', 'et': seconds, 'state': 'paused'}));
       appLogger.d('YouTube TV: $videoId reported at $seconds s (${ok ? 'ok' : 'failed'})');
       return ok;
     } catch (e) {
       appLogger.d('YouTube TV report failed: $e');
-      return false;
+      rethrow;
     }
   }
 
