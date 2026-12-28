@@ -7,11 +7,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.RequiresApi
 
 /**
  * Fork: a still picture of one window, laid over the one the video moves
@@ -19,15 +22,23 @@ import android.view.ViewGroup
  * once, which showed as a flicker.
  */
 @SuppressLint("ViewConstructor")
-class StillCover(context: Context, private val picture: Bitmap) : View(context) {
+class StillCover(context: Context) : View(context) {
   private val at = IntArray(2)
   private var lifted = false
+
+  /** Nothing is drawn without one. */
+  var picture: Bitmap? = null
+    set(value) {
+      field = value
+      invalidate()
+    }
 
   init {
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
   }
 
   override fun onDraw(canvas: Canvas) {
+    val picture = picture ?: return
     // Turned meanwhile: the picture doesn't fit any more.
     if (rootView.width != picture.width || rootView.height != picture.height) return
     getLocationInWindow(at)
@@ -49,39 +60,57 @@ class StillCover(context: Context, private val picture: Bitmap) : View(context) 
   companion object {
     private const val TAG = "FloatingVideo"
     private const val FADE_MS = 80L
-    private const val TAKE_TIMEOUT_MS = 150L
+    private const val TAKE_TIMEOUT_MS = 250L
 
     /** Points looked at in each direction, see [isBlack]. */
     private const val SAMPLES = 16
 
     private val main = Handler(Looper.getMainLooper())
 
+    /** Copying a window takes a moment, which the app mustn't stand still for. */
+    private val worker by lazy { Handler(HandlerThread("plezy-still").apply { start() }.looper) }
+
     /** The window of [activity] as it looks now; null when there is nothing worth showing. */
     fun take(activity: Activity, done: (Bitmap?) -> Unit) {
       val decor = activity.window.decorView
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || decor.width <= 0 || decor.height <= 0) return done(null)
+      val width = decor.width
+      val height = decor.height
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || width <= 0 || height <= 0) return done(null)
+      val window = activity.window
+      val began = SystemClock.elapsedRealtime()
       var waiting = true
-      fun answer(picture: Bitmap?, why: String) {
+      fun answer(picture: Bitmap?, what: String) {
         if (!waiting) return
         waiting = false
-        Log.i(TAG, "Still picture: $why")
+        Log.i(TAG, "Still picture: $what after ${SystemClock.elapsedRealtime() - began} ms")
         done(picture)
       }
-      try {
-        val picture = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
-        PixelCopy.request(activity.window, picture, { result ->
-          when {
-            result != PixelCopy.SUCCESS -> answer(null, "none ($result)")
-            isBlack(picture) -> answer(null, "none (black)")
-            else -> answer(picture, "${picture.width}x${picture.height}")
-          }
-        }, main)
-        main.postDelayed({ answer(null, "none (too slow)") }, TAKE_TIMEOUT_MS)
-      } catch (e: IllegalArgumentException) {
-        answer(null, "none (${e.message})")
-      } catch (_: OutOfMemoryError) {
-        answer(null, "none (memory)")
+      main.postDelayed({ answer(null, "none (too slow)") }, TAKE_TIMEOUT_MS)
+      worker.post {
+        fun tell(picture: Bitmap?, what: String) = main.post { answer(picture, what) }
+        try {
+          val copy = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+          PixelCopy.request(window, copy, { result ->
+            when {
+              result != PixelCopy.SUCCESS -> tell(null, "none ($result)")
+              isBlack(copy) -> tell(null, "none (black)")
+              else -> tell(forDrawing(copy), "${width}x$height")
+            }
+          }, worker)
+        } catch (e: IllegalArgumentException) {
+          tell(null, "none (${e.message})")
+        } catch (_: OutOfMemoryError) {
+          tell(null, "none (memory)")
+        }
       }
+    }
+
+    /** On the graphics card already, so that drawing it doesn't take time either. */
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun forDrawing(copy: Bitmap): Bitmap = try {
+      copy.copy(Bitmap.Config.HARDWARE, false) ?: copy
+    } catch (_: OutOfMemoryError) {
+      copy
     }
 
     /**

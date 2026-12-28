@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../utils/app_logger.dart';
 import 'secure_token_store.dart';
 import 'youtube_channels.dart';
+import 'youtube_player_stamp.dart';
 import 'youtube_service.dart';
 
 /// Fork: the YouTube account signed in the way YouTube's TV apps do it: the
@@ -32,6 +33,21 @@ class YouTubeTvAccount extends ChangeNotifier {
   static const defaultClientSecret = 'SboVhoG9s0rNafixCSGGKXAT';
   static const _scope = 'http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content';
   static const _tvClientVersion = '7.20250219.14.00';
+  static const _tvAgent = 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version';
+
+  /// Fork: how the player request names the TV app, best first ([_tvApp] is
+  /// the one YouTube took last). The lists stay with the older version, whose
+  /// pages are the ones read here.
+  static const _tvApps = [
+    (
+      version: '7.20260707.07.00',
+      agent:
+          'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), '
+          'Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)',
+    ),
+    (version: _tvClientVersion, agent: _tvAgent),
+  ];
+  int _tvApp = 0;
 
   static const _kClient = 'youtube_tv_client';
   static const _kAccount = 'youtube_tv_account_name';
@@ -231,28 +247,33 @@ class YouTubeTvAccount extends ChangeNotifier {
     }
     final r = await _tvPost(endpoint, token, body);
     if (r.statusCode != 200) {
-      refusal = '$endpoint: HTTP ${r.statusCode}';
       appLogger.d('YouTube TV $endpoint: HTTP ${r.statusCode}');
       return null;
     }
     return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
   }
 
-  Future<http.Response> _tvPost(String endpoint, String token, Map<String, dynamic> body) => _http
+  Future<http.Response> _tvPost(
+    String endpoint,
+    String token,
+    Map<String, dynamic> body, {
+    String version = _tvClientVersion,
+    String agent = _tvAgent,
+  }) => _http
       .post(
         Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
           'X-Youtube-Client-Name': '7',
-          'X-Youtube-Client-Version': _tvClientVersion,
-          'User-Agent': 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version',
+          'X-Youtube-Client-Version': version,
+          'User-Agent': agent,
         },
         body: jsonEncode({
           'context': {
             'client': {
               'clientName': 'TVHTML5',
-              'clientVersion': _tvClientVersion,
+              'clientVersion': version,
               // Fork: English, so counts and ages ("3 days ago") can be read.
               'hl': 'en',
             },
@@ -540,19 +561,84 @@ class YouTubeTvAccount extends ChangeNotifier {
   /// Why the last [reportWatched] failed, for the log.
   String refusal = '';
 
+  /// Whether that was about the request, not about the video: YouTube takes
+  /// none at the moment.
+  bool refusesAll = false;
+  int _refusedInARow = 0;
+  DateTime? _refusedAt;
+
+  /// Fork: the account's player answer for [videoId], which carries the
+  /// addresses for [reportWatched]. YouTube only gives it to a TV app that
+  /// names its current player ([YouTubePlayerStamp]).
+  Future<Map<String, dynamic>?> _playerAnswer(String videoId) async {
+    Map<String, dynamic>? answer;
+    int? tried;
+    for (final renew in const [false, true]) {
+      final stamp = await YouTubePlayerStamp.read(_http, renew: renew);
+      // The same player as before: asking again changes nothing.
+      if (renew && stamp == tried) break;
+      tried = stamp;
+      for (var i = 0; i < _tvApps.length; i++) {
+        final index = (_tvApp + i) % _tvApps.length;
+        final token = await _token();
+        if (token == null) {
+          refusal = 'signed out';
+          return null;
+        }
+        final body = {
+          'videoId': videoId,
+          'contentCheckOk': true,
+          'racyCheckOk': true,
+          if (stamp != null)
+            'playbackContext': {
+              'contentPlaybackContext': {'html5Preference': 'HTML5_PREF_WANTS', 'signatureTimestamp': stamp},
+            },
+        };
+        final r = await _tvPost('player', token, body, version: _tvApps[index].version, agent: _tvApps[index].agent);
+        if (r.statusCode != 200) {
+          refusal = 'HTTP ${r.statusCode}';
+          continue;
+        }
+        answer = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+        if (answer['playbackTracking'] is Map) {
+          _tvApp = index;
+          refusesAll = false;
+          return answer;
+        }
+        final status = answer['playabilityStatus'];
+        final reason = status is Map ? '${status['reason'] ?? ''}' : '';
+        refusal = '${status is Map ? status['status'] : 'no status'}: $reason (player ${stamp ?? 'unknown'})';
+        refusesAll = reason.contains('reload');
+        // This video can't be reported, whoever asks.
+        if (!refusesAll) return answer;
+      }
+    }
+    return answer;
+  }
+
   /// Fork: marks a video as watched up to [position] seconds in the
   /// account's history, the way YouTube's own players report a play: the
   /// video's tracking addresses from the player request, then a playback
   /// and a watch-time report.
   Future<bool> reportWatched(String videoId, double position) async {
-    refusal = 'no answer';
-    final player = await _innertube('player', {'videoId': videoId, 'contentCheckOk': true, 'racyCheckOk': true});
-    final tracking = player?['playbackTracking'];
-    if (tracking is! Map) {
-      final status = player?['playabilityStatus'];
-      if (status is Map) refusal = '${status['status']}: ${status['reason'] ?? 'no tracking address'}';
+    // Refused several times just now: not every waiting video has to ask.
+    final refusedAt = _refusedAt;
+    if (_refusedInARow >= 3 &&
+        refusedAt != null &&
+        DateTime.now().difference(refusedAt) < const Duration(seconds: 50)) {
       return false;
     }
+    refusal = 'no answer';
+    refusesAll = false;
+    final player = await _playerAnswer(videoId);
+    if (refusesAll) {
+      _refusedInARow++;
+      _refusedAt = DateTime.now();
+      return false;
+    }
+    _refusedInARow = 0;
+    final tracking = player?['playbackTracking'];
+    if (tracking is! Map) return false;
     String? base(String key) {
       final node = tracking[key];
       return node is Map ? node['baseUrl'] as String? : null;
@@ -570,14 +656,27 @@ class YouTubeTvAccount extends ChangeNotifier {
     final token = await _token();
     if (token == null) return false;
     final seconds = position.toStringAsFixed(3);
+    final details = player?['videoDetails'];
+    final length = details is Map ? details['lengthSeconds'] : null;
     Future<bool> ping(String url, Map<String, String> extra) async {
       final uri = Uri.parse(url);
       final r = await _http
           .get(
-            uri.replace(queryParameters: {...uri.queryParameters, 'ver': '2', 'cpn': cpn, ...extra}),
+            uri.replace(
+              queryParameters: {
+                ...uri.queryParameters,
+                'ver': '2',
+                'cpn': cpn,
+                // Counted as a normal video; without it as a Short.
+                'el': 'detailpage',
+                if (length != null) 'len': '$length',
+                ...extra,
+              },
+            ),
             headers: {
               'Authorization': 'Bearer $token',
-              'User-Agent': 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version',
+              // As the app that was given the address.
+              'User-Agent': _tvApps[_tvApp].agent,
             },
           )
           .timeout(_timeout);

@@ -13,6 +13,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -58,6 +59,13 @@ object FloatingVideo {
   private const val DRAWN_MS = 100L
   private const val DRAWN_TIMEOUT_MS = 500L
 
+  /**
+   * From a window's first drawing to its being on screen. The video leaves
+   * the other window only then: that one is black without it.
+   */
+  const val ON_SCREEN_MS = 50L
+  private const val HOST_TIMEOUT_MS = 1000L
+
   /** However long the way back takes, the page is not covered for longer. */
   private const val HOST_COVER_TIMEOUT_MS = 2500L
 
@@ -80,10 +88,18 @@ object FloatingVideo {
   private var source: FloatingVideoSource? = null
   private var window: FloatingVideoActivity? = null
   private var hostTask = -1
+
+  /** Between the button for full size and Plezy taking the video back. */
+  private var expanding = false
   private var host = WeakReference<Activity>(null)
 
   /** What Plezy showed when the window was opened, for the window to begin with. */
-  private var picture: Bitmap? = null
+  var picture: Bitmap? = null
+    private set
+
+  /** Whether [picture] is there, or known not to come. */
+  var pictureTaken = false
+    private set
 
   /** The window's last picture over the player's page, until the video is back. */
   private var hostCover: StillCover? = null
@@ -146,12 +162,15 @@ object FloatingVideo {
     )
     opening = done
     main.postDelayed(openTimeout, OPEN_TIMEOUT_MS)
+    // Meanwhile the window opens; it only shows once the picture is there.
+    pictureTaken = false
     StillCover.take(host) { taken ->
       // Not wanted any more.
       if (opening !== done) return@take
       picture = taken
-      openWindow(host)
+      pictureTaken = true
     }
+    openWindow(host)
   }
 
   private fun openWindow(host: Activity) {
@@ -195,10 +214,35 @@ object FloatingVideo {
     window?.shrink()
   }
 
+  /**
+   * The player takes the video back. On the way to full size it stays in the
+   * window until Plezy is on screen again.
+   */
+  fun giveBack(done: () -> Unit) {
+    val page = host.get()
+    if (!expanding || page == null) {
+      close()
+      return done()
+    }
+    val until = SystemClock.uptimeMillis() + HOST_TIMEOUT_MS
+    fun look() {
+      when {
+        window == null -> done()
+        page.hasWindowFocus() || SystemClock.uptimeMillis() > until -> main.postDelayed({
+          close()
+          done()
+        }, ON_SCREEN_MS)
+        else -> main.postDelayed({ look() }, 16)
+      }
+    }
+    look()
+  }
+
   /** The app takes the video back: the player shows it again, or is closed. */
   fun close() {
     val open = window
     window = null
+    expanding = false
     if (open != null) {
       release()
       open.dismiss()
@@ -233,9 +277,6 @@ object FloatingVideo {
   /** False when nobody waits for a window (opened too late, or by the system). */
   val isExpected: Boolean get() = opening != null && source != null && window == null
 
-  /** What the window shows until the video is in it. */
-  fun coverFor(activity: FloatingVideoActivity): StillCover? = picture?.let { StillCover(activity, it) }
-
   /** The window is on screen: the video moves in. [onDrawn]: it shows there. */
   fun onReady(activity: FloatingVideoActivity, container: FrameLayout, onDrawn: () -> Unit): Boolean {
     if (!isExpected) return false
@@ -261,6 +302,7 @@ object FloatingVideo {
     StillCover.take(activity) { taken ->
       // Closed, or taken back already.
       if (window !== activity) return@take
+      expanding = true
       if (taken != null) coverHost(taken)
       bringHostToFront(activity)
       listener?.invoke(if (failed) "failed" else "expand")
@@ -270,7 +312,7 @@ object FloatingVideo {
   private fun coverHost(taken: Bitmap) {
     val content = host.get()?.takeUnless { it.isDestroyed }?.findViewById<ViewGroup>(android.R.id.content) ?: return
     hostCover?.lift()
-    val cover = StillCover(content.context, taken)
+    val cover = StillCover(content.context).apply { picture = taken }
     hostCover = cover
     content.addView(cover, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     main.postDelayed({
@@ -284,6 +326,7 @@ object FloatingVideo {
     if (window !== activity) return
     Log.i(TAG, "Closed")
     window = null
+    expanding = false
     release()
     // Closed before the video showed: nobody is told it opened.
     if (opening != null) answerOpen(false) else listener?.invoke("closed")
@@ -375,8 +418,7 @@ class FloatingVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         result.success(null)
       }
       "close" -> {
-        FloatingVideo.close()
-        result.success(null)
+        FloatingVideo.giveBack { result.success(null) }
       }
       else -> result.notImplemented()
     }

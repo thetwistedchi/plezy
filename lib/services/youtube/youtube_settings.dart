@@ -388,7 +388,7 @@ class YouTubeSettings extends ChangeNotifier {
   }
 
   /// Videos watched in the app for at least 30 seconds.
-  int get watchedForHistoryCount => _progress.values.where((v) => v[0] >= 30).length;
+  int get watchedForHistoryCount => _progress.entries.where((e) => e.value[0] >= 30 && isWatched(e.key)).length;
 
   /// Fork: whether the YouTube history should hear about [position] of
   /// [videoId]: never sent, or at least a minute further than last time
@@ -398,12 +398,14 @@ class YouTubeSettings extends ChangeNotifier {
 
   /// Videos watched in the app for at least 30 seconds whose YouTube
   /// history is missing or behind, oldest first, with where to open them.
+  /// Fork: only those opened on this device: the positions also hold what
+  /// other devices watched, which the account knows from them.
   Future<List<(String, double)>> historyBacklog() async {
     await load();
     final synced = historySynced;
     return [
       for (final e in _progress.entries)
-        if (e.value[0] >= 30)
+        if (e.value[0] >= 30 && isWatched(e.key))
           if ((e.value[1] > 10 && e.value[0] >= e.value[1] * 0.95 ? e.value[1] - 5 : e.value[0]) case final position
               when historyNeedsUpdate(synced[e.key], synced.containsKey(e.key), position))
             (e.key, position),

@@ -158,6 +158,9 @@ class YouTubeWebView {
   /// (removed, private) isn't tried forever.
   static final Map<String, int> _historyFailed = {};
   static const _historyTries = 4;
+
+  /// Failures logged this round: the first few say enough.
+  static int _historyWarnings = 0;
   static Timer? _historyRetry;
   static int _historyRetries = 0;
 
@@ -186,6 +189,7 @@ class YouTubeWebView {
       }
     }
     appLogger.i('YouTube history: adding ${backlog.length} earlier videos in the background');
+    _historyWarnings = 0;
     for (final (id, position) in backlog) {
       addToHistory(id, position, earlier: true);
     }
@@ -221,7 +225,7 @@ class YouTubeWebView {
             answered = false;
             tv.refusal = '$e';
           }
-          if (!ok && (!earlier || _historyFailed.length < 3)) {
+          if (!ok && (!earlier || _historyWarnings++ < 3)) {
             appLogger.w('YouTube history: $videoId not added (${tv.refusal})');
           } else if (ok && !earlier) {
             appLogger.i('YouTube history: $videoId added at ${position.floor()} s');
@@ -232,7 +236,7 @@ class YouTubeWebView {
             await YouTubeSettings.instance.markHistorySynced(videoId, position);
           } else {
             _historyDone.remove(videoId);
-            if (answered) _historyFailed.update(videoId, (n) => n + 1, ifAbsent: () => 1);
+            if (answered && !tv.refusesAll) _historyFailed.update(videoId, (n) => n + 1, ifAbsent: () => 1);
             _retryHistoryLater();
           }
         })

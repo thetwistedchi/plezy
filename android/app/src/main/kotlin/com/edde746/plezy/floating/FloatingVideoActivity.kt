@@ -71,9 +71,8 @@ class FloatingVideoActivity : Activity() {
     FloatingVideo.hostLook?.let { applyLook(it) }
     val root = FrameLayout(this)
     root.addView(video, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-    cover = FloatingVideo.coverFor(this)?.also {
-      root.addView(it, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-    }
+    val still = StillCover(this)
+    root.addView(still, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
     setContentView(root)
     container = video
     // Restored by the system without its player: nothing to show.
@@ -84,8 +83,14 @@ class FloatingVideoActivity : Activity() {
     // Once this window is on screen, the video moves in.
     video.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
       override fun onPreDraw(): Boolean {
+        // Until then the screen shows Plezy: better than a black window.
+        if (!done && FloatingVideo.isExpected && !FloatingVideo.pictureTaken) return false
         video.viewTreeObserver.removeOnPreDrawListener(this)
-        main.post { takeVideo(video) }
+        FloatingVideo.picture?.let {
+          still.picture = it
+          cover = still
+        }
+        main.postDelayed({ takeVideo(video) }, FloatingVideo.ON_SCREEN_MS)
         return true
       }
     })
