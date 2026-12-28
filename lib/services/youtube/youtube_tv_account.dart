@@ -305,8 +305,9 @@ class YouTubeTvAccount extends ChangeNotifier {
   /// A list of the account (History "FEhistory", Watch later "VLWL",
   /// Recommended "FEwhat_to_watch"), up to [pages] pages: id, title,
   /// channel, channel id, seconds and percent watched (-1 for none), the
-  /// same fields the youtube.com reading of Windows gives.
-  Future<List<Map<String, dynamic>>?> browse(String browseId, {int pages = 5}) async {
+  /// same fields the youtube.com reading of Windows gives. Stops early once
+  /// [atLeast] videos are read.
+  Future<List<Map<String, dynamic>>?> browse(String browseId, {int pages = 5, int? atLeast}) async {
     var page = await _innertube('browse', {'browseId': browseId});
     if (page == null) return null;
     final out = <Map<String, dynamic>>[];
@@ -326,7 +327,7 @@ class YouTubeTvAccount extends ChangeNotifier {
           continuation = next['token'] as String;
         }
       });
-      if (continuation == null) break;
+      if (continuation == null || (atLeast != null && out.length >= atLeast)) break;
       page = await _innertube('browse', {'continuation': continuation});
     }
     appLogger.d('YouTube TV browse $browseId: ${out.length} videos');

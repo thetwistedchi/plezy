@@ -580,8 +580,8 @@ class YtStrings {
   static String tvSignedInAs(String name) => _t('Signed in: $name', 'Angemeldet: $name');
   static String get history => _t('History', 'Verlauf');
   static String get historySubtitle => _t(
-    'Your YouTube watch history, newest first (also from other devices).',
-    'Dein YouTube-Verlauf, neueste zuerst (auch von anderen Geräten).',
+    'The last 50 videos of your YouTube watch history, newest first (also from other devices).',
+    'Die letzten 50 Videos deines YouTube-Verlaufs, neueste zuerst (auch von anderen Geräten).',
   );
   static String get historyEmpty => _t(
     'No history yet, or it could not be read. Sign in to the YouTube player in the settings.',
