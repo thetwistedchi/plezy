@@ -7,6 +7,7 @@ import '../../i18n/retro_strings.dart';
 import '../../services/browser/browser_controller.dart';
 import '../../services/browser/browser_history.dart';
 import '../../theme/mono_tokens.dart';
+import '../../utils/calendar_days.dart';
 import 'browser_icon.dart';
 
 /// The browser's history, shown in a tab (plezy://history): searchable,
@@ -30,10 +31,7 @@ class _BrowserHistoryPageState extends State<BrowserHistoryPage> {
 
   String _group(DateTime? at) {
     if (at == null) return RetroStrings.earlier;
-    final now = DateTime.now();
-    final day = DateTime(at.year, at.month, at.day);
-    final today = DateTime(now.year, now.month, now.day);
-    final diff = today.difference(day).inDays;
+    final diff = calendarDaysBetween(at, DateTime.now());
     if (diff == 0) return RetroStrings.today;
     if (diff == 1) return RetroStrings.yesterday;
     String two(int n) => n.toString().padLeft(2, '0');

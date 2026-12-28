@@ -34,6 +34,7 @@ internal object ResourceProbe {
     return name to utime + stime
   }
 
+  @Synchronized
   fun sample(context: Context): String {
     val now = SystemClock.elapsedRealtime()
     val seconds = if (lastAt == 0L) 0.0 else (now - lastAt) / 1000.0

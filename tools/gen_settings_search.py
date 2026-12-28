@@ -28,7 +28,7 @@ SCREENS = {
 
 EXPR = r"((?:t|RetroStrings|YtStrings)\.[A-Za-z0-9_.]+)"
 TITLE = re.compile(r"\btitle:\s*(?:Text\()?" + EXPR + r"\)?\s*,")
-SUBTITLE = re.compile(r"\bsubtitle:\s*(?:Text\()?" + EXPR + r"\)?\s*,")
+SUBTITLE = re.compile(r"\bsubtitle:\s*(?:Text\()?" + EXPR + r"\)*\s*,")
 
 
 def entries():

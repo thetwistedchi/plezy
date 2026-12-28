@@ -67,6 +67,9 @@ class FfmpegTool {
   static const _zipName = 'ffmpeg-master-latest-win64-lgpl.zip';
   static const _release = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest';
 
+  /// For a connection that stopped sending.
+  static const _timeout = Duration(seconds: 60);
+
   static String? _found;
 
   static Future<File> _ownCopy() async => File(
@@ -107,13 +110,13 @@ class FfmpegTool {
     final zip = File('${target.parent.path}${Platform.pathSeparator}ffmpeg.zip.part');
     final client = http.Client();
     try {
-      final response = await client.send(http.Request('GET', Uri.parse('$_release/$_zipName')));
+      final response = await client.send(http.Request('GET', Uri.parse('$_release/$_zipName'))).timeout(_timeout);
       if (response.statusCode != 200) throw HttpException('ffmpeg download: HTTP ${response.statusCode}');
       final total = response.contentLength ?? 0;
       var received = 0;
       final sink = zip.openWrite();
       try {
-        await for (final chunk in response.stream) {
+        await for (final chunk in response.stream.timeout(_timeout)) {
           sink.add(chunk);
           received += chunk.length;
           if (total > 0) onProgress?.call(received / total * 0.95);
@@ -123,7 +126,7 @@ class FfmpegTool {
       }
 
       // The release lists a SHA-256 for every file.
-      final sums = await client.get(Uri.parse('$_release/checksums.sha256'));
+      final sums = await client.get(Uri.parse('$_release/checksums.sha256')).timeout(_timeout);
       if (sums.statusCode == 200) {
         final line = sums.body.split('\n').where((l) => l.trim().endsWith(_zipName)).firstOrNull;
         final expected = line?.trim().split(RegExp(r'\s+')).first.toLowerCase();

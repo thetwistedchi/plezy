@@ -503,7 +503,7 @@ class _FreeOnPlexScreenState extends State<FreeOnPlexScreen> {
       // Every shelf in full, each title once.
       final seen = <String>{};
       final items = <MediaItem>[];
-      for (final key in _shelfKeys.values) {
+      for (final key in _shelfKeys.values.toList()) {
         if (items.length >= _viewAllCap) break;
         try {
           final page = await client.getHub(key, limit: 100);

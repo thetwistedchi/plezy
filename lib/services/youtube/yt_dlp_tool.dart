@@ -17,6 +17,9 @@ abstract final class YtDlpTool {
   static const _exe = 'yt-dlp.exe';
   static const _maxAge = Duration(days: 14);
 
+  /// For a connection that stopped sending.
+  static const _timeout = Duration(seconds: 60);
+
   static bool get isSupported => Platform.isWindows;
 
   static Future<File> _ownCopy() async => File(
@@ -58,13 +61,13 @@ abstract final class YtDlpTool {
     final part = File('${target.path}.part');
     final client = http.Client();
     try {
-      final response = await client.send(http.Request('GET', Uri.parse('$_release/$_exe')));
+      final response = await client.send(http.Request('GET', Uri.parse('$_release/$_exe'))).timeout(_timeout);
       if (response.statusCode != 200) throw HttpException('yt-dlp download: HTTP ${response.statusCode}');
       final total = response.contentLength ?? 0;
       var received = 0;
       final sink = part.openWrite();
       try {
-        await for (final chunk in response.stream) {
+        await for (final chunk in response.stream.timeout(_timeout)) {
           sink.add(chunk);
           received += chunk.length;
           if (total > 0) onProgress?.call(received / total);
@@ -72,7 +75,7 @@ abstract final class YtDlpTool {
       } finally {
         await sink.close();
       }
-      final sums = await client.get(Uri.parse('$_release/SHA2-256SUMS'));
+      final sums = await client.get(Uri.parse('$_release/SHA2-256SUMS')).timeout(_timeout);
       if (sums.statusCode != 200) throw HttpException('yt-dlp checksums: HTTP ${sums.statusCode}');
       final line = sums.body.split('\n').where((l) => l.trim().endsWith(' $_exe')).firstOrNull;
       final expected = line?.trim().split(RegExp(r'\s+')).first.toLowerCase();

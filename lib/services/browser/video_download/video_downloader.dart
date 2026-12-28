@@ -740,6 +740,7 @@ class _Task {
   bool _stopped = false;
   bool _cancelled = false;
   bool _running = false;
+  bool _runAgain = false;
 
   final Map<Uri, Uint8List> _keys = {};
   final Map<HlsInit, Uint8List> _inits = {};
@@ -827,8 +828,18 @@ class _Task {
   }
 
   Future<void> run() async {
-    if (_running || _cancelled) return;
+    if (_cancelled) return;
+    if (_running) {
+      // Resumed before the pause took hold: on again once it did.
+      if (_stopped) {
+        _runAgain = true;
+        download.state = BrowserDownloadState.running;
+        owner._changed();
+      }
+      return;
+    }
     _running = true;
+    _runAgain = false;
     _stopped = false;
     final client = _client = http.Client();
     download
@@ -852,6 +863,7 @@ class _Task {
       }
       if (_stopped) return;
       await _finishAll();
+      if (_cancelled) return;
       owner._tasks.remove(download.id);
       owner._save(now: true);
       appLogger.d('Video download done: ${download.fileName}');
@@ -870,6 +882,7 @@ class _Task {
       _notify?.cancel();
       _notify = null;
       owner._changed();
+      if (_runAgain && download.state == BrowserDownloadState.running) unawaited(run());
     }
   }
 
@@ -944,6 +957,7 @@ class _Task {
       'download:PLEZY %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s',
     ];
     final process = _process = await Process.start(ytdlp, args);
+    if (_stopped) unawaited(_killProcess());
     // Picture and sound come one after the other; each restarts at 0.
     var stage = 0;
     var lastFraction = 0.0;
@@ -985,11 +999,26 @@ class _Task {
     await result.rename(job.path);
   }
 
+  /// Ends yt-dlp with everything it started: yt-dlp.exe runs itself once
+  /// more as a second process, which would go on downloading.
+  Future<void> _killProcess() async {
+    final process = _process;
+    if (process == null) return;
+    if (Platform.isWindows) {
+      try {
+        final result = await Process.run('taskkill', ['/PID', '${process.pid}', '/T', '/F']);
+        if (result.exitCode == 0) return;
+      } catch (_) {}
+    }
+    process.kill();
+  }
+
   void pause() {
     if (!_running) return;
     _stopped = true;
+    _runAgain = false;
     _client?.close();
-    _process?.kill();
+    unawaited(_killProcess());
     download.state = BrowserDownloadState.paused;
     owner._changed();
   }
@@ -998,8 +1027,8 @@ class _Task {
     _cancelled = true;
     _stopped = true;
     _client?.close();
-    _process?.kill();
     BrowserController.instance.removeVideoDownload(download);
+    await _killProcess();
     // Give a running write a moment to let go of the file.
     await Future<void>.delayed(const Duration(milliseconds: 300));
     await _deleteParts();
@@ -1041,6 +1070,10 @@ class _Task {
         audio: audio?.path,
         output: video.path.replaceFirst(RegExp(r'\.v\.part$'), '.joined'),
       );
+      if (_cancelled) {
+        if (joined != null) await joined.delete().catchError((_) => joined);
+        return;
+      }
       if (joined != null) {
         main = joined;
         mainExt = joined.path.split('.').last;
@@ -1089,11 +1122,19 @@ class _Task {
 
   // ---- Plain file ----
 
-  Future<void> _runFile(http.Client client, _Job job) async {
+  Future<void> _runFile(http.Client client, _Job job, {Uri? url}) async {
     final part = job.file;
     var have = await part.exists() ? await part.length() : 0;
     final before = download.received - have;
-    final response = (await _send(client, job.track.url, {...headers, if (have > 0) 'Range': 'bytes=$have-'})).$1;
+    final response = (await _send(client, url ?? job.track.url, {
+      ...headers,
+      if (have > 0) 'Range': 'bytes=$have-',
+    })).$1;
+    // Everything was there already, only not marked as done.
+    if (response.statusCode == 416 && response.headers['content-range'] == 'bytes */$have') {
+      await response.stream.drain<void>().catchError((_) {});
+      return;
+    }
     if (response.statusCode >= 400) throw HttpException('HTTP ${response.statusCode}');
     // 200 to a range request: the server starts over, so do we.
     final append = have > 0 && response.statusCode == 206;
@@ -1130,7 +1171,14 @@ class _Task {
       try {
         final h = {...headers, if (range != null) 'Range': range.header};
         final response = await client.get(uri, headers: h).timeout(const Duration(seconds: 45));
-        if (response.statusCode < 400) return response.bodyBytes;
+        if (response.statusCode < 400) {
+          final bytes = response.bodyBytes;
+          // A server that ignores ranges sends the whole file every time.
+          if (range != null && response.statusCode == 200 && bytes.length > range.length) {
+            return bytes.sublist(range.offset, range.offset + range.length);
+          }
+          return bytes;
+        }
         last = HttpException('HTTP ${response.statusCode}', uri: uri);
       } catch (e) {
         if (_stopped) throw const _Stopped();
@@ -1177,6 +1225,14 @@ class _Task {
 
   Future<void> _runSegments(http.Client client, _Job job) async {
     final segments = await _segmentsOf(client, job);
+    // The whole track as one file (common with DASH): streamed to disk, not
+    // held in memory as one piece.
+    if (segments.length == 1 && job.kind != _JobKind.subtitle) {
+      final only = segments.single;
+      if (only.range == null && only.init == null && (only.key?.isNone ?? true)) {
+        return _runFile(client, job, url: only.uri);
+      }
+    }
     final part = job.file;
     if (job.written > segments.length) job.written = 0;
     // Continue after a pause or a restart: drop anything past the last

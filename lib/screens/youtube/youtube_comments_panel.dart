@@ -11,6 +11,7 @@ import '../../services/youtube/youtube_settings.dart';
 import '../../services/youtube/youtube_webview.dart';
 import '../../theme/player_style.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/error_message_utils.dart';
 import '../../widgets/app_icon.dart';
 import 'youtube_linkified_text.dart';
 import 'youtube_strings.dart';
@@ -275,7 +276,7 @@ class _YouTubeCommentsPanelState extends State<YouTubeCommentsPanel> {
       });
     } catch (e) {
       appLogger.w('YouTube comment remove failed', error: e);
-      if (mounted) showErrorSnackBar(context, '$e');
+      if (mounted) showErrorSnackBar(context, e is YouTubeApiException ? e.message : localizedErrorReason(e));
     }
   }
 

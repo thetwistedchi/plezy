@@ -11,6 +11,7 @@ import '../../media/media_kind.dart';
 import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/calendar_days.dart';
 
 /// One watched film or episode, as kept on the device for the statistics.
 class WatchRecord {
@@ -394,12 +395,11 @@ class WatchSummary {
     var run = 0;
     DateTime? previous;
     for (final day in sorted) {
-      run = previous != null && day.difference(previous).inDays == 1 ? run + 1 : 1;
+      run = previous != null && calendarDaysBetween(previous, day) == 1 ? run + 1 : 1;
       if (run > longestStreak) longestStreak = run;
       previous = day;
     }
-    final today = DateTime(now.year, now.month, now.day);
-    if (previous != null && today.difference(previous).inDays <= 1) currentStreak = run;
+    if (previous != null && calendarDaysBetween(previous, now) <= 1) currentStreak = run;
     activeDays = days.length;
 
     // Shows: finished, still going, put aside (nothing for half a year).

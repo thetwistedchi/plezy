@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -1056,7 +1057,7 @@ class _Bars extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: Container(
                           height: 8,
-                          width: (c.maxWidth * e.value / max).clamp(4.0, c.maxWidth),
+                          width: (c.maxWidth * e.value / max).clamp(math.min<double>(4.0, c.maxWidth), c.maxWidth),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(colors: colors),
                             borderRadius: BorderRadius.circular(4),

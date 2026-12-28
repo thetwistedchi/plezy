@@ -38,6 +38,9 @@ class YouTubeTvAccount extends ChangeNotifier {
 
   final SecureTokenStore _tokenStore = SecureTokenStore('youtube_tv_refresh_token');
   final http.Client _http = http.Client();
+
+  /// For a connection that stopped answering.
+  static const _timeout = Duration(seconds: 30);
   SharedPreferences? _prefs;
 
   String _refreshToken = '';
@@ -79,11 +82,18 @@ class YouTubeTvAccount extends ChangeNotifier {
     await load();
     _cancelled = false;
     try {
-      final r = await _http.post(
-        Uri.parse('https://oauth2.googleapis.com/device/code'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'client_id': clientId, 'scope': _scope, 'device_id': _deviceId(), 'device_model': 'ytlr::'}),
-      );
+      final r = await _http
+          .post(
+            Uri.parse('https://oauth2.googleapis.com/device/code'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'client_id': clientId,
+              'scope': _scope,
+              'device_id': _deviceId(),
+              'device_model': 'ytlr::',
+            }),
+          )
+          .timeout(_timeout);
       final code = jsonDecode(r.body) as Map<String, dynamic>;
       final userCode = code['user_code'] as String?;
       final deviceCode = code['device_code'] as String?;
@@ -96,16 +106,25 @@ class YouTubeTvAccount extends ChangeNotifier {
       while (DateTime.now().isBefore(until) && !_cancelled) {
         await Future<void>.delayed(Duration(seconds: interval));
         if (_cancelled) break;
-        final t = await _http.post(
-          Uri.parse('https://oauth2.googleapis.com/token'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'client_id': clientId,
-            'client_secret': clientSecret,
-            'device_code': deviceCode,
-            'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
-          }),
-        );
+        final http.Response t;
+        try {
+          t = await _http
+              .post(
+                Uri.parse('https://oauth2.googleapis.com/token'),
+                headers: {'Content-Type': 'application/json'},
+                body: jsonEncode({
+                  'client_id': clientId,
+                  'client_secret': clientSecret,
+                  'device_code': deviceCode,
+                  'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+                }),
+              )
+              .timeout(_timeout);
+        } catch (e) {
+          // A short network problem: the next round asks again.
+          appLogger.d('YouTube TV sign-in: no answer this time', error: e);
+          continue;
+        }
         final token = jsonDecode(t.body) as Map<String, dynamic>;
         switch (token['error']) {
           case null:
@@ -171,16 +190,18 @@ class YouTubeTvAccount extends ChangeNotifier {
     await load();
     if (!isSignedIn) return null;
     if (_accessToken != null && DateTime.now().isBefore(_accessExpiry)) return _accessToken;
-    final r = await _http.post(
-      Uri.parse('https://oauth2.googleapis.com/token'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'client_id': clientId,
-        'client_secret': clientSecret,
-        'refresh_token': _refreshToken,
-        'grant_type': 'refresh_token',
-      }),
-    );
+    final r = await _http
+        .post(
+          Uri.parse('https://oauth2.googleapis.com/token'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'client_id': clientId,
+            'client_secret': clientSecret,
+            'refresh_token': _refreshToken,
+            'grant_type': 'refresh_token',
+          }),
+        )
+        .timeout(_timeout);
     final json = jsonDecode(r.body) as Map<String, dynamic>;
     if (json['error'] == 'invalid_grant') {
       appLogger.w('YouTube TV sign-in ended (invalid_grant)');
@@ -216,46 +237,50 @@ class YouTubeTvAccount extends ChangeNotifier {
     return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
   }
 
-  Future<http.Response> _tvPost(String endpoint, String token, Map<String, dynamic> body) => _http.post(
-    Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer $token',
-      'X-Youtube-Client-Name': '7',
-      'X-Youtube-Client-Version': _tvClientVersion,
-      'User-Agent': 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version',
-    },
-    body: jsonEncode({
-      'context': {
-        'client': {
-          'clientName': 'TVHTML5',
-          'clientVersion': _tvClientVersion,
-          // Fork: English, so counts and ages ("3 days ago") can be read.
-          'hl': 'en',
+  Future<http.Response> _tvPost(String endpoint, String token, Map<String, dynamic> body) => _http
+      .post(
+        Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+          'X-Youtube-Client-Name': '7',
+          'X-Youtube-Client-Version': _tvClientVersion,
+          'User-Agent': 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version',
         },
-      },
-      ...body,
-    }),
-  );
+        body: jsonEncode({
+          'context': {
+            'client': {
+              'clientName': 'TVHTML5',
+              'clientVersion': _tvClientVersion,
+              // Fork: English, so counts and ages ("3 days ago") can be read.
+              'hl': 'en',
+            },
+          },
+          ...body,
+        }),
+      )
+      .timeout(_timeout);
 
   Future<http.Response> _webPost(String endpoint, String token, Map<String, dynamic> body) {
     const version = '2.20251210.01.00';
-    return _http.post(
-      Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-        'X-Youtube-Client-Name': '1',
-        'X-Youtube-Client-Version': version,
-        'Origin': 'https://www.youtube.com',
-      },
-      body: jsonEncode({
-        'context': {
-          'client': {'clientName': 'WEB', 'clientVersion': version, 'hl': 'en'},
-        },
-        ...body,
-      }),
-    );
+    return _http
+        .post(
+          Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+            'X-Youtube-Client-Name': '1',
+            'X-Youtube-Client-Version': version,
+            'Origin': 'https://www.youtube.com',
+          },
+          body: jsonEncode({
+            'context': {
+              'client': {'clientName': 'WEB', 'clientVersion': version, 'hl': 'en'},
+            },
+            ...body,
+          }),
+        )
+        .timeout(_timeout);
   }
 
   /// Fork: the access token of the sign-in (null when signed out), for the
@@ -535,10 +560,15 @@ class YouTubeTvAccount extends ChangeNotifier {
     final seconds = position.toStringAsFixed(3);
     Future<bool> ping(String url, Map<String, String> extra) async {
       final uri = Uri.parse(url);
-      final r = await _http.get(
-        uri.replace(queryParameters: {...uri.queryParameters, 'ver': '2', 'cpn': cpn, ...extra}),
-        headers: {'Authorization': 'Bearer $token', 'User-Agent': 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version'},
-      );
+      final r = await _http
+          .get(
+            uri.replace(queryParameters: {...uri.queryParameters, 'ver': '2', 'cpn': cpn, ...extra}),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'User-Agent': 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version',
+            },
+          )
+          .timeout(_timeout);
       return r.statusCode >= 200 && r.statusCode < 300;
     }
 

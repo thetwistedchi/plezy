@@ -14,6 +14,7 @@ import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
 import '../../models/trakt/trakt_catalog_media.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/calendar_days.dart';
 import '../catalog/trakt_catalog_source.dart';
 import '../settings_service.dart';
 import '../trackers/trakt/trakt_tracker.dart';
@@ -559,10 +560,7 @@ class UpcomingEpisodes {
   }
 
   /// Days from today to [d] (negative: past).
-  static int dayOffset(DateTime d) {
-    final today = DateTime.now();
-    return DateTime(d.year, d.month, d.day).difference(DateTime(today.year, today.month, today.day)).inDays;
-  }
+  static int dayOffset(DateTime d) => calendarDaysBetween(DateTime.now(), d);
 
   static String dayLabel(DateTime d) {
     final days = dayOffset(d);

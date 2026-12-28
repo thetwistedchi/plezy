@@ -1992,7 +1992,6 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     });
   }
 
-  /// Plays [video] right after the current one in the queue.
   /// Fork: plays [queue] from [startIndex] in the open player.
   void _replaceQueue(
     List<YouTubeVideo> queue,
@@ -2012,6 +2011,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _playIndex(startIndex.clamp(0, queue.length - 1), saveCurrent: false);
   }
 
+  /// Plays [video] now, right after the current one in the queue.
   void _playNow(YouTubeVideo video) {
     final existing = _queue.indexWhere((v) => v.id == video.id);
     if (existing == _index) return;

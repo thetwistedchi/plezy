@@ -393,6 +393,7 @@ class RetroStrings {
   );
   static String get scrobbleToken => _t('User token', 'User-Token');
   static String get scrobbleApiKey => 'API key';
+  static String apiKeyFor(String provider) => _t('$provider API key', 'API-Schlüssel für $provider');
   static String get scrobbleSecret => 'Shared secret';
   static String get scrobbleUser => _t('User name', 'Benutzername');
   static String get scrobblePassword => _t('Password', 'Passwort');

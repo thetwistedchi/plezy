@@ -226,9 +226,6 @@ class UpcomingMovies {
   /// last saved one, or empty).
   final Set<UpcomingMovieRelease> failed = {};
 
-  /// Notifies when [release]'s list changes (null while loading the first time).
-  ValueListenable<List<UpcomingMovie>?> listFor(UpcomingMovieRelease release) => _lists[release]!;
-
   /// Loads [release] from the cache, or Trakt when the cache is older than
   /// 12 hours (or [force]).
   Future<void> load(UpcomingMovieRelease release, {bool force = false}) =>
@@ -250,7 +247,7 @@ class UpcomingMovies {
     try {
       // Trakt takes at most 33 days per request.
       for (var offset = 0; offset < _windowDays; offset += 30) {
-        final start = today.add(Duration(days: offset));
+        final start = DateTime(today.year, today.month, today.day + offset);
         final date = '${start.year}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}';
         final res = await http
             .get(

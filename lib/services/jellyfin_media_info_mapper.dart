@@ -37,7 +37,11 @@ MediaSourceInfo jellyfinMediaSourceToMediaSourceInfo(
   final defaultAudioStreamIndex = flexibleInt(source['DefaultAudioStreamIndex']);
   final defaultSubtitleStreamIndex = flexibleInt(source['DefaultSubtitleStreamIndex']);
   final audioTracks = _withDefaultAudioSelection(parsedStreams.audioTracks, defaultAudioStreamIndex);
-  final subtitleTracks = _withDefaultSubtitleSelection(parsedStreams.subtitleTracks, defaultSubtitleStreamIndex);
+  final mediaSourceId = source['Id'] as String?;
+  final subtitleTracks = [
+    for (final track in _withDefaultSubtitleSelection(parsedStreams.subtitleTracks, defaultSubtitleStreamIndex))
+      track.withIdScope(mediaSourceId),
+  ];
 
   final mappedChapters = <MediaChapter>[];
   if (chapters is List) {
@@ -50,7 +54,6 @@ MediaSourceInfo jellyfinMediaSourceToMediaSourceInfo(
     MediaChapter.backfillEndOffsets(mappedChapters);
   }
 
-  final mediaSourceId = source['Id'] as String?;
   final trickplayByWidth = _parseTrickplayManifest(trickplay, mediaSourceId);
   // BIF tooltip aspect from the video stream's dimensions — the same source
   // `jellyfinDisplayCriteriaFromStream` reads. Only the Emby BIF path consumes

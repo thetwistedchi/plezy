@@ -243,12 +243,6 @@ class MusicListenTracker {
     await flush();
   }
 
-  /// Removes every listen of the log (statistics), keeps pending scrobbles.
-  Future<void> clearLog() async {
-    _log.clear();
-    await _rewriteLog();
-  }
-
   // ---------------------------------------------------------------------
   // Scrobbling
   // ---------------------------------------------------------------------

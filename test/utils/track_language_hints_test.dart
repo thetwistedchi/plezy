@@ -59,6 +59,11 @@ void main() {
       expect(languageFromFileName(r'C:\Media\Movie_eng_sdh.vtt'), 'en');
     });
 
+    test('names with a stray percent sign or another encoding are read, not refused', () {
+      expect(languageFromFileName(r'C:\Media\100% Wolf (2020).de.srt'), 'de');
+      expect(languageFromFileName('https://server/B%E4r%20(2020).de.srt'), 'de');
+    });
+
     test('server stream addresses say nothing', () {
       expect(languageFromFileName('https://plex:32400/library/streams/123.srt?X-Plex-Token=x'), isNull);
       expect(languageFromFileName('https://jf/Videos/a/b/Subtitles/3/Stream.srt'), isNull);

@@ -47,6 +47,10 @@ reach); a consistent look with the rest of the page; sensible defaults; only opt
 - **New settings**: add the pref to the backup list in `settings_service.dart` (the fork check flags a missing one).
   Show a setting only on the platforms where it does something (same guard as the feature, e.g.
   `YouTubeWebView.isSupported` for the in-app YouTube player, `Platform.isWindows` for WebView2 options).
+- **Days**: `calendarDaysBetween` (`lib/utils/calendar_days.dart`) for "how many days apart", and
+  `DateTime(y, m, d + n)` to step by days; `difference().inDays` and `Duration(days: n)` are off by one
+  across a clock change.
+- **Formatting**: every file is `dart format` clean (page width 120); keep it that way.
 - **Context**: no `BuildContext` use after an `await` without a `mounted` check.
 - **Extensions on State** (e.g. `media_detail/*.dart` parts): no `setState`; use the class's wrapper (`_setDetailState`).
 

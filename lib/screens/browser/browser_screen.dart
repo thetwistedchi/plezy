@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -1512,7 +1513,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
         _popupContext = context;
         final screen = MediaQuery.sizeOf(context);
         final t = tokens(context);
-        final left = (alignLeft ? anchor.left : anchor.right - width).clamp(8.0, screen.width - width - 8);
+        final left = (alignLeft ? anchor.left : anchor.right - width).clamp(
+          8.0,
+          math.max<double>(8.0, screen.width - width - 8),
+        );
         // Fork: little room below (a right click near the bottom): open
         // upwards instead.
         final up = screen.height - anchor.bottom < 320 && anchor.top > screen.height - anchor.bottom;
@@ -1727,7 +1731,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
         pageBuilder: (context, _, _) {
           _popupContext = context;
           final t = tokens(context);
-          final left = (anchor.right - width).clamp(8.0, screen.width - width - 8);
+          final left = (anchor.right - width).clamp(8.0, math.max<double>(8.0, screen.width - width - 8));
           return Stack(
             children: [
               Positioned(

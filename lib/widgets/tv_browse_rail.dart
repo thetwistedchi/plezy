@@ -173,9 +173,6 @@ class TvBrowseRailLayout {
   static double textGridLineHeightForScale(double scale) => 30 * scale;
   static double textGridLineGapForScale(double scale) => 4 * scale;
 
-  /// Fork: `raw` key of a person item's German voice actor (third line).
-  static const voiceKey = tvPersonVoiceKey;
-
   static double cardWidthFor({
     required double availableWidth,
     required int density,

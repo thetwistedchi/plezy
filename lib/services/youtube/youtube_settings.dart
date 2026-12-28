@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../utils/app_logger.dart';
+import '../retrowave/json_store.dart';
 import 'secure_token_store.dart';
 
 /// What happens when playback reaches a SponsorBlock segment.
@@ -194,6 +195,16 @@ class YouTubeSettings extends ChangeNotifier {
       _lastVideo = raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
     } catch (_) {
       _lastVideo = null;
+    }
+    try {
+      final raw = await JsonStore.read(_kPlaylistSessions);
+      _sessions = [
+        if (raw != null)
+          for (final e in jsonDecode(raw) as List)
+            if (e is Map<String, dynamic>) e,
+      ];
+    } catch (_) {
+      _sessions = const [];
     }
     _hiddenVideos = (prefs.getStringList(_kHiddenVideos) ?? const <String>[]).toSet();
     _mutedChannels = _readMap(prefs.getString(_kMutedChannels));
@@ -748,7 +759,10 @@ class YouTubeSettings extends ChangeNotifier {
 
   Future<void> setLastVideo(Map<String, dynamic> json) async {
     await load();
-    if (_lastVideo?['id'] == json['id']) return;
+    // The title counts too: a video opened from a link gets its real one
+    // later (and a known title isn't replaced by an empty one).
+    final title = json['title'];
+    if (_lastVideo?['id'] == json['id'] && (title == '' || _lastVideo?['title'] == title)) return;
     _lastVideo = json;
     await _prefs!.setString(_kLastVideo, jsonEncode(json));
     notifyListeners();
@@ -757,33 +771,19 @@ class YouTubeSettings extends ChangeNotifier {
   /// Fork: the playlists played last (newest first, up to 5), each with its
   /// id, title and videos (as `YouTubeVideo.toJson`), so resuming one of its
   /// videos later continues in the playlist.
-  List<Map<String, dynamic>> get playlistSessions {
-    final raw = _prefs?.getString(_kPlaylistSessions);
-    if (raw == null) return const [];
-    // Read on every Resume card build: decoded once per change.
-    if (identical(raw, _sessionsRaw) || raw == _sessionsRaw) return _sessions;
-    _sessionsRaw = raw;
-    try {
-      _sessions = [
-        for (final e in jsonDecode(raw) as List)
-          if (e is Map<String, dynamic>) e,
-      ];
-    } catch (_) {
-      _sessions = const [];
-    }
-    return _sessions;
-  }
+  List<Map<String, dynamic>> get playlistSessions => _sessions;
 
-  String? _sessionsRaw;
+  // In a file of its own (JsonStore): up to 5 × 500 videos are too much for
+  // the preferences, which are written whole with every change.
   List<Map<String, dynamic>> _sessions = const [];
 
   Future<void> savePlaylistSession(String id, String title, List<Map<String, dynamic>> videos) async {
     await load();
-    final sessions = [
+    _sessions = [
       {'id': id, 'title': title, 'videos': videos.length > 500 ? videos.sublist(0, 500) : videos},
-      ...playlistSessions.where((s) => s['id'] != id).take(4),
+      ..._sessions.where((s) => s['id'] != id).take(4),
     ];
-    await _prefs!.setString(_kPlaylistSessions, jsonEncode(sessions));
+    await JsonStore.write(_kPlaylistSessions, jsonEncode(_sessions));
   }
 
   /// Videos whose Resume card was dismissed (kept small).
@@ -804,14 +804,6 @@ class YouTubeSettings extends ChangeNotifier {
     final ids = <String>{...dismissedResumes, ...recentProgressIds.take(100), ?_lastVideo?['id']?.toString()};
     final list = ids.toList();
     await _prefs!.setStringList(_kResumeDismissed, list.length > 150 ? list.sublist(list.length - 150) : list);
-    notifyListeners();
-  }
-
-  /// Hides the Resume card until another video is opened.
-  Future<void> clearLastVideo() async {
-    await load();
-    _lastVideo = null;
-    await _prefs!.remove(_kLastVideo);
     notifyListeners();
   }
 

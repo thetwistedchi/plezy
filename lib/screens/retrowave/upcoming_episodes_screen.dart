@@ -192,7 +192,8 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
     }
     final first = day(items.first.airs.toLocal());
     final last = day(items.last.airs.toLocal());
-    var weekStart = first.subtract(Duration(days: first.weekday - 1));
+    // By date, not by adding 24 hours: weeks with a clock change stay aligned.
+    var weekStart = DateTime(first.year, first.month, first.day - (first.weekday - 1));
     final today = day(DateTime.now());
     final weeks = <Widget>[];
     while (!weekStart.isAfter(last)) {
@@ -262,7 +263,7 @@ class UpcomingEpisodesScreenState extends State<UpcomingEpisodesScreen> {
           ),
         ),
       );
-      weekStart = weekStart.add(const Duration(days: 7));
+      weekStart = DateTime(start.year, start.month, start.day + 7);
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(21, 8, 21, 0),

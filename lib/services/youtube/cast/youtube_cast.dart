@@ -187,8 +187,6 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
     return custom.isNotEmpty ? custom : _defaultName;
   }
 
-  String get defaultName => _defaultName;
-
   /// Starts the screen at app start when it is switched on.
   Future<void> init() async {
     if (!isSupported || _initialized) return;
@@ -281,6 +279,7 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
         friendlyName: screenName,
         onLaunch: _onDialLaunch,
         isRunning: () => _session?.state.value == LoungeState.online,
+        onChanged: notifyListeners,
       );
       _dial = dial;
       await dial.start();

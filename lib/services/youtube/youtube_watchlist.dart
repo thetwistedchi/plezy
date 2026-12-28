@@ -15,9 +15,6 @@ class YouTubeWatchlist extends ChangeNotifier {
 
   static const _kKey = 'youtube_watchlist';
 
-  /// youtube.com's ad-hoc playlist link takes at most 50 IDs.
-  static const int maxBrowserQueue = 50;
-
   SharedPreferences? _prefs;
   List<YouTubeVideo> _items = [];
 
@@ -124,12 +121,5 @@ class YouTubeWatchlist extends ChangeNotifier {
     final item = _items.removeAt(oldIndex);
     _items.insert(newIndex, item);
     await _save();
-  }
-
-  /// A youtube.com link that plays the first [maxBrowserQueue] entries in a row.
-  Uri? browserQueueUrl() {
-    if (_items.isEmpty) return null;
-    final ids = _items.take(maxBrowserQueue).map((v) => v.id).join(',');
-    return Uri.https('www.youtube.com', '/watch_videos', {'video_ids': ids});
   }
 }

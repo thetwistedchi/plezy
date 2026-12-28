@@ -197,6 +197,10 @@ class MediaSubtitleTrack with _TrackLabelMixin {
   final bool external;
   final bool usesExternalDelivery;
 
+  /// Fork: the file [id] belongs to where ids repeat in every file (Jellyfin
+  /// counts a file's streams); null where an id is unique on its server.
+  final String? idScope;
+
   MediaSubtitleTrack({
     required this.id,
     this.index,
@@ -210,6 +214,7 @@ class MediaSubtitleTrack with _TrackLabelMixin {
     this.key,
     this.external = false,
     this.usesExternalDelivery = false,
+    this.idScope,
   });
 
   /// Fork: set by the subtitle language detection, which keeps the guesses
@@ -247,6 +252,9 @@ class MediaSubtitleTrack with _TrackLabelMixin {
   /// Rebuild with a different server-selected flag.
   MediaSubtitleTrack withSelected(bool selected) => _rebuild(selected: selected);
 
+  /// Fork: rebuild with [idScope] set.
+  MediaSubtitleTrack withIdScope(String? idScope) => _rebuild(idScope: idScope);
+
   /// Rebuild without the sidecar identity fields ([key] and
   /// [usesExternalDelivery]).
   ///
@@ -256,7 +264,7 @@ class MediaSubtitleTrack with _TrackLabelMixin {
   MediaSubtitleTrack withoutSidecarIdentity() =>
       key == null && !usesExternalDelivery ? this : _rebuild(dropSidecarIdentity: true);
 
-  MediaSubtitleTrack _rebuild({bool? selected, bool dropSidecarIdentity = false}) {
+  MediaSubtitleTrack _rebuild({bool? selected, bool dropSidecarIdentity = false, String? idScope}) {
     return MediaSubtitleTrack(
       id: id,
       index: index,
@@ -270,6 +278,7 @@ class MediaSubtitleTrack with _TrackLabelMixin {
       key: dropSidecarIdentity ? null : key,
       external: external,
       usesExternalDelivery: dropSidecarIdentity ? false : usesExternalDelivery,
+      idScope: idScope ?? this.idScope,
     );
   }
 }

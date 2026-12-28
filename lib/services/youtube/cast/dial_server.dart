@@ -12,7 +12,13 @@ import '../../../utils/app_logger.dart';
 /// 239.255.255.250:1900) with a small web server that describes the screen
 /// and takes the phone's "launch YouTube" with its pairing code.
 class DialServer {
-  DialServer({required this.uuid, required this.friendlyName, required this.onLaunch, required this.isRunning});
+  DialServer({
+    required this.uuid,
+    required this.friendlyName,
+    required this.onLaunch,
+    required this.isRunning,
+    required this.onChanged,
+  });
 
   /// This device's DIAL id (stable, so phones recognize it again).
   final String uuid;
@@ -23,6 +29,9 @@ class DialServer {
 
   /// Whether the cast screen is ready (the app is "running" to DIAL).
   final bool Function() isRunning;
+
+  /// [isListening] may have changed.
+  final void Function() onChanged;
 
   static const _group = '239.255.255.250';
   static const _ssdpPort = 1900;
@@ -46,39 +55,48 @@ class DialServer {
   final List<DateTime> _launches = [];
 
   bool get isListening => _udp != null && _http != null;
-  int? get httpPort => _http?.port;
+
+  /// Between [start] and [stop].
+  bool _wanted = false;
+
+  /// Discovery couldn't start (no network yet after waking up): once more
+  /// in a minute, then less and less often.
+  Timer? _retry;
+  int _failures = 0;
 
   Future<void> start() async {
+    _wanted = true;
+    _retry?.cancel();
     if (_http != null) return;
     try {
-      _http = await _bindHttp();
-      _http!.listen(
+      final http = _http = await _bindHttp();
+      http.listen(
         (r) => unawaited(_handle(r)),
         onError: (Object e) => appLogger.d('YouTube cast: web server error', error: e),
       );
-    } catch (e) {
-      appLogger.w('YouTube cast: network discovery off (no web server)', error: e);
-      return;
-    }
-    await _setMulticastLock(true);
-    try {
-      final udp = await RawDatagramSocket.bind(
+      await _setMulticastLock(true);
+      final udp = _udp = await RawDatagramSocket.bind(
         InternetAddress.anyIPv4,
         _ssdpPort,
         reuseAddress: true,
         // Not on Windows (no SO_REUSEPORT there; reuseAddress shares it).
         reusePort: !Platform.isWindows,
       );
-      _udp = udp;
       await _refreshAddresses(force: true);
       if (await _join(udp) == 0) udp.joinMulticast(InternetAddress(_group));
-      udp.listen((event) {
-        if (event != RawSocketEvent.read) return;
-        Datagram? d;
-        while ((d = udp.receive()) != null) {
-          _onDatagram(d!);
-        }
-      });
+      udp.listen(
+        (event) {
+          if (event != RawSocketEvent.read) return;
+          Datagram? d;
+          while ((d = udp.receive()) != null) {
+            _onDatagram(d!);
+          }
+        },
+        // Windows reports a phone that went away as an error on this socket.
+        onError: (Object e) => appLogger.d('YouTube cast: SSDP socket error', error: e),
+      );
+      // Stopped meanwhile.
+      if (!_wanted) return await _close();
       _announce(alive: true);
       // Announced again well within the 30-minute lifetime; networks that
       // came up meanwhile (Wi-Fi back) are joined too.
@@ -89,15 +107,24 @@ class DialServer {
         await _refreshAddresses(force: true);
         _announce(alive: true);
       });
-      appLogger.i('YouTube cast: discoverable on the network (port ${_http!.port})');
+      _failures = 0;
+      appLogger.i('YouTube cast: discoverable on the network (port ${http.port})');
     } catch (e) {
-      appLogger.w('YouTube cast: network discovery off (SSDP not available)', error: e);
-      _udp?.close();
-      _udp = null;
+      appLogger.w('YouTube cast: network discovery not available', error: e);
+      await _close();
+      if (_wanted) _retry = Timer(Duration(minutes: 1 << min(_failures++, 5)), () => unawaited(start()));
     }
+    onChanged();
   }
 
-  Future<void> stop() async {
+  Future<void> stop() {
+    _wanted = false;
+    _failures = 0;
+    _retry?.cancel();
+    return _close();
+  }
+
+  Future<void> _close() async {
     _announceTimer?.cancel();
     _announceTimer = null;
     if (_udp != null) {

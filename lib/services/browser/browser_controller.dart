@@ -274,9 +274,6 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
   /// Whether private tabs can open (Android needs a recent System WebView).
   bool get privateTabsSupported => _native.privateTabs;
 
-  /// Whether downloads can pause (not on Android).
-  bool get canPauseDownloads => _native.pauseDownloads;
-
   /// Opens a finished download: Android hands it to the app for its type.
   Future<bool> openDownload(BrowserDownload d) => _native.openDownload(d.path);
 

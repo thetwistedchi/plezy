@@ -114,9 +114,14 @@ class SubtitleLanguageDetectionService {
 
   // ── Keys ─────────────────────────────────────────────────────────────
 
-  /// A server stream: its id is unique on its server, and a downloaded copy
-  /// keeps it; the codec guards against the rare clash between two servers.
-  static String _sourceKey(MediaSubtitleTrack track) => 'src|${track.id}|${(track.codec ?? '').toLowerCase()}';
+  /// A server stream: its id (on Jellyfin with its file, see
+  /// [MediaSubtitleTrack.idScope]) is unique on its server, and a downloaded
+  /// copy keeps it; the codec guards against the rare clash between two
+  /// servers.
+  static String _sourceKey(MediaSubtitleTrack track) {
+    final scope = track.idScope;
+    return 'src|${scope == null ? '' : '$scope:'}${track.id}|${(track.codec ?? '').toLowerCase()}';
+  }
 
   /// A file without a server stream behind it: its address without the query
   /// (tokens change, the file doesn't).

@@ -145,7 +145,12 @@ final _wordSplit = RegExp(r"[^\p{L}']+", unicode: true);
 String? languageFromFileName(String? uriOrPath) {
   if (uriOrPath == null || uriOrPath.isEmpty) return null;
   final path = Uri.tryParse(uriOrPath)?.path ?? uriOrPath;
-  final name = Uri.decodeComponent(path.split(RegExp(r'[/\\]')).last);
+  var name = path.split(RegExp(r'[/\\]')).last;
+  try {
+    name = Uri.decodeComponent(name);
+  } catch (_) {
+    // A stray "%" or an address that isn't UTF-8: the name as it is.
+  }
   final parts = name.split(RegExp(r'[._\- ]+')).where((p) => p.isNotEmpty).toList();
   if (parts.length < 3) return null; // base, language, extension at least
   // From the end, skipping the extension and flags like "forced".

@@ -291,7 +291,7 @@ class VideoFilterManager {
     _letterboxContent = null;
     if (_letterboxCrop.isEmpty) return;
     _letterboxCrop = '';
-    updateVideoFilter();
+    unawaited(updateVideoFilter());
   }
 
   void _maybeDetectLetterbox(Duration position) {
@@ -326,28 +326,22 @@ class VideoFilterManager {
     }
   }
 
-  /// The memory key of the open file, or null.
-  Future<String?> _letterboxKey() async {
-    final width = int.tryParse(await player.getProperty('width') ?? '');
-    final height = int.tryParse(await player.getProperty('height') ?? '');
-    if (width == null || height == null || width <= 0 || height <= 0) return null;
-    return LetterboxMemory.keyFor(await player.getProperty('path'), width, height);
-  }
-
   Future<void> _recallLetterbox() async {
     final file = _letterboxFile;
     try {
-      final key = await _letterboxKey();
+      final width = int.tryParse(await player.getProperty('width') ?? '');
+      final height = int.tryParse(await player.getProperty('height') ?? '');
       // Size not known yet: try again on the next position update.
-      if (key == null || file != _letterboxFile) return;
+      if (width == null || height == null || width <= 0 || height <= 0 || file != _letterboxFile) return;
       _letterboxRecalled = true;
-      final crop = await LetterboxMemory.lookup(key);
+      final key = LetterboxMemory.keyFor(await player.getProperty('path'), width, height);
+      final crop = key == null ? null : await LetterboxMemory.lookup(key);
       if (crop == null || file != _letterboxFile) return;
       appLogger.d('Letterbox: remembered ${crop.isEmpty ? 'no bars' : crop}');
       _letterboxChecked = true;
       _letterboxRechecked = true;
-      _cropSourceWidth = int.tryParse(await player.getProperty('width') ?? '');
-      _cropSourceHeight = int.tryParse(await player.getProperty('height') ?? '');
+      _cropSourceWidth = width;
+      _cropSourceHeight = height;
       if (crop != _letterboxCrop) {
         _letterboxCrop = crop;
         unawaited(updateVideoFilter());

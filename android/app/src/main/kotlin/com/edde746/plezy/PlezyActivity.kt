@@ -980,8 +980,13 @@ class PlezyActivity : FlutterActivity() {
           CecHoldFilter.enabled = call.argument<Boolean>("enabled") ?: false
           result.success(null)
         }
-        // Fork: what the app costs right now (YouTube playback log).
-        "resources" -> result.success(ResourceProbe.sample(this))
+        // Fork: what the app costs right now (YouTube playback log). Off the
+        // main thread: it reads a file per thread of the app, and a video
+        // is playing.
+        "resources" -> Thread({
+          val line = runCatching { ResourceProbe.sample(applicationContext) }.getOrNull()
+          runOnUiThread { result.success(line) }
+        }, "plezy-resources").start()
         // Fork: YouTube cast screen: phones find it on Wi-Fi (multicast),
         // and their remote's d-pad and Back act like the TV remote.
         "castMulticast" -> {

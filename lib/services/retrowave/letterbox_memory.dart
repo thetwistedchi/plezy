@@ -27,14 +27,16 @@ abstract final class LetterboxMemory {
     return _crops = crops;
   }
 
-  /// The address part that identifies the file, or null for a local or
-  /// unknown path.
+  /// What identifies the file: its address without the query (which holds the
+  /// sign-in), or a local path. Null for an unknown path and for a stream the
+  /// Plex server converts: its address is the same for every title.
   static String? keyFor(String? path, int width, int height) {
     if (path == null || path.isEmpty) return null;
     final uri = Uri.tryParse(path);
     if (uri == null || !(uri.isScheme('http') || uri.isScheme('https'))) {
       return '$path|${width}x$height';
     }
+    if (uri.path.contains('/transcode/')) return null;
     return '${uri.host}${uri.path}|${width}x$height';
   }
 

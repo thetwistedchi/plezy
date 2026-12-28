@@ -81,6 +81,10 @@ void main() {
       // selection: this source carries no DefaultSubtitleStreamIndex, so
       // nothing may claim the server picked it.
       final sub = info.subtitleTracks.single;
+      // Stream numbers repeat in every file: the track also names its file.
+      expect(sub.idScope, 'src-1');
+      expect(sub.withSelected(true).idScope, 'src-1');
+      expect(sub.withoutSidecarIdentity().idScope, 'src-1');
       expect(sub.id, 3);
       expect(sub.codec, 'srt');
       expect(sub.languageCode, 'eng');
