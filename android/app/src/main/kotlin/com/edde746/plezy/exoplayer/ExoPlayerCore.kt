@@ -256,6 +256,12 @@ class ExoPlayerCore(private val activity: Activity) :
   private var userAudioNormalization: Boolean = false
   private var nightModeEnabled: Boolean = false
 
+  // Fork: 0 is off. Like the downmix a processor in the sink's PCM path.
+  private var dialogueBoostDb: Float = 0f
+
+  /** Whether an audio processor holds the output on decoded PCM. */
+  private val processorNeedsPcm: Boolean get() = audioDownmixEnabled || dialogueBoostDb > 0f
+
   // Stereo downmix: runs as a ChannelMixingAudioProcessor inside the sink's
   // decoded-PCM pipeline, so encoded audio is force-decoded while enabled.
   private var audioDownmixEnabled: Boolean = false
@@ -700,6 +706,7 @@ class ExoPlayerCore(private val activity: Activity) :
         videoDiagnosticsLogger = { level, prefix, message -> emitLog(level, prefix, message) }
         shouldBlockDirectAudioOutput = { format -> this@ExoPlayerCore.shouldBlockDirectAudioOutput(format, "sink support") }
         onAudioCapabilitiesChanged = { updateAudioDecoderPolicy("audio capabilities changed") }
+        dialogueBoostProcessor.gainDb = dialogueBoostDb
         setEnableDecoderFallback(true)
         setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
@@ -2295,7 +2302,8 @@ class ExoPlayerCore(private val activity: Activity) :
     // Stereo downmix runs in the sink's PCM pipeline; bitstream output would
     // bypass it, so encoded audio is force-decoded while downmix is on
     // (overrides the passthrough preference — Android TV defaults it on).
-    if (audioDownmixEnabled && isEncodedAudioMimeType(mimeType)) return true
+    // Fork: the dialogue boost needs the same.
+    if (processorNeedsPcm && isEncodedAudioMimeType(mimeType)) return true
     if (shouldBlockDirectOutputForPassthrough(mimeType, audioPassthroughEnabled)) return true
     if (directAudioOutputBlockedAfterFailure.contains(mimeType)) {
       if (loggedDirectAudioRecoveryBlocks.add("$mimeType|$reason")) {
@@ -3596,9 +3604,9 @@ class ExoPlayerCore(private val activity: Activity) :
     val tunnelingWillFlip = calculateTunnelingEnabled() != currentTunneledPlayback
     val outputEncoding = lastAudioTrackConfig?.encoding
     val selectedMime = selectedAudioFormat()?.sampleMimeType
-    // While downmix holds the output on decoded PCM the verdict cannot flip.
+    // While downmix or the dialogue boost holds the output on decoded PCM the verdict cannot flip.
     val needsBounce = !tunnelingWillFlip &&
-      !audioDownmixEnabled &&
+      !processorNeedsPcm &&
       outputEncoding != null &&
       selectedMime != null &&
       isEncodedAudioMimeType(selectedMime) &&
@@ -3619,8 +3627,8 @@ class ExoPlayerCore(private val activity: Activity) :
     if (exoPlayer == null) return
     val outputEncoding = lastAudioTrackConfig?.encoding
     val selectedMime = selectedAudioFormat()?.sampleMimeType
-    // While downmix holds the output on decoded PCM the verdict cannot flip.
-    val needsBounce = !audioDownmixEnabled &&
+    // While downmix or the dialogue boost holds the output on decoded PCM the verdict cannot flip.
+    val needsBounce = !processorNeedsPcm &&
       outputEncoding != null &&
       selectedMime != null &&
       isPassthroughAudioMimeType(selectedMime) &&
@@ -3655,6 +3663,22 @@ class ExoPlayerCore(private val activity: Activity) :
     // bounce the renderer to re-evaluate. Coefficient-only changes are picked
     // up live by queueInput without a bounce.
     startAudioRendererBounce("audio-downmix")
+  }
+
+  /**
+   * Fork: raises voices by [gainDb], 0 turns it off. Like the downmix the
+   * processor's active state and the direct-output verdict are latched when the
+   * sink is configured, so on and off bounce the renderer; a changed level is
+   * picked up live.
+   */
+  fun setDialogueBoost(gainDb: Float) {
+    if (dialogueBoostDb == gainDb) return
+    val toggled = (dialogueBoostDb > 0f) != (gainDb > 0f)
+    dialogueBoostDb = gainDb
+    renderersFactory?.dialogueBoostProcessor?.gainDb = gainDb
+    emitLog("info", "dialogue-boost", if (gainDb > 0f) "Dialogue boost ${gainDb}dB" else "Dialogue boost disabled")
+    if (exoPlayer == null || !toggled || lastAudioTrackConfig == null) return
+    startAudioRendererBounce("dialogue-boost")
   }
 
   private fun applyDownmixMatrices() {

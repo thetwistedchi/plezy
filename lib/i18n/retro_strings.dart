@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'strings.g.dart';
+import '../models/dialogue_boost.dart';
 import '../services/retrowave/audio/audio_settings.dart';
 
 /// Texts for the fork's 0.8 additions, English and German. Kept out of the
@@ -472,6 +473,21 @@ class RetroStrings {
     'Quieter loud scenes and clearer dialogue at low volume',
     'Leisere laute Szenen und verständlichere Dialoge bei geringer Lautstärke',
   );
+  static String get dialogueBoost => _t('Dialogue boost', 'Dialogverstärkung');
+  static String get dialogueBoostDescription => _t(
+    'Makes voices louder than music and effects. Works best with 5.1 and 7.1 sound.',
+    'Macht Stimmen lauter als Musik und Effekte. Wirkt am besten bei 5.1- und 7.1-Ton.',
+  );
+  static String dialogueBoostLevel(DialogueBoost level) => switch (level) {
+    DialogueBoost.off => _t('Off', 'Aus'),
+    DialogueBoost.low => _t('Low', 'Niedrig'),
+    DialogueBoost.medium => _t('Medium', 'Mittel'),
+    DialogueBoost.high => _t('High', 'Hoch'),
+  };
+  static String get passthroughOffMeanwhile =>
+      _t('Audio passthrough is off while this is on.', 'Audio-Passthrough ist dabei ausgeschaltet.');
+  static String passthroughOffDueTo(String setting) =>
+      _t('Off while “$setting” is on', 'Aus, solange „$setting“ eingeschaltet ist');
   static String get importBookmarks => _t('Import bookmarks', 'Lesezeichen importieren');
   static String get importBookmarksDescription => _t(
     'From an HTML export of Chrome, Firefox, Edge, Brave or Safari',

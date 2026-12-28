@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 
 import '../../../models/audio_channel_limit.dart';
+import '../../../models/dialogue_boost.dart';
 import '../../../services/device_performance.dart';
 import '../../../services/settings_service.dart';
 import '../../models.dart';
@@ -143,6 +144,9 @@ class PlayerAndroid extends PlayerBase {
       // the already-queued mpv fallback properties start in the same state.
       await invoke('setAudioNormalization', {'enabled': _audioNormalizationEnabled});
       if (_nightModeEnabled) await invoke('setNightMode', {'enabled': true});
+      if (_dialogueBoostLevel != DialogueBoost.off) {
+        await invoke('setDialogueBoost', {'gainDb': _dialogueBoostLevel.gainDb});
+      }
       await invoke('setAudioDownmix', {
         'enabled': _downmixEnabled,
         'centerBoostDb': _downmixCenterBoostDb,
@@ -373,6 +377,21 @@ class PlayerAndroid extends PlayerBase {
       () => _nightModeEnabled == enabled,
     );
     await super.setNightMode(enabled);
+  }
+
+  DialogueBoost _dialogueBoostLevel = DialogueBoost.off;
+
+  /// Fork: ExoPlayer raises voices in its own audio processor; the mpv filter
+  /// goes along for a fallback to mpv.
+  @override
+  Future<void> setDialogueBoost(DialogueBoost level) async {
+    if (disposed) return;
+    _dialogueBoostLevel = level;
+    await _applyWhenInitialized(
+      () => invoke('setDialogueBoost', {'gainDb': level.gainDb}),
+      () => _dialogueBoostLevel == level,
+    );
+    await super.setDialogueBoost(level);
   }
 
   @override

@@ -66,6 +66,9 @@ class PlezyRenderersFactory(context: Context) : DefaultRenderersFactory(context)
     for (matrix in identityChannelMixingMatrices) putChannelMixingMatrix(matrix)
   }
 
+  /** Fork: raises voices; off until [DialogueBoostProcessor.gainDb] is set. */
+  val dialogueBoostProcessor = DialogueBoostProcessor()
+
   fun identityChannelMixingMatrix(channelCount: Int): ChannelMixingMatrix = identityChannelMixingMatrices[channelCount - 1]
 
   /** Returns whether direct encoded output should be hidden so decoded PCM output can be selected. */
@@ -191,7 +194,8 @@ class PlezyRenderersFactory(context: Context) : DefaultRenderersFactory(context)
       .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
       // Wraps in DefaultAudioProcessorChain, keeping stock silence-skip +
       // Sonic; the downmix runs first and only in the decoded-PCM path.
-      .setAudioProcessors(arrayOf(channelMixProcessor))
+      // Fork: before it the dialogue boost, which needs the center channel.
+      .setAudioProcessors(arrayOf(dialogueBoostProcessor, channelMixProcessor))
       .setAudioOutputProvider(RawPositionOutputProvider(realProvider, rawPositionUs, audioDiagnosticsLogger))
       .build()
 

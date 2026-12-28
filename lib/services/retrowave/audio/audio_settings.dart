@@ -17,7 +17,9 @@ enum AudioMode {
 /// Volume levelling for music.
 enum AudioLevelling { off, track, album, automatic }
 
-/// Equalizer presets, as chains of ffmpeg `equalizer` bands (mpv `af`).
+/// Equalizer presets, as chains of ffmpeg `equalizer` bands (mpv `af`). Only
+/// that filter: the Android and Apple builds of mpv have few others, and mpv
+/// refuses the whole chain over one it lacks.
 enum AudioEqPreset {
   flat,
   bass,
@@ -33,7 +35,7 @@ enum AudioEqPreset {
     treble => 'equalizer=f=6000:t=q:w=1:g=3,equalizer=f=12000:t=q:w=1:g=5',
     loudness => 'equalizer=f=60:t=q:w=1:g=5,equalizer=f=1000:t=q:w=1:g=-2,equalizer=f=10000:t=q:w=1:g=4',
     speech =>
-      'highpass=f=90,equalizer=f=250:t=q:w=1:g=-3,equalizer=f=3000:t=q:w=1.2:g=4,equalizer=f=9000:t=q:w=1:g=-2',
+      'equalizer=f=30:t=q:w=1:g=-20,equalizer=f=250:t=q:w=1:g=-3,equalizer=f=3000:t=q:w=1.2:g=4,equalizer=f=9000:t=q:w=1:g=-2',
     vocal => 'equalizer=f=200:t=q:w=1:g=-2,equalizer=f=2000:t=q:w=1:g=3,equalizer=f=4500:t=q:w=1:g=2',
   };
 }

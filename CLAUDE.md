@@ -35,6 +35,10 @@ reach); a consistent look with the rest of the page; sensible defaults; only opt
 - **Imports**: don't import a file that another import already re-exports (`unnecessary_import`); remove
   imports a change made unused.
 - **Classes**: a `const` constructor can't have `late` fields; keep `@override` on overrides only.
+- **mpv audio filters** (`af`): mpv refuses the whole chain over one filter the platform's build lacks. Windows has all;
+  Android has `acompressor`, `aeval`, `alimiter`, `aresample`, `equalizer`, `loudnorm`; the macOS build has `equalizer`
+  and `pan` but no compressor or limiter. Android is pinned to a newer mpv-build than the others for this
+  (`mpv-build.lock.json`, android only).
 - **Enums**: a new value (e.g. `NavigationTabId`) needs every exhaustive `switch` updated
   (`main_screen.dart` `_buildScreenSlot`, `side_navigation_rail.dart` focus key switch).
 - **if-case in collections**: `if (a && x case final y)` matches the whole `a && x` (a bool); compute

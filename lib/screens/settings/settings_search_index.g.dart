@@ -115,6 +115,7 @@ final List<SettingsSearchEntry> _generatedEntries = [
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.deinterlaceFilm, () => t.settings.deinterlaceFilmDescription),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.audioPassthrough, null),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.audioChannelLimit, null),
+  SettingsSearchEntry(SettingsSearchScreen.playback, () => RetroStrings.dialogueBoost, null),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.downmixCenterBoost, null),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.audioDownmixNormalize, () => t.settings.audioDownmixNormalizeDescription),
   SettingsSearchEntry(SettingsSearchScreen.playback, () => t.settings.maxVolume, null),

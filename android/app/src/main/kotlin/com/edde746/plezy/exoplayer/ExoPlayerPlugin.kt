@@ -269,6 +269,7 @@ class ExoPlayerPlugin :
       "setDvConversionMode" -> handleSetDvConversionMode(call, result)
       "setAudioNormalization" -> handleSetAudioNormalization(call, result)
       "setNightMode" -> handleSetNightMode(call, result)
+      "setDialogueBoost" -> handleSetDialogueBoost(call, result)
       "setAudioPassthrough" -> handleSetAudioPassthrough(call, result)
       "setAudioDownmix" -> handleSetAudioDownmix(call, result)
       "observeProperty" -> handleObserveProperty(call, result)
@@ -1182,6 +1183,23 @@ class ExoPlayerPlugin :
     } ?: result.error("NO_ACTIVITY", "Activity not available", null)
   }
 
+  // Fork: the dialogue boost (mpv fallback gets it through the 'af' chain).
+  private fun handleSetDialogueBoost(call: MethodCall, result: MethodChannel.Result) {
+    val gainDb = call.argument<Number>("gainDb")
+    if (gainDb == null) {
+      result.error("INVALID_ARGS", "Missing 'gainDb'", null)
+      return
+    }
+    if (usingMpvFallback) {
+      result.success(true)
+      return
+    }
+    activity?.runOnUiThread {
+      playerCore?.setDialogueBoost(gainDb.toFloat())
+      result.success(true)
+    } ?: result.error("NO_ACTIVITY", "Activity not available", null)
+  }
+
   private fun handleSetAudioNormalization(call: MethodCall, result: MethodChannel.Result) {
     val enabled = call.argument<Boolean>("enabled")
     if (enabled == null) {
@@ -1228,7 +1246,7 @@ class ExoPlayerPlugin :
     audioPassthroughRequested = enabled
     val currentActivity = activity
     if (usingMpvFallback) {
-      val audioSpdif = if (enabled && currentActivity != null) supportedMpvSpdifCodecs(currentActivity) else ""
+      val audioSpdif = fallbackSpdifCodecs(pendingMpvProperties["af"])
       handleFallbackMpvProperty("audio-spdif", audioSpdif, result, true)
       return
     }
@@ -1248,7 +1266,12 @@ class ExoPlayerPlugin :
     }
 
     if (usingMpvFallback) {
+      // Fork: filters can't process a bitstream, so passthrough is left before
+      // the first one and comes back after the last.
+      val spdif = if (name == "af") fallbackSpdifCodecs(value) else null
+      if (spdif == "") setFallbackSpdif(spdif)
       handleFallbackMpvProperty(name, value, result)
+      if (!spdif.isNullOrEmpty()) setFallbackSpdif(spdif)
       return
     }
 
@@ -1265,6 +1288,18 @@ class ExoPlayerPlugin :
     // Before fallback this is queue acceptance, not a completed MPV write.
     pendingMpvProperties[name] = value
     result.success(null)
+  }
+
+  /** Fork: what the mpv fallback may pass through while [filters] is its `af` chain. */
+  private fun fallbackSpdifCodecs(filters: String?): String = activity
+    ?.takeIf { audioPassthroughRequested && filters.isNullOrEmpty() }
+    ?.let(::supportedMpvSpdifCodecs)
+    .orEmpty()
+
+  private fun setFallbackSpdif(codecs: String) {
+    if (pendingMpvProperties["audio-spdif"].orEmpty() == codecs) return
+    pendingMpvProperties["audio-spdif"] = codecs
+    mpvCore?.takeIf { it.isInitialized }?.setProperty("audio-spdif", codecs)
   }
 
   private fun handleGetStats(result: MethodChannel.Result) {
@@ -1385,10 +1420,7 @@ class ExoPlayerPlugin :
     // Derived last so it wins over any replayed value, and resolved here rather than
     // when the setting was applied: the HDMI/AVR route can change between ExoPlayer
     // startup and the moment mpv takes over (#1703).
-    val audioSpdif = activity
-      ?.takeIf { audioPassthroughRequested }
-      ?.let(::supportedMpvSpdifCodecs)
-      .orEmpty()
+    val audioSpdif = fallbackSpdifCodecs(pendingMpvProperties["af"])
     pendingMpvProperties["audio-spdif"] = audioSpdif
     core.setProperty("audio-spdif", audioSpdif)
 

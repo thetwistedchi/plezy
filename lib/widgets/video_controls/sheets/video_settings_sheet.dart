@@ -11,6 +11,7 @@ import 'package:path/path.dart' as path;
 
 import 'package:provider/provider.dart';
 
+import '../../../models/dialogue_boost.dart';
 import '../../../models/shader_preset.dart';
 import '../../../media/ids.dart';
 import '../../../media/media_file_info.dart';
@@ -65,6 +66,7 @@ enum _SettingsView {
   dvConversion,
   hdrToneMapping,
   audioChannelLimit,
+  dialogueBoost,
 }
 
 class _SettingsMenuItem extends StatelessWidget {
@@ -444,6 +446,7 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
   StreamSubscription<void>? _hdrOutputChanged;
   late HdrToneMapping _hdrToneMapping;
   late AudioChannelLimit _audioChannelLimit;
+  late DialogueBoost _dialogueBoost;
 
   TrackControlsState get _state => widget.trackControlsState;
 
@@ -474,6 +477,7 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
     _zoomScale = VideoFilterManager.normalizeZoomScale(_state.videoZoomScale);
     _hdrToneMapping = SettingsService.instance.read(SettingsService.hdrToneMapping);
     _audioChannelLimit = SettingsService.instance.read(SettingsService.audioChannelLimit);
+    _dialogueBoost = SettingsService.instance.read(SettingsService.dialogueBoost);
     _loadDebugDvConversionMode();
     if (_probesHdrSupport) {
       _hdrSupportLifecycle = AppLifecycleListener(onResume: _refreshLinuxHdrSupport, onShow: _refreshLinuxHdrSupport);
@@ -618,6 +622,29 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
     }());
   }
 
+  // Fork: the list stays open, so the levels can be compared while the video
+  // plays; the tick moves at once and goes back if the player refuses.
+  void _setDialogueBoost(DialogueBoost level) {
+    final targetPlayer = widget.player;
+    if (targetPlayer is! PlayerBase || level == _dialogueBoost) return;
+    final previous = _dialogueBoost;
+    final key = SettingsService.dialogueBoost.key;
+    final writeToken = _prefWrites.begin(key);
+    setState(() => _dialogueBoost = level);
+    unawaited(() async {
+      try {
+        await _prefWrites.commitIfLatest(
+          key,
+          writeToken,
+          () => _applyThenPersist(SettingsService.dialogueBoost, level, targetPlayer.setDialogueBoost),
+        );
+      } catch (error, stackTrace) {
+        appLogger.w('Failed to set the dialogue boost', error: error, stackTrace: stackTrace);
+        if (mounted && _dialogueBoost == level) setState(() => _dialogueBoost = previous);
+      }
+    }());
+  }
+
   // Remembered for later players (#2744); applyPreferredAudioDevice replays it
   // at the next player start. The device takes the pick first, so a name mpv
   // refuses is never stored. No undo when the store refuses instead: the
@@ -742,6 +769,8 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
         return t.videoSettings.hdrToneMapping;
       case _SettingsView.audioChannelLimit:
         return t.settings.audioChannelLimit;
+      case _SettingsView.dialogueBoost:
+        return RetroStrings.dialogueBoost;
     }
   }
 
@@ -767,6 +796,8 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
         return Symbols.tonality_rounded;
       case _SettingsView.audioChannelLimit:
         return Symbols.speaker_group_rounded;
+      case _SettingsView.dialogueBoost:
+        return Symbols.record_voice_over_rounded;
     }
   }
 
@@ -1024,7 +1055,7 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
         ),
 
         // Fork: night mode (mpv filter chain; ExoPlayer DynamicsProcessing).
-        if (widget.player case final PlayerBase basePlayer)
+        if (widget.player case final PlayerBase basePlayer when PlayerBase.supportsSpeechEffects) ...[
           _SettingsToggleItem(
             pref: SettingsService.nightModeAudio,
             icon: Symbols.bedtime_rounded,
@@ -1032,6 +1063,14 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
             subtitle: RetroStrings.nightModeDescription,
             onAfterWrite: basePlayer.setNightMode,
           ),
+          _SettingsMenuItem(
+            icon: Symbols.record_voice_over_rounded,
+            title: RetroStrings.dialogueBoost,
+            valueText: RetroStrings.dialogueBoostLevel(_dialogueBoost),
+            isHighlighted: _dialogueBoost != DialogueBoost.off,
+            onTap: () => _navigateTo(_SettingsView.dialogueBoost),
+          ),
+        ],
 
         _SettingsMenuItem(
           icon: Symbols.speaker_group_rounded,
@@ -1209,6 +1248,32 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
             trailing: selected == limit ? AppIcon(Symbols.check_rounded, fill: 1, color: primary) : null,
             onTap: () => _setAudioChannelLimit(limit),
           ),
+      ],
+    );
+  }
+
+  Widget _buildDialogueBoostView() {
+    final primary = Theme.of(context).colorScheme.primary;
+    final description = [
+      RetroStrings.dialogueBoostDescription,
+      if (PlatformDetector.supportsAudioPassthrough()) RetroStrings.passthroughOffMeanwhile,
+    ].join(' ');
+
+    return ListView(
+      children: [
+        for (final level in DialogueBoost.values)
+          FocusableListTile(
+            title: Text(
+              RetroStrings.dialogueBoostLevel(level),
+              style: TextStyle(color: _dialogueBoost == level ? primary : null),
+            ),
+            trailing: _dialogueBoost == level ? AppIcon(Symbols.check_rounded, fill: 1, color: primary) : null,
+            onTap: () => _setDialogueBoost(level),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Text(description, style: TextStyle(color: tokens(context).textMuted, fontSize: 12)),
+        ),
       ],
     );
   }
@@ -1644,6 +1709,8 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
             return _buildHdrToneMappingView();
           case _SettingsView.audioChannelLimit:
             return _buildAudioChannelLimitView();
+          case _SettingsView.dialogueBoost:
+            return _buildDialogueBoostView();
         }
       }(),
     );

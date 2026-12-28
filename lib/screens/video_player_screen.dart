@@ -28,6 +28,7 @@ import '../media/media_item_types.dart';
 import '../media/media_server_client.dart';
 import '../media/episode_collection.dart';
 import '../media/live_tv_support.dart';
+import '../models/dialogue_boost.dart';
 import '../models/livetv_capture_buffer.dart';
 import '../models/livetv_channel.dart';
 import '../services/live_seek_accumulator.dart';
@@ -2182,8 +2183,15 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       if (settingsService.read(SettingsService.audioNormalization)) {
         await currentPlayer.setAudioNormalization(true);
       }
-      if (settingsService.read(SettingsService.nightModeAudio) && currentPlayer is PlayerBase) {
-        await currentPlayer.setNightMode(true);
+      // Fork: a filter chain mpv refuses must not keep the video from playing.
+      if (currentPlayer is PlayerBase && PlayerBase.supportsSpeechEffects) {
+        try {
+          if (settingsService.read(SettingsService.nightModeAudio)) await currentPlayer.setNightMode(true);
+          final dialogueBoost = settingsService.read(SettingsService.dialogueBoost);
+          if (dialogueBoost != DialogueBoost.off) await currentPlayer.setDialogueBoost(dialogueBoost);
+        } catch (error, stackTrace) {
+          appLogger.w('Night mode or dialogue boost not applied', error: error, stackTrace: stackTrace);
+        }
       }
 
       // After the passthrough apply: the stereo limit wins on both backends

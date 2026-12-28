@@ -9,8 +9,10 @@ import '../../i18n/retro_strings.dart';
 import '../../i18n/strings.g.dart';
 import '../../models/audio_channel_limit.dart';
 import '../../models/audio_quality_preset.dart';
+import '../../models/dialogue_boost.dart';
 import '../../models/transcode_quality_preset.dart';
 import '../../models/player_setting_scope.dart';
+import '../../mpv/player/player_base.dart';
 import '../../utils/audio_channel_limit_labels.dart';
 import '../../utils/quality_preset_labels.dart';
 import '../../services/settings_service.dart';
@@ -108,6 +110,7 @@ class PlaybackSettingsScreen extends StatelessWidget {
               title: t.settings.audio,
               children: [
                 if (PlatformDetector.supportsAudioPassthrough()) _audioPassthroughTile(),
+                if (PlayerBase.supportsSpeechEffects) _dialogueBoostTile(),
                 _audioChannelLimitTile(exoActive: exoActive),
                 // Only a stereo fold mixes the center away; any fold can clip.
                 if (channelLimit == AudioChannelLimit.stereo) _downmixCenterBoostTile(),
@@ -559,21 +562,32 @@ class PlaybackSettingsScreen extends StatelessWidget {
   // ExoPlayer's platform effect can process a bitstream), so the switch reports
   // that override instead of promising bitstreaming that will not happen.
   Widget _audioPassthroughTile() => SettingsBuilder(
-    prefs: const [SettingsService.audioNormalization],
+    prefs: const [SettingsService.audioNormalization, SettingsService.nightModeAudio, SettingsService.dialogueBoost],
     builder: (context) {
-      final normalizationOn = SettingsService.instance.read(SettingsService.audioNormalization);
+      final svc = SettingsService.instance;
+      final normalizationOn = svc.read(SettingsService.audioNormalization);
+      // Fork: night mode and the dialogue boost work on decoded audio too.
+      final effect = !PlayerBase.supportsSpeechEffects
+          ? null
+          : svc.read(SettingsService.dialogueBoost) != DialogueBoost.off
+          ? RetroStrings.dialogueBoost
+          : svc.read(SettingsService.nightModeAudio)
+          ? RetroStrings.nightMode
+          : null;
       return SettingSwitchTile(
         pref: SettingsService.audioPassthrough,
         icon: Symbols.surround_sound_rounded,
         title: t.settings.audioPassthrough,
         subtitle: normalizationOn
             ? t.settings.audioPassthroughOverriddenByNormalization
+            : effect != null
+            ? RetroStrings.passthroughOffDueTo(effect)
             : Platform.isIOS
             ? t.settings.audioPassthroughDescriptionAppleSpatial
             : Platform.isMacOS
             ? t.settings.audioPassthroughDescriptionApple
             : t.settings.audioPassthroughDescription,
-        enabled: !normalizationOn,
+        enabled: !normalizationOn && effect == null,
       );
     },
   );
@@ -587,6 +601,18 @@ class PlaybackSettingsScreen extends StatelessWidget {
     options: [
       for (final limit in AudioChannelLimit.available(exoPlayer: exoActive))
         DialogOption(value: limit, title: audioChannelLimitLabel(limit), subtitle: audioChannelLimitDescription(limit)),
+    ],
+  );
+
+  // Fork: the same setting as in the player.
+  Widget _dialogueBoostTile() => SettingSelectionTile<DialogueBoost>(
+    pref: SettingsService.dialogueBoost,
+    icon: Symbols.record_voice_over_rounded,
+    title: RetroStrings.dialogueBoost,
+    subtitleBuilder: (level) => '${RetroStrings.dialogueBoostLevel(level)} · ${RetroStrings.dialogueBoostDescription}',
+    options: [
+      for (final level in DialogueBoost.values)
+        DialogOption(value: level, title: RetroStrings.dialogueBoostLevel(level)),
     ],
   );
 

@@ -2,27 +2,27 @@
   "artifacts": {
     "android": {
       "aar": {
-        "asset": "mpv-android-d633bbc71269.aar",
-        "checksum": "4bf8a9720bfdec00cb854fc73095ee3d322afc3caaa66d6322ad1dd4abc69df7",
-        "key": "d633bbc71269"
+        "asset": "mpv-android-0a1db137e05c.aar",
+        "checksum": "2f2ddd8aa7355fa767da98d01fadb360f14f0220f6eae024d0f34ec4494436aa",
+        "key": "0a1db137e05c"
       },
-      "assetBase": "https://github.com/edde746/mpv-build/releases/download/binaries-f78e66727714",
+      "assetBase": "https://github.com/edde746/mpv-build/releases/download/binaries-8720ec89812a",
       "symbols": {
         "arm64-v8a": {
-          "asset": "mpv-android-d633bbc71269-arm64-v8a-symbols.zip",
-          "checksum": "03bb7ca863174708c4c5518778cf4216742b0cd84fdd288cf7bdd37451ae1bca"
+          "asset": "mpv-android-0a1db137e05c-arm64-v8a-symbols.zip",
+          "checksum": "155c57d0bbef50e25faaeafe2f7b78c76eacdba47479589ac3c2d80f41f77890"
         },
         "armeabi-v7a": {
-          "asset": "mpv-android-d633bbc71269-armeabi-v7a-symbols.zip",
-          "checksum": "0c3fa9590e7036461a69f215e0a29ca405ff8a02b4a9b301c18a0f671b0130da"
+          "asset": "mpv-android-0a1db137e05c-armeabi-v7a-symbols.zip",
+          "checksum": "40a82949e4ed6df9629267cfe971015fb21e1592ebe847c061d9fe41b1e9d3a0"
         },
         "x86": {
-          "asset": "mpv-android-d633bbc71269-x86-symbols.zip",
-          "checksum": "3a1c60ad6339363233ee523a228f640e7e5c3a764e12210f8e2a8fc3b0c6ebfd"
+          "asset": "mpv-android-0a1db137e05c-x86-symbols.zip",
+          "checksum": "f7ec8fd2c7f6ed6bc11d9e2326494c3792a7db62967275fa8cbec4839000f729"
         },
         "x86_64": {
-          "asset": "mpv-android-d633bbc71269-x86_64-symbols.zip",
-          "checksum": "2db2d3a43b423220864205e560afe4a564e283713299a5508087f4fc3c91d69b"
+          "asset": "mpv-android-0a1db137e05c-x86_64-symbols.zip",
+          "checksum": "0a9c7ee83e95821b3ad506309c26aadc80112c77427184d904497aa389876231"
         }
       }
     },

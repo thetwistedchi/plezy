@@ -608,7 +608,7 @@ class AudioExtras extends ChangeNotifier {
     try {
       if (player is PlayerBase) {
         await player.setExtraAudioFilters([eq.filter]);
-        await player.setNightMode(s.read(AudioSettings.musicNightMode));
+        await player.setNightMode(PlayerBase.supportsSpeechEffects && s.read(AudioSettings.musicNightMode));
       }
       final levelling = s.read(AudioSettings.levelling);
       final replayGain = switch (levelling) {

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show listEquals, protected, visibleForT
 import 'package:flutter/services.dart';
 
 import '../../models/audio_channel_limit.dart';
+import '../../models/dialogue_boost.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/track_label_builder.dart';
 import '../font_loader.dart';
@@ -874,6 +875,7 @@ abstract class PlayerBase with PlayerStreamControllersMixin implements Player {
 
     _state = _state.copyWith(track: _state.track.copyWith(audio: selectedTrack));
     trackController.add(_state.track);
+    if (selectedTrack != null) unawaited(prepareDialogueBoost(selectedTrack));
   }
 
   void updateSelectedSubtitleTrack(dynamic trackId) {
@@ -906,6 +908,7 @@ abstract class PlayerBase with PlayerStreamControllersMixin implements Player {
     const empty = Tracks();
     _state = _state.copyWith(tracks: empty, track: const TrackSelection());
     tracksController.add(empty);
+    unawaited(prepareDialogueBoost(null));
   }
 
   /// Ignore `track-list` updates until the next load's `start-file`. Property
@@ -1213,6 +1216,7 @@ abstract class PlayerBase with PlayerStreamControllersMixin implements Player {
     _state = _state.copyWith(tracks: snapshot.tracks, track: snapshot.track);
     tracksController.add(snapshot.tracks);
     trackController.add(snapshot.track);
+    unawaited(prepareDialogueBoost(snapshot.track.audio));
   }
 
   /// Put back the state a failed open tore down.
@@ -1408,25 +1412,101 @@ abstract class PlayerBase with PlayerStreamControllersMixin implements Player {
     await _applyAudioFilters();
   }
 
+  /// Fork: whether this platform's mpv has the filters behind night mode and
+  /// [setDialogueBoost]. mpv refuses a whole `af` chain that names a filter the
+  /// build lacks, so the settings are only offered where every filter exists.
+  /// ExoPlayer has its own versions of both.
+  static bool get supportsSpeechEffects => Platform.isWindows || Platform.isAndroid;
+
   /// Fork: night mode. Lowers the bass a little (below 150 Hz, before the
   /// compressor so booms don't drive it), squeezes loud scenes (a compressor
   /// over all channels together), lifts the speech band and caps peaks, so
   /// dialogue stays clear at low volume. Cheap enough for TV boxes.
-  static const String _nightModeFilter =
-      'bass=g=-4:f=150:t=q:w=0.7,'
+  static String get _nightModeFilter =>
+      '${Platform.isAndroid ? _androidNightModeBass : 'bass=g=-4:f=150:t=q:w=0.7'},'
       'acompressor=threshold=-24dB:ratio=6:knee=6dB:attack=10:release=250:makeup=3dB:link=maximum,'
       'equalizer=f=2500:t=q:w=1.2:g=3,'
       'alimiter=limit=-6dB:attack=1:release=60:level=false';
+
+  /// The Android build has no `bass` filter: a wide bell with the same cut.
+  static const String _androidNightModeBass = 'equalizer=f=48:t=q:w=0.4:g=-4.5';
 
   bool _normalizationFilterOn = false;
   bool _nightModeOn = false;
 
   /// Fork: night mode (not on the [Player] interface, so test fakes need
-  /// nothing new). A bitstream in passthrough can't be filtered.
+  /// nothing new). A bitstream in passthrough can't be filtered, so
+  /// [PlayerNative] decodes while it is on.
   Future<void> setNightMode(bool enabled) async {
     if (_nightModeOn == enabled) return;
     _nightModeOn = enabled;
     await _applyAudioFilters();
+  }
+
+  DialogueBoost _dialogueBoost = DialogueBoost.off;
+
+  /// Whether the chain in use is the one for stereo tracks; see
+  /// [_dialogueBoostFilter].
+  bool _dialogueStereo = false;
+
+  /// Fork: raises voices over music and effects. Like night mode not on the
+  /// [Player] interface, and it needs decoded audio.
+  Future<void> setDialogueBoost(DialogueBoost level) async {
+    if (_dialogueBoost == level) return;
+    _dialogueBoost = level;
+    _dialogueStereo = _isStereo(_state.track.audio);
+    await _applyAudioFilters();
+  }
+
+  static bool _isStereo(AudioTrack? track) => track?.channels == 2;
+
+  /// Picks the boost's chain for [track], before the player switches to it or
+  /// once it reports it. Without a known track the surround chain is used: it
+  /// leaves a stereo track alone, while the stereo chain would fold 5.1.
+  @protected
+  Future<void> prepareDialogueBoost(AudioTrack? track) async {
+    final stereo = _isStereo(track);
+    if (stereo == _dialogueStereo) return;
+    _dialogueStereo = stereo;
+    if (_dialogueBoost == DialogueBoost.off || _disposed) return;
+    try {
+      await _applyAudioFilters();
+    } catch (error, stackTrace) {
+      if (!_disposed) appLogger.w('Dialogue boost not applied', error: error, stackTrace: stackTrace);
+    }
+  }
+
+  /// The mpv chain of the dialogue boost; ExoPlayer's is
+  /// DialogueBoostProcessor.kt.
+  ///
+  /// Surround (and mono): a wide bell on the center channel, picked by name,
+  /// so other layouts pass untouched.
+  ///
+  /// Stereo: `dialoguenhance` works out what both sides share as a third
+  /// channel, which `pan` mixes back on top. Its output lags by 32 ms
+  /// (three quarters of its window), taken off the timestamps so voices stay
+  /// in sync. The Android build doesn't have it: there the bell goes on the
+  /// mid signal, from and back to left and right with `aeval`.
+  ///
+  /// The limiter catches the peaks the gain creates.
+  String get _dialogueBoostFilter {
+    final gain = _dialogueBoost.gainDb;
+    const limiter = 'alimiter=limit=-1dB:attack=5:release=80:level=false';
+    if (!_dialogueStereo) return 'equalizer=f=1200:t=q:w=0.25:g=$gain:c=FC,$limiter';
+    if (Platform.isAndroid) {
+      return 'aeval=exprs="if(eq(nb_in_channels,2),if(eq(ch,0),(val(0)+val(1))/2,(val(0)-val(1))/2),val(ch))":c=same,'
+          'equalizer=f=1200:t=q:w=0.25:g=$gain:c=FL,'
+          'aeval=exprs="if(eq(nb_in_channels,2),if(eq(ch,0),val(0)+val(1),val(0)-val(1)),val(ch))":c=same,'
+          '$limiter';
+    }
+    final mix = switch (_dialogueBoost) {
+      DialogueBoost.off => 0,
+      DialogueBoost.low => 0.35,
+      DialogueBoost.medium => 0.85,
+      DialogueBoost.high => 1.7,
+    };
+    return 'dialoguenhance=original=1:enhance=0,highpass=f=120:p=1:c=FC,'
+        'pan=args="stereo|c0=c0+$mix*c2|c1=c1+$mix*c2",asetpts=expr="PTS-0.032/TB",$limiter';
   }
 
   /// Fork: further filters (the music player's equalizer), placed before
@@ -1440,10 +1520,18 @@ abstract class PlayerBase with PlayerStreamControllersMixin implements Player {
     await _applyAudioFilters();
   }
 
+  /// The planar format at the end of [_loudnormFilter] made mpv drop every
+  /// frame at the night mode filters behind it; the rate is all that matters.
+  String get _normalizationFilter {
+    if (Platform.isAndroid) return _androidNormalizationFilter;
+    return _nightModeOn ? _loudnormFilter.replaceFirst(':format=floatp', '') : _loudnormFilter;
+  }
+
   Future<void> _applyAudioFilters() async {
     final filters = [
       ..._extraFilters,
-      if (_normalizationFilterOn) Platform.isAndroid ? _androidNormalizationFilter : _loudnormFilter,
+      if (_dialogueBoost != DialogueBoost.off) _dialogueBoostFilter,
+      if (_normalizationFilterOn) _normalizationFilter,
       if (_nightModeOn) _nightModeFilter,
     ];
     await setProperty('af', filters.join(','));

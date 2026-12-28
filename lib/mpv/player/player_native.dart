@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show mapEquals, visibleForTesting;
 import 'package:flutter/services.dart';
 
 import '../../models/audio_channel_limit.dart';
+import '../../models/dialogue_boost.dart';
 import '../../services/settings_service.dart';
 import '../../utils/app_logger.dart';
 import '../models.dart';
@@ -19,10 +20,12 @@ typedef _AudioStateRequest = ({
   AudioChannelLimit channelLimit,
   int downmixCenterBoostDb,
   bool downmixNormalize,
+  bool nightMode,
+  DialogueBoost dialogueBoost,
   double rate,
 });
 
-typedef _AudioStateGenerations = ({int passthrough, int normalization, int downmix, int rate});
+typedef _AudioStateGenerations = ({int passthrough, int normalization, int downmix, int effects, int rate});
 
 /// MPV-backed player for platforms where AetherEngine is not the native route.
 class PlayerNative extends PlayerBase {
@@ -819,6 +822,9 @@ class PlayerNative extends PlayerBase {
   @override
   Future<void> selectAudioTrack(AudioTrack track) async {
     if (_nativeCoreUnavailable) return;
+    // Fork: the stereo chain must not meet a surround track; the way back
+    // follows once mpv reports the new track.
+    if (track.channels != 2) await prepareDialogueBoost(track);
     await setProperty('aid', track.id);
   }
 
@@ -917,6 +923,8 @@ class PlayerNative extends PlayerBase {
           channelLimit: accepted.channelLimit,
           downmixCenterBoostDb: accepted.downmixCenterBoostDb,
           downmixNormalize: accepted.downmixNormalize,
+          nightMode: accepted.nightMode,
+          dialogueBoost: accepted.dialogueBoost,
           rate: rate,
         );
       } else {
@@ -1066,6 +1074,9 @@ class PlayerNative extends PlayerBase {
   static const int _downmixAudioField = 1 << 2;
   static const int _rateAudioField = 1 << 3;
 
+  /// Fork: night mode and the dialogue boost.
+  static const int _effectsAudioField = 1 << 4;
+
   bool _passthroughRequested = false;
   bool _passthroughActive = false;
   bool _normalizationRequested = false;
@@ -1076,10 +1087,13 @@ class PlayerNative extends PlayerBase {
   int _activeDownmixCenterBoostDb = 0;
   bool _downmixNormalize = false;
   bool _activeDownmixNormalize = false;
+  bool _nightModeRequested = false;
+  DialogueBoost _dialogueBoostRequested = DialogueBoost.off;
   double _currentRate = 1.0;
   int _passthroughGeneration = 0;
   int _normalizationGeneration = 0;
   int _downmixGeneration = 0;
+  int _effectsGeneration = 0;
   int _rateGeneration = 0;
   _AudioStateRequest _acceptedAudioState = const (
     passthrough: false,
@@ -1087,6 +1101,8 @@ class PlayerNative extends PlayerBase {
     channelLimit: AudioChannelLimit.original,
     downmixCenterBoostDb: 0,
     downmixNormalize: false,
+    nightMode: false,
+    dialogueBoost: DialogueBoost.off,
     rate: 1.0,
   );
 
@@ -1125,6 +1141,8 @@ class PlayerNative extends PlayerBase {
     channelLimit: _channelLimitRequested,
     downmixCenterBoostDb: _downmixCenterBoostDb,
     downmixNormalize: _downmixNormalize,
+    nightMode: _nightModeRequested,
+    dialogueBoost: _dialogueBoostRequested,
     rate: _requestedRate,
   );
 
@@ -1136,6 +1154,8 @@ class PlayerNative extends PlayerBase {
         ? requested.downmixCenterBoostDb
         : accepted.downmixCenterBoostDb,
     downmixNormalize: fields & _downmixAudioField != 0 ? requested.downmixNormalize : accepted.downmixNormalize,
+    nightMode: fields & _effectsAudioField != 0 ? requested.nightMode : accepted.nightMode,
+    dialogueBoost: fields & _effectsAudioField != 0 ? requested.dialogueBoost : accepted.dialogueBoost,
     rate: fields & _rateAudioField != 0 ? requested.rate : accepted.rate,
   );
 
@@ -1151,6 +1171,10 @@ class PlayerNative extends PlayerBase {
       _downmixCenterBoostDb = previous.downmixCenterBoostDb;
       _downmixNormalize = previous.downmixNormalize;
     }
+    if (fields & _effectsAudioField != 0 && generations.effects == _effectsGeneration) {
+      _nightModeRequested = previous.nightMode;
+      _dialogueBoostRequested = previous.dialogueBoost;
+    }
     if (fields & _rateAudioField != 0 && generations.rate == _rateGeneration) {
       _requestedRate = previous.rate;
     }
@@ -1161,11 +1185,13 @@ class PlayerNative extends PlayerBase {
     if (fields & _passthroughAudioField != 0) ++_passthroughGeneration;
     if (fields & _normalizationAudioField != 0) ++_normalizationGeneration;
     if (fields & _downmixAudioField != 0) ++_downmixGeneration;
+    if (fields & _effectsAudioField != 0) ++_effectsGeneration;
     if (fields & _rateAudioField != 0) ++_rateGeneration;
     final generations = (
       passthrough: _passthroughGeneration,
       normalization: _normalizationGeneration,
       downmix: _downmixGeneration,
+      effects: _effectsGeneration,
       rate: _rateGeneration,
     );
     final operation = _audioStateTail.then((_) => _reconcileAudioState(requested, fields, generations));
@@ -1216,12 +1242,15 @@ class PlayerNative extends PlayerBase {
     // cannot scaletempo compressed audio, and the stereo limit is a promise
     // about everything that plays. Passthrough therefore only engages when
     // nothing else claims the decoded stream; the 5.1 limit only shapes
-    // decoded PCM, so a bitstream passes it.
+    // decoded PCM, so a bitstream passes it. Fork: night mode and the dialogue
+    // boost are filters too.
     final passthroughShouldBeActive =
         target.passthrough &&
         target.rate == 1.0 &&
         target.channelLimit != AudioChannelLimit.stereo &&
-        !target.normalization;
+        !target.normalization &&
+        !target.nightMode &&
+        target.dialogueBoost == DialogueBoost.off;
     final normalizationShouldBeActive = target.normalization;
 
     // Ordering keeps the normalization filter off a bitstream in both
@@ -1253,6 +1282,8 @@ class PlayerNative extends PlayerBase {
       await super.setAudioNormalization(normalizationShouldBeActive);
       _normalizationActive = normalizationShouldBeActive;
     }
+    await super.setNightMode(target.nightMode);
+    await super.setDialogueBoost(target.dialogueBoost);
     if (passthroughShouldBeActive && !_passthroughActive) {
       await _applyPassthrough(true);
     }
@@ -1293,6 +1324,20 @@ class PlayerNative extends PlayerBase {
     if (_nativeCoreUnavailable) return Future<void>.value();
     _normalizationRequested = enabled;
     return _enqueueAudioStateReconciliation(_normalizationAudioField);
+  }
+
+  @override
+  Future<void> setNightMode(bool enabled) {
+    if (_nativeCoreUnavailable) return Future<void>.value();
+    _nightModeRequested = enabled;
+    return _enqueueAudioStateReconciliation(_effectsAudioField);
+  }
+
+  @override
+  Future<void> setDialogueBoost(DialogueBoost level) {
+    if (_nativeCoreUnavailable) return Future<void>.value();
+    _dialogueBoostRequested = level;
+    return _enqueueAudioStateReconciliation(_effectsAudioField);
   }
 
   @override

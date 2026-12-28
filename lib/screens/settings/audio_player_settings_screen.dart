@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../i18n/retro_strings.dart';
+import '../../mpv/player/player_base.dart';
 import '../../services/retrowave/audio/audio_extras.dart';
 import '../../services/retrowave/audio/audio_settings.dart';
 import '../../services/retrowave/audio/music_listen_tracker.dart';
@@ -70,13 +71,14 @@ class AudioPlayerSettingsScreen extends StatelessWidget {
               title: RetroStrings.audioOnlineLyrics,
               subtitle: RetroStrings.audioOnlineLyricsHint,
             ),
-            SettingSwitchTile(
-              pref: AudioSettings.musicNightMode,
-              icon: Symbols.bedtime_rounded,
-              title: RetroStrings.audioNightMode,
-              subtitle: RetroStrings.audioNightModeHint,
-              onAfterWrite: _apply,
-            ),
+            if (PlayerBase.supportsSpeechEffects)
+              SettingSwitchTile(
+                pref: AudioSettings.musicNightMode,
+                icon: Symbols.bedtime_rounded,
+                title: RetroStrings.audioNightMode,
+                subtitle: RetroStrings.audioNightModeHint,
+                onAfterWrite: _apply,
+              ),
           ],
         ),
         SettingsGroup(

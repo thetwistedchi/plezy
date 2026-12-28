@@ -35,6 +35,7 @@ export 'base_shared_preferences_service.dart'
         JsonPref;
 import '../models/audio_channel_limit.dart';
 import '../models/audio_quality_preset.dart';
+import '../models/dialogue_boost.dart';
 import '../models/transcode_quality_preset.dart';
 import '../navigation/navigation_tabs.dart';
 import '../utils/platform_detector.dart';
@@ -895,6 +896,13 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Fork: night mode audio in the player.
   static const nightModeAudio = BoolPref('retrowave_night_mode_audio');
 
+  /// Fork: louder voices in the player.
+  static const dialogueBoost = EnumPref<DialogueBoost>(
+    'retrowave_dialogue_boost',
+    values: DialogueBoost.values,
+    defaultValue: DialogueBoost.off,
+  );
+
   /// Fork: Upcoming episodes row on Home.
   static const upcomingOnHome = BoolPref('retrowave_upcoming_on_home', defaultValue: true);
 
@@ -1674,6 +1682,7 @@ class SettingsService extends BaseSharedPreferencesService {
     germanVoiceActors,
     gamepadInputEnabled,
     nightModeAudio,
+    dialogueBoost,
     upcomingOnHome,
     kidsOnHome,
     watchlistOnHome,

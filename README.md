@@ -8,7 +8,7 @@
 
 An unofficial fork of [Plezy](https://github.com/edde746/plezy) for Windows and Android / Android TV. It keeps everything Plezy does and adds a retrowave look, ratings from the major movie sites, Plex's free movies and shows, a YouTube tab and a built-in browser.
 
-Current version: **1.7**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
+Current version: **1.7.1**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
 
 ## Download
 
@@ -59,7 +59,8 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - **HDR and SDR brightness boost** and badges for the playing quality and audio format.
 - Neon or pastel icons for all player controls.
 - **Track languages**: tracks without a language tag show the language from their name, file name or subtitle text instead of "Unknown".
-- **Night mode** audio, Jellyfin segment skipping and subtitle search on Jellyfin and Emby.
+- **Dialogue boost** that makes voices louder than music and effects, in three levels (Windows and Android), and **night mode** audio.
+- Jellyfin segment skipping and subtitle search on Jellyfin and Emby.
 
 **Free on plex.tv**
 - Plex's free movies and shows as their own section, played in Plex Web inside the app (Windows and Android).

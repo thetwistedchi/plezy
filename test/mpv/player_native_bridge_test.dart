@@ -3,6 +3,7 @@ import 'dart:async' show Completer;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/models/audio_channel_limit.dart';
+import 'package:plezy/models/dialogue_boost.dart';
 import 'package:plezy/mpv/models.dart';
 import 'package:plezy/mpv/player/player_native.dart';
 import 'package:plezy/mpv/player/player_base.dart';
@@ -1222,6 +1223,63 @@ void main() {
             ('af', ''),
             ('audio-spdif', 'ac3,eac3,dts,dts-hd,truehd'),
           ]);
+        } finally {
+          await player.dispose();
+        }
+      },
+    );
+  });
+
+  test('the dialogue boost takes passthrough over and follows the channels of the track', () async {
+    const codecs = 'ac3,eac3,dts,dts-hd,truehd';
+    final audioWrites = <(String, String)>[];
+    int? trackListId;
+    await withMockPlayerChannels(
+      methodChannelName: 'com.plezy/mpv_player',
+      eventChannelName: 'com.plezy/mpv_player/events',
+      methodHandler: (call) async {
+        if (call.method == 'initialize') return true;
+        final arguments = call.arguments;
+        if (call.method == 'observeProperty' && (arguments as Map)['name'] == 'track-list') {
+          trackListId = arguments['id'] as int;
+        }
+        if (call.method == 'setProperty') {
+          final name = (arguments as Map)['name'] as String;
+          if (name == 'af' || name == 'audio-spdif') audioWrites.add((name, arguments['value'] as String));
+        }
+        return null;
+      },
+      testBody: () async {
+        Future<void> selectTrack(int channels) async {
+          await _sendPlatformEvent([
+            trackListId,
+            [
+              {'type': 'audio', 'id': channels, 'selected': true, 'demux-channel-count': channels},
+            ],
+          ]);
+          await Future<void>.delayed(Duration.zero);
+        }
+
+        final player = PlayerNative();
+        try {
+          await player.setAudioPassthrough(true);
+          await player.setDialogueBoost(DialogueBoost.medium);
+          expect(player.audioPassthroughActive, isFalse);
+          expect(audioWrites, hasLength(3));
+          expect(audioWrites[1], ('audio-spdif', ''));
+          expect(audioWrites[2].$2, startsWith('equalizer=f=1200:t=q:w=0.25:g=7.0:c=FC,'));
+
+          await selectTrack(6);
+          expect(audioWrites, hasLength(3));
+          await selectTrack(2);
+          expect(audioWrites, hasLength(4));
+          expect(audioWrites[3].$2, startsWith('dialoguenhance='));
+          await selectTrack(6);
+          expect(audioWrites[4], audioWrites[2]);
+
+          await player.setDialogueBoost(DialogueBoost.off);
+          expect(player.audioPassthroughActive, isTrue);
+          expect(audioWrites.skip(5), [('af', ''), ('audio-spdif', codecs)]);
         } finally {
           await player.dispose();
         }
