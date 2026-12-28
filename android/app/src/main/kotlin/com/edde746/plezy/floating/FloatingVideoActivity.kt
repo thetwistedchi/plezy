@@ -40,6 +40,9 @@ class FloatingVideoActivity : Activity() {
     /** Shrinks by itself when the page beneath takes longer than this. */
     const val SHRINK_AFTER_MS = 700L
 
+    /** Frames until the video has surely been drawn in this window. */
+    const val FRAMES_TO_SHOW = 3
+
     /** Between leaving picture-in-picture and knowing whether it was closed. */
     const val SETTLE_MS = 150L
 
@@ -52,7 +55,7 @@ class FloatingVideoActivity : Activity() {
   private var receiver: BroadcastReceiver? = null
   private var started = false
   private var resumed = false
-  private var drawn = false
+  private var shown = false
   private var wantsShrink = false
   private var shrunk = false
 
@@ -66,23 +69,39 @@ class FloatingVideoActivity : Activity() {
     setContentView(video)
     container = video
     // Restored by the system without its player: nothing to show.
-    if (savedInstanceState != null || !FloatingVideo.onOpened(this, video)) {
+    if (savedInstanceState != null || !FloatingVideo.isExpected) {
+      dismiss()
+      return
+    }
+    // Once this window is on screen, the video moves in.
+    video.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+      override fun onPreDraw(): Boolean {
+        video.viewTreeObserver.removeOnPreDrawListener(this)
+        main.post { takeVideo(video) }
+        return true
+      }
+    })
+  }
+
+  private fun takeVideo(video: FrameLayout) {
+    if (done) return
+    if (!FloatingVideo.onReady(this, video)) {
       dismiss()
       return
     }
     listenToButtons()
-    // It shrinks from what it shows, so something has to be drawn first.
-    video.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
-      override fun onPreDraw(): Boolean {
-        video.viewTreeObserver.removeOnPreDrawListener(this)
-        main.post {
-          drawn = true
-          if (wantsShrink) shrink()
-        }
-        return true
-      }
-    })
-    main.postDelayed({ shrink() }, SHRINK_AFTER_MS)
+    // It shrinks from what it shows, so the video is drawn here first.
+    afterFrames(video, FRAMES_TO_SHOW) {
+      if (done) return@afterFrames
+      shown = true
+      FloatingVideo.onShown(this)
+      if (wantsShrink) shrink()
+      main.postDelayed({ shrink() }, SHRINK_AFTER_MS)
+    }
+  }
+
+  private fun afterFrames(view: FrameLayout, frames: Int, then: () -> Unit) {
+    if (frames <= 0) then() else view.postOnAnimation { afterFrames(view, frames - 1, then) }
   }
 
   /** The bars and the orientation as in the player it opens over. */
@@ -131,7 +150,7 @@ class FloatingVideoActivity : Activity() {
   fun shrink() {
     if (done || shrunk) return
     // Android only shrinks a screen that is in front.
-    if (!resumed || !drawn) {
+    if (!resumed || !shown) {
       wantsShrink = true
       return
     }
@@ -165,6 +184,7 @@ class FloatingVideoActivity : Activity() {
 
   override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
     super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+    Log.i(TAG, "Small: $isInPictureInPictureMode (${newConfig.screenWidthDp}x${newConfig.screenHeightDp} dp)")
     if (done || isInPictureInPictureMode) return
     // The cross stops the screen, the full-size button doesn't. Some systems
     // stop it only after this call.

@@ -37,9 +37,13 @@ class YouTubeRecommended extends ChangeNotifier {
   /// Fork: how many the row shows.
   static const maxShown = 15;
 
+  /// A video leaves the list once it was watched to the end (here, or
+  /// elsewhere with the account), not when it was only opened or started.
+  static bool _finished(String id) => (YouTubeSettings.instance.progressFraction(id) ?? 0) >= 0.95;
+
   /// The kept list: only videos from the last week, mostly from subscribed
   /// channels, with a few others mixed in (one after every three); without
-  /// watched and hidden videos, muted channels and (with the setting off)
+  /// finished and hidden videos, muted channels and (with the setting off)
   /// Shorts.
   List<YouTubeVideo> get items {
     final recent = _pick(DateTime.now().subtract(recentWindow));
@@ -53,15 +57,13 @@ class YouTubeRecommended extends ChangeNotifier {
   String _whyLeftOut() {
     final settings = YouTubeSettings.instance;
     final since = DateTime.now().subtract(recentWindow);
-    var hidden = 0, muted = 0, started = 0, watched = 0, shorts = 0, old = 0;
+    var hidden = 0, muted = 0, watched = 0, shorts = 0, old = 0;
     for (final v in _items) {
       if (settings.isHidden(v.id)) {
         hidden++;
       } else if (settings.isMuted(v.channelId, v.channelTitle)) {
         muted++;
-      } else if ((settings.progressOf(v.id)?.position ?? 0) >= 30 || (settings.progressFraction(v.id) ?? 0) >= 0.9) {
-        started++;
-      } else if (settings.isWatched(v.id) && !settings.openedThisRun.contains(v.id)) {
+      } else if (_finished(v.id)) {
         watched++;
       } else if (!settings.showShorts && v.isShort) {
         shorts++;
@@ -69,7 +71,7 @@ class YouTubeRecommended extends ChangeNotifier {
         old++;
       }
     }
-    return 'shown ${items.length}; left out: hidden $hidden, muted channel $muted, started $started, '
+    return 'shown ${items.length}; left out: hidden $hidden, muted channel $muted, '
         'watched $watched, shorts $shorts, older than a week $old'
         '${settings.recommendedSubscribedOnly ? ', subscribed channels only' : ''}';
   }
@@ -85,12 +87,7 @@ class YouTubeRecommended extends ChangeNotifier {
     final others = <YouTubeVideo>[];
     for (final v in _items) {
       if (settings.isHidden(v.id) || settings.isMuted(v.channelId, v.channelTitle)) continue;
-      // Fork: videos opened in the app, or watched to the end elsewhere
-      // (progress from the YouTube account), don't come back here.
-      // Fork: one opened just now stays until it ran for about 30 seconds.
-      final position = settings.progressOf(v.id)?.position ?? 0;
-      if (position >= 30 || (settings.progressFraction(v.id) ?? 0) >= 0.9) continue;
-      if (settings.isWatched(v.id) && !settings.openedThisRun.contains(v.id)) continue;
+      if (_finished(v.id)) continue;
       if (!settings.showShorts && v.isShort) continue;
       if (since != null && v.publishedAt.isBefore(since)) continue;
       // Fork: the TV tiles don't always carry the channel id; the name
@@ -108,8 +105,7 @@ class YouTubeRecommended extends ChangeNotifier {
         next != null &&
             !settings.isHidden(next.id) &&
             !settings.isMuted(next.channelId, next.channelTitle) &&
-            (settings.progressOf(next.id)?.position ?? 0) < 30 &&
-            (settings.progressFraction(next.id) ?? 0) < 0.9
+            !_finished(next.id)
         ? next
         : null;
     if (upNext != null) {

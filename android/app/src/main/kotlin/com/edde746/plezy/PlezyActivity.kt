@@ -41,6 +41,7 @@ import com.edde746.plezy.shared.ThemeHelper
 import com.edde746.plezy.watchnext.WatchNextPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterTextureView
+import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
@@ -487,9 +488,11 @@ class PlezyActivity : FlutterActivity() {
   @RequiresApi(Build.VERSION_CODES.R)
   private fun readPreviousExit(): Map<String, Any>? {
     val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    // Fork: Plezy's own process. The list also holds the WebView's helper
+    // process, whose end was reported as an exit of the app.
     val exitInfo = activityManager
-      .getHistoricalProcessExitReasons(packageName, 0, 1)
-      .firstOrNull()
+      .getHistoricalProcessExitReasons(packageName, 0, 0)
+      .firstOrNull { it.processName == applicationInfo.processName }
       ?: return null
     val report = AndroidExitReportMapper.map(
       record = HistoricalExitRecord(
@@ -957,10 +960,17 @@ class PlezyActivity : FlutterActivity() {
 
   // Flutter's supported surface-swap path: resume() after pause() hands the engine a new
   // Surface for the same SurfaceTexture, which rebuilds the onscreen surface at the window's
-  // current size and schedules a frame. Flutter itself pauses this view only while a
-  // hybrid-composition platform view renders through an image view; Plezy has none, so
-  // resume() never revives a surface Flutter meant to keep paused.
+  // current size and schedules a frame.
+  // Fork: not while Flutter keeps this view paused itself: the YouTube player is a
+  // hybrid-composition platform view, and while it shows, Flutter renders through an image
+  // view, which follows a new size on its own. A swap took the frames away from that image
+  // view, and Flutter then hides the platform view: a black picture while the sound goes on
+  // (picture-in-picture, rotation). resume() also ends the pause Flutter relies on: leaving
+  // the player then destroyed the surface instead of swapping it, with the GL context still
+  // held by the main thread, and no frame was drawn any more (a frozen app).
+  // Afterwards Flutter resumes this view at its size.
   private fun swapFlutterSurface(textureView: FlutterTextureView) {
+    if ((textureView.parent as? FlutterView)?.currentImageSurface != null) return
     textureView.pause()
     textureView.resume()
   }

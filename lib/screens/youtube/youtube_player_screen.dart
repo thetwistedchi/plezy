@@ -789,6 +789,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     // reloaded the player and played on (e.g. pausing the next video in the
     // mini player right after it began).
     if (command['cmd'] == 'pause') {
+      _playOnUntil = null;
       _playCheck?.cancel();
       for (final t in _fullscreenPlays) {
         t.cancel();
@@ -939,6 +940,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         }
       case 'state':
         final state = (message['s'] as num?)?.toInt() ?? -1;
+        // Fork: paused by the change of windows, not by anyone here.
+        if (state == 2 && _windowChanging) {
+          appLogger.d('YouTube: paused while changing windows, playing on');
+          _send({'cmd': 'play'});
+        }
         setState(() => _state = state);
         _playerChanged();
         if (state == 1) _playCheck?.cancel();
@@ -2824,6 +2830,15 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   /// On the way into the window.
   bool _floatingUp = false;
 
+  /// While the playing video changes windows it plays on, even if the system
+  /// or YouTube paused it for that (until then).
+  DateTime? _playOnUntil;
+  bool get _windowChanging => _playOnUntil != null && DateTime.now().isBefore(_playOnUntil!);
+
+  void _playOnMeanwhile() {
+    if (_playing) _playOnUntil = DateTime.now().add(const Duration(seconds: 4));
+  }
+
   /// Moves the playing video into Android's small window and steps aside, so
   /// the app can be browsed. False when Android doesn't allow it.
   Future<bool> _float() async {
@@ -2833,6 +2848,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     final music = context.read<MusicPlaybackService?>();
     _floatingUp = true;
     _syncWindow();
+    _playOnMeanwhile();
     final opened = await FloatingVideo.instance.open(mini);
     _floatingUp = false;
     if (!opened) {
@@ -2866,6 +2882,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _watchMusic(null);
     // The app may still be on its way to the front.
     await _frameOr(const Duration(milliseconds: 1200));
+    _playOnMeanwhile();
     await FloatingVideo.instance.close(mini);
     if (mounted) _syncWindow();
   }
@@ -2963,6 +2980,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   void _onPipChanged() {
     final inPip = PipService().isPipActive.value;
     if (!mounted || inPip == _inPip) return;
+    appLogger.d('YouTube: the app itself is ${inPip ? 'a small window' : 'back to full size'}');
     _hideTimer?.cancel();
     _fitPicture(inPip ? _videoShape : null);
     setState(() {

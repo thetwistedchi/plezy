@@ -1,0 +1,5 @@
+- Fixed: on phones and tablets, a YouTube video could turn black after turning the device or leaving the app, and the app could stop reacting after going back from it.
+- Fixed: the small floating window could open black and paused.
+- Fixed: the position in a YouTube video was not always saved.
+- Fixed: videos already in the YouTube history were sent to it again from other devices, so old ones could appear as just watched and new ones arrived late.
+- YouTube: a recommended video stays in the row until it was watched to the end or you remove it.

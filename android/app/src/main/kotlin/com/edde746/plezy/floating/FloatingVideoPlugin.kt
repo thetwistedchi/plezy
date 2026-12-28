@@ -22,7 +22,11 @@ import io.flutter.plugin.common.MethodChannel
 
 /** Fork: a player whose video can move into the floating window. */
 interface FloatingVideoSource {
-  /** Puts the video into [container], in the floating window. */
+  /**
+   * Puts the video into [container]. Its window is on screen already, so the
+   * view changes windows in one step: a WebView that is without a visible
+   * window even for a moment pauses its video.
+   */
   fun attachFloating(container: FrameLayout)
 
   /** Takes it back into the player's page. */
@@ -137,7 +141,7 @@ object FloatingVideo {
 
   private val openTimeout = Runnable {
     Log.w(TAG, "The window did not open")
-    answerOpen(false)
+    close()
   }
 
   private fun answerOpen(ok: Boolean) {
@@ -163,12 +167,14 @@ object FloatingVideo {
 
   /** The app takes the video back: the player shows it again, or is closed. */
   fun close() {
-    // One still opening finds nobody waiting and goes away by itself.
-    if (opening != null) answerOpen(false)
-    val open = window ?: return
+    val open = window
     window = null
-    release()
-    open.dismiss()
+    if (open != null) {
+      release()
+      open.dismiss()
+    }
+    // A window still opening finds nobody waiting and goes away by itself.
+    if (opening != null) answerOpen(false)
   }
 
   private fun release() {
@@ -179,13 +185,21 @@ object FloatingVideo {
 
   // ---- From the window ----
 
-  /** False when nobody waits for it (opened too late, or by the system). */
-  fun onOpened(activity: FloatingVideoActivity, container: FrameLayout): Boolean {
-    if (opening == null || source == null) return false
+  /** False when nobody waits for a window (opened too late, or by the system). */
+  val isExpected: Boolean get() = opening != null && source != null && window == null
+
+  /** The window is on screen: the video moves in. */
+  fun onReady(activity: FloatingVideoActivity, container: FrameLayout): Boolean {
+    if (!isExpected) return false
     window = activity
     source?.attachFloating(container)
-    answerOpen(true)
+    Log.i(TAG, "Video moved into the window (${container.width}x${container.height})")
     return true
+  }
+
+  /** The video shows in it. */
+  fun onShown(activity: FloatingVideoActivity) {
+    if (window === activity && opening != null) answerOpen(true)
   }
 
   /**
@@ -194,6 +208,7 @@ object FloatingVideo {
    */
   fun onExpand(activity: FloatingVideoActivity, failed: Boolean = false) {
     if (window !== activity) return
+    Log.i(TAG, if (failed) "The system did not make it small" else "Back to full size")
     bringHostToFront(activity)
     listener?.invoke(if (failed) "failed" else "expand")
   }
@@ -201,9 +216,11 @@ object FloatingVideo {
   /** Closed with its cross, or by the system. */
   fun onClosed(activity: FloatingVideoActivity) {
     if (window !== activity) return
+    Log.i(TAG, "Closed")
     window = null
     release()
-    listener?.invoke("closed")
+    // Closed before the video showed: nobody is told it opened.
+    if (opening != null) answerOpen(false) else listener?.invoke("closed")
   }
 
   private fun bringHostToFront(context: Context) {

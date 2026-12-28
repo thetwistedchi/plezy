@@ -111,6 +111,7 @@ class FloatingVideo {
     } catch (e) {
       appLogger.w('Floating video: not opened', error: e);
     }
+    appLogger.d('Floating video: ${ok ? 'opened' : 'not possible'}');
     if (!identical(_client, client)) return false;
     if (!ok) _client = null;
     return ok;

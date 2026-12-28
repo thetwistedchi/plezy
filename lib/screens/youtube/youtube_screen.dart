@@ -106,8 +106,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
           _tvImportTried = true;
           unawaited(tv.syncSubscriptions(force: true));
         }
-        unawaited(YouTubeWebView.backfillHistory());
-        unawaited(YouTubeWebView.syncAccountProgress());
+        unawaited(YouTubeWebView.syncBothWays());
       }),
     );
     // Fork: Android loads the player page ahead, so videos start faster.
@@ -179,10 +178,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   /// Fork: the page comes into view: positions from other devices (at most
   /// once a minute, the long history every 20 minutes), and what this one
   /// watched but couldn't send yet.
-  void _syncWithAccount() {
-    unawaited(YouTubeWebView.syncAccountProgress());
-    unawaited(YouTubeWebView.backfillHistory());
-  }
+  void _syncWithAccount() => unawaited(YouTubeWebView.syncBothWays());
 
   /// Fork: in view: this tab is chosen and no page covers it.
   bool _inView = true;
@@ -1230,8 +1226,10 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
       messenger?.showSnackBar(SnackBar(content: Text(YtStrings.historySyncSignIn)));
       return;
     }
-    final started = await YouTubeWebView.backfillHistory(now: true);
-    unawaited(YouTubeWebView.syncAccountProgress(now: true));
+    // Reading the long history takes a moment.
+    messenger?.showSnackBar(SnackBar(content: Text(YtStrings.importRunning)));
+    final started = await YouTubeWebView.syncBothWays(now: true);
+    messenger?.hideCurrentSnackBar();
     messenger?.showSnackBar(
       SnackBar(content: Text(started > 0 ? YtStrings.historySyncStarted(started) : YtStrings.historySyncNowSub(0))),
     );

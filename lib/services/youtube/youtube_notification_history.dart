@@ -64,7 +64,12 @@ class YouTubeNotificationHistory extends ChangeNotifier {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _saves = Future.value();
+
+  /// Saves one after another: two of them never share the temporary file.
+  Future<void> _save() => _saves = _saves.then((_) => _write());
+
+  Future<void> _write() async {
     try {
       final file = await _file();
       // Through a temporary file, so a crash mid-write keeps the old list.

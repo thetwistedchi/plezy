@@ -367,13 +367,14 @@ class YouTubeSettings extends ChangeNotifier {
         entry: null,
   };
 
-  Future<void> markHistorySynced(String videoId, double position) async {
+  Future<void> markHistorySynced(String videoId, double position) => _markHistorySynced({videoId: position});
+
+  Future<void> _markHistorySynced(Map<String, double> positions) async {
     await load();
     final list = [
-      ...(_prefs!.getStringList(_kHistorySynced) ?? const <String>[]).where(
-        (e) => e != videoId && !e.startsWith('$videoId@'),
-      ),
-      '$videoId@${position.floor()}',
+      for (final e in _prefs!.getStringList(_kHistorySynced) ?? const <String>[])
+        if (!positions.containsKey(e.contains('@') ? e.substring(0, e.lastIndexOf('@')) : e)) e,
+      for (final p in positions.entries) '${p.key}@${p.value.floor()}',
     ];
     await _prefs!.setStringList(_kHistorySynced, list.length > 3000 ? list.sublist(list.length - 3000) : list);
   }
@@ -860,6 +861,10 @@ class YouTubeSettings extends ChangeNotifier {
   Future<int> mergeAccountProgress(List<({String id, double percent, int seconds})> items) async {
     await load();
     var changed = 0;
+    // Fork: what the account's history holds never goes back to it (it would
+    // count as watched again just now).
+    final synced = historySynced;
+    final inHistory = <String, double>{};
     // Oldest first, so the newest ends up most recent.
     for (final i in items.reversed) {
       if (i.percent <= 0) continue;
@@ -867,12 +872,15 @@ class YouTubeSettings extends ChangeNotifier {
       final duration = i.seconds > 0 ? i.seconds.toDouble() : local?.duration ?? 0;
       if (duration <= 0) continue;
       final position = i.percent >= 95 ? duration : duration * i.percent / 100;
+      final sent = synced[i.id];
+      if (!synced.containsKey(i.id) || (sent != null && position.floor() > sent)) inHistory[i.id] = position;
       if (local != null && local.position + 15 >= position) continue;
       if (dismissedResumes.contains(i.id) && i.percent < 95) continue;
       _progress.remove(i.id);
       _progress[i.id] = [position, duration];
       changed++;
     }
+    if (inHistory.isNotEmpty) await _markHistorySynced(inHistory);
     if (changed == 0) return 0;
     while (_progress.length > _maxProgress) {
       _progress.remove(_progress.keys.first);
@@ -911,13 +919,20 @@ class YouTubeSettings extends ChangeNotifier {
   bool _progressDirty = false;
   Timer? _progressTimer;
 
+  /// Saves run one after another: two of them never share the temporary file.
+  Future<void> _progressSaves = Future.value();
+
   /// Writes pending progress to disk and tells listeners.
-  Future<void> flushProgress() async {
+  Future<void> flushProgress() {
     _progressTimer?.cancel();
     _progressTimer = null;
-    if (!_progressDirty) return;
+    if (!_progressDirty) return _progressSaves;
     _progressDirty = false;
     notifyListeners();
+    return _progressSaves = _progressSaves.then((_) => _writeProgress());
+  }
+
+  Future<void> _writeProgress() async {
     try {
       final file = await _progressFile();
       final tmp = File('${file.path}.tmp');
@@ -965,15 +980,10 @@ class YouTubeSettings extends ChangeNotifier {
 
   bool isWatched(String videoId) => _watched?.contains(videoId) ?? false;
 
-  /// Fork: videos opened since the app started (Recommended keeps them until
-  /// they ran for a while).
-  final Set<String> openedThisRun = {};
-
   int channelOpens(String channelId) => _channelOpens?[channelId] ?? 0;
 
   /// Records that [videoId] from [channelId] was opened.
   Future<void> markOpened(String videoId, String channelId) async {
-    openedThisRun.add(videoId);
     await load();
     final watched = _watched!;
     if (watched.add(videoId)) {

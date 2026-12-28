@@ -799,7 +799,20 @@ class YouTubeWebView {
   /// account's history, through the sign-in with a code) come into Continue
   /// watching. A video is only moved forward, never back. Fork: at most once
   /// a minute (a TV app runs for days, so once per run missed later plays).
-  static Future<int> syncAccountProgress({bool now = false}) async {
+  static Future<int> syncAccountProgress({bool now = false}) =>
+      _progressSync ??= _syncAccountProgress(now: now).whenComplete(() => _progressSync = null);
+
+  /// The running one: whoever asks meanwhile gets its result.
+  static Future<int>? _progressSync;
+
+  /// Fork: both directions, the account first: what it already has doesn't
+  /// go back to it.
+  static Future<int> syncBothWays({bool now = false}) async {
+    await syncAccountProgress(now: now);
+    return backfillHistory(now: now);
+  }
+
+  static Future<int> _syncAccountProgress({required bool now}) async {
     final tv = YouTubeTvAccount.instance;
     if (!tv.isSignedIn) return 0;
     final last = _progressSyncedAt;
