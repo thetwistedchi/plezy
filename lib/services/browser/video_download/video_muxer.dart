@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
@@ -55,6 +56,177 @@ class VideoMuxer {
       appLogger.w('Video join failed', error: e);
     }
     return null;
+  }
+
+  static const _textSubtitles = {'subrip', 'ass', 'ssa', 'webvtt', 'mov_text', 'text'};
+
+  /// H.264 encoders to try in turn with their options and the picture format
+  /// they take: the graphics card's first (fast), then those of the
+  /// processor. Which ones exist depends on the PC and the ffmpeg build.
+  static List<({String name, String pixels, List<String> options})> _encoders(int bitrate) => [
+    (name: 'h264_nvenc', pixels: 'yuv420p', options: ['-preset', 'p5', '-rc', 'vbr', '-cq', '21', '-b:v', '0']),
+    (
+      name: 'h264_amf',
+      pixels: 'nv12',
+      options: ['-quality', 'quality', '-rc', 'cqp', '-qp_i', '20', '-qp_p', '22', '-qp_b', '24'],
+    ),
+    (name: 'h264_qsv', pixels: 'nv12', options: ['-global_quality', '21']),
+    (name: 'libx264', pixels: 'yuv420p', options: ['-preset', 'medium', '-crf', '20']),
+    (name: 'h264_mf', pixels: 'nv12', options: ['-rate_control', 'quality', '-quality', '75']),
+    (name: 'libopenh264', pixels: 'yuv420p', options: ['-b:v', '$bitrate']),
+  ];
+
+  /// Turns [video] (joined with [audio]) into H.264 with AAC (Windows);
+  /// tracks that are in that format already are copied.
+  /// [extension] is the container [video] came in. Returns null when
+  /// there is nothing to convert, it was stopped or it couldn't be done.
+  /// HDR stays as it is: made SDR this way, its colours would look washed out.
+  static Future<File?> convert({
+    required String video,
+    String? audio,
+    required String output,
+    required String extension,
+    required bool Function() isStopped,
+    required void Function(Process process) onStart,
+    void Function(double fraction)? onProgress,
+  }) async {
+    if (!Platform.isWindows) return null;
+    try {
+      final ffmpeg = await FfmpegTool.find();
+      if (ffmpeg == null) return null;
+      final info = await _describe(ffmpeg, video);
+      final sounds = audio == null ? info.audios : (await _describe(ffmpeg, audio)).audios.take(1).toList();
+      final copyVideo = info.isPlainH264;
+      if (info.videoCodec == null || (!copyVideo && info.isHdr)) return null;
+      final soundsFit = sounds.every((a) => a.codec == 'aac');
+      // Joining and MPEG-TS are left to [mux], which copies.
+      final container = audio == null && extension != 'mp4' && extension != 'ts';
+      if (copyVideo && soundsFit && !container) return null;
+
+      // MP4 can't hold picture subtitles; MKV can.
+      final subtitles = extension == 'ts' ? const <String>[] : info.subtitles;
+      final ext = subtitles.every(_textSubtitles.contains) ? 'mp4' : 'mkv';
+      final target = '$output.$ext';
+      final bytes = await File(video).length();
+      final bitrate = info.seconds <= 0 ? 6000000 : (bytes * 8 / info.seconds * 1.5).round();
+      final encoders = copyVideo
+          ? const [(name: 'copy', pixels: '', options: <String>[])]
+          : _encoders(bitrate.clamp(1000000, 20000000));
+      for (final encoder in encoders) {
+        if (isStopped()) return null;
+        final args = [
+          '-y', '-nostdin', '-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1', //
+          '-i', video,
+          if (audio != null) ...['-i', audio],
+          '-map', '0:v:0', '-map', audio == null ? '0:a?' : '1:a:0', //
+          if (subtitles.isNotEmpty) ...['-map', '0:s', '-c:s', ext == 'mp4' ? 'mov_text' : 'copy'],
+          '-c:v', encoder.name, ...encoder.options,
+          // H.264 needs even sizes.
+          if (!copyVideo) ...['-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2,format=${encoder.pixels}'],
+          for (final (i, a) in sounds.indexed)
+            if (a.codec == 'aac') ...[
+              '-c:a:$i',
+              'copy',
+            ] else ...[
+              '-c:a:$i', 'aac', '-b:a:$i', a.surround ? '384k' : '192k', //
+            ],
+          if (ext == 'mp4') ...['-movflags', '+faststart'],
+          target,
+        ];
+        final process = await Process.start(ffmpeg, args);
+        onStart(process);
+        var reached = 0.0;
+        final errors = StringBuffer();
+        final out = process.stdout.transform(const SystemEncoding().decoder).transform(const LineSplitter()).listen((
+          line,
+        ) {
+          if (!line.startsWith('out_time_us=')) return;
+          final us = int.tryParse(line.substring(12));
+          if (us == null || us <= 0) return;
+          reached = us / 1000000;
+          if (info.seconds > 0) onProgress?.call((reached / info.seconds).clamp(0.0, 1.0));
+        });
+        final err = process.stderr.transform(const SystemEncoding().decoder).listen(errors.write);
+        final code = await process.exitCode;
+        await out.cancel();
+        await err.cancel();
+        if (code == 0 && await File(target).exists()) return File(target);
+        await File(target).delete().catchError((_) => File(target));
+        if (isStopped()) return null;
+        appLogger.d('Video conversion with ${encoder.name} failed: $errors');
+        // It got going, so the encoder isn't the problem (disk full, broken file).
+        if (reached > 5) return null;
+      }
+    } catch (e) {
+      appLogger.w('Video conversion failed', error: e);
+    }
+    return null;
+  }
+
+  static Future<MediaFileInfo> _describe(String ffmpeg, String path) async {
+    // Ends with an error for want of an output file; the description is in it.
+    final result = await Process.run(ffmpeg, ['-hide_banner', '-i', path], stderrEncoding: utf8);
+    return MediaFileInfo.parse('${result.stderr}');
+  }
+}
+
+/// Fork: what a file holds, read from ffmpeg's description of it.
+class MediaFileInfo {
+  const MediaFileInfo({
+    required this.videoCodec,
+    required this.pixelFormat,
+    required this.isHdr,
+    required this.audios,
+    required this.subtitles,
+    required this.seconds,
+  });
+
+  /// ffmpeg's codec names ("h264", "vp9"); null without a picture.
+  final String? videoCodec;
+  final String? pixelFormat;
+  final bool isHdr;
+  final List<({String codec, bool surround})> audios;
+  final List<String> subtitles;
+
+  /// 0 when unknown.
+  final double seconds;
+
+  /// H.264 as every player decodes it (8 bit, 4:2:0).
+  bool get isPlainH264 => videoCodec == 'h264' && (pixelFormat == 'yuv420p' || pixelFormat == 'yuvj420p');
+
+  /// Reads the output of `ffmpeg -i file`.
+  static MediaFileInfo parse(String output) {
+    String? video;
+    String? pixels;
+    var hdr = false;
+    final audios = <({String codec, bool surround})>[];
+    final subtitles = <String>[];
+    final stream = RegExp(r'^\s*Stream #\d+:\d+.*?: (Video|Audio|Subtitle): (\w+)(.*)$');
+    for (final line in const LineSplitter().convert(output)) {
+      final m = stream.firstMatch(line);
+      if (m == null) continue;
+      final codec = m.group(2)!;
+      final rest = m.group(3)!;
+      switch (m.group(1)) {
+        case 'Video' when video == null && !rest.contains('attached pic'):
+          video = codec;
+          pixels = RegExp(r', ((?:yuv|nv|p0|gbr|rgb|bgr|gray)\w*)').firstMatch(rest)?.group(1);
+          hdr = rest.contains('smpte2084') || rest.contains('arib-std-b67');
+        case 'Audio':
+          audios.add((codec: codec, surround: RegExp(r'[5-7]\.1').hasMatch(rest)));
+        case 'Subtitle':
+          subtitles.add(codec);
+      }
+    }
+    final d = RegExp(r'Duration: (\d+):(\d+):(\d+(?:\.\d+)?)').firstMatch(output);
+    return MediaFileInfo(
+      videoCodec: video,
+      pixelFormat: pixels,
+      isHdr: hdr,
+      audios: audios,
+      subtitles: subtitles,
+      seconds: d == null ? 0 : int.parse(d.group(1)!) * 3600 + int.parse(d.group(2)!) * 60 + double.parse(d.group(3)!),
+    );
   }
 }
 

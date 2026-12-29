@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/services/browser/video_download/dash_manifest.dart';
 import 'package:plezy/services/browser/video_download/hls_playlist.dart';
 import 'package:plezy/services/browser/video_download/video_downloader.dart';
+import 'package:plezy/services/browser/video_download/video_muxer.dart';
 import 'package:plezy/services/browser/video_download/webvtt.dart';
 
 void main() {
@@ -36,6 +37,42 @@ audio/de.m3u8
       expect(master.hasSeparateAudio(master.variants.first), isTrue);
       expect(master.variants.where((v) => v.isAudioOnly), hasLength(1));
     });
+  });
+
+  test('HLS: H.264 with AAC wins over other codecs of the same size', () {
+    const text = '''
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=9000000,RESOLUTION=3840x2160,CODECS="hvc1.2.4.L150,mp4a.40.2"
+2160-hevc.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1920x1080,CODECS="hvc1.1.6.L120,mp4a.40.2"
+1080-hevc.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=5200000,RESOLUTION=1920x1080,CODECS="avc1.640028,ec-3"
+1080-dolby.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"
+1080-avc.m3u8
+''';
+    final master = HlsPlaylist.parse(text, base) as HlsMaster;
+    expect(master.variants.map((v) => v.uri.pathSegments.last), ['2160-hevc.m3u8', '1080-avc.m3u8']);
+    expect(master.variants.map((v) => videoCodecName(v.codecs)), ['HEVC', 'H.264']);
+  });
+
+  test("reads ffmpeg's description of a file", () {
+    final info = MediaFileInfo.parse('''
+  Duration: 01:02:03.50, start: 0.000000, bitrate: 2500 kb/s
+  Stream #0:0(und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1080, 25 fps
+  Stream #0:1[0x2](eng): Audio: ac3 (ac-3 / 0x332D6361), 48000 Hz, 5.1(side), fltp, 384 kb/s
+  Stream #0:2(eng): Subtitle: subrip (srt)
+  Stream #0:3: Video: mjpeg (Baseline), yuvj420p(pc), 600x600 (attached pic)
+''');
+    expect(info.isPlainH264, isTrue);
+    expect(info.seconds, 3723.5);
+    expect(info.audios, [(codec: 'ac3', surround: true)]);
+    expect(info.subtitles, ['subrip']);
+    final hdr = MediaFileInfo.parse(
+      '  Stream #0:0: Video: vp9 (Profile 2), yuv420p10le(tv, bt2020nc/bt2020/smpte2084), 3840x2160, 24 fps',
+    );
+    expect(hdr.isHdr, isTrue);
+    expect(hdr.isPlainH264, isFalse);
   });
 
   group('DASH', () {

@@ -2,6 +2,41 @@
 /// where each track's data comes from.
 library;
 
+/// Order of picture codecs when a quality is offered in several: the most
+/// widely playable first (H.264 plays in Plex without transcoding nearly
+/// everywhere). [codecs] is a CODECS list; unknown ranks right after H.264,
+/// which streams that don't name their codec usually are.
+int videoCodecRank(String? codecs) => switch (videoCodecName(codecs)) {
+  'H.264' => 0,
+  null => 1,
+  'HEVC' => 2,
+  'VP9' => 3,
+  'AV1' => 4,
+  _ => 5,
+};
+
+/// AAC sound before Dolby, Opus and others; not named: in between.
+int audioCodecRank(String? codecs) {
+  final list = _codecList(codecs);
+  if (list.any((c) => c.startsWith('mp4a.40'))) return 0;
+  final other = list.any((c) => RegExp(r'^(ac-3|ec-3|ac-4|opus|vorbis|flac|dts|mp4a)').hasMatch(c));
+  return other ? 2 : 1;
+}
+
+/// "H.264", "HEVC", …; null when [codecs] names no known picture codec.
+String? videoCodecName(String? codecs) {
+  for (final c in _codecList(codecs)) {
+    if (c.startsWith('avc')) return 'H.264';
+    if (c.startsWith('hvc') || c.startsWith('hev')) return 'HEVC';
+    if (c.startsWith('vp9') || c.startsWith('vp09')) return 'VP9';
+    if (c.startsWith('av01')) return 'AV1';
+    if (c.startsWith('dvh') || c.startsWith('dva')) return 'Dolby Vision';
+  }
+  return null;
+}
+
+List<String> _codecList(String? codecs) => [for (final c in (codecs ?? '').split(',')) c.trim().toLowerCase()];
+
 /// Where one track's data comes from. Kept with an unfinished download, so
 /// it can be read again after a restart.
 class TrackRef {
@@ -52,6 +87,7 @@ class VideoChoice {
     this.estimatedBytes,
     this.audioGroup,
     this.separateAudio = false,
+    this.codec,
   });
 
   /// "1080p"; empty for a single plain file.
@@ -61,6 +97,9 @@ class VideoChoice {
 
   /// HLS: the AUDIO group this quality's sound comes from.
   final String? audioGroup;
+
+  /// Picture codec ("H.264", "HEVC"); null when the stream doesn't say.
+  final String? codec;
 
   /// The picture has no sound of its own; one of the sound tracks is joined in.
   final bool separateAudio;

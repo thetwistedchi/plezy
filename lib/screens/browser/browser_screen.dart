@@ -1117,8 +1117,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       if (selection == null || !mounted) return;
       if (video.choices.length > 1) unawaited(BrowserSettings.instance.rememberVideoQuality(selection.video.label));
       var mayFetchFfmpeg = true;
-      final needsJoin = selection.audio != null || video.extension == 'ts';
-      if (needsJoin && await VideoMuxer.needsDownload) {
+      final convert = Platform.isWindows && BrowserSettings.instance.convertVideos;
+      final needsFfmpeg = selection.audio != null || video.extension == 'ts' || convert;
+      if (needsFfmpeg && await VideoMuxer.needsDownload) {
         if (!mounted) return;
         mayFetchFfmpeg = await showConfirmDialog(
           context,
@@ -1128,7 +1129,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           cancelText: RetroStrings.videoSaveWithout,
         );
       }
-      await VideoDownloader.instance.start(video, selection, mayFetchFfmpeg: mayFetchFfmpeg);
+      await VideoDownloader.instance.start(video, selection, mayFetchFfmpeg: mayFetchFfmpeg, convert: convert);
       say(RetroStrings.videoDownloadStarted);
     } on VideoDownloadException catch (e) {
       appLogger.d('Video download refused: $e');
@@ -1229,9 +1230,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   /// Index of the choice matching the last picked quality: the same label,
-  /// else the best one not above it (choices are best first).
+  /// else the best one not above it (choices are best first). Nothing picked
+  /// yet: the best H.264 one, which plays nearly everywhere.
   static int _preferredChoice(List<VideoChoice> choices, String last) {
-    if (last.isEmpty || choices.length < 2) return 0;
+    if (choices.length < 2) return 0;
+    if (last.isEmpty) return math.max(0, choices.indexWhere((c) => c.codec == null || c.codec == 'H.264'));
     final exact = choices.indexWhere((c) => c.label == last);
     if (exact >= 0) return exact;
     int? height(String label) => int.tryParse(RegExp(r'^(\d+)p$').firstMatch(label)?.group(1) ?? '');
@@ -1286,7 +1289,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     selected: i == quality,
                     dense: true,
                     leading: _mark(i == quality),
-                    title: Text(c.label),
+                    // Named only when it isn't the usual H.264.
+                    title: Text(c.codec == null || c.codec == 'H.264' ? c.label : '${c.label} · ${c.codec}'),
                     trailing: size(c.estimatedBytes).isEmpty
                         ? null
                         : Text(size(c.estimatedBytes), style: TextStyle(color: t.textMuted, fontSize: 12)),

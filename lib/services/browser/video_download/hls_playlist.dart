@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'video_tracks.dart';
+
 /// Fork: the parts of an HLS playlist (RFC 8216) the video downloader needs.
 /// A master playlist lists qualities ([HlsVariant]); a media playlist lists
 /// the pieces of one quality ([HlsSegment]).
@@ -151,9 +153,14 @@ class HlsMaster extends HlsPlaylist {
     }
     variants.sort((a, b) {
       final h = (b.height ?? 0).compareTo(a.height ?? 0);
-      return h != 0 ? h : (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0);
+      if (h != 0) return h;
+      final v = videoCodecRank(a.codecs).compareTo(videoCodecRank(b.codecs));
+      if (v != 0) return v;
+      final s = audioCodecRank(a.codecs).compareTo(audioCodecRank(b.codecs));
+      return s != 0 ? s : (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0);
     });
-    // Same size twice (e.g. two bitrates of 720p): keep the better one.
+    // Same size twice (other codecs or bitrates): keep the most widely
+    // playable one, then the better one.
     final seen = <String>{};
     final unique = [
       for (final v in variants)

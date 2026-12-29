@@ -173,6 +173,8 @@ final List<SettingsSearchEntry> _generatedEntries = [
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.browserCache, null),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.downloadFolder, null),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.askWhereToSave, null),
+  SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.videoFolder, null),
+  SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.convertVideos, () => RetroStrings.convertVideosHint),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.darkMode, () => RetroStrings.darkModeDescription),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.darkExcluded, null),
   SettingsSearchEntry(SettingsSearchScreen.browser, () => RetroStrings.trackingPrevention, () => RetroStrings.trackingDescription),

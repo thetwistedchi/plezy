@@ -250,6 +250,7 @@ class VideoDownloader {
                 estimatedBytes: v.bandwidth == null || seconds <= 0 ? null : (v.bandwidth! * seconds / 8).round(),
                 audioGroup: v.audioGroup,
                 separateAudio: master.hasSeparateAudio(v),
+                codec: videoCodecName(v.codecs),
               ),
           ],
           audios: [
@@ -284,17 +285,6 @@ class VideoDownloader {
     }
   }
 
-  /// Picture codec order when a quality is offered in several: the most
-  /// widely playable first.
-  static int _codecRank(String codecs) {
-    final c = codecs.toLowerCase();
-    if (c.startsWith('avc')) return 0;
-    if (c.startsWith('hvc') || c.startsWith('hev')) return 1;
-    if (c.startsWith('vp9') || c.startsWith('vp09')) return 2;
-    if (c.startsWith('av01')) return 3;
-    return 4;
-  }
-
   PreparedVideo _prepareDash(String text, Uri url, Map<String, String> headers, String title) {
     final mpd = DashManifest.parse(text, url);
     if (mpd == null) throw const VideoDownloadException(VideoDownloadProblem.notVideo);
@@ -305,7 +295,7 @@ class VideoDownloader {
       ..sort((a, b) {
         final h = (b.height ?? 0).compareTo(a.height ?? 0);
         if (h != 0) return h;
-        final c = _codecRank(a.codecs).compareTo(_codecRank(b.codecs));
+        final c = videoCodecRank(a.codecs).compareTo(videoCodecRank(b.codecs));
         return c != 0 ? c : (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0);
       });
     final seenHeights = <int?>{};
@@ -321,9 +311,14 @@ class VideoDownloader {
       throw const VideoDownloadException(VideoDownloadProblem.notVideo);
     }
 
-    // Per language (and name), the best sound.
+    // Per language (and name), the best sound; AAC where there is one.
     final audiosByKey = <String, DashRepresentation>{};
-    for (final a in mpd.audios.toList()..sort((a, b) => (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0))) {
+    final sounds = mpd.audios.toList()
+      ..sort((a, b) {
+        final c = audioCodecRank(a.codecs).compareTo(audioCodecRank(b.codecs));
+        return c != 0 ? c : (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0);
+      });
+    for (final a in sounds) {
       audiosByKey.putIfAbsent('${a.language}|${a.label}|${a.roles.join(',')}', () => a);
     }
     final audios = audiosByKey.values.toList();
@@ -340,6 +335,7 @@ class VideoDownloader {
             track: TrackRef.dash(url, v.id),
             estimatedBytes: estimate(v.bandwidth == null ? null : v.bandwidth! + bestAudio),
             separateAudio: audios.isNotEmpty,
+            codec: videoCodecName(v.codecs),
           ),
       ],
       audios: [
@@ -373,7 +369,13 @@ class VideoDownloader {
 
   /// Starts downloading [selection] of [video]; it shows in the browser's
   /// list. [mayFetchFfmpeg]: Windows may download ffmpeg to join the files.
-  Future<void> start(PreparedVideo video, VideoSelection selection, {bool mayFetchFfmpeg = true}) async {
+  /// [convert]: other formats become H.264 with AAC afterwards (Windows).
+  Future<void> start(
+    PreparedVideo video,
+    VideoSelection selection, {
+    bool mayFetchFfmpeg = true,
+    bool convert = false,
+  }) async {
     await restore();
     final id = _nextId--;
     final dir = await _workDir();
@@ -409,7 +411,7 @@ class VideoDownloader {
       name: name,
       mime: _mimeFor(ext),
     )..total = estimate;
-    final task = _Task(this, download, video.headers, jobs, mayFetchFfmpeg: mayFetchFfmpeg);
+    final task = _Task(this, download, video.headers, jobs, mayFetchFfmpeg: mayFetchFfmpeg, convert: convert);
     _tasks[id] = task;
     BrowserController.instance.addVideoDownload(download);
     unawaited(task.run());
@@ -550,13 +552,15 @@ class VideoDownloader {
 
   /// Moves the finished [main] file into place, with [extras] (subtitles,
   /// a separate sound file) next to it under the same name plus their
-  /// suffix. Returns where the main file is now.
+  /// suffix, in [folder] (empty: the Windows Downloads folder). Returns
+  /// where the main file is now.
   static Future<String> _finish(
     File main,
     String name,
     String mime,
-    List<({File file, String suffix, String mime})> extras,
-  ) async {
+    List<({File file, String suffix, String mime})> extras, {
+    required String folder,
+  }) async {
     if (Platform.isAndroid) {
       return BrowserNative.instance.saveVideo(
         main.path,
@@ -565,7 +569,6 @@ class VideoDownloader {
         extras: [for (final e in extras) (path: e.file.path, suffix: e.suffix, mime: e.mime)],
       );
     }
-    final folder = BrowserSettings.instance.downloadFolder;
     final dir = folder.isNotEmpty
         ? Directory(folder)
         : (await getDownloadsDirectory()) ?? await getTemporaryDirectory();
@@ -728,13 +731,16 @@ class _Job {
 
 /// One download's work; [run] again after [pause] continues where it stopped.
 class _Task {
-  _Task(this.owner, this.download, this.headers, this.jobs, {this.mayFetchFfmpeg = true});
+  _Task(this.owner, this.download, this.headers, this.jobs, {this.mayFetchFfmpeg = true, this.convert = false});
 
   final VideoDownloader owner;
   final BrowserDownload download;
   final Map<String, String> headers;
   final List<_Job> jobs;
   final bool mayFetchFfmpeg;
+
+  /// Page videos in other formats become H.264 with AAC when done.
+  final bool convert;
 
   http.Client? _client;
   bool _stopped = false;
@@ -763,6 +769,7 @@ class _Task {
     'running': download.state == BrowserDownloadState.running,
     'headers': headers,
     'ffmpeg': mayFetchFfmpeg,
+    'convert': convert,
     'jobs': [for (final j in jobs) j.toJson()],
   };
 
@@ -800,7 +807,7 @@ class _Task {
           ..received = (m['received'] as int?) ?? 0
           ..fraction = (m['fraction'] as num?)?.toDouble()
           ..state = BrowserDownloadState.paused;
-    return _Task(owner, download, headers, jobs, mayFetchFfmpeg: m['ffmpeg'] != false);
+    return _Task(owner, download, headers, jobs, mayFetchFfmpeg: m['ffmpeg'] != false, convert: m['convert'] == true);
   }
 
   void _changed() {
@@ -862,8 +869,7 @@ class _Task {
         owner._save(now: true);
       }
       if (_stopped) return;
-      await _finishAll();
-      if (_cancelled) return;
+      if (!await _finishAll() || _cancelled) return;
       owner._tasks.remove(download.id);
       owner._save(now: true);
       appLogger.d('Video download done: ${download.fileName}');
@@ -1036,7 +1042,8 @@ class _Task {
 
   // ---- Joining and saving ----
 
-  Future<void> _finishAll() async {
+  /// False when it was paused or cancelled before the video was ready.
+  Future<bool> _finishAll() async {
     final video = jobs.firstWhere((j) => j.kind == _JobKind.video);
     final audio = jobs.where((j) => j.kind == _JobKind.audio).firstOrNull;
     final subtitles = jobs.where((j) => j.kind == _JobKind.subtitle).toList();
@@ -1047,7 +1054,8 @@ class _Task {
 
     File main = video.file;
     var mainExt = video.extension;
-    if (audio != null || video.extension == 'ts') {
+    final join = audio != null || video.extension == 'ts';
+    if (join || convert) {
       if (Platform.isWindows && await VideoMuxer.needsDownload && mayFetchFfmpeg) {
         download.note = RetroStrings.videoFetchingJoinTool;
         _changed();
@@ -1062,17 +1070,46 @@ class _Task {
           appLogger.w('ffmpeg download failed', error: e);
         }
       }
-      download.note = RetroStrings.videoJoining;
-      download.fraction = 0.98;
-      _changed();
-      final joined = await VideoMuxer.mux(
-        video: video.path,
-        audio: audio?.path,
-        output: video.path.replaceFirst(RegExp(r'\.v\.part$'), '.joined'),
-      );
+      final output = video.path.replaceFirst(RegExp(r'\.v\.part$'), '.joined');
+      File? joined;
+      // Paused while ffmpeg was fetched.
+      if (convert && _stopped) {
+        download.note = null;
+        return false;
+      }
+      if (convert) {
+        joined = await VideoMuxer.convert(
+          video: video.path,
+          audio: audio?.path,
+          output: output,
+          extension: video.extension,
+          isStopped: () => _stopped,
+          onStart: (process) {
+            _process = process;
+            download.note = RetroStrings.videoConverting;
+            if (_stopped) unawaited(_killProcess());
+          },
+          onProgress: (f) {
+            download.fraction = f;
+            _changed();
+          },
+        );
+        _process = null;
+        // Paused: the parts stay, converting starts over on resume.
+        if (joined == null && _stopped) {
+          download.note = null;
+          return false;
+        }
+      }
+      if (joined == null && join) {
+        download.note = RetroStrings.videoJoining;
+        download.fraction = 0.98;
+        _changed();
+        joined = await VideoMuxer.mux(video: video.path, audio: audio?.path, output: output);
+      }
       if (_cancelled) {
-        if (joined != null) await joined.delete().catchError((_) => joined);
-        return;
+        await joined?.delete().catchError((_) => joined!);
+        return false;
       }
       if (joined != null) {
         main = joined;
@@ -1109,7 +1146,16 @@ class _Task {
     }
 
     final mime = VideoDownloader._mimeFor(mainExt);
-    final location = await VideoDownloader._finish(main, name, mime, extras);
+    // Page videos can have a folder of their own.
+    final settings = BrowserSettings.instance;
+    final ownFolder = video.track.type != 'ytdlp' && settings.videoFolder.isNotEmpty;
+    final location = await VideoDownloader._finish(
+      main,
+      name,
+      mime,
+      extras,
+      folder: ownFolder ? settings.videoFolder : settings.downloadFolder,
+    );
     download
       ..path = location
       ..name = Platform.isAndroid ? name : null
@@ -1118,6 +1164,7 @@ class _Task {
       ..note = null
       ..total = download.received
       ..state = BrowserDownloadState.completed;
+    return true;
   }
 
   // ---- Plain file ----

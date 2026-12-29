@@ -98,6 +98,7 @@ class RetroStrings {
   static String get videoAudio => _t('Sound', 'Ton');
   static String get videoSubtitles => _t('Subtitles (saved as .srt)', 'Untertitel (als .srt gespeichert)');
   static String get videoJoining => _t('Joining picture and sound', 'Bild und Ton werden zusammengefügt');
+  static String get videoConverting => _t('Converting to H.264', 'Wird in H.264 umgewandelt');
   static String get videoFetchingYtDlp => _t('Downloading yt-dlp', 'yt-dlp wird geladen');
   static String get videoFetchingJoinTool => _t('Downloading ffmpeg (once)', 'ffmpeg wird geladen (einmalig)');
   static String get videoNeedsFfmpegTitle => _t('Save as one file?', 'Als eine Datei speichern?');
@@ -780,6 +781,15 @@ class RetroStrings {
   static String get downloadSection => _t('Downloads', 'Downloads');
   static String get downloadFolder => _t('Download folder', 'Download-Ordner');
   static String get downloadFolderDefault => _t('Windows Downloads folder', 'Windows-Download-Ordner');
+  static String get videoFolder => _t('Folder for videos from web pages', 'Ordner für Videos von Webseiten');
+  static String get videoFolderDefault => _t('Same as the download folder', 'Wie der Download-Ordner');
+  static String get convertVideos => _t('Convert videos to H.264 and AAC', 'Videos in H.264 und AAC umwandeln');
+  static String get convertVideosHint => _t(
+    'Videos from web pages in other formats are converted after the download, so they play on almost every device. '
+        'This takes longer and costs a little quality. HDR videos stay as they are.',
+    'Videos von Webseiten in anderen Formaten werden nach dem Download umgewandelt, damit sie auf fast jedem Gerät laufen. '
+        'Das dauert länger und kostet etwas Qualität. HDR-Videos bleiben, wie sie sind.',
+  );
   static String get privateTabsUnsupported => _t(
     'Private tabs need a newer Android System WebView. Update it in the Play Store.',
     'Private Tabs brauchen ein neueres Android System WebView. Aktualisiere es im Play Store.',

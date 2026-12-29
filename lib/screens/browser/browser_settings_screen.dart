@@ -418,6 +418,38 @@ class _BrowserSettingsScreenState extends State<BrowserSettingsScreen> {
                             value: _settings.askWhereToSave,
                             onChanged: (v) => unawaited(_settings.update(askWhereToSave: v)),
                           ),
+                          ListTile(
+                            title: Text(RetroStrings.videoFolder),
+                            subtitle: Text(
+                              _settings.videoFolder.isEmpty ? RetroStrings.videoFolderDefault : _settings.videoFolder,
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_settings.videoFolder.isNotEmpty)
+                                  TextButton(
+                                    onPressed: () => unawaited(_settings.update(videoFolder: '')),
+                                    child: Text(RetroStrings.reset),
+                                  ),
+                                OutlinedButton(
+                                  onPressed: () async {
+                                    final dir = await FilePickerService.instance.getDirectoryPath(
+                                      dialogTitle: RetroStrings.videoFolder,
+                                    );
+                                    if (dir != null) await _settings.update(videoFolder: dir);
+                                  },
+                                  child: Text(RetroStrings.change),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (Platform.isWindows)
+                            SwitchListTile(
+                              title: Text(RetroStrings.convertVideos),
+                              subtitle: Text(RetroStrings.convertVideosHint),
+                              value: _settings.convertVideos,
+                              onChanged: (v) => unawaited(_settings.update(convertVideos: v)),
+                            ),
                         ],
                       ),
                     ],

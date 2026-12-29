@@ -65,6 +65,12 @@ class BrowserSettings extends ChangeNotifier {
   /// Where downloads are saved; empty = the Windows Downloads folder.
   String downloadFolder = '';
 
+  /// Fork: where videos saved from web pages go; empty = [downloadFolder].
+  String videoFolder = '';
+
+  /// Fork: Windows: videos saved from web pages become H.264 with AAC.
+  bool convertVideos = false;
+
   /// Fork: the quality last picked for a page video ("1080p"), offered first next time.
   String videoQuality = '';
 
@@ -126,6 +132,8 @@ class BrowserSettings extends ChangeNotifier {
     keepHistory = p.getBool('${_prefix}keepHistory') ?? keepHistory;
     httpsUpgrade = p.getBool('${_prefix}httpsUpgrade') ?? httpsUpgrade;
     downloadFolder = p.getString('${_prefix}downloadFolder') ?? '';
+    videoFolder = p.getString('${_prefix}videoFolder') ?? '';
+    convertVideos = p.getBool('${_prefix}convertVideos') ?? convertVideos;
     videoQuality = p.getString('${_prefix}videoQuality') ?? '';
     askWhereToSave = p.getBool('${_prefix}askWhereToSave') ?? false;
     popupSites = p.getStringList('${_prefix}popupSites') ?? const [];
@@ -260,6 +268,8 @@ class BrowserSettings extends ChangeNotifier {
     int? trackingLevel,
     bool? clearSiteDataOnExit,
     String? downloadFolder,
+    String? videoFolder,
+    bool? convertVideos,
     bool? askWhereToSave,
     bool? darkMode,
     int? darkBrightness,
@@ -326,6 +336,14 @@ class BrowserSettings extends ChangeNotifier {
     if (downloadFolder != null) {
       this.downloadFolder = downloadFolder;
       await p.setString('${_prefix}downloadFolder', downloadFolder);
+    }
+    if (videoFolder != null) {
+      this.videoFolder = videoFolder;
+      await p.setString('${_prefix}videoFolder', videoFolder);
+    }
+    if (convertVideos != null) {
+      this.convertVideos = convertVideos;
+      await p.setBool('${_prefix}convertVideos', convertVideos);
     }
     if (askWhereToSave != null) {
       this.askWhereToSave = askWhereToSave;
