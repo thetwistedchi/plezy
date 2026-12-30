@@ -27,6 +27,7 @@ import '../../services/pip_service.dart';
 import '../../services/youtube/sponsorblock.dart';
 import '../../services/youtube/youtube_channels.dart';
 import '../../services/youtube/youtube_extras.dart';
+import '../../services/youtube/youtube_hype.dart';
 import '../../services/youtube/youtube_player_host.dart';
 import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
@@ -41,6 +42,7 @@ import '../../services/youtube/youtube_background_audio.dart';
 import '../../theme/gapped_track_shape.dart';
 import '../../theme/player_style.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/dialogs.dart';
 import '../../widgets/app_icon.dart';
 import '../browser/browser_screen.dart';
 import 'youtube_channel_panel.dart';
@@ -424,6 +426,10 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   String _rating = 'none';
   String _initialRating = 'none';
 
+  /// Fork: points and Hype button of this video; null without either.
+  YtVideoHype? _hype;
+  bool _hyping = false;
+
   final Set<SponsorSegment> _handled = {};
   SponsorSegment? _buttonSegment;
   SponsorSegment? _toastSegment;
@@ -632,6 +638,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       _channelPlaylistNext = null;
       _rating = 'none';
       _initialRating = 'none';
+      _hype = null;
       _handled.clear();
       _buttonSegment = null;
     });
@@ -783,6 +790,53 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         appLogger.d('YouTube rating lookup failed: $e');
       }
     }
+    await _loadHype(videoId, generation);
+  }
+
+  /// Fork: only videos of the last week can be hyped; the page that says so
+  /// is large, so it isn't read for older ones.
+  Future<void> _loadHype(String videoId, int generation) async {
+    if (!YouTubeTvAccount.instance.isSignedIn || _video.isShort || _video.isLive || _video.isUpcoming) return;
+    if (!mounted || generation != _metaGeneration) return;
+    final published = _published;
+    if (published != null && DateTime.now().difference(published) > YouTubeHype.window) return;
+    final hype = await YouTubeHype.instance.ofVideo(videoId);
+    if (!mounted || generation != _metaGeneration) return;
+    setState(() => _hype = hype);
+  }
+
+  /// Fork: asks first: a hype is one of three a week and can't be taken back.
+  Future<void> _hypeVideo() async {
+    final hype = _hype;
+    final params = hype?.params;
+    if (hype == null || params == null || _hyping) return;
+    final generation = _metaGeneration;
+    _hideTimer?.cancel();
+    final confirmed = await showConfirmDialog(
+      context,
+      title: YtStrings.hypeVideo,
+      message: '${_video.title}\n\n${YtStrings.hypeConfirm}',
+      confirmText: YtStrings.hype,
+    );
+    if (!mounted) return;
+    _scheduleHide();
+    if (!confirmed || _hyping) return;
+    setState(() => _hyping = true);
+    final result = await YouTubeHype.instance.send(params);
+    if (!mounted) return;
+    setState(() {
+      _hyping = false;
+      if (result != null && result.points.isNotEmpty && generation == _metaGeneration) {
+        _hype = YtVideoHype(points: result.points, rank: hype.rank, params: params);
+      }
+    });
+    _snack(
+      result == null
+          ? YtStrings.hypeNoAnswer
+          : result.added > 0
+          ? YtStrings.hypeAdded(result.added)
+          : YtStrings.hypeRefused,
+    );
   }
 
   void _send(Map<String, Object?> command) {
@@ -3585,21 +3639,34 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_show('rating'))
+          if (_show('rating') || (_hype != null && _show('hype')))
             Align(
               alignment: Alignment.centerRight,
               child: Focus(
                 focusNode: _ratingZone,
                 canRequestFocus: false,
                 skipTraversal: true,
-                child: _RatingPill(
-                  likes: _likeCount,
-                  dislikes: _votes?.dislikes,
-                  enabled: _canRate,
-                  rating: _rating,
-                  accent: accent,
-                  onLike: () => unawaited(_rateVideo('like')),
-                  onDislike: () => unawaited(_rateVideo('dislike')),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    if (_hype case final hype? when _show('hype'))
+                      _HypePill(
+                        hype: hype,
+                        busy: _hyping,
+                        onPressed: hype.params == null ? null : () => unawaited(_hypeVideo()),
+                      ),
+                    if (_show('rating'))
+                      _RatingPill(
+                        likes: _likeCount,
+                        dislikes: _votes?.dislikes,
+                        enabled: _canRate,
+                        rating: _rating,
+                        accent: accent,
+                        onLike: () => unawaited(_rateVideo('like')),
+                        onDislike: () => unawaited(_rateVideo('dislike')),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -4037,6 +4104,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
       if (_qualities.isNotEmpty && !_show('quality')) ('quality', YtStrings.quality),
       if (!_show('audioOnly')) ('audioOnly', YtStrings.audioOnly),
       if (!_show('sleep')) ('sleep', _sleepLabel ?? YtStrings.sleepTimer),
+      if (_hype?.params != null && !_show('hype')) ('hype', YtStrings.hypeVideo),
       if (!_show('volume')) ('volume', _muted ? YtStrings.unmute : YtStrings.mute),
       if (_hasFullscreen && !_show('fullscreen'))
         ('fullscreen', _fullscreen ? YtStrings.exitFullscreen : YtStrings.fullscreen),
@@ -4079,6 +4147,8 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         _togglePanel(_SidePanel.queue);
       case 'accountWatchLater':
         await addToYouTubeWatchLater(context, _video);
+      case 'hype':
+        await _hypeVideo();
       case 'download':
         if (mounted) await downloadYouTubeVideo(context, _video);
       case 'comments':
@@ -4284,6 +4354,63 @@ class _FocusRingState extends State<_FocusRing> {
           boxShadow: _focused ? [BoxShadow(color: accent.withValues(alpha: 0.6), blurRadius: 14)] : null,
         ),
         child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Fork: the Hype button next to like / dislike, with the video's place and
+/// points. Without [onPressed] it only shows them.
+class _HypePill extends StatelessWidget {
+  const _HypePill({required this.hype, required this.busy, required this.onPressed});
+
+  final YtVideoHype hype;
+  final bool busy;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final rank = hype.rank;
+    final label = [
+      if (rank != null) '#$rank',
+      hype.points.isEmpty ? YtStrings.hype : hype.points,
+    ].join(' · ');
+    final tooltip = [
+      if (onPressed != null) YtStrings.hypeVideo,
+      if (hype.points.isNotEmpty) YtStrings.hypePoints(hype.points),
+    ].join(' · ');
+    return _FocusRing(
+      child: Tooltip(
+        message: tooltip,
+        child: Container(
+          height: 40,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: InkWell(
+            onTap: busy ? null : onPressed,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (busy)
+                    const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  else
+                    const AppIcon(Symbols.rocket_launch_rounded, size: 20, color: Colors.white),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

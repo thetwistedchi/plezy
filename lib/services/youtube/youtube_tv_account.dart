@@ -701,6 +701,18 @@ class YouTubeTvAccount extends ChangeNotifier {
   /// What YouTube recommends to the account (its home page).
   Future<List<Map<String, dynamic>>?> recommended() => browse('FEwhat_to_watch', pages: 2);
 
+  /// Fork: the web watch page of a video as the account sees it; only this
+  /// one holds the Hype button and the points.
+  Future<Map<String, dynamic>?> webWatchPage(String videoId) => _innertube('next', {'videoId': videoId}, web: true);
+
+  /// Fork: what YouTube's Hype button sends ([params] from the watch page).
+  Future<Map<String, dynamic>?> sendHype(String params) =>
+      _innertube('pdg/get_pdg_buy_flow', {'params': params}, web: true);
+
+  /// Fork: the page with the most hyped videos; only the web client has it.
+  Future<Map<String, dynamic>?> hypeLeaderboard() =>
+      _innertube('browse', {'browseId': 'FEhype_leaderboard'}, web: true);
+
   /// The account's own playlists (without Watch later and Liked videos).
   Future<List<({String id, String title, int count, String? thumbnail})>?> playlists() async {
     final page = await _innertube('browse', {'browseId': 'FEplaylist_aggregation'});

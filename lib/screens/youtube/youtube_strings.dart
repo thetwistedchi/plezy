@@ -443,6 +443,7 @@ class YtStrings {
     'share' => share,
     'openOnYouTube' => openOnYouTube,
     'rating' => '$like / $dislike',
+    'hype' => hype,
     'back10' => back10,
     'forward10' => forward10,
     'previousNext' => _t('Previous / next video', 'Vorheriges / nächstes Video'),
@@ -605,6 +606,41 @@ class YtStrings {
   static String get tvSignOut => _t('Sign out', 'Abmelden');
   static String get tvSignedIn => _t('Signed in', 'Angemeldet');
   static String tvSignedInAs(String name) => _t('Signed in: $name', 'Angemeldet: $name');
+  // Fork: the most hyped videos (YouTube's Hype leaderboard).
+  static String get hype => 'Hype';
+  static String get hypeSubtitle => _t(
+    'New videos from smaller channels that viewers in your country hyped the most this week.',
+    'Neue Videos kleinerer Kanäle, die in deinem Land diese Woche am meisten gehypt wurden.',
+  );
+  static String get hypeEmpty =>
+      _t('The Hype leaderboard could not be read.', 'Die Hype-Rangliste konnte nicht gelesen werden.');
+  static String hypePoints(String points) => _t('$points hype points', '$points Hype-Punkte');
+  static String get hypeVideo => _t('Hype this video', 'Dieses Video hypen');
+  static String get hypeConfirm => _t(
+    'This uses one of your 3 free hypes of the week and can\'t be undone.',
+    'Das verbraucht einen deiner 3 kostenlosen Hypes pro Woche und lässt sich nicht rückgängig machen.',
+  );
+  static String hypeAdded(int points) => _t('Hyped: $points points added', 'Gehypt: $points Punkte hinzugefügt');
+  static String get hypeRefused => _t(
+    'YouTube did not take the hype. Your 3 hypes of this week may be used up; new ones come every Monday.',
+    'YouTube hat den Hype nicht angenommen. Vielleicht sind deine 3 Hypes dieser Woche aufgebraucht; neue gibt es jeden Montag.',
+  );
+  static String get hypeNoAnswer => _t(
+    'No answer from YouTube. Check the points before trying again: the hype may have counted.',
+    'Keine Antwort von YouTube. Prüfe vor einem neuen Versuch die Punkte: Der Hype kann gezählt haben.',
+  );
+  static String get hypeViewAll => _t('View all', 'Alle ansehen');
+  static String hypeCategory(String name) => switch (name) {
+    'Sports' => _t(name, 'Sport'),
+    'Music' => _t(name, 'Musik'),
+    'Food' => _t(name, 'Essen'),
+    'DIY' => _t(name, 'Heimwerken'),
+    'Style' => _t(name, 'Mode'),
+    'Books' => _t(name, 'Bücher'),
+    'Podcast' => _t('Podcasts', 'Podcasts'),
+    _ => name,
+  };
+
   static String get history => _t('History', 'Verlauf');
   static String get historySubtitle => _t(
     'The last 50 videos of your YouTube watch history, newest first (also from other devices).',

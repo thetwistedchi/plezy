@@ -8,7 +8,7 @@
 
 An unofficial fork of [Plezy](https://github.com/edde746/plezy) for Windows and Android / Android TV. It keeps everything Plezy does and adds a retrowave look, ratings from the major movie sites, Plex's free movies and shows, a YouTube tab and a built-in browser.
 
-Current version: **1.7.4.2**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
+Current version: **1.7.5**. What changed in each version is in the [release notes](https://github.com/thetwistedchi/plezy/releases).
 
 ## Download
 
@@ -80,6 +80,7 @@ Plezy Retrowave installs as its own app, next to an existing Plezy.
 - A feed of the channels you follow, with groups, filters, search and a watchlist, no account needed.
 - Played in the app with SponsorBlock, DeArrow, chapters and dislike counts.
 - **Sign in with a code** for subscriptions, Watch later, History, playlists and Recommended.
+- **Hype**: the leaderboard of the most hyped videos, and the points and Hype button in the player (with the sign-in by code).
 - Comments with Google sign-in, and ad-free YouTube Premium on Windows.
 - **Downloads** for offline viewing (Windows).
 - **Cast from your phone**: Plezy shows up as a screen in the YouTube app; play and control videos from the phone and read comments there.

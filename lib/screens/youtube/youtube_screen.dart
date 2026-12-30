@@ -14,6 +14,7 @@ import '../../services/settings_service.dart';
 import '../../services/youtube/youtube_auth.dart';
 import '../../services/youtube/youtube_channels.dart';
 import '../../services/youtube/youtube_extras.dart';
+import '../../services/youtube/youtube_hype.dart';
 import '../../services/youtube/youtube_service.dart';
 import '../../services/youtube/youtube_settings.dart';
 import '../../services/youtube/youtube_tv_account.dart';
@@ -57,13 +58,14 @@ class YouTubeScreen extends StatefulWidget {
   State<YouTubeScreen> createState() => _YouTubeScreenState();
 }
 
-enum _YtView { subscriptions, watchlist, accountWatchLater, history }
+enum _YtView { subscriptions, watchlist, accountWatchLater, history, hype }
 
 class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   final _settings = YouTubeSettings.instance;
   final _service = YouTubeService.instance;
   final _accountWatchLater = YouTubeAccountWatchLater.instance;
   final _history = YouTubeAccountHistory.instance;
+  final _hype = YouTubeHype.instance;
   final _watchlist = YouTubeWatchlist.instance;
   _YtView _view = _YtView.subscriptions;
   YouTubeSort _sort = YouTubeSort.newest;
@@ -158,7 +160,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   };
   FocusNode get _firstViewFocus => _viewFocus[_YtView.subscriptions]!;
 
-  /// Back from Watchlist, Watch later or History: Subscriptions again, with
+  /// Back from Watchlist, Watch later, History or Hype: Subscriptions again, with
   /// the selection on the chip of the view that was open.
   void _backToSubscriptions() {
     final from = _view;
@@ -355,7 +357,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
   List<_YtView> get _views => [
     _YtView.subscriptions,
     _YtView.watchlist,
-    if (_hasAccountLists) ...[_YtView.accountWatchLater, _YtView.history],
+    if (_hasAccountLists) ...[_YtView.accountWatchLater, _YtView.history, _YtView.hype],
   ];
 
   String _viewLabel(_YtView view) => switch (view) {
@@ -363,6 +365,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     _YtView.watchlist => YtStrings.watchlistCount(_watchlist.length),
     _YtView.accountWatchLater => YtStrings.accountWatchLaterCount(_accountWatchLater.length),
     _YtView.history => YtStrings.history,
+    _YtView.hype => YtStrings.hype,
   };
 
   void _selectView(_YtView view) {
@@ -370,6 +373,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     setState(() => _view = view);
     // Read again when opened and older than a few minutes.
     if (view == _YtView.history && _history.stale) unawaited(_refreshHistory());
+    if (view == _YtView.hype && _hype.stale) unawaited(_refreshHype());
     // Fork: the chip that was selected is gone with the view switch; the
     // selection moves to the view's first entry (else its first button), so
     // the remote's Back still comes back here.
@@ -547,6 +551,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
             _watchlist,
             _accountWatchLater,
             _history,
+            _hype,
             YouTubeTvAccount.instance,
             YouTubeChannels.instance,
             DeArrow.instance,
@@ -564,8 +569,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                 onGuide: _openGuide,
               );
             }
-            // Fork: Back (remote, Android, mouse) from Watchlist, Watch later or
-            // History returns to Subscriptions first.
+            // Fork: Back (remote, Android, mouse) from Watchlist, Watch later,
+            // History or Hype returns to Subscriptions first.
             if (_view != _YtView.subscriptions) {
               return PopScope(
                 canPop: false,
@@ -581,6 +586,7 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
                   child: switch (_view) {
                     _YtView.watchlist => _buildWatchlist(context),
                     _YtView.accountWatchLater => _buildAccountWatchLater(context),
+                    _YtView.hype => _buildHype(context),
                     _ => _buildHistory(context),
                   },
                 ),
@@ -1365,6 +1371,8 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
           ),
         // Fork: the account's YouTube history.
         if (_hasAccountLists) ButtonSegment(value: _YtView.history, label: Text(YtStrings.history)),
+        // Fork: the most hyped videos.
+        if (_hasAccountLists) ButtonSegment(value: _YtView.hype, label: Text(YtStrings.hype)),
       ],
       selected: {_view},
       onSelectionChanged: (s) => _selectView(s.first),
@@ -1515,6 +1523,129 @@ class _YouTubeScreenState extends State<YouTubeScreen> with FocusableTab {
     if (!ok && mounted && !_history.loading) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(YtStrings.importFailed)));
     }
+  }
+
+  Future<void> _refreshHype() async {
+    final ok = await _hype.refresh();
+    if (!ok && mounted && _hype.shelves.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(YtStrings.hypeEmpty)));
+    }
+  }
+
+  /// Fork: YouTube's Hype leaderboard: the top 100, then the categories.
+  Widget _buildHype(BuildContext context) {
+    final theme = Theme.of(context);
+    final mono = tokens(context);
+    final shelves = _hype.shelves;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
+          sliver: SliverToBoxAdapter(
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: YtStrings.back,
+                      onPressed: _backToSubscriptions,
+                      icon: const AppIcon(Symbols.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            YtStrings.hype,
+                            style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            YtStrings.hypeSubtitle,
+                            style: theme.textTheme.bodyMedium?.copyWith(color: mono.textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _viewSwitch(context),
+                    IconButton(
+                      tooltip: YtStrings.refresh,
+                      onPressed: _hype.loading ? null : () => unawaited(_refreshHype()),
+                      icon: _hype.loading
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const AppIcon.retro(Symbols.refresh_rounded),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (shelves.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: _hype.loading
+                  ? const CircularProgressIndicator()
+                  : Text(YtStrings.hypeEmpty, style: theme.textTheme.bodyLarge?.copyWith(color: mono.textMuted)),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(32, _smallPills ? 12 : 24, 32, 40),
+            sliver: SliverList.separated(
+              itemCount: shelves.length,
+              separatorBuilder: (context, index) => SizedBox(height: _smallPills ? 8 : 16),
+              itemBuilder: (context, i) {
+                final shelf = shelves[i];
+                final title = YtStrings.hypeCategory(shelf.title);
+                final playlistId = shelf.playlistId;
+                return _HypeRow(
+                  key: ValueKey('hype-${shelf.title}'),
+                  title: title,
+                  videos: shelf.videos,
+                  onViewAll: playlistId == null
+                      ? null
+                      : () => unawaited(
+                          YouTubePlaylistScreen.open(
+                            context,
+                            playlistId: playlistId,
+                            title: '${YtStrings.hype}: $title',
+                          ),
+                        ),
+                  cardBuilder: (v) => _VideoCard(
+                    video: v,
+                    watched: _settings.isWatched(v.id),
+                    progress: _settings.progressFraction(v.id),
+                    reason: null,
+                    trendFactor: 0,
+                    hypeRank: _hype.rankOf(v.id),
+                    onTap: () => unawaited(_open(v)),
+                    inWatchlist: _watchlist.contains(v.id),
+                    onToggleWatchlist: () => unawaited(_watchlist.toggle(v)),
+                    onMenu: (position) => unawaited(_showVideoMenu(v, position)),
+                    onChannel: () => unawaited(_openChannel(v)),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _buildHistory(BuildContext context) {
@@ -1952,6 +2083,97 @@ class _RecommendedRowState extends State<_RecommendedRow> {
   }
 }
 
+/// Fork: one row of the Hype leaderboard, scrolling sideways, with a button
+/// for the whole list.
+class _HypeRow extends StatefulWidget {
+  const _HypeRow({
+    super.key,
+    required this.title,
+    required this.videos,
+    required this.cardBuilder,
+    required this.onViewAll,
+  });
+
+  final String title;
+  final List<YouTubeVideo> videos;
+  final Widget Function(YouTubeVideo video) cardBuilder;
+  final VoidCallback? onViewAll;
+
+  @override
+  State<_HypeRow> createState() => _HypeRowState();
+}
+
+class _HypeRowState extends State<_HypeRow> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _page(int direction) {
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    final target = (position.pixels + direction * position.viewportDimension * 0.9).clamp(
+      0.0,
+      position.maxScrollExtent,
+    );
+    unawaited(_scroll.animateTo(target, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                widget.title,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            if (widget.onViewAll != null) TextButton(onPressed: widget.onViewAll, child: Text(YtStrings.hypeViewAll)),
+            // Touch and the remote scroll the row themselves.
+            if (!Platform.isAndroid) ...[
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _page(-1),
+                icon: const AppIcon(Symbols.chevron_left_rounded, size: 22),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _page(1),
+                icon: const AppIcon(Symbols.chevron_right_rounded, size: 22),
+              ),
+            ],
+          ],
+        ),
+        SizedBox(height: Platform.isAndroid ? 2 : 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final layout = _cardLayout(constraints.maxWidth);
+            return SizedBox(
+              height: layout.width * 9 / 16 + 86 * textScale,
+              child: ListView.separated(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                itemCount: widget.videos.length,
+                separatorBuilder: (context, index) => SizedBox(width: layout.spacing),
+                itemBuilder: (context, i) =>
+                    SizedBox(width: layout.width, child: widget.cardBuilder(widget.videos[i])),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
 /// Fork: one card size for the feed grid and the Recommended row: as many
 /// columns as fit at about the target width (smaller on Android / TV).
 ({double width, double spacing, int columns}) _cardLayout(double available) {
@@ -2000,8 +2222,11 @@ class _VideoCard extends StatefulWidget {
     required this.onToggleWatchlist,
     required this.onMenu,
     required this.onChannel,
+    this.hypeRank,
   });
 
+  /// Fork: place on the Hype leaderboard, shown on the picture.
+  final int? hypeRank;
   final ValueChanged<Offset> onMenu;
 
   /// Fork: the channel name opens the channel page.
@@ -2140,7 +2365,9 @@ class _VideoCardState extends State<_VideoCard> {
                                       fit: BoxFit.cover,
                                     ),
                             ),
-                          if (widget.watched)
+                          if (widget.hypeRank case final rank?)
+                            Positioned(left: 8, bottom: 10, child: _Chip(text: '#$rank'))
+                          else if (widget.watched)
                             Positioned(left: 8, bottom: 10, child: _Chip(text: YtStrings.watched))
                           // Fork: published since the feed was last looked at.
                           else if (_isNewSinceLastVisit(video))

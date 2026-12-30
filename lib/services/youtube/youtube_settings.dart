@@ -115,6 +115,7 @@ class YouTubeSettings extends ChangeNotifier {
     'share',
     'openOnYouTube',
     'rating',
+    'hype',
     'back10',
     'forward10',
     'previousNext',
