@@ -505,6 +505,28 @@ class YouTubeService extends ChangeNotifier {
     return videos;
   }
 
+  /// Fork: the version youtube.com's own pages run, read from the last watch
+  /// page; newer features only answer to a current one.
+  static String webVersion = '2.20261222.00.00';
+
+  static void _readWebVersion(String html) {
+    final found = RegExp(r'"INNERTUBE_CLIENT_VERSION":"(2\.\d{8}\.[\d.]+)"').firstMatch(html)?.group(1);
+    if (found != null) webVersion = found;
+  }
+
+  /// Fork: the data of the public watch page (no account).
+  Future<Map<String, dynamic>?> publicWatchPage(String videoId) async {
+    final response = await _client
+        .get(
+          Uri.https('www.youtube.com', '/watch', {'v': videoId, 'hl': 'en'}),
+          headers: {'Cookie': 'SOCS=CAI; CONSENT=YES+cb', 'Accept-Language': 'en'},
+        )
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) return null;
+    _readWebVersion(response.body);
+    return _extractJsonObject(response.body, 'var ytInitialData');
+  }
+
   /// Caption tracks, storyboard spec, views and upload date from the public
   /// watch page (no quota, no account). The embedded player doesn't expose
   /// these reliably.
@@ -517,6 +539,7 @@ class YouTubeService extends ChangeNotifier {
           )
           .timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) return null;
+      _readWebVersion(response.body);
       final json = _extractJsonObject(response.body, 'ytInitialPlayerResponse');
       if (json == null) return null;
       final captions = json['captions']?['playerCaptionsTracklistRenderer'] as Map<String, dynamic>?;

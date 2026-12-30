@@ -99,12 +99,36 @@ class YouTubeHype extends ChangeNotifier {
   /// Points and button of a video; null when it has neither.
   Future<YtVideoHype?> ofVideo(String videoId) async {
     try {
+      final rank = _ranks[videoId];
       final page = await YouTubeTvAccount.instance.webWatchPage(videoId);
-      return page == null ? null : parseWatchPage(page, rank: _ranks[videoId]);
+      final own = page == null ? null : parseWatchPage(page, rank: rank);
+      _log(videoId, 'account', page, own);
+      if (own?.params != null) return own;
+      // The account's answer left the button out: the public page may have it.
+      final public = await YouTubeService.instance.publicWatchPage(videoId);
+      final other = public == null ? null : parseWatchPage(public, rank: rank);
+      _log(videoId, 'public', public, other);
+      if (own == null || other == null) return own ?? other;
+      return YtVideoHype(
+        points: own.points.isNotEmpty ? own.points : other.points,
+        rank: own.rank ?? other.rank,
+        params: other.params,
+      );
     } catch (e) {
       appLogger.d('YouTube hype of $videoId failed', error: e);
       return null;
     }
+  }
+
+  void _log(String videoId, String source, Map<String, dynamic>? page, YtVideoHype? hype) {
+    final context = page?['responseContext'];
+    final web = context is Map ? context['mainAppWebResponseContext'] : null;
+    appLogger.d(
+      'YouTube hype of $videoId, $source page (${YouTubeService.webVersion}): '
+      '${page == null ? 'not read' : 'signed ${web is Map && web['loggedOut'] == false ? 'in' : 'out'}'}, '
+      'points ${hype == null || hype.points.isEmpty ? 'none' : hype.points}, '
+      'button ${hype?.params == null ? 'no' : 'yes'}',
+    );
   }
 
   /// Hypes a video with [YtVideoHype.params]. Null when no answer came: the

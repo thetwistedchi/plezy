@@ -230,13 +230,18 @@ class YouTubeTvAccount extends ChangeNotifier {
   }
 
   /// InnerTube as YouTube's TV app, signed in.
-  Future<Map<String, dynamic>?> _innertube(String endpoint, Map<String, dynamic> body, {bool web = false}) async {
+  Future<Map<String, dynamic>?> _innertube(
+    String endpoint,
+    Map<String, dynamic> body, {
+    bool web = false,
+    String webVersion = _webClientVersion,
+  }) async {
     final token = await _token();
     if (token == null) return null;
     // Fork: the same sign-in as the web client, for pages the TV app shows
     // with less (the bell's choices).
     if (web) {
-      final r = await _webPost(endpoint, token, body);
+      final r = await _webPost(endpoint, token, body, version: webVersion);
       if (r.statusCode != 200) {
         appLogger.d('YouTube web $endpoint: HTTP ${r.statusCode}');
         return null;
@@ -283,8 +288,14 @@ class YouTubeTvAccount extends ChangeNotifier {
       )
       .timeout(_timeout);
 
-  Future<http.Response> _webPost(String endpoint, String token, Map<String, dynamic> body) {
-    const version = '2.20251210.01.00';
+  static const _webClientVersion = '2.20251210.01.00';
+
+  Future<http.Response> _webPost(
+    String endpoint,
+    String token,
+    Map<String, dynamic> body, {
+    String version = _webClientVersion,
+  }) {
     return _http
         .post(
           Uri.parse('https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false'),
@@ -702,16 +713,18 @@ class YouTubeTvAccount extends ChangeNotifier {
   Future<List<Map<String, dynamic>>?> recommended() => browse('FEwhat_to_watch', pages: 2);
 
   /// Fork: the web watch page of a video as the account sees it; only this
-  /// one holds the Hype button and the points.
-  Future<Map<String, dynamic>?> webWatchPage(String videoId) => _innertube('next', {'videoId': videoId}, web: true);
+  /// one holds the Hype button and the points. Hype came to youtube.com in
+  /// December 2026, so its requests name the current web version.
+  Future<Map<String, dynamic>?> webWatchPage(String videoId) =>
+      _innertube('next', {'videoId': videoId}, web: true, webVersion: YouTubeService.webVersion);
 
   /// Fork: what YouTube's Hype button sends ([params] from the watch page).
   Future<Map<String, dynamic>?> sendHype(String params) =>
-      _innertube('pdg/get_pdg_buy_flow', {'params': params}, web: true);
+      _innertube('pdg/get_pdg_buy_flow', {'params': params}, web: true, webVersion: YouTubeService.webVersion);
 
   /// Fork: the page with the most hyped videos; only the web client has it.
   Future<Map<String, dynamic>?> hypeLeaderboard() =>
-      _innertube('browse', {'browseId': 'FEhype_leaderboard'}, web: true);
+      _innertube('browse', {'browseId': 'FEhype_leaderboard'}, web: true, webVersion: YouTubeService.webVersion);
 
   /// The account's own playlists (without Watch later and Liked videos).
   Future<List<({String id, String title, int count, String? thumbnail})>?> playlists() async {
