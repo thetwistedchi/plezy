@@ -250,7 +250,7 @@ class _ChannelVideoRow extends StatelessWidget {
                         ? YtStrings.nowPlaying
                         : [
                             if (video.viewCount > 0) YtStrings.views(video.viewCount),
-                            YtStrings.age(video.publishedAt),
+                            if (video.publishedKnown) YtStrings.age(video.publishedAt),
                           ].join(' · '),
                     style: const TextStyle(color: Colors.white54, fontSize: 12),
                   ),

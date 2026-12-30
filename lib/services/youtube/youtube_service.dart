@@ -37,6 +37,7 @@ class YouTubeVideo {
     required this.channelTitle,
     required this.thumbnailUrl,
     required this.publishedAt,
+    this.publishedKnown = true,
     required this.viewCount,
     required this.isShort,
     this.duration = Duration.zero,
@@ -52,7 +53,11 @@ class YouTubeVideo {
   final String channelId;
   String channelTitle;
   String? thumbnailUrl;
-  final DateTime publishedAt;
+  DateTime publishedAt;
+
+  /// Fork: false when the source gave no upload time; [publishedAt] is then
+  /// only the time the video was read, and no age is shown.
+  bool publishedKnown;
   int viewCount;
   bool isShort;
 
@@ -83,6 +88,7 @@ class YouTubeVideo {
     'channelTitle': channelTitle,
     'thumb': thumbnailUrl,
     'published': publishedAt.toIso8601String(),
+    if (!publishedKnown) 'noAge': true,
     'views': viewCount,
     'short': isShort,
     'duration': duration.inSeconds,
@@ -103,6 +109,7 @@ class YouTubeVideo {
       channelTitle: json['channelTitle'] as String? ?? '',
       thumbnailUrl: json['thumb'] as String?,
       publishedAt: published,
+      publishedKnown: json['noAge'] != true,
       viewCount: (json['views'] as num?)?.toInt() ?? 0,
       isShort: json['short'] as bool? ?? false,
       duration: Duration(seconds: (json['duration'] as num?)?.toInt() ?? 0),
@@ -156,6 +163,9 @@ class YouTubeService extends ChangeNotifier {
   Future<void>? _inFlight;
 
   List<YouTubeVideo> get videos => _videos;
+
+  /// Fork: a video of the subscription feed, with its exact upload time.
+  YouTubeVideo? feedVideo(String id) => _byId[id];
   bool get isLoading => _loading;
   Object? get error => _error;
   DateTime? get lastUpdated => _lastUpdated;
@@ -613,10 +623,12 @@ class YouTubeService extends ChangeNotifier {
     return '';
   }
 
+  static final _relativeAge = RegExp(r'(\d+)\s+(second|minute|hour|day|week|month|year)');
+
   /// "3 days ago" (English, as requested with hl=en) to a date.
   static DateTime _fromRelative(String text) {
     final now = DateTime.now();
-    final m = RegExp(r'(\d+)\s+(second|minute|hour|day|week|month|year)').firstMatch(text);
+    final m = _relativeAge.firstMatch(text);
     if (m == null) return now;
     final n = int.parse(m.group(1)!);
     return switch (m.group(2)) {
@@ -663,6 +675,7 @@ class YouTubeService extends ChangeNotifier {
       channelTitle: owner is Map && owner['text'] is String ? owner['text'] as String : '',
       thumbnailUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
       publishedAt: _fromRelative(_rendererText(r['publishedTimeText'])),
+      publishedKnown: _relativeAge.hasMatch(_rendererText(r['publishedTimeText'])),
       viewCount: views,
       isShort: false,
       duration: length,
@@ -846,6 +859,7 @@ class YouTubeService extends ChangeNotifier {
           : parts.firstWhere((p) => p != viewsText && p != agoText, orElse: () => ''),
       thumbnailUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
       publishedAt: _fromRelative(agoText),
+      publishedKnown: _relativeAge.hasMatch(agoText),
       viewCount: _countOf(viewsText) ?? 0,
       isShort: false,
       duration: duration,
@@ -873,6 +887,7 @@ class YouTubeService extends ChangeNotifier {
         channelTitle: v.channelTitle.isEmpty ? channelTitle : v.channelTitle,
         thumbnailUrl: v.thumbnailUrl,
         publishedAt: v.publishedAt,
+        publishedKnown: v.publishedKnown,
         viewCount: v.viewCount,
         isShort: v.isShort,
         duration: v.duration,
@@ -911,6 +926,7 @@ class YouTubeService extends ChangeNotifier {
               channelTitle: owner is Map && owner['text'] is String ? owner['text'] as String : channelTitle,
               thumbnailUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
               publishedAt: known?.publishedAt ?? DateTime.now(),
+              publishedKnown: known != null,
               viewCount: known?.viewCount ?? 0,
               isShort: known?.isShort ?? false,
               duration: Duration(seconds: seconds),

@@ -561,7 +561,10 @@ class _ChannelCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              [if (video.viewCount > 0) YtStrings.views(video.viewCount), YtStrings.age(video.publishedAt)].join(' · '),
+              [
+                if (video.viewCount > 0) YtStrings.views(video.viewCount),
+                if (video.publishedKnown) YtStrings.age(video.publishedAt),
+              ].join(' · '),
               style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),
             ),
           ],

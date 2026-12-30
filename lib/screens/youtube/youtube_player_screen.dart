@@ -655,6 +655,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
             channelTitle: v.channelTitle.isNotEmpty ? v.channelTitle : (page?.channelTitle ?? ''),
             thumbnailUrl: v.thumbnailUrl,
             publishedAt: page?.publishDate ?? v.publishedAt,
+            publishedKnown: page?.publishDate != null || v.publishedKnown,
             viewCount: page?.viewCount ?? v.viewCount,
             isShort: v.isShort,
             duration: v.duration > Duration.zero ? v.duration : Duration(seconds: page?.lengthSeconds ?? 0),
@@ -692,7 +693,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
     _votes = null;
     _storyboard = null;
     _views = _video.viewCount > 0 ? _video.viewCount : null;
-    _published = _video.publishedAt;
+    _published = _video.publishedKnown ? _video.publishedAt : null;
     unawaited(
       watchPage.then((page) {
         if (page == null || !mounted || generation != _metaGeneration) return;
@@ -2173,6 +2174,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
         channelTitle: '',
         thumbnailUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
         publishedAt: DateTime.now(),
+        publishedKnown: false,
         viewCount: 0,
         isShort: false,
       ),

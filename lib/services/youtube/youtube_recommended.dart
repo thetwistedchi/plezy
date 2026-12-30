@@ -18,8 +18,8 @@ class YouTubeRecommended extends ChangeNotifier {
 
   static final YouTubeRecommended instance = YouTubeRecommended._();
 
-  static const _kKey = 'youtube_recommended_v2';
-  static const _kAtKey = 'youtube_recommended_v2_at';
+  static const _kKey = 'youtube_recommended_v3';
+  static const _kAtKey = 'youtube_recommended_v3_at';
   static const maxAge = Duration(hours: 1);
 
   SharedPreferences? _prefs;
@@ -45,12 +45,14 @@ class YouTubeRecommended extends ChangeNotifier {
   /// channels, with a few others mixed in (one after every three); without
   /// finished and hidden videos, muted channels and (with the setting off)
   /// Shorts.
-  List<YouTubeVideo> get items {
-    final recent = _pick(DateTime.now().subtract(recentWindow));
+  List<YouTubeVideo> get items => _itemsOf(_items);
+
+  List<YouTubeVideo> _itemsOf(List<YouTubeVideo> source) {
+    final recent = _pick(source, DateTime.now().subtract(recentWindow));
     // Fork: nothing recent left (YouTube's picks can be older): older
     // ones rather than an empty row.
-    if (recent.isNotEmpty || _items.isEmpty) return recent;
-    return _pick(null);
+    if (recent.isNotEmpty || source.isEmpty) return recent;
+    return _pick(source, null);
   }
 
   /// Fork: why videos were left out, for the log after a refresh.
@@ -76,7 +78,7 @@ class YouTubeRecommended extends ChangeNotifier {
         '${settings.recommendedSubscribedOnly ? ', subscribed channels only' : ''}';
   }
 
-  List<YouTubeVideo> _pick(DateTime? since) {
+  List<YouTubeVideo> _pick(List<YouTubeVideo> source, DateTime? since) {
     final settings = YouTubeSettings.instance;
     final subscribedNames = <String>{for (final c in YouTubeChannels.instance.channels) c.title.toLowerCase()};
     final subscribed = <String>{
@@ -85,7 +87,7 @@ class YouTubeRecommended extends ChangeNotifier {
     };
     final fromSubscribed = <YouTubeVideo>[];
     final others = <YouTubeVideo>[];
-    for (final v in _items) {
+    for (final v in source) {
       if (settings.isHidden(v.id) || settings.isMuted(v.channelId, v.channelTitle)) continue;
       if (_finished(v.id)) continue;
       if (!settings.showShorts && v.isShort) continue;
@@ -129,7 +131,53 @@ class YouTubeRecommended extends ChangeNotifier {
     return [?upNext, ...mixed.take(room)];
   }
 
-  static const _kUpNext = 'youtube_recommended_up_next';
+  /// Fork: YouTube's list often leaves out the upload time. It then comes
+  /// from the subscription feed, the list before, or the video's page. Only
+  /// videos the row would show are looked up; ones that turn out too old drop
+  /// out and the next ones are looked up in their place.
+  Future<void> _findUploadTimes(List<YouTubeVideo> videos) async {
+    final before = {
+      for (final v in _items)
+        if (v.publishedKnown) v.id: v,
+    };
+    for (final v in videos) {
+      if (v.publishedKnown) continue;
+      final known = YouTubeService.instance.feedVideo(v.id) ?? before[v.id];
+      if (known == null) continue;
+      v.publishedAt = known.publishedAt;
+      v.publishedKnown = true;
+      if (v.viewCount == 0) v.viewCount = known.viewCount;
+    }
+    final tried = <String>{};
+    final until = DateTime.now().add(_lookupTime);
+    while (tried.length < _maxLookups) {
+      final left = until.difference(DateTime.now());
+      if (left <= Duration.zero) return;
+      final open = [
+        for (final v in _itemsOf(videos))
+          if (!v.publishedKnown && !tried.contains(v.id)) v,
+      ].take(_parallelLookups).toList();
+      if (open.isEmpty) return;
+      tried.addAll([for (final v in open) v.id]);
+      await Future.wait([for (final v in open) _lookUp(v)]).timeout(left, onTimeout: () => const []);
+    }
+  }
+
+  static const _lookupTime = Duration(seconds: 12);
+  static const _maxLookups = 40;
+  static const _parallelLookups = 5;
+
+  /// Upload time and views from the video's page.
+  Future<void> _lookUp(YouTubeVideo v) async {
+    final page = await YouTubeService.instance.watchPageInfo(v.id);
+    final date = page?.publishDate;
+    if (date == null) return;
+    v.publishedAt = date.toLocal();
+    v.publishedKnown = true;
+    if (v.viewCount == 0) v.viewCount = page?.viewCount ?? 0;
+  }
+
+  static const _kUpNext = 'youtube_recommended_up_next_v2';
   YouTubeVideo? _upNext;
 
   /// Fork: called by the player for the video [currentId] that plays: [next]
@@ -145,7 +193,16 @@ class YouTubeRecommended extends ChangeNotifier {
       if (_upNext?.id == next.id) return;
       _upNext = next;
       await _prefs!.setString(_kUpNext, jsonEncode(next.toJson()));
+      if (!next.publishedKnown) unawaited(_dateUpNext(next));
     }
+    notifyListeners();
+  }
+
+  /// Fork: playlists don't name the upload time either.
+  Future<void> _dateUpNext(YouTubeVideo next) async {
+    await _lookUp(next);
+    if (!next.publishedKnown || _upNext?.id != next.id) return;
+    await _prefs!.setString(_kUpNext, jsonEncode(next.toJson()));
     notifyListeners();
   }
 
@@ -201,10 +258,10 @@ class YouTubeRecommended extends ChangeNotifier {
               channelId: i['ci'] as String? ?? '',
               channelTitle: i['c'] as String? ?? '',
               thumbnailUrl: 'https://i.ytimg.com/vi/${i['id']}/hqdefault.jpg',
-              // No age found (the TV tiles may not say): kept.
               publishedAt: ((i['a'] as num?)?.toInt() ?? -1) < 0
                   ? now
                   : now.subtract(Duration(seconds: (i['a'] as num).toInt())),
+              publishedKnown: ((i['a'] as num?)?.toInt() ?? -1) >= 0,
               viewCount: (i['v'] as num?)?.toInt() ?? 0,
               isShort: false,
               duration: Duration(seconds: (i['s'] as num?)?.toInt() ?? 0),
@@ -212,6 +269,7 @@ class YouTubeRecommended extends ChangeNotifier {
       ];
       // An empty answer (page changed, not signed in) keeps the last list.
       if (fresh.isEmpty) return false;
+      await _findUploadTimes(fresh);
       _items = fresh;
       updatedAt = now;
       await _prefs!.setString(_kKey, jsonEncode([for (final v in _items) v.toJson()]));

@@ -550,6 +550,7 @@ class YouTubeCast extends ChangeNotifier with WidgetsBindingObserver {
       channelTitle: '',
       thumbnailUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
       publishedAt: DateTime.now(),
+      publishedKnown: false,
       viewCount: 0,
       isShort: false,
     );

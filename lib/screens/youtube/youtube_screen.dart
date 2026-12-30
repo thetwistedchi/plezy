@@ -2027,7 +2027,7 @@ DateTime? _feedSeenAtOnOpen;
 
 bool _isNewSinceLastVisit(YouTubeVideo video) {
   final seen = _feedSeenAtOnOpen;
-  return seen != null && !video.isUpcoming && video.publishedAt.isAfter(seen);
+  return seen != null && !video.isUpcoming && video.publishedKnown && video.publishedAt.isAfter(seen);
 }
 
 class _VideoCardState extends State<_VideoCard> {
@@ -2249,7 +2249,7 @@ class _VideoCardState extends State<_VideoCard> {
                       Text(
                         [
                           '',
-                          YtStrings.age(video.publishedAt),
+                          if (video.publishedKnown) YtStrings.age(video.publishedAt),
                           if (video.viewCount > 0) YtStrings.views(video.viewCount),
                         ].join(' · '),
                         maxLines: 1,
@@ -2628,7 +2628,7 @@ class _WatchlistRow extends StatelessWidget {
                         Text(
                           [
                             video.channelTitle,
-                            YtStrings.age(video.publishedAt),
+                            if (video.publishedKnown) YtStrings.age(video.publishedAt),
                             if (video.viewCount > 0) YtStrings.views(video.viewCount),
                           ].join(' · '),
                           style: theme.textTheme.bodySmall?.copyWith(color: mono.textMuted),

@@ -82,6 +82,7 @@ class YouTubeAccountHistory extends ChangeNotifier {
             channelTitle: i['c'] as String? ?? '',
             thumbnailUrl: 'https://i.ytimg.com/vi/${i['id']}/hqdefault.jpg',
             publishedAt: DateTime.now(),
+            publishedKnown: false,
             viewCount: 0,
             isShort: false,
             duration: Duration(seconds: (i['s'] as num?)?.toInt() ?? 0),
