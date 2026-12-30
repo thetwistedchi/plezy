@@ -36,6 +36,7 @@ import 'browser_icon.dart';
 import 'adblock_lists_screen.dart';
 import 'browser_history_page.dart';
 import 'browser_settings_screen.dart';
+import '../../services/browser/clean_url.dart';
 import '../../services/browser/page_extract.dart';
 import '../../services/browser/video_download/video_downloader.dart';
 import '../../services/browser/video_download/video_muxer.dart';
@@ -711,6 +712,44 @@ class _BrowserScreenState extends State<BrowserScreen> {
     await _controller.focusPage();
   }
 
+  /// The address bar's menu: the usual entries, with "Copy clean link" after
+  /// Copy and "Paste and go" after Paste.
+  List<ContextMenuButtonItem> _addressMenuItems(EditableTextState editable) {
+    final address = _address.text.trim();
+    final copyClean = ContextMenuButtonItem(
+      label: RetroStrings.copyCleanLink,
+      onPressed: () {
+        editable.hideToolbar();
+        unawaited(Clipboard.setData(ClipboardData(text: cleanUrl(address))));
+      },
+    );
+    final pasteAndGo = ContextMenuButtonItem(
+      label: RetroStrings.pasteAndGo,
+      onPressed: () {
+        editable.hideToolbar();
+        unawaited(_pasteAndGo());
+      },
+    );
+    final items = editable.contextMenuButtonItems;
+    final hasCopy = items.any((i) => i.type == ContextMenuButtonType.copy);
+    return [
+      if (!hasCopy && isWebUrl(address)) copyClean,
+      for (final item in items) ...[
+        item,
+        if (item.type == ContextMenuButtonType.copy && isWebUrl(address)) copyClean,
+        if (item.type == ContextMenuButtonType.paste) pasteAndGo,
+      ],
+    ];
+  }
+
+  /// Opens the address in the clipboard, or searches for its text.
+  Future<void> _pasteAndGo() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = (data?.text ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (text.isEmpty || !mounted) return;
+    await _submit(text);
+  }
+
   Future<void> _toggleBookmark() async {
     final tab = _controller.active;
     final url = tab?.url;
@@ -984,6 +1023,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
         RetroStrings.copyPageAddress,
         enabled: tab.url != null && !tab.isInternal,
       ),
+      _menuItem(
+        'copyClean',
+        Symbols.cleaning_services_rounded,
+        RetroStrings.copyCleanLink,
+        enabled: tab.url != null && !tab.isInternal,
+      ),
       _MenuEntry.divider,
       _menuItem('reopen', Symbols.history_rounded, RetroStrings.recentlyClosed, enabled: _controller.canReopen),
       _menuItem(
@@ -1032,6 +1077,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       case 'copy':
         final url = tab.url;
         if (url != null) await Clipboard.setData(ClipboardData(text: url));
+      case 'copyClean':
+        final url = tab.url;
+        if (url != null) await Clipboard.setData(ClipboardData(text: cleanUrl(url)));
       case 'right':
         await _controller.closeToTheRight(tab.id);
       case 'others':
@@ -2349,13 +2397,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
                                     // The toolbar's own frame: 8 above and below, rounded.
                                     margin: const EdgeInsets.symmetric(vertical: 8),
                                     radius: 7,
-                                    child: IntrinsicWidth(
+                                    // As wide as the menu: the whole row reacts.
+                                    child: SizedBox(
+                                      width: double.infinity,
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         crossAxisAlignment: CrossAxisAlignment.stretch,
                                         children: AdaptiveTextSelectionToolbar.getAdaptiveButtons(
                                           context,
-                                          editable.contextMenuButtonItems,
+                                          _addressMenuItems(editable),
                                         ).toList(),
                                       ),
                                     ),
@@ -2502,6 +2552,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
       if (p.link.isNotEmpty)
         [
           _menuItem('linkCopy', Symbols.link_rounded, RetroStrings.copyLinkAddress),
+          if (isWebUrl(p.link))
+            _menuItem('linkCopyClean', Symbols.cleaning_services_rounded, RetroStrings.copyCleanLink),
           if (p.linkText.trim().isNotEmpty && p.kind != 1)
             _menuItem('linkCopyText', Symbols.content_copy_rounded, RetroStrings.copyLinkText),
           _menuItem('linkBookmark', Symbols.bookmark_add_rounded, RetroStrings.bookmarkLink),
@@ -2571,6 +2623,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             _bookmarks.isPinned(pageUrl) ? RetroStrings.unpinFromNewTab : RetroStrings.pinToNewTab,
           ),
           _menuItem('pageCopy', Symbols.link_rounded, RetroStrings.copyPageAddress),
+          _menuItem('pageCopyClean', Symbols.cleaning_services_rounded, RetroStrings.copyCleanLink),
         ],
         [
           if (has('saveAs')) _menuItem('cmd:saveAs', Symbols.save_rounded, RetroStrings.savePageAs),
@@ -2606,6 +2659,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
         await _controller.newTab(url: p.link, private: true);
       case 'linkCopy':
         await Clipboard.setData(ClipboardData(text: p.link));
+      case 'linkCopyClean':
+        await Clipboard.setData(ClipboardData(text: cleanUrl(p.link)));
       case 'linkCopyText':
         await Clipboard.setData(ClipboardData(text: p.linkText.trim()));
       case 'linkBookmark':
@@ -2647,6 +2702,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
         }
       case 'pageCopy':
         if (pageUrl != null) await Clipboard.setData(ClipboardData(text: pageUrl));
+      case 'pageCopyClean':
+        if (pageUrl != null) await Clipboard.setData(ClipboardData(text: cleanUrl(pageUrl)));
       case 'reader':
         if (pageUrl != null) await ReaderScreen.open(context, pageUrl);
     }
@@ -3230,6 +3287,7 @@ class _DownloadRow extends StatelessWidget {
       BrowserDownloadState.running => d.total > 0 ? '${_size(d.received)} / ${_size(d.total)}' : _size(d.received),
     };
     final done = d.state == BrowserDownloadState.completed;
+    final speed = d.state == BrowserDownloadState.running && d.note == null ? d.speed.bytesPerSecond : null;
     return ListTile(
       leading: BrowserIcon(done ? Symbols.check_circle_rounded : Symbols.download_rounded, size: 22),
       title: Text(d.fileName.isEmpty ? d.url : d.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -3242,7 +3300,10 @@ class _DownloadRow extends StatelessWidget {
             LinearProgressIndicator(value: d.progress, minHeight: 3, color: t.accent),
             const SizedBox(height: 4),
           ],
-          Text(status, style: TextStyle(color: t.textMuted, fontSize: 12)),
+          Text(
+            speed == null ? status : '$status · ${_size(speed)}/s',
+            style: TextStyle(color: t.textMuted, fontSize: 12),
+          ),
         ],
       ),
       onTap: done

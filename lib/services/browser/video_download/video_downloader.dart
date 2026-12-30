@@ -1198,6 +1198,7 @@ class _Task {
         sink.add(chunk);
         got += chunk.length;
         download.received += chunk.length;
+        download.fetched += chunk.length;
         if (total != null && total > 0) _jobFraction = got / total;
         _progress();
       }
@@ -1211,15 +1212,26 @@ class _Task {
 
   // ---- HLS and DASH pieces ----
 
+  /// GET that counts the bytes as they arrive (for the speed).
+  Future<({int statusCode, Uint8List bytes})> _load(http.Client client, Uri uri, Map<String, String> headers) async {
+    final response = await client.send(http.Request('GET', uri)..headers.addAll(headers));
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.stream) {
+      bytes.add(chunk);
+      download.fetched += chunk.length;
+    }
+    return (statusCode: response.statusCode, bytes: bytes.takeBytes());
+  }
+
   Future<Uint8List> _get(http.Client client, Uri uri, {HlsRange? range}) async {
     Object? last;
     for (var attempt = 0; attempt < 4; attempt++) {
       if (_stopped) throw const _Stopped();
       try {
         final h = {...headers, if (range != null) 'Range': range.header};
-        final response = await client.get(uri, headers: h).timeout(const Duration(seconds: 45));
+        final response = await _load(client, uri, h).timeout(const Duration(seconds: 45));
         if (response.statusCode < 400) {
-          final bytes = response.bodyBytes;
+          final bytes = response.bytes;
           // A server that ignores ranges sends the whole file every time.
           if (range != null && response.statusCode == 200 && bytes.length > range.length) {
             return bytes.sublist(range.offset, range.offset + range.length);

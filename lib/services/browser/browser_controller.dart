@@ -13,6 +13,7 @@ import 'browser_bookmarks.dart';
 import 'browser_history.dart';
 import 'browser_extensions.dart';
 import 'browser_native.dart';
+import 'download_speed.dart';
 import 'extension_popup_size.dart';
 import 'video_download/video_downloader.dart';
 import 'browser_settings.dart';
@@ -117,6 +118,13 @@ class BrowserDownload {
   String? mime;
   int received = 0;
   int total = 0;
+
+  /// Fork: page videos: bytes that came over the network since the app
+  /// started ([received] only grows with every finished piece).
+  int fetched = 0;
+
+  /// Fork: measured once a second while it runs.
+  final DownloadSpeed speed = DownloadSpeed();
 
   /// Progress by other means than bytes (HLS: pieces done), 0..1.
   double? fraction;
@@ -816,6 +824,7 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
   /// Fork: adds a page video download ([VideoDownloader]) to the list.
   void addVideoDownload(BrowserDownload d) {
     downloads.insert(0, d);
+    _measureSpeed();
     notifyListeners();
   }
 
@@ -826,7 +835,36 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Fork: a video download's progress or state changed.
-  void videoDownloadChanged() => notifyListeners();
+  void videoDownloadChanged() {
+    _measureSpeed();
+    notifyListeners();
+  }
+
+  Timer? _speedTimer;
+  final Stopwatch _speedClock = Stopwatch()..start();
+
+  /// Fork: reads every running download's speed once a second, also when no
+  /// more data arrives (the speed then drops to zero). Stops with the last one.
+  void _measureSpeed() {
+    if (_speedTimer != null || !downloads.any((d) => d.state == BrowserDownloadState.running)) return;
+    _speedTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      var running = false;
+      for (final d in downloads) {
+        // Joining and converting load nothing.
+        if (d.state == BrowserDownloadState.running && d.note == null) {
+          d.speed.add(_speedClock.elapsed, d.fetched > 0 ? d.fetched : d.received);
+        } else {
+          d.speed.reset();
+        }
+        running |= d.state == BrowserDownloadState.running;
+      }
+      if (!running) {
+        timer.cancel();
+        _speedTimer = null;
+      }
+      notifyListeners();
+    });
+  }
 
   void clearFinishedDownloads() {
     downloads.removeWhere((d) => !d.active);
@@ -1237,6 +1275,7 @@ class BrowserController extends ChangeNotifier with WidgetsBindingObserver {
         'failed' => BrowserDownloadState.failed,
         _ => BrowserDownloadState.running,
       };
+    _measureSpeed();
     if (d.state == BrowserDownloadState.completed || d.state == BrowserDownloadState.failed) {
       appLogger.d('Browser download $id: ${d.state.name}');
     }

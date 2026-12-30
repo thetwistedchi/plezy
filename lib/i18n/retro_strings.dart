@@ -911,6 +911,8 @@ class RetroStrings {
   static String get openLinkInBackground => _t('Open link in background tab', 'Link in Hintergrund-Tab öffnen');
   static String get openLinkInPrivateTab => _t('Open link in private tab', 'Link in privatem Tab öffnen');
   static String get copyLinkAddress => _t('Copy link address', 'Link-Adresse kopieren');
+  static String get copyCleanLink => _t('Copy clean link', 'Bereinigten Link kopieren');
+  static String get pasteAndGo => _t('Paste and go', 'Einfügen und öffnen');
   static String get copyLinkText => _t('Copy link text', 'Linktext kopieren');
   static String get bookmarkLink => _t('Bookmark link', 'Link als Lesezeichen');
   static String get saveLinkAs => _t('Save link as…', 'Link speichern unter…');
