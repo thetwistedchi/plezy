@@ -625,6 +625,12 @@ class YtStrings {
     'YouTube did not take the hype. Your 3 hypes of this week may be used up; new ones come every Monday.',
     'YouTube hat den Hype nicht angenommen. Vielleicht sind deine 3 Hypes dieser Woche aufgebraucht; neue gibt es jeden Montag.',
   );
+  static String get hypeUnavailable => _t(
+    'YouTube doesn\'t offer a hype for this video right now. You get 3 hypes a week, new ones every Monday, '
+        'for videos in their first 7 days.',
+    'YouTube bietet für dieses Video gerade keinen Hype an. Du hast 3 Hypes pro Woche, jeden Montag neue, '
+        'für Videos in ihren ersten 7 Tagen.',
+  );
   static String get hypeNoAnswer => _t(
     'No answer from YouTube. Check the points before trying again: the hype may have counted.',
     'Keine Antwort von YouTube. Prüfe vor einem neuen Versuch die Punkte: Der Hype kann gezählt haben.',

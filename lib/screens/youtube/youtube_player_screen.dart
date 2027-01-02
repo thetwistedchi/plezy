@@ -12,7 +12,7 @@ import 'dart:ui' as ui;
 
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
+import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior, RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
@@ -429,6 +429,14 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
   /// Fork: points and Hype button of this video; null without either.
   YtVideoHype? _hype;
   bool _hyping = false;
+
+  /// Fork: height of the bottom controls (timeline, buttons and the like /
+  /// Hype row), so the skip button and channel strip float above them.
+  double _bottomBarHeight = 0;
+
+  /// Distance from the bottom for what floats above the controls: clear of
+  /// them while they show.
+  double get _aboveControls => _controlsVisible ? math.max(150.0, _bottomBarHeight + 12) : 150.0;
 
   final Set<SponsorSegment> _handled = {};
   SponsorSegment? _buttonSegment;
@@ -3336,7 +3344,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               Positioned(
                 left: 28,
                 right: 28,
-                bottom: 150,
+                bottom: _aboveControls,
                 child: _ChannelStrip(
                   title: YtStrings.moreFrom(_video.channelTitle),
                   // Fork: from a playlist, its next video comes first.
@@ -3352,9 +3360,11 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                 ),
               ),
             if (_buttonSegment != null && !_inPip)
-              Positioned(
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
                 right: 28,
-                bottom: 150,
+                bottom: _aboveControls,
                 child: _NeonSkipButton(
                   label: YtStrings.skipCategory(_buttonSegment!.category),
                   color: style.skipButtonBorder ?? accent,
@@ -3365,7 +3375,19 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
               ),
             if (!_inPip) ...[
               _fade(Align(alignment: Alignment.topCenter, child: _buildTopBar(context))),
-              _fade(Align(alignment: Alignment.bottomCenter, child: _buildBottomBar(context))),
+              _fade(
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: _HeightReporter(
+                    onHeight: (height) {
+                      if (mounted && (height - _bottomBarHeight).abs() > 0.5) {
+                        setState(() => _bottomBarHeight = height);
+                      }
+                    },
+                    child: _buildBottomBar(context),
+                  ),
+                ),
+              ),
             ],
           ],
         ),
@@ -3654,7 +3676,12 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen> {
                       _HypePill(
                         hype: hype,
                         busy: _hyping,
-                        onPressed: hype.params == null ? null : () => unawaited(_hypeVideo()),
+                        // Without YouTube's button it tells why (none left
+                        // this week, or the video can't be hyped).
+                        onPressed: hype.params == null
+                            ? () => _snack(YtStrings.hypeUnavailable)
+                            : () => unawaited(_hypeVideo()),
+                        available: hype.params != null,
                       ),
                     if (_show('rating'))
                       _RatingPill(
@@ -4362,11 +4389,14 @@ class _FocusRingState extends State<_FocusRing> {
 /// Fork: the Hype button next to like / dislike, with the video's place and
 /// points. Without [onPressed] it only shows them.
 class _HypePill extends StatelessWidget {
-  const _HypePill({required this.hype, required this.busy, required this.onPressed});
+  const _HypePill({required this.hype, required this.busy, required this.onPressed, this.available = true});
 
   final YtVideoHype hype;
   final bool busy;
   final VoidCallback? onPressed;
+
+  /// False: YouTube offers no hype now; shown dimmed, a press says why.
+  final bool available;
 
   @override
   Widget build(BuildContext context) {
@@ -4376,9 +4406,10 @@ class _HypePill extends StatelessWidget {
       hype.points.isEmpty ? YtStrings.hype : hype.points,
     ].join(' · ');
     final tooltip = [
-      if (onPressed != null) YtStrings.hypeVideo,
+      if (available) YtStrings.hypeVideo,
       if (hype.points.isNotEmpty) YtStrings.hypePoints(hype.points),
     ].join(' · ');
+    final color = available ? Colors.white : Colors.white60;
     return _FocusRing(
       child: Tooltip(
         message: tooltip,
@@ -4400,11 +4431,11 @@ class _HypePill extends StatelessWidget {
                   if (busy)
                     const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                   else
-                    const AppIcon(Symbols.rocket_launch_rounded, size: 20, color: Colors.white),
+                    AppIcon(Symbols.rocket_launch_rounded, size: 20, color: color),
                   const SizedBox(width: 6),
                   Text(
                     label,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                 ],
               ),
@@ -5517,5 +5548,38 @@ class _AudioOnlyCover extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// Fork: reports its child's height after layout (the bottom controls, so
+/// what floats above them stays clear when their rows change).
+class _HeightReporter extends SingleChildRenderObjectWidget {
+  const _HeightReporter({required this.onHeight, required super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHeightReporter(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderHeightReporter renderObject) {
+    renderObject.onHeight = onHeight;
+  }
+}
+
+class _RenderHeightReporter extends RenderProxyBox {
+  _RenderHeightReporter(this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double? _reported;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (height == _reported) return;
+    _reported = height;
+    // Not during layout: the state changes after this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(height));
   }
 }
